@@ -73,7 +73,7 @@ final class Sampler {
     final run = _Run(this, size);
     final sample = run.data(description, .root, _shapes);
     return switch (run.problems) {
-      [final first, ...final rest] => Fail(Issues.of(first, rest)),
+      [final first, ...final rest] => Fail(Issues.of(first, rest: rest)),
       _ => Pass(sample),
     };
   }

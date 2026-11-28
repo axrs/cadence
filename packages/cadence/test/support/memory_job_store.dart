@@ -125,7 +125,7 @@ base class MemoryJobStore implements JobStore {
 
   Future<Checked<void>> _change(String jobId, int? attempt, String entry, void Function(MemoryJob job) change) async {
     final job = jobs[jobId];
-    if (job == null) return Fail(Issues.single(NotFound('job', jobId)));
+    if (job == null) return Fail(Issues.single(NotFound('job', id: jobId)));
     if (attempt != null &&
         // A conditional inside `!=` has no context type, so a dot shorthand is not valid here.
         // ignore: prefer-shorthands-with-enums

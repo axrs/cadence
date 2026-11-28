@@ -67,7 +67,7 @@ final class StaffUser {
   /// user who is not a member does not learn that the shop exists.
   Checked<Membership> membershipIn(String shopId) => switch (memberships[shopId]) {
     final membership? => Pass(membership),
-    null => Fail(Issues.single(NotFound('shop', shopId))),
+    null => Fail(Issues.single(NotFound('shop', id: shopId))),
   };
 
   /// Whether the role of this user permits the [permission].

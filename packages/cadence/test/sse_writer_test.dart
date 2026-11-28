@@ -84,7 +84,7 @@ void main() {
   test('a Fail item ends the stream with the event error and the problem', () async {
     final (_, text) = await _encode([
       const Pass(_PriceChanged('evt_1', 100)),
-      Fail(Issues.single(const NotFound('price', 'evt_2'))),
+      Fail(Issues.single(const NotFound('price', id: 'evt_2'))),
       const Pass(_PriceChanged('evt_3', 100)),
     ]);
     expect(text.split('\n\n'), hasLength(3));

@@ -98,7 +98,7 @@ final class DownloadExportHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (root.exports[incoming]) {
     final export? => Reply.ok(StreamedPayload(Sale.contract, Stream.fromIterable(export.rows.map(Pass.new)))),
-    null => Reply.fail(NotFound('export', incoming)),
+    null => Reply.fail(NotFound('export', id: incoming)),
   };
 }
 ```

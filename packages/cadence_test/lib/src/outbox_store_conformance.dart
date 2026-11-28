@@ -180,7 +180,7 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
     test('retryLater makes the entry due later, with the issues of the attempt', () async {
       await append([envelope('a')]);
       await claimIds();
-      final issues = Issues.single(const NotFound('product', 'prd_a'));
+      final issues = Issues.single(const NotFound('product', id: 'prd_a'));
       await passes(underTest.store.retryLater('a', at: start.add(const Duration(minutes: 5)), issues: issues));
       underTest.advance(const Duration(minutes: 4));
       expect(await claimIds(), isEmpty);

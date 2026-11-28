@@ -325,7 +325,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('note', id: incoming)),
     Pass(value: final note?) => Reply.ok(
       OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
     ),
@@ -991,7 +991,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('note', id: incoming)),
     Pass(value: final note?) => Reply.ok(
       OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
     ),
@@ -1821,7 +1821,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('note', id: incoming)),
     Pass(value: final note?) => Reply.ok(
       OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
     ),
@@ -2579,7 +2579,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('note', id: incoming)),
     Pass(value: final note?) => Reply.ok(
       OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
     ),
@@ -3317,7 +3317,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('note', id: incoming)),
     Pass(value: final note?) => Reply.ok(
       OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
     ),
@@ -3971,7 +3971,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('note', id: incoming)),
     Pass(value: final note?) => Reply.ok(
       OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
     ),
@@ -4596,7 +4596,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('note', id: incoming)),
     Pass(value: final note?) => Reply.ok(
       OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
     ),

@@ -95,19 +95,19 @@ final class CborCodec implements SequenceCodec {
       if (reader.offset != bytes.length) throw _Malformed(reader.offset);
       return Pass(value);
     } on _Malformed catch (error) {
-      return Fail(Issues.single(Malformed('cbor', error.offset)));
+      return Fail(Issues.single(Malformed('cbor', offset: error.offset)));
     } on _TooManyNodes {
       return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
     } on _TooManyKeys {
       return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));
     } on _Break catch (error) {
-      return Fail(Issues.single(Malformed('cbor', error.offset)));
+      return Fail(Issues.single(Malformed('cbor', offset: error.offset)));
     } on FormatException {
       // A text string with bytes that are not UTF-8.
-      return Fail(Issues.single(Malformed('cbor', reader.offset)));
+      return Fail(Issues.single(Malformed('cbor', offset: reader.offset)));
     } on Object {
       // A value out of range, for example a date that `DateTime` cannot hold, is an error of the client.
-      return Fail(Issues.single(Malformed('cbor', reader.offset)));
+      return Fail(Issues.single(Malformed('cbor', offset: reader.offset)));
     }
   }
 

@@ -104,6 +104,6 @@ final class ReportHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (root.reports[incoming]) {
     final report? when report.tenant == ctx.identity?.tenant => Reply.ok(Report.contract.of(report)),
-    _ => Reply.fail(NotFound('report', incoming)),
+    _ => Reply.fail(NotFound('report', id: incoming)),
   };
 }

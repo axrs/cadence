@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in the test kit and the extensions
 - fix: build the pointer of a value only when the encoder fails
 - fix: refuse an object with too many keys, and seed the hash of the sets of a client

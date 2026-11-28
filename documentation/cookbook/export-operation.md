@@ -94,7 +94,7 @@ final class ExportOrdersHandler extends JobHandler<String> {
       for (final order in root.orders)
         if (order.month == month) order,
     ];
-    if (orders.isEmpty) return Fail(Issues.single(NotFound('orders', month)));
+    if (orders.isEmpty) return Fail(Issues.single(NotFound('orders', id: month)));
     await ctx.progress(0.5, message: '${orders.length} orders read');
     final export = OrderExport(
       id: OrderExport.idOf(month),

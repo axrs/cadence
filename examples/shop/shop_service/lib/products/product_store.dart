@@ -313,7 +313,7 @@ final class InMemoryProductStore implements ProductStore {
   Future<Checked<Product>> update(Product product) async {
     if (_refused(write: true, row: product.id.value) case final refused?) return refused;
     final current = _rows[product.id.value];
-    if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
+    if (current == null) return Fail(Issues.single(NotFound('product', id: product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
     final updated = Product(
       id: product.id,
@@ -398,7 +398,7 @@ final class InMemoryProductStore implements ProductStore {
   Future<Checked<void>> delete(Product product) async {
     if (_refused(write: true, row: product.id.value) case final refused?) return refused;
     final current = _rows[product.id.value];
-    if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
+    if (current == null) return Fail(Issues.single(NotFound('product', id: product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
     _rows.remove(product.id.value);
     return Checked.ok;

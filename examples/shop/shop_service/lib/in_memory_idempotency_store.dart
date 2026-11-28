@@ -89,7 +89,9 @@ final class InMemoryIdempotencyStore implements IdempotencyStore {
     final id = _idOf(key);
     final now = _now();
     final data = _live(_rows[id], now);
-    if (data == null || _responseOf(data) != null) return Fail(Issues.single(NotFound('idempotency claim', key.key)));
+    if (data == null || _responseOf(data) != null) {
+      return Fail(Issues.single(NotFound('idempotency claim', id: key.key)));
+    }
     _rows[id] = {
       'fingerprint': data['fingerprint'],
       'until': now.add(retention),

@@ -33,7 +33,7 @@ final class HelloHandler extends ActionHandler<String> {
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     calls.add(incoming);
     return switch (incoming) {
-      'nobody' => Reply.fail(NotFound('person', incoming)),
+      'nobody' => Reply.fail(NotFound('person', id: incoming)),
       'broken' => Reply.ok(Greeting.contract.of(const Greeting('Bye'))),
       _ => Reply.ok(Greeting.contract.of(Greeting('Hello, $incoming'))),
     };

@@ -79,7 +79,7 @@ final class GetFileHandler extends ResourceHandler<String, String> {
       Reply.ok(RawPayload(EncodedBody.bytes(utf8.encode(_text), contentType: 'text/plain')));
 
   @override
-  Future<Reply> handleMissing(String incoming, RequestContext ctx) async => Reply.fail(NotFound('file', incoming));
+  Future<Reply> handleMissing(String incoming, RequestContext ctx) async => Reply.fail(NotFound('file', id: incoming));
 }
 
 const _responses = {

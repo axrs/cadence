@@ -8,7 +8,7 @@ Checked<int> fail(String code) => Fail(Issues.of(issue(code)));
 void main() {
   group('mapIssues', () {
     test('changes the issues of a Fail', () {
-      final changed = fail('a').mapIssues((issues) => Issues.of(issue('b'), issues));
+      final changed = fail('a').mapIssues((issues) => Issues.of(issue('b'), rest: issues));
       expect(changed.issuesOrNull!.map((i) => i.code), ['b', 'a']);
     });
 

@@ -47,7 +47,7 @@ final class PurgeHandler extends ActionHandler<String> {
           ..record(const Purged('/b'));
       case 'missing':
         ctx.effects.record(const Purged('/a'));
-        return Reply.fail(NotFound('page', incoming));
+        return Reply.fail(NotFound('page', id: incoming));
       case 'unknown':
         ctx.effects
           ..record(const Purged('/a'))

@@ -183,6 +183,6 @@ final class GetOrderHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (root.orders[incoming]) {
     final order? when order.owner == ctx.identity?.subject => Reply.ok(Order.contract.of(order)),
-    _ => Reply.fail(NotFound('order', incoming)),
+    _ => Reply.fail(NotFound('order', id: incoming)),
   };
 }

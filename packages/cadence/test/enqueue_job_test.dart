@@ -43,7 +43,7 @@ final class _Upload extends ActionHandler<String> {
         ctx.effects.enqueue(unregistered, 'files/1');
       case 'missing':
         ctx.effects.enqueue(thumbnails, 'files/1');
-        return Reply.fail(NotFound('file', incoming));
+        return Reply.fail(NotFound('file', id: incoming));
       default:
         ctx.effects
           ..enqueue(thumbnails, 'files/$incoming')

@@ -111,7 +111,7 @@ void main() {
       final full = Issue(
         const SkuTaken('A'),
         severity: .warning,
-        received: const Redacted(12),
+        received: const Redacted(length: 12),
         hint: const DidYouMean('sku'),
         causes: causes,
       );

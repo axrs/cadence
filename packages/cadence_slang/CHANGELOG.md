@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the optional arguments of the issue kinds
+
 ## 0.1.2
 
 - fix: give each reason one form, and follow the STE check

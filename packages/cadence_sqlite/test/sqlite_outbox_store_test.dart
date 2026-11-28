@@ -110,7 +110,11 @@ void main() {
     final first = (await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero)).valueOrNull!;
     expect(first.map((entry) => entry.envelope.recordedAt), [at]);
     final now = outbox.now;
-    await outbox.retryLater('eff_1', at: now, issues: Issues.single(const NotFound('note', 'nte_1')));
+    await outbox.retryLater(
+      'eff_1',
+      at: now,
+      issues: Issues.single(const NotFound('note', id: 'nte_1')),
+    );
     final second = (await outbox.claim(limit: 2, lease: lease, eagerGrace: .zero)).valueOrNull!;
     expect(second.map((entry) => (entry.attempt, entry.issues?.firstOrNull?.code)), [(2, 'cadence.not_found')]);
   });
@@ -130,7 +134,11 @@ void main() {
     const lease = Duration(minutes: 1);
     await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero);
     final now = outbox.now;
-    await outbox.retryLater('eff_1', at: now, issues: Issues.single(const NotFound('note', 'nte_1')));
+    await outbox.retryLater(
+      'eff_1',
+      at: now,
+      issues: Issues.single(const NotFound('note', id: 'nte_1')),
+    );
     final tx = (await SqliteTx.begin(
       db,
       const WorkOptions(readOnly: false),

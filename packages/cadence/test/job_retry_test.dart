@@ -16,7 +16,7 @@ final class CommandHandler extends JobHandler<String> {
   @override
   Future<Checked<JobOutcome>> run(String job, JobContext ctx) async => switch (job) {
     'upstream' => Fail(Issues.single(const UpstreamTimedOut('search'))),
-    'missing' => Fail(Issues.single(const NotFound('file', 'f_1'))),
+    'missing' => Fail(Issues.single(const NotFound('file', id: 'f_1'))),
     'throw' => throw StateError('broken'),
     'later' => const Pass(JobOutcome.retryLater(after: Duration(minutes: 1), reason: 'next page')),
     'cancel' => const Pass(JobOutcome.cancelled(reason: 'file deleted')),
@@ -218,10 +218,10 @@ void main() {
     expect(JobRunner.isRetryable(of(const Conflict(reason: 'concurrent_update'))), isTrue);
     expect(JobRunner.isRetryable(of(Unexpected(StateError('x')))), isTrue);
     expect(JobRunner.isRetryable(of(const Conflict())), isFalse);
-    expect(JobRunner.isRetryable(of(const NotFound('file', 'f'))), isFalse);
+    expect(JobRunner.isRetryable(of(const NotFound('file', id: 'f'))), isFalse);
     expect(
       JobRunner.isRetryable(
-        Issues.of(Issue(const Unavailable()), [Issue(const ContractViolation('X', direction: .effect))]),
+        Issues.of(Issue(const Unavailable()), rest: [Issue(const ContractViolation('X', direction: .effect))]),
       ),
       isFalse,
     );

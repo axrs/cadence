@@ -151,12 +151,12 @@ final class Redaction {
     final causes = issue.causes;
     return issue.withReceived(
       switch (issue.received) {
-        Recorded(value: final String text) when _secret(issue) => Redacted(text.length),
+        Recorded(value: final String text) when _secret(issue) => Redacted(length: text.length),
         Recorded() when _secret(issue) => const Redacted(),
         Recorded(:final value) => Recorded(apply(value)),
         final other => other,
       },
-      causes: causes == null ? null : Issues.of(this.issue(causes.first), causes.skip(1).map(this.issue)),
+      causes: causes == null ? null : Issues.of(this.issue(causes.first), rest: causes.skip(1).map(this.issue)),
     );
   }
 

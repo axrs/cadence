@@ -117,7 +117,7 @@ final class XmlCodec implements ProblemCodec {
     } on _TooManyKeys {
       return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));
     } on XmlParserException catch (error) {
-      return Fail(Issues.single(Malformed('xml', error.position)));
+      return Fail(Issues.single(Malformed('xml', offset: error.position)));
     } on Object {
       // Bytes that are not UTF-8, mixed content, or a structure that is too deep.
       return Fail(Issues.single(const Malformed('xml')));

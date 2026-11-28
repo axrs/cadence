@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 import 'support/test_issue.dart';
 
 Checked<int> fail(String code, [List<String> more = const []]) =>
-    Fail(Issues.of(issue(code), [for (final c in more) issue(c)]));
+    Fail(Issues.of(issue(code), rest: [for (final c in more) issue(c)]));
 
 List<String> codes(Checked<Object?> checked) => checked.issuesOrNull!.map((i) => i.code).toList();
 
@@ -61,7 +61,7 @@ void main() {
 
   group('Issues +', () {
     test('keeps the order: these issues first, then the other issues', () {
-      final issues = Issues.of(issue('a'), [issue('b')]) + Issues.of(issue('c'));
+      final issues = Issues.of(issue('a'), rest: [issue('b')]) + Issues.of(issue('c'));
       expect(issues.map((i) => i.code), ['a', 'b', 'c']);
     });
   });

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the optional arguments of the issue kinds
+
 ## 0.3.0
 
 - feature: name the test doubles with one rule

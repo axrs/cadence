@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in the CLI and its templates
 - feature: name the dependencies of the app deps in the test kit and the extensions
 - feature: name the dependencies of the app deps in core

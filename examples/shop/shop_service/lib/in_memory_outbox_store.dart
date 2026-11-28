@@ -137,7 +137,7 @@ final class InMemoryOutboxStore implements OutboxStore {
   Future<Checked<void>> _change(String effectId, int? attempt, Map<String, Object?> values) async {
     if (refusalOf(_work, _guard, write: true) case final refused?) return refused;
     final row = _rows[effectId];
-    if (row == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
+    if (row == null) return Fail(Issues.single(NotFound('outbox entry', id: effectId)));
     if (attempt != null && (row['status'] != 'claimed' || row['attempts'] != attempt)) {
       return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
     }

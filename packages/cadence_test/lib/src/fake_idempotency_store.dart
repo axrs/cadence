@@ -78,7 +78,7 @@ final class FakeIdempotencyStore implements IdempotencyStore {
     if (_failure() case final failure?) return failure;
     final entry = _entries[key];
     if (entry == null || entry.response != null || !_live(entry)) {
-      return Fail(Issues.single(NotFound('idempotency claim', key.key)));
+      return Fail(Issues.single(NotFound('idempotency claim', id: key.key)));
     }
     entry
       ..response = response

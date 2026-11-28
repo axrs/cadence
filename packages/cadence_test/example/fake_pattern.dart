@@ -27,7 +27,7 @@ Future<Checked<void>> rename(ProductStore store, String id, String name) async {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(value: null):
-      return Fail(Issues.single(NotFound('product', id)));
+      return Fail(Issues.single(NotFound('product', id: id)));
     case Pass(value: final product?):
       return store.save(Product(product.id, name));
   }

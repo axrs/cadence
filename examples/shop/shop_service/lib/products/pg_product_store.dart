@@ -269,7 +269,7 @@ LIMIT @limit''');
       };
 
   /// Gives `NotFound` for the product [id].
-  static Checked<Never> _missing(ProductId id) => Fail(Issues.single(NotFound('product', id.value)));
+  static Checked<Never> _missing(ProductId id) => Fail(Issues.single(NotFound('product', id: id.value)));
 
   /// Gives `SkuTaken` if the [issues] are a violation of the unique SKU, else `null`.
   static Fail<Never>? _skuTaken(Issues issues, Sku sku) => switch (issues.single.kind) {

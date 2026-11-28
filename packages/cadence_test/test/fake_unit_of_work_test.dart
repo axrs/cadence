@@ -34,7 +34,7 @@ final class ProductHandler extends ActionHandler<String> {
     }
     return switch (found) {
       Pass() => const Reply.noContent(),
-      Fail() => Reply.fail(NotFound('product', incoming)),
+      Fail() => Reply.fail(NotFound('product', id: incoming)),
     };
   }
 }
@@ -66,7 +66,7 @@ void main() {
   test('each request begins one work, which commits below 400 and rolls back for a problem', () async {
     deps.products
       ..next(MkReply.pass('Lamp'))
-      ..next(MkReply.fail(const NotFound('product', 'p2')));
+      ..next(MkReply.fail(const NotFound('product', id: 'p2')));
     expect(await app.send(MkRequest.get('/products/p1')), hasStatus(204));
     expect(await app.send(MkRequest.get('/products/p2')), hasStatus(404));
     expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);

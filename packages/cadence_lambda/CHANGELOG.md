@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in the test kit and the extensions
 - fix: index the stores in memory and the dispatch of Lambda
 - feature: give each adapter the same headers of a response

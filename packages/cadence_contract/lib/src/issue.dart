@@ -40,13 +40,13 @@ final class Recorded extends Received {
 /// The issue does not keep the received value, because the value is sensitive.
 final class Redacted extends Received {
   /// Records that a sensitive value was received. [length] is the length of the original value, if it is known.
-  const Redacted([this.length]);
+  const Redacted({this.length});
 
   /// The length of the original value, or `null` if it is not known.
   final int? length;
 
   @override
-  String toString() => length == null ? 'Redacted()' : 'Redacted($length)';
+  String toString() => length == null ? 'Redacted()' : 'Redacted(length: $length)';
 }
 
 /// The issue has no record of a received value.
@@ -236,7 +236,7 @@ final class Issue {
   ///
   /// A `Recorded` value becomes `Redacted`. If the value is a `String`, the `Redacted` keeps its length.
   Issue redacted() => withReceived(switch (received) {
-    Recorded(value: final String text) => Redacted(text.length),
+    Recorded(value: final String text) => Redacted(length: text.length),
     Recorded() => const Redacted(),
     final other => other,
   }, causes: causes?.redacted());

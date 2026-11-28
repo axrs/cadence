@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - feature: give the servers the same names
 - feature: run the stop and the workers of each server in one suite
 - feature: run the timeouts of each server in one suite

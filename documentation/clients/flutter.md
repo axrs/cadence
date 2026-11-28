@@ -244,7 +244,7 @@ test('each problem has its state', () async {
   final fix = await problem(409, const TextTaken('Buy milk'), at: IssuePath.body / 'text');
   expect(fix, isA<FixInput>().having((s) => s.fields.keys, 'fields', ['/body/text']));
   expect(await problem(402, const PaymentRequired(feature: 'export')), isA<Upgrade>());
-  expect(await problem(404, const NotFound('note', 'nte_1')), isA<Missing>());
+  expect(await problem(404, const NotFound('note', id: 'nte_1')), isA<Missing>());
   expect(await problem(413, const PayloadTooLarge(1024)), isA<BodyTooLarge>().having((s) => s.limit, 'limit', 1024));
   expect(await problem(412, const PreconditionFailed('if-match')), isA<Reload>());
 });

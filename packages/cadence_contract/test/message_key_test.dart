@@ -30,7 +30,7 @@ void main() {
   const english = EnglishIssueMessages();
   final kinds = <IssueKind>[
     const Malformed('JSON'),
-    const Malformed('JSON', 12),
+    const Malformed('JSON', offset: 12),
     const FieldNotSelectable('cost', ['name', 'price']),
     const PayloadTooLarge(1),
     const PayloadTooLarge(2048),
@@ -105,11 +105,11 @@ void main() {
   });
 
   test('a domain kind has its code as the key, and its params with no null as the arguments', () {
-    expect(MessageKey.of(Issue(const _SkuTaken('A-1'))), const MessageKey('shop.sku_taken', {'sku': 'A-1'}));
+    expect(MessageKey.of(Issue(const _SkuTaken('A-1'))), const MessageKey('shop.sku_taken', args: {'sku': 'A-1'}));
   });
 
   test('a count is the argument n, so a translation file can give plural forms', () {
-    expect(MessageKey.of(Issue(const PayloadTooLarge(3))), const MessageKey('payloadTooLarge', {'n': 3}));
+    expect(MessageKey.of(Issue(const PayloadTooLarge(3))), const MessageKey('payloadTooLarge', args: {'n': 3}));
     expect(MessageKey.of(Issue(const TooSmall(Bound(measure: .length, limit: 3.0)))).args, {'n': 3});
   });
 

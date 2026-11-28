@@ -207,7 +207,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
 
   @override
   Future<Checked<void>> delete(String id) async {
-    if (_subscriptions.remove(id) == null) return Fail(Issues.single(NotFound('subscription', id)));
+    if (_subscriptions.remove(id) == null) return Fail(Issues.single(NotFound('subscription', id: id)));
     return const Pass(null);
   }
 
@@ -239,7 +239,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
     WebhookSubscription Function(WebhookSubscription old) change,
   ) async {
     final old = _subscriptions[id];
-    if (old == null) return Fail(Issues.single(NotFound('subscription', id)));
+    if (old == null) return Fail(Issues.single(NotFound('subscription', id: id)));
     return Pass(_subscriptions[id] = change(old));
   }
 

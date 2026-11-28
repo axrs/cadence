@@ -57,7 +57,7 @@ void main() {
         received: const Recorded({'card': 'x'}),
         causes: Issues.single(const Required()),
       );
-      final copy = Issues.of(issue, [Issue(const Required(), received: const Recorded('secret'))]).redacted();
+      final copy = Issues.of(issue, rest: [Issue(const Required(), received: const Recorded('secret'))]).redacted();
       expect(copy.first.received, isA<Redacted>());
       expect(copy.first.pointer, '/body/payment');
       expect(copy.first.hint, same(issue.hint));
@@ -67,7 +67,7 @@ void main() {
     });
 
     test('leaves a value that is not recorded as it is', () {
-      expect(Issue(const Required(), received: const Redacted(2)).redacted().received, isA<Redacted>());
+      expect(Issue(const Required(), received: const Redacted(length: 2)).redacted().received, isA<Redacted>());
       expect(Issue(const Required()).redacted().received, isA<Unrecorded>());
     });
   });

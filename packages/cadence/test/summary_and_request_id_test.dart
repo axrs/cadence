@@ -13,7 +13,7 @@ Checked<String> readId(RequestReader r) {
 final class ProductHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (incoming) {
-    'prd_404' => Reply.fail(NotFound('product', incoming)),
+    'prd_404' => Reply.fail(NotFound('product', id: incoming)),
     'prd_409' => Reply.fail(const Conflict()),
     'prd_500' => throw StateError('broken'),
     _ => const Reply.noContent(),

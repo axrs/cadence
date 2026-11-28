@@ -78,7 +78,7 @@ final class PutNoteHandler extends ResourceHandler<IncomingPutNote, StoredNote> 
   Future<Lookup<StoredNote>> load(IncomingPutNote incoming, RequestContext ctx) async =>
       switch (notes[incoming.noteId]) {
         final note? => Lookup.found(note),
-        null => Lookup.missing(NotFound('note', incoming.noteId)),
+        null => Lookup.missing(NotFound('note', id: incoming.noteId)),
       };
 
   @override
@@ -219,7 +219,7 @@ const deleteNote = Endpoint<String>.delete(
 /// Deletes the note [noteId] from the [notes]. The incoming value comes first, the context second and the
 /// dependencies third.
 Future<Reply> removeNote(String noteId, RequestContext ctx, NoteRows notes) async {
-  if (notes.remove(noteId) == null) return Reply.fail(NotFound('note', noteId));
+  if (notes.remove(noteId) == null) return Reply.fail(NotFound('note', id: noteId));
   return const Reply.noContent();
 }
 

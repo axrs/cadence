@@ -49,7 +49,7 @@ final class ExportHandler extends ActionHandler<String> {
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     deps.root.log.add('handle $incoming on ${deps.tx == null ? 'unbound' : 'tx#${deps.tx}'}');
     ctx.effects.record(Exported(incoming));
-    if (incoming == 'missing') return Reply.fail(NotFound('export', incoming));
+    if (incoming == 'missing') return Reply.fail(NotFound('export', id: incoming));
     return const Reply.noContent();
   }
 }

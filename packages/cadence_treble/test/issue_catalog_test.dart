@@ -23,7 +23,7 @@ final class SkuTaken extends DomainIssue {
 
 /// One sample of each public kind of cadence, and `cadence.internal`.
 final _samples = <IssueKind>[
-  const Malformed('json', 12),
+  const Malformed('json', offset: 12),
   const FieldNotSelectable('cost', ['name', 'price.amount']),
   const PayloadTooLarge(1024),
   const RequestTimedOut(Duration(seconds: 30)),
@@ -50,7 +50,7 @@ final _samples = <IssueKind>[
   const InvalidFormat(.email),
   const InvalidFormat(Format.pattern('sku')),
   const NotOneOf(['red', 'blue', 3]),
-  const NoVariantMatched('type'),
+  const NoVariantMatched(discriminator: 'type'),
   const DuplicateItem(2, by: 'sku'),
   const Inconsistent(['from', 'to'], 'from_before_to'),
   const FileTypeNotAllowed('image/gif', ['image/png']),
@@ -61,7 +61,7 @@ final _samples = <IssueKind>[
   const InvalidCursor(),
   const CursorMismatch('sort'),
   const CursorExpired(),
-  const NotFound('product', 'prd_1'),
+  const NotFound('product', id: 'prd_1'),
   const Gone('product'),
   const Conflict(reason: 'concurrent_update'),
   const PreconditionRequired('if-match'),
@@ -141,11 +141,14 @@ void main() {
   });
 
   group('ClientIssues', () {
-    final issues = Issues.of(Issue(const SkuTaken('A-1'), at: IssuePath.body / 'sku'), [
-      Issue(const TooSmall(Bound(measure: .value, limit: 1)), at: IssuePath.body / 'lines' / 0 / 'quantity'),
-      Issue(const Required(), at: IssuePath.body / 'lines' / 1 / 'sku'),
-      Issue(const Forbidden(permission: 'products.create')),
-    ]);
+    final issues = Issues.of(
+      Issue(const SkuTaken('A-1'), at: IssuePath.body / 'sku'),
+      rest: [
+        Issue(const TooSmall(Bound(measure: .value, limit: 1)), at: IssuePath.body / 'lines' / 0 / 'quantity'),
+        Issue(const Required(), at: IssuePath.body / 'lines' / 1 / 'sku'),
+        Issue(const Forbidden(permission: 'products.create')),
+      ],
+    );
 
     test('find the issues by kind', () {
       expect(issues.has<SkuTaken>(), isTrue);

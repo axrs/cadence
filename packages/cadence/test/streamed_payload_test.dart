@@ -103,7 +103,7 @@ void main() {
       final (_, ndjson) = await encode(
         rows([
           const Pass(Row('r1', 'a')),
-          Fail(Issues.single(const NotFound('row', 'r2'))),
+          Fail(Issues.single(const NotFound('row', id: 'r2'))),
           const Pass(Row('r3', 'c')),
         ]),
       );
@@ -112,7 +112,7 @@ void main() {
       final problem = (jsonDecode(lines.last) as Map<String, Object?>)[r'$problem']! as Map<String, Object?>;
       expect(problem['status'], 404);
       expect(problem['requestId'], 'req_1');
-      final (_, csv) = await encode(rows([Fail(Issues.single(const NotFound('row', 'r1')))]), accept: 'text/csv');
+      final (_, csv) = await encode(rows([Fail(Issues.single(const NotFound('row', id: 'r1')))]), accept: 'text/csv');
       expect(csv, '#error,cadence.not_found,req_1\r\n');
     });
 

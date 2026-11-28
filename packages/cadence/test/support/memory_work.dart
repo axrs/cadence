@@ -80,7 +80,7 @@ final class NoteHandler extends ActionHandler<String> {
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     deps.root.log.add('handle on tx#${deps.tx.number}');
     if (incoming == 'nthrows') throw StateError('broken');
-    if (incoming == 'nmissing') return Reply.fail(NotFound('note', incoming));
+    if (incoming == 'nmissing') return Reply.fail(NotFound('note', id: incoming));
     final saved = switch (incoming) {
       'nsave' => deps.save('note'),
       'nreuse' => deps.root.captured!.save('note'),

@@ -55,7 +55,7 @@ final class _FetchPinnedNote extends ActionHandler<IncomingFetchNote> {
       PinnedNote.contract.of(PinnedNote(note.text, pinned: true)),
       headers: Headers.of({'etag': '"2"'}),
     ),
-    null => Reply.fail(NotFound('note', incoming.noteId)),
+    null => Reply.fail(NotFound('note', id: incoming.noteId)),
   };
 }
 

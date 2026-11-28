@@ -18,7 +18,7 @@ final class ShopMessages extends EnglishIssueMessages {
 void main() {
   group('EnglishIssueMessages.message', () {
     final messages = <IssueKind, String>{
-      const Malformed('json', 12): 'The json is not well formed at byte 12',
+      const Malformed('json', offset: 12): 'The json is not well formed at byte 12',
       const Malformed('cbor'): 'The cbor is not well formed',
       const PayloadTooLarge(1): 'Must be at most 1 byte',
       const ResponseTooLarge(2): 'The response is larger than 2 bytes',
@@ -64,7 +64,7 @@ void main() {
       const InvalidFormat(Format.pattern('product_id')): 'Must be a product id',
       const InvalidFormat(Format.pattern('order_ref')): 'Must be an order ref',
       const NotOneOf(['card', 'invoice']): 'Must be one of: card, invoice',
-      const NoVariantMatched('type'): 'Does not match any variant',
+      const NoVariantMatched(discriminator: 'type'): 'Does not match any variant',
       const DuplicateItem(3): 'Duplicates item 3',
       const DuplicateItem(3, by: 'sku'): 'Duplicates the sku of item 3',
       const Inconsistent(['startsAt', 'endsAt'], 'endsAfterStart'):
@@ -78,7 +78,7 @@ void main() {
       const TooDeep(1): 'Must be nested at most 1 level',
       const TooDeep(8): 'Must be nested at most 8 levels',
       const TooManyIssues(100): 'There are more than 100 issues. Only the first are shown',
-      const NotFound('product', 'prd_1'): 'The product does not exist',
+      const NotFound('product', id: 'prd_1'): 'The product does not exist',
       const Gone('product'): 'The product no longer exists',
       const Conflict(): 'Conflicts with the current state',
       const Conflict(reason: 'The order is closed'): 'The order is closed',

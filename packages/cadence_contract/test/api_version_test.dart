@@ -170,14 +170,17 @@ void main() {
     });
 
     test('come after 405 and before 401 in the precedence', () {
-      expect(Issues.of(Issue(const AuthenticationRequired()), [Issue(retired)]).status, 410);
+      expect(Issues.of(Issue(const AuthenticationRequired()), rest: [Issue(retired)]).status, 410);
       expect(
-        Issues.of(Issue(retired), [
-          Issue(const MethodNotAllowed('POST', ['GET'])),
-        ]).status,
+        Issues.of(
+          Issue(retired),
+          rest: [
+            Issue(const MethodNotAllowed('POST', ['GET'])),
+          ],
+        ).status,
         405,
       );
-      expect(Issues.of(Issue(const Required()), [Issue(const VersionConflict({}))]).status, 400);
+      expect(Issues.of(Issue(const Required()), rest: [Issue(const VersionConflict({}))]).status, 400);
     });
   });
 

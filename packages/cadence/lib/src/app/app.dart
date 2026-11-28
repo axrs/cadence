@@ -703,7 +703,7 @@ final class App<R, D> {
     for (final name in crossSite.exempt.difference(names)) {
       startup.setting(
         'security.crossSite',
-        NotFound('endpoint', name),
+        NotFound('endpoint', id: name),
         'the exempt endpoint $name is not a route of the app.',
       );
     }

@@ -30,7 +30,7 @@ Checked<MkRequest> sampleRequest(Endpoint<Object?> endpoint, {int seed = 0, int 
           sampled[part] = value;
       }
     }
-    if (problems case [final first, ...final rest]) return Fail(Issues.of(first, rest));
+    if (problems case [final first, ...final rest]) return Fail(Issues.of(first, rest: rest));
     final request = _SampleRequest.of(sampled);
     if (endpoint.incoming.parse(request.parts) case Pass()) return Pass(request.toMkRequest(endpoint));
   }

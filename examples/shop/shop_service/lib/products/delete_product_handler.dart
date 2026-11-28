@@ -38,13 +38,13 @@ final class DeleteProductHandler extends ResourceHandler<IncomingDeleteProduct, 
   static DeleteProductHandler _create(ShopDeps deps) => DeleteProductHandler(deps.products);
 
   @override
-  Future<Lookup<Product>> load(IncomingDeleteProduct incoming, RequestContext ctx) async =>
-      switch (await _products.findById(ProductId(incoming.productId))) {
-        Fail(:final issues) => Lookup.failed(issues),
-        Pass(value: null) => Lookup.missing(NotFound('product', incoming.productId)),
-        Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', incoming.productId)),
-        Pass(value: final Product product) => Lookup.found(product),
-      };
+  Future<Lookup<Product>> load(IncomingDeleteProduct incoming, RequestContext ctx) async => switch (await _products
+      .findById(ProductId(incoming.productId))) {
+    Fail(:final issues) => Lookup.failed(issues),
+    Pass(value: null) => Lookup.missing(NotFound('product', id: incoming.productId)),
+    Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', id: incoming.productId)),
+    Pass(value: final Product product) => Lookup.found(product),
+  };
 
   @override
   Checked<void> ensureAuthorizedFor(IncomingDeleteProduct incoming, Product resource, RequestContext ctx) =>

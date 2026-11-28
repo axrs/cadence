@@ -65,7 +65,7 @@ final class FindNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.from(
     await notes.find(incoming),
-    (note) => note == null ? Reply.fail(NotFound('note', incoming)) : Reply.ok(Note.contract.of(note)),
+    (note) => note == null ? Reply.fail(NotFound('note', id: incoming)) : Reply.ok(Note.contract.of(note)),
   );
 }
 

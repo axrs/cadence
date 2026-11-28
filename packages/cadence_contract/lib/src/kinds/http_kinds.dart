@@ -4,7 +4,7 @@ part of '../issue_kind.dart';
 /// UTF-8. The [format] is `query` for a query.
 final class Malformed extends IssueKind {
   /// Makes the kind for the media [format], for example `json`. [offset] is the position of the error, if known.
-  const Malformed(this.format, [this.offset]);
+  const Malformed(this.format, {this.offset});
 
   /// The public description of this kind.
   static const info = IssueInfo<Malformed>('cadence.malformed', status: 400);

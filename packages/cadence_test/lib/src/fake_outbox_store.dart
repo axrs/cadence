@@ -186,7 +186,7 @@ final class FakeOutboxStore implements OutboxStore {
   ) async {
     if (_failure() case final failure?) return failure;
     final record = _records[effectId];
-    if (record == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
+    if (record == null) return Fail(Issues.single(NotFound('outbox entry', id: effectId)));
     if (attempt != null && (record.status != .claimed || record.attempts != attempt)) {
       return Fail(Issues.single(OutboxStore.claimLost));
     }

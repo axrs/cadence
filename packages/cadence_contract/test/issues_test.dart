@@ -8,7 +8,7 @@ void main() {
   final typo = Issue(const UnknownField('nmae'), at: IssuePath.body / 'nmae', hint: const DidYouMean('name'));
   final id = Issue(const InvalidFormat(Format.pattern('product id')), at: IssuePath.path / 'productId');
   final old = Issue(const UnknownField('legacy'), at: IssuePath.query / 'legacy', severity: .deprecation);
-  final all = Issues.of(name, [typo, id, old]);
+  final all = Issues.of(name, rest: [typo, id, old]);
 
   group('making', () {
     test('of keeps the first issue and the other issues in order', () {
@@ -31,7 +31,7 @@ void main() {
 
   test('+ keeps the order and does not change either collection', () {
     final left = Issues.of(name);
-    final right = Issues.of(typo, [id]);
+    final right = Issues.of(typo, rest: [id]);
     expect(left + right, [name, typo, id]);
     expect(left, [name]);
     expect(right, [typo, id]);
@@ -40,7 +40,7 @@ void main() {
   group('under, prefixed and rehome', () {
     final nested = Issues.of(
       Issue(const Required(), at: IssuePath.root / 'postcode'),
-      [Issue(const UnknownField('x'), at: IssuePath.root / 'x')],
+      rest: [Issue(const UnknownField('x'), at: IssuePath.root / 'x')],
     );
 
     test('under puts every issue under the source', () {
@@ -97,11 +97,11 @@ void main() {
   });
 
   test('toString shows the line of each issue', () {
-    expect(Issues.of(name, [typo]).toString(), 'Issues(${name.describe()}; ${typo.describe()})');
+    expect(Issues.of(name, rest: [typo]).toString(), 'Issues(${name.describe()}; ${typo.describe()})');
   });
 
   test('describe gives one line for each issue, with the prefix and the namespace', () {
-    final issues = Issues.of(name, [typo]);
+    final issues = Issues.of(name, rest: [typo]);
     expect(issues.describe(), '- ${name.describe()}\n- ${typo.describe()}');
     expect(issues.describe(prefix: '  '), '  ${name.describe()}\n  ${typo.describe()}');
     expect(issues.describe(namespace: 'shop').split('\n').first, startsWith('- shop.too_small'));

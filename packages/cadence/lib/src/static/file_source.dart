@@ -83,7 +83,7 @@ final class InMemoryFileSource implements FileSource {
   @override
   Future<Checked<Stream<List<int>>>> read(String path, {ByteRange? range}) async {
     final file = _files[path];
-    if (file == null) return Fail(Issues.single(NotFound('file', path)));
+    if (file == null) return Fail(Issues.single(NotFound('file', id: path)));
     final bytes = file.$1;
     if (range == null) return Pass(Stream.value(bytes));
     if (range.start < 0 || range.end >= bytes.length || range.start > range.end) {

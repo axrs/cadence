@@ -31,7 +31,7 @@ void main() {
       },
     ),
     const NoVariantMatched(): ('cadence.no_variant_matched', {}),
-    const NoVariantMatched('type'): ('cadence.no_variant_matched', {'discriminator': 'type'}),
+    const NoVariantMatched(discriminator: 'type'): ('cadence.no_variant_matched', {'discriminator': 'type'}),
     const DuplicateItem(0): ('cadence.duplicate_item', {'index': 0}),
     const DuplicateItem(0, by: 'name'): ('cadence.duplicate_item', {'index': 0, 'by': 'name'}),
     const Inconsistent(['startsAt', 'endsAt'], 'endsAfterStart'): (

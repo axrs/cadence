@@ -38,14 +38,14 @@ final class GetProductHandler extends ResourceHandler<IncomingGetProduct, Produc
   static GetProductHandler _create(ShopDeps deps) => GetProductHandler(deps.products);
 
   @override
-  Future<Lookup<Product>> load(IncomingGetProduct incoming, RequestContext ctx) async =>
-      switch (await _products.findById(ProductId(incoming.productId))) {
-        Fail(:final issues) => Lookup.failed(issues),
-        Pass(value: null) ||
-        Pass(value: Product(status: ProductStatus.draft)) => Lookup.missing(NotFound('product', incoming.productId)),
-        Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', incoming.productId)),
-        Pass(value: final Product product) => Lookup.found(product),
-      };
+  Future<Lookup<Product>> load(IncomingGetProduct incoming, RequestContext ctx) async => switch (await _products
+      .findById(ProductId(incoming.productId))) {
+    Fail(:final issues) => Lookup.failed(issues),
+    Pass(value: null) ||
+    Pass(value: Product(status: ProductStatus.draft)) => Lookup.missing(NotFound('product', id: incoming.productId)),
+    Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', id: incoming.productId)),
+    Pass(value: final Product product) => Lookup.found(product),
+  };
 
   @override
   String etag(Product resource) => etagOf(resource);

@@ -97,7 +97,7 @@ void main() {
 
   group('Issues', () {
     test('has the first issue and the other issues, in order', () {
-      final issues = Issues.of(issue('a'), [issue('b'), issue('c')]);
+      final issues = Issues.of(issue('a'), rest: [issue('b'), issue('c')]);
       expect(issues.map((i) => i.code), ['a', 'b', 'c']);
     });
   });

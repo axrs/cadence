@@ -46,7 +46,7 @@ final class DynamoDbClient {
         );
       case _:
         final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
-        return Fail(Issues.of(issues.first, issues.skip(1)));
+        return Fail(Issues.of(issues.first, rest: issues.skip(1)));
     }
   }
 

@@ -5,7 +5,7 @@ typedef Expect = (String, int, IssueSource, Map<String, Object?>);
 
 void main() {
   final kinds = <IssueKind, Expect>{
-    const Malformed('json', 12): ('cadence.malformed', 400, IssueSource.body, {'format': 'json', 'offset': 12}),
+    const Malformed('json', offset: 12): ('cadence.malformed', 400, IssueSource.body, {'format': 'json', 'offset': 12}),
     const Malformed('cbor'): ('cadence.malformed', 400, IssueSource.body, {'format': 'cbor'}),
     const PayloadTooLarge(1024): ('cadence.payload_too_large', 413, IssueSource.body, {'limit': 1024}),
     const ResponseTooLarge(6291456): ('cadence.response_too_large', 413, IssueSource.internal, {'limit': 6291456}),
@@ -78,14 +78,19 @@ void main() {
       IssueSource.auth,
       {'site': 'cross-site'},
     ),
-    const NotFound('product', 'prd_1'): (
+    const NotFound('product', id: 'prd_1'): (
       'cadence.not_found',
       404,
       IssueSource.resource,
       {'resource': 'product', 'id': 'prd_1'},
     ),
     const NotFound('shop'): ('cadence.not_found', 404, IssueSource.resource, {'resource': 'shop'}),
-    const Gone('product', 'prd_1'): ('cadence.gone', 410, IssueSource.resource, {'resource': 'product', 'id': 'prd_1'}),
+    const Gone('product', id: 'prd_1'): (
+      'cadence.gone',
+      410,
+      IssueSource.resource,
+      {'resource': 'product', 'id': 'prd_1'},
+    ),
     const Conflict(reason: 'concurrent_update'): (
       'cadence.conflict',
       409,

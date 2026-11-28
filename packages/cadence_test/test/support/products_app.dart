@@ -33,7 +33,7 @@ Checked<({String id, int limit})> readProduct(RequestReader r) {
 final class ProductHandler extends ActionHandler<({String id, int limit})> {
   @override
   Future<Reply> handle(({String id, int limit}) incoming, RequestContext ctx) async => switch (incoming.id) {
-    'prd_404' => Reply.fail(NotFound('product', incoming.id)),
+    'prd_404' => Reply.fail(NotFound('product', id: incoming.id)),
     'prd_500' => Reply.fail(const ContractViolation('products row', direction: .row)),
     'prd_raw' => Reply.ok(
       RawPayload(

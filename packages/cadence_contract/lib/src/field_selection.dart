@@ -68,7 +68,7 @@ final class FieldSelection {
       }
     }
     return switch (issues) {
-      [final first, ...final rest] => Fail(Issues.of(first, rest)),
+      [final first, ...final rest] => Fail(Issues.of(first, rest: rest)),
       _ => Pass(ChosenFields(included: included.list, excluded: excluded.list)),
     };
   }

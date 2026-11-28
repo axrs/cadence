@@ -178,7 +178,7 @@ final class _HealthHandler extends ActionHandler<Object?> {
         if (only == null || check.name == only) check,
     ];
     if (only != null && chosen.isEmpty) {
-      return Reply.fail(NotFound('health check', only), at: IssuePath.query / 'only');
+      return Reply.fail(NotFound('health check', id: only), at: IssuePath.query / 'only');
     }
     final results = await HealthCheck.runAll(chosen);
     final failed = [
@@ -189,7 +189,7 @@ final class _HealthHandler extends ActionHandler<Object?> {
       final [first, ...rest] = [
         for (final result in failed) Issue(HealthCheckFailed(result.name, result.health.message ?? '')),
       ];
-      return Reply.reject(Issues.of(first, rest));
+      return Reply.reject(Issues.of(first, rest: rest));
     }
     return _json({
       'healthy': true,

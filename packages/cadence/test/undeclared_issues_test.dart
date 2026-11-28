@@ -41,7 +41,7 @@ final class _Handler extends ActionHandler<String> {
     'declared' => Reply.fail(const SkuTaken()),
     'undeclared' => Reply.fail(const Closed()),
     'both' => Reply.reject(Issues.single(const SkuTaken()) + Issues.single(const Closed())),
-    'missing' => Reply.fail(const NotFound('item', 'missing')),
+    'missing' => Reply.fail(const NotFound('item', id: 'missing')),
     _ => const Reply.noContent(),
   };
 }

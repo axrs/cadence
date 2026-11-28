@@ -34,13 +34,16 @@ List<List<Object?>> fieldsOf(Issues? issues) => [
 void main() {
   group('StoredIssue', () {
     test('gives each issue as a JSON object, and reads the object again', () {
-      final issues = Issues.of(Issue(const NotFound('note', 'nte_1')), [Issue(Unexpected(StateError('no route')))]);
+      final issues = Issues.of(
+        Issue(const NotFound('note', id: 'nte_1')),
+        rest: [Issue(Unexpected(StateError('no route')))],
+      );
       final json = StoredIssue.toJson(issues);
       expect(json, [
         {
           'code': 'cadence.not_found',
           'status': 404,
-          'params': const NotFound('note', 'nte_1').params,
+          'params': const NotFound('note', id: 'nte_1').params,
           'internal': false,
         },
         {'code': 'cadence.unexpected', 'status': 500, 'params': isA<Map<String, Object?>>(), 'internal': true},
@@ -52,9 +55,12 @@ void main() {
 
     test('changes the params into plain JSON values, and drops params that are not Data', () {
       final json = StoredIssue.toJson(
-        Issues.of(Issue(Stocked({'at': DataTimestamp(DateTime.utc(2026, 12, 13))})), [
-          Issue(const Stocked({'shelf': Object()})),
-        ]),
+        Issues.of(
+          Issue(Stocked({'at': DataTimestamp(DateTime.utc(2026, 12, 13))})),
+          rest: [
+            Issue(const Stocked({'shelf': Object()})),
+          ],
+        ),
       );
       expect(json.map((issue) => issue['params']), [
         {'at': '2026-12-13T00:00:00.000Z'},

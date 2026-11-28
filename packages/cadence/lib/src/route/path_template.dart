@@ -99,7 +99,7 @@ final class PathTemplate {
           hint: Because(problem),
         ),
     ];
-    return Fail(Issues.of(issues.first, issues.skip(1)));
+    return Fail(Issues.of(issues.first, rest: issues.skip(1)));
   }
 
   /// The template text, for example `/products/:productId`.

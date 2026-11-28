@@ -131,7 +131,7 @@ void main() {
       test('reads the issues of an item in the stored form of an earlier version', () async {
         expect(await underTest.appendInWork([envelope('a')], commit: true), isPass());
         await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace);
-        final issues = Issues.single(const NotFound('note', 'nte_1'));
+        final issues = Issues.single(const NotFound('note', id: 'nte_1'));
         expect(await underTest.store.retryLater('a', at: start, issues: issues), isPass());
         final updated = await underTest.client('UpdateItem', {
           'TableName': underTest.table,

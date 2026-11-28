@@ -140,7 +140,7 @@ void main() {
         final watch = Stopwatch()..start();
         final issue = _tree.parse(nested(30)).issuesOrNull!.single;
         expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
-        expect(issue.kind, sameKind(const NoVariantMatched('type')));
+        expect(issue.kind, sameKind(const NoVariantMatched(discriminator: 'type')));
         expect(issue.causes!.map((c) => (c.at.pointer, c.code)), [
           ('/child', 'cadence.no_variant_matched'),
           ('/child', 'cadence.no_variant_matched'),
@@ -151,7 +151,7 @@ void main() {
 
       test('if no variant passes, gives NoVariantMatched with the issues of each variant', () {
         final issue = tryEach.parse({'terms': 1}).issuesOrNull!.single;
-        expect(issue.kind, sameKind(const NoVariantMatched('type')));
+        expect(issue.kind, sameKind(const NoVariantMatched(discriminator: 'type')));
         expect(issue.causes!.map((c) => (c.at.pointer, c.code)), [
           ('/token', 'cadence.required'),
           ('/terms', 'cadence.unknown_field'),
@@ -226,7 +226,7 @@ final class _Strict extends Schema<Payment> {
     for (final key in data.keys.where((k) => !fields.containsKey(k))) {
       issues.add(Issue(UnknownField(key), at: IssuePath([FieldKey(key)])));
     }
-    return issues.isEmpty ? Pass(build(values)) : Fail(Issues.of(issues.first, issues.skip(1)));
+    return issues.isEmpty ? Pass(build(values)) : Fail(Issues.of(issues.first, rest: issues.skip(1)));
   }
 
   @override

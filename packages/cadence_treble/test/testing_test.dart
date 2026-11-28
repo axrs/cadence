@@ -57,7 +57,7 @@ final class _Get extends ActionHandler<IncomingProduct> {
   @override
   Future<Reply> handle(IncomingProduct incoming, RequestContext ctx) async => switch (names[incoming.id]) {
     final name? => Reply.ok(OutgoingProduct.contract.of(OutgoingProduct(incoming.id, name))),
-    null => Reply.reject(Issues.single(NotFound('product', incoming.id))),
+    null => Reply.reject(Issues.single(NotFound('product', id: incoming.id))),
   };
 }
 

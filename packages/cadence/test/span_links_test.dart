@@ -123,7 +123,7 @@ void main() {
           handle: (e, ctx, _) async {
             contexts.add(ctx);
             clock.advance(const Duration(milliseconds: 5));
-            return fail ? Fail(Issues.single(const NotFound('index', 'a'))) : Checked.ok;
+            return fail ? Fail(Issues.single(const NotFound('index', id: 'a'))) : Checked.ok;
           },
         ),
       ]),

@@ -3,7 +3,8 @@ import 'package:test/test.dart';
 
 import 'support/test_issue.dart';
 
-Issues issuesOf(List<IssueKind> kinds) => Issues.of(Issue(kinds.first), [for (final k in kinds.skip(1)) Issue(k)]);
+Issues issuesOf(List<IssueKind> kinds) =>
+    Issues.of(Issue(kinds.first), rest: [for (final k in kinds.skip(1)) Issue(k)]);
 
 const required = Required();
 const tooSmall = TooSmall(Bound(measure: .length, limit: 1));
@@ -115,14 +116,17 @@ void main() {
 
   group('severity', () {
     test('only errors decide when there is an error', () {
-      final issues = Issues.of(Issue(const Unavailable(), severity: .warning), [Issue(conflict)]);
+      final issues = Issues.of(Issue(const Unavailable(), severity: .warning), rest: [Issue(conflict)]);
       expect(issues.status, 409);
     });
 
     test('all issues decide when there is no error', () {
-      final issues = Issues.of(Issue(conflict, severity: .deprecation), [
-        Issue(unpaid, severity: .warning),
-      ]);
+      final issues = Issues.of(
+        Issue(conflict, severity: .deprecation),
+        rest: [
+          Issue(unpaid, severity: .warning),
+        ],
+      );
       expect(issues.status, 402);
     });
   });

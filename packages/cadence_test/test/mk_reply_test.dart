@@ -28,7 +28,13 @@ void main() {
 
     test('fail gives a Fail with one issue of the kind, the source and the path', () async {
       final mk = MkQueue<Find, Checked<String>>()
-        ..next(MkReply.fail(const NotFound('product', 'p1'), source: .store, at: IssuePath.root / 'id'));
+        ..next(
+          MkReply.fail(
+            const NotFound('product', id: 'p1'),
+            source: .store,
+            at: IssuePath.root / 'id',
+          ),
+        );
       final issue = (await mk.reply(const Find('p1'))).issuesOrNull!.single;
       expect((issue.code, issue.source, issue.at.pointer), ('cadence.not_found', IssueSource.store, '/id'));
     });

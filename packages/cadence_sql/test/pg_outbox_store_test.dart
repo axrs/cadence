@@ -122,7 +122,7 @@ void main() {
       addTearDown(underTest.close);
       expect(await underTest.append([envelope('a'), envelope('b')]), isPass());
       await underTest.claim(limit: 10, lease: lease, eagerGrace: grace);
-      final issues = Issues.single(const NotFound('product', 'prd_a'));
+      final issues = Issues.single(const NotFound('product', id: 'prd_a'));
       expect(await underTest.retryLater('a', at: start, issues: issues), isPass());
       expect(await underTest.dead('b', issues: Issues.single(Unexpected(StateError('no route')))), isPass());
       final entry = (await underTest.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!.single;
@@ -139,7 +139,11 @@ void main() {
       expect(await underTest.append([envelope('a')]), isPass());
       await underTest.claim(limit: 10, lease: lease, eagerGrace: grace);
       expect(
-        await underTest.retryLater('a', at: start, issues: Issues.single(const NotFound('note', 'nte_1'))),
+        await underTest.retryLater(
+          'a',
+          at: start,
+          issues: Issues.single(const NotFound('note', id: 'nte_1')),
+        ),
         isPass(),
       );
       await pool.pool.execute(

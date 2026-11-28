@@ -102,7 +102,7 @@ final class FakeRuntimeApiServer {
   /// If the invocation is not in the queue, or if the function does not answer before [timeout], gives a `Fail`.
   Future<Checked<MkInvocationResult>> result(String requestId, {Duration timeout = const Duration(seconds: 30)}) async {
     final waiting = _results[requestId];
-    if (waiting == null) return Fail(Issues.single(NotFound('invocation', requestId)));
+    if (waiting == null) return Fail(Issues.single(NotFound('invocation', id: requestId)));
     try {
       return Pass(await waiting.future.timeout(timeout));
     } on TimeoutException {

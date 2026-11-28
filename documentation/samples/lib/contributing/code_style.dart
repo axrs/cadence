@@ -34,7 +34,7 @@ Checked<OrderLine> _toLine(Object? json) => switch (json) {
 // #enddocregion pattern
 
 Checked<OrderLine> _checkSku(Set<String> catalogue, OrderLine line) =>
-    catalogue.contains(line.sku) ? Pass(line) : Fail(Issues.single(NotFound('product', line.sku)));
+    catalogue.contains(line.sku) ? Pass(line) : Fail(Issues.single(NotFound('product', id: line.sku)));
 
 // #docregion guard
 Checked<OrderLine> _checkQuantity(OrderLine line) {

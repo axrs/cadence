@@ -21,7 +21,7 @@ sealed class Lookup<R> {
   /// The resource is not there.
   ///
   /// If you give [kind], the engine answers with an issue of the [kind] and does not call `handleMissing`. For
-  /// example, give `NotFound('product', id)`. If you do not give a kind, the engine calls `handleMissing`. Override
+  /// example, give `NotFound('product', id: id)`. If you do not give a kind, the engine calls `handleMissing`. Override
   /// `handleMissing` to make the resource, for example for a `PUT` that creates.
   const factory Lookup.missing([IssueKind? kind]) = Missing<R>;
 

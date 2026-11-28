@@ -195,7 +195,7 @@ LIMIT 1''');
     return changed.andThen(
       (rows) => rows.isNotEmpty
           ? Checked.ok
-          : Fail(Issues.single(attempt == null ? NotFound('job', jobId) : JobStore.claimLost)),
+          : Fail(Issues.single(attempt == null ? NotFound('job', id: jobId) : JobStore.claimLost)),
     );
   }
 

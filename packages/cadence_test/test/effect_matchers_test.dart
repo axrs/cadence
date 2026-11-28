@@ -53,7 +53,7 @@ final class _Save extends ActionHandler<String> {
       ..record(NoteSaved(incoming))
       ..record(NoteIndexed(incoming))
       ..record(Purged('/notes/$incoming'));
-    if (incoming == 'missing') return Reply.fail(NotFound('note', incoming));
+    if (incoming == 'missing') return Reply.fail(NotFound('note', id: incoming));
     return const Reply.noContent();
   }
 }

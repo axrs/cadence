@@ -303,7 +303,7 @@ final class NotOneOf extends _InputKind {
 /// A union tries each variant only when it has no [discriminator] value and the contract tells it to try.
 final class NoVariantMatched extends _InputKind {
   /// Makes the kind. [discriminator] is the name of the discriminator field, if the union has one.
-  const NoVariantMatched([this.discriminator]);
+  const NoVariantMatched({this.discriminator});
 
   /// The public description of this kind.
   static const info = IssueInfo<NoVariantMatched>('cadence.no_variant_matched', status: 422);

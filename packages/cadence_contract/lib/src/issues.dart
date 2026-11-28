@@ -11,7 +11,7 @@ import 'problem.dart';
 /// The order of the issues does not change. Each operation returns a new collection.
 final class Issues extends Iterable<Issue> {
   /// Makes a collection with [first] and the issues in [rest].
-  Issues.of(Issue first, [Iterable<Issue> rest = const []]) : _items = List.unmodifiable([first, ...rest]);
+  Issues.of(Issue first, {Iterable<Issue> rest = const []}) : _items = List.unmodifiable([first, ...rest]);
 
   /// Makes a collection with one issue of the kind [kind].
   ///

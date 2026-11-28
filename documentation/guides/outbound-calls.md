@@ -78,7 +78,7 @@ final class GetArchivedHandler extends ActionHandler<String> {
       (headers) => archive.client(archive.url.resolve('/notes/$incoming'), headers),
     );
     return switch (result) {
-      Pass(value: (status: 404, retryAfter: _, body: _)) => Reply.fail(NotFound('note', incoming)),
+      Pass(value: (status: 404, retryAfter: _, body: _)) => Reply.fail(NotFound('note', id: incoming)),
       Pass(value: (status: _, retryAfter: _, :final body)) => Reply.ok(Note.contract.of(Note(body))),
       Fail(:final issues) => Reply.reject(issues),
     };

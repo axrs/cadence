@@ -16,7 +16,7 @@ final class ThumbnailsHandler extends JobHandler<String> {
     ctx.note('key', job);
     return switch (job) {
       'files/flaky' when ctx.attempt < 3 => Fail(Issues.single(const UpstreamTimedOut('images'))),
-      'files/broken' => Fail(Issues.single(const NotFound('file', 'broken'))),
+      'files/broken' => Fail(Issues.single(const NotFound('file', id: 'broken'))),
       'files/throw' => throw StateError('broken'),
       _ => Pass(JobOutcome.done(note: 'attempt ${ctx.attempt}')),
     };

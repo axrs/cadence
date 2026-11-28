@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - fix: build the pointer of a value only when the encoder fails
 - fix: refuse an object with too many keys, and seed the hash of the sets of a client
 - feature: share the suites of the keysets, the filters and the codecs

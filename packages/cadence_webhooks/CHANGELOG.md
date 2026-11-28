@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in the test kit and the extensions
 - feature: give the stores the same names
 - fix: index the stores in memory and the dispatch of Lambda

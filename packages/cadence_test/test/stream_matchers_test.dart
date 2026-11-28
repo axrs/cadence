@@ -37,7 +37,7 @@ final class _Numbers extends ActionHandler<String> {
       Stream<Checked<int>>.fromIterable([
         const Pass(1),
         const Pass(2),
-        if (incoming == 'fail') Fail<int>(Issues.single(const NotFound('number', '3'))),
+        if (incoming == 'fail') Fail<int>(Issues.single(const NotFound('number', id: '3'))),
       ]),
     ),
   );

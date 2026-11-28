@@ -143,7 +143,7 @@ ORDER BY started_at DESC LIMIT @limit''');
   static Checked<void> _changed(String id, Checked<Result> result) =>
       result.andThen((rows) => rows.isEmpty ? _notFound(id) : const Pass(null));
 
-  static Checked<T> _notFound<T>(String id) => Fail(Issues.single(NotFound('subscription', id)));
+  static Checked<T> _notFound<T>(String id) => Fail(Issues.single(NotFound('subscription', id: id)));
 
   static WebhookSubscription _subscriptionOf(ResultRow row) {
     final [id, url, secrets, eventTypes, state, failingSince, disabledAt, disabledReason] = row;

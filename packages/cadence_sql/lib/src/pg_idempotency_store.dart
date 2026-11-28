@@ -111,7 +111,7 @@ RETURNING 1''');
       },
     );
     return completed.andThen(
-      (rows) => rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', key.key))) : Checked.ok,
+      (rows) => rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', id: key.key))) : Checked.ok,
     );
   }
 

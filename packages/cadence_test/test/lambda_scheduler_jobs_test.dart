@@ -18,7 +18,7 @@ final class _Cleanup extends JobHandler<DateTime> {
     ran.add('${slot.toIso8601String()} ${ctx.jobId}');
     return switch (mode) {
       'flaky' => Fail(Issues.single(const UpstreamFailed('db'))),
-      'bad' => Fail(Issues.single(const NotFound('table', 't'))),
+      'bad' => Fail(Issues.single(const NotFound('table', id: 't'))),
       'later' => const Pass(JobOutcome.retryLater(after: Duration(minutes: 1))),
       _ => const Pass(JobOutcome.done()),
     };

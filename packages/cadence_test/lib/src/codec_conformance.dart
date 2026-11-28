@@ -214,12 +214,15 @@ final class _RejectHandler extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.reject(
-    Issues.of(Issue(const Required(), at: IssuePath.body / 'name'), [
-      Issue(
-        const TypeMismatch(expected: .integer, received: .string),
-        at: IssuePath.body / 'count',
-      ),
-    ]),
+    Issues.of(
+      Issue(const Required(), at: IssuePath.body / 'name'),
+      rest: [
+        Issue(
+          const TypeMismatch(expected: .integer, received: .string),
+          at: IssuePath.body / 'count',
+        ),
+      ],
+    ),
   );
 }
 

@@ -148,7 +148,7 @@ final class GetExpenseHandler extends ActionHandler<IncomingExpenseId> {
   Future<Reply> handle(IncomingExpenseId incoming, RequestContext ctx) async =>
       switch (_own(deps, incoming.expenseId, ctx)) {
         final expense? => Reply.ok(Expense.contract.of(expense)),
-        null => Reply.fail(NotFound('expense', incoming.expenseId)),
+        null => Reply.fail(NotFound('expense', id: incoming.expenseId)),
       };
 }
 
@@ -164,7 +164,7 @@ final class AttachReceiptHandler extends ActionHandler<IncomingAttachReceipt> {
   @override
   Future<Reply> handle(IncomingAttachReceipt incoming, RequestContext ctx) async {
     final (expense, subject) = (_own(deps, incoming.expenseId, ctx), ctx.identity?.subject);
-    if (expense == null || subject == null) return Reply.fail(NotFound('expense', incoming.expenseId));
+    if (expense == null || subject == null) return Reply.fail(NotFound('expense', id: incoming.expenseId));
     final claimed = await receiptUploads.claim(
       incoming.uploadId,
       deps,

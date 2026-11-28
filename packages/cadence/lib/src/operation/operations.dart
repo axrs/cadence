@@ -65,7 +65,7 @@ final class Operations<D> {
         found.subject == identity?.subject &&
         found.tenant == identity?.tenant &&
         found.issuer == identity?.issuer;
-    if (!visible) return Fail(Issues.single(NotFound('operation', id)));
+    if (!visible) return Fail(Issues.single(NotFound('operation', id: id)));
     return Pass(found);
   }
 

@@ -35,7 +35,7 @@ final class InMemoryKeyStore implements IdempotencyStore {
     required Duration retention,
   }) async {
     final entry = _entries[key];
-    if (entry == null) return Fail(Issues.single(NotFound('idempotency claim', key.key)));
+    if (entry == null) return Fail(Issues.single(NotFound('idempotency claim', id: key.key)));
     _entries[key] = (fingerprint: entry.fingerprint, until: DateTime.now().add(retention), response: response);
     return Checked.ok;
   }

@@ -13,7 +13,7 @@ final class _Missing extends ActionHandler<String> {
   const _Missing();
 
   @override
-  Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.fail(NotFound('note', incoming));
+  Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.fail(NotFound('note', id: incoming));
 }
 
 final _api = [

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the optional arguments of the issue kinds
+
 ## 0.3.1
 
 - fix: report a nested Set as an error in the contract generator

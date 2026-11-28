@@ -112,7 +112,7 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
       _us(now),
     ]);
     return completed.andThen(
-      (result) => result.rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', key.key))) : Checked.ok,
+      (result) => result.rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', id: key.key))) : Checked.ok,
     );
   }
 

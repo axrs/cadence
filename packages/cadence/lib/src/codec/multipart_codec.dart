@@ -213,7 +213,7 @@ final class MultipartCodec implements Codec {
   static const _crlf = [0x0d, 0x0a];
   static const _blankLine = [0x0d, 0x0a, 0x0d, 0x0a];
 
-  static Fail<Object?> _malformed(int offset) => .new(Issues.single(Malformed('multipart', offset)));
+  static Fail<Object?> _malformed(int offset) => .new(Issues.single(Malformed('multipart', offset: offset)));
 
   static bool _startsWith(Uint8List bytes, int at, List<int> prefix) {
     if (at + prefix.length > bytes.length) return false;

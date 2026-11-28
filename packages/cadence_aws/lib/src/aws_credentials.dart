@@ -29,7 +29,7 @@ final class AwsCredentials {
       if (id == null) Issue(const Required(), at: IssuePath.root / 'AWS_ACCESS_KEY_ID'),
       if (secret == null) Issue(const Required(), at: IssuePath.root / 'AWS_SECRET_ACCESS_KEY'),
     ];
-    if (id == null || secret == null) return Fail(Issues.of(issues.first, issues.skip(1)));
+    if (id == null || secret == null) return Fail(Issues.of(issues.first, rest: issues.skip(1)));
     return Pass(AwsCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: read('AWS_SESSION_TOKEN')));
   }
 

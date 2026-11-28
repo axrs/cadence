@@ -231,7 +231,7 @@ final class _StaticHandler extends ActionHandler<Object?> {
   @override
   Future<Reply> handle(Object? incoming, RequestContext ctx) async {
     final segments = (incoming! as List<Object?>).cast<String>();
-    final missing = Reply.fail(NotFound('file', segments.join('/')));
+    final missing = Reply.fail(NotFound('file', id: segments.join('/')));
     if (!segments.every(_safe)) return missing;
     final path = segments.join('/');
     final index = files.index;

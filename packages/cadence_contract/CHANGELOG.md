@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - fix: look up the choices, the sorts and the fields in a map
 - fix: refuse an object with too many keys, and seed the hash of the sets of a client
 - fix: stop the parse of the fields after the cap of issues

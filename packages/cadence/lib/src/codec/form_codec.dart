@@ -74,7 +74,7 @@ final class FormCodec implements Codec {
     try {
       return _fields(utf8.decode(bytes));
     } on FormatException catch (error) {
-      return Fail(Issues.single(Malformed('form', error.offset)));
+      return Fail(Issues.single(Malformed('form', offset: error.offset)));
     }
   }
 
@@ -98,7 +98,7 @@ final class FormCodec implements Codec {
       offset += part.length + 1;
       if (part.isEmpty) continue;
       final field = _field(part);
-      if (field == null) return Fail(Issues.single(Malformed('form', start)));
+      if (field == null) return Fail(Issues.single(Malformed('form', offset: start)));
       _add(fields, field);
       if (fields.length > maxKeysPerObject) {
         return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));

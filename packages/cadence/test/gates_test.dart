@@ -30,7 +30,7 @@ final class RefundHandler extends ActionHandler<Incoming> {
     final members = shop.members[incoming.orderId] ?? const {};
     if (members.contains(ctx.identity?.subject)) return .ok;
     ctx.note('refund.denied', incoming.orderId);
-    return Fail(Issues.single(NotFound('order', incoming.orderId)));
+    return Fail(Issues.single(NotFound('order', id: incoming.orderId)));
   }
 
   @override

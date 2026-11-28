@@ -42,7 +42,7 @@ final class CreateTaskHandler extends ActionHandler<IncomingCreateTask> {
 /// Gives the lookup of the task of a command: `404` if the write model has no task [id].
 Future<Lookup<Task>> loadTask(TaskStore tasks, String id) async => switch (await tasks.find(id)) {
   Fail(:final issues) => Lookup.failed(issues),
-  Pass(value: null) => Lookup.missing(NotFound('task', id)),
+  Pass(value: null) => Lookup.missing(NotFound('task', id: id)),
   Pass(value: final Task task) => Lookup.found(task),
 };
 

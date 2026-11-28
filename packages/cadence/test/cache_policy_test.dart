@@ -24,7 +24,7 @@ final class NoteHandler extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
-    if (incoming == 'nope') return Reply.fail(NotFound('note', incoming));
+    if (incoming == 'nope') return Reply.fail(NotFound('note', id: incoming));
     return Reply.noContent(headers: Headers.of({'cache-control': 'max-age=1'}));
   }
 }

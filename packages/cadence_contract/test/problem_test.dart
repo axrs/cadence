@@ -29,7 +29,7 @@ void main() {
       at: IssuePath.body / 'name',
       received: const Recorded(''),
     ),
-    [
+    rest: [
       Issue(const UnknownField('nmae'), at: IssuePath.body / 'nmae', hint: const DidYouMean('name')),
       Issue(
         const InvalidFormat(Format.pattern('product_id')),
@@ -52,16 +52,22 @@ void main() {
     });
 
     test('an internal 500 shows only cadence.internal', () {
-      final issues = Issues.of(Issue(Unexpected(StateError('db password is hunter2'))), [
-        Issue(const Required(), at: IssuePath.body / 'name'),
-      ]);
+      final issues = Issues.of(
+        Issue(Unexpected(StateError('db password is hunter2'))),
+        rest: [
+          Issue(const Required(), at: IssuePath.body / 'name'),
+        ],
+      );
       expectGolden(Problem.toData(issues, requestId: 'req_3'), 'problem_500');
     });
 
     test('showInternal puts every issue into the causes of cadence.internal', () {
-      final issues = Issues.of(Issue(Unexpected(StateError('db password is hunter2'))), [
-        Issue(const Required(), at: IssuePath.body / 'name'),
-      ]);
+      final issues = Issues.of(
+        Issue(Unexpected(StateError('db password is hunter2'))),
+        rest: [
+          Issue(const Required(), at: IssuePath.body / 'name'),
+        ],
+      );
       final shown = Problem.toData(issues, requestId: 'req_3', showInternal: true);
       final issue = (shown['issues']! as List).single as Map;
       expect(issue['code'], 'cadence.internal');
@@ -85,11 +91,14 @@ void main() {
         Issue(
           const NoVariantMatched(),
           at: IssuePath.body / 'payment',
-          causes: Issues.of(Issue(const Required(), at: IssuePath.body / 'payment' / 'card'), [
-            Issue(const Required(), at: IssuePath.body / 'payment' / 'iban'),
-          ]),
+          causes: Issues.of(
+            Issue(const Required(), at: IssuePath.body / 'payment' / 'card'),
+            rest: [
+              Issue(const Required(), at: IssuePath.body / 'payment' / 'iban'),
+            ],
+          ),
         ),
-        [
+        rest: [
           Issue(const NotOneOf(['a', 'b']), at: IssuePath.query / 'sort', hint: const AllowedValues(['a', 'b'])),
           Issue(const Inconsistent(['startsAt', 'endsAt'], 'endsAfterStart'), hint: const Because('ends first')),
           Issue(const Unavailable(), hint: const RetryAfter(Duration(seconds: 30)), severity: .warning),
@@ -99,17 +108,20 @@ void main() {
     });
 
     test('received values are bounded', () {
-      final issues = Issues.of(Issue(const Required(), at: IssuePath.body / 'note', received: Recorded('x' * 70)), [
-        Issue(const InvalidFormat(.uuid), at: IssuePath.header / 'x-request-id', received: const Recorded('abc')),
-        Issue(const InvalidFormat(.uuid), at: IssuePath.cookie / 'session', received: const Recorded('abc')),
-        Issue(
-          const TooSmall(Bound(measure: .length, limit: 8)),
-          at: IssuePath.body / 'password',
-          received: const Recorded('hunter2'),
-        ).redacted(),
-        Issue(const NotOneOf(['a']), at: IssuePath.query / 'tags', received: const Recorded(['b', 'c'])),
-        Issue(const NotOneOf(['a']), at: IssuePath.body / 'big', received: Recorded(List.filled(20, 'long'))),
-      ]);
+      final issues = Issues.of(
+        Issue(const Required(), at: IssuePath.body / 'note', received: Recorded('x' * 70)),
+        rest: [
+          Issue(const InvalidFormat(.uuid), at: IssuePath.header / 'x-request-id', received: const Recorded('abc')),
+          Issue(const InvalidFormat(.uuid), at: IssuePath.cookie / 'session', received: const Recorded('abc')),
+          Issue(
+            const TooSmall(Bound(measure: .length, limit: 8)),
+            at: IssuePath.body / 'password',
+            received: const Recorded('hunter2'),
+          ).redacted(),
+          Issue(const NotOneOf(['a']), at: IssuePath.query / 'tags', received: const Recorded(['b', 'c'])),
+          Issue(const NotOneOf(['a']), at: IssuePath.body / 'big', received: Recorded(List.filled(20, 'long'))),
+        ],
+      );
       expectGolden(Problem.toData(issues, requestId: 'req_4'), 'problem_received');
     });
   });
@@ -167,9 +179,12 @@ void main() {
     });
 
     test('toData gives each code and each cause in the namespace', () {
-      final issues = Issues.of(Issue(Unexpected(StateError('broken'))), [
-        Issue(const Required(), at: IssuePath.body / 'name'),
-      ]);
+      final issues = Issues.of(
+        Issue(Unexpected(StateError('broken'))),
+        rest: [
+          Issue(const Required(), at: IssuePath.body / 'name'),
+        ],
+      );
       final shown = Problem.toData(issues, showInternal: true, namespace: 'shop');
       final issue = (shown['issues']! as List).single as Map;
       expect(issue['code'], 'shop.internal');
@@ -243,7 +258,10 @@ void main() {
     });
 
     test('does not show a redacted or an unrecorded value', () {
-      expect(Problem.issueToData(Issue(const Required(), received: const Redacted(5))), isNot(contains('received')));
+      expect(
+        Problem.issueToData(Issue(const Required(), received: const Redacted(length: 5))),
+        isNot(contains('received')),
+      );
       expect(Problem.issueToData(Issue(const Required())), isNot(contains('received')));
     });
 

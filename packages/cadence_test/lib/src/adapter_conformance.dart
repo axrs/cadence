@@ -469,7 +469,7 @@ final class _StreamHandler extends ActionHandler<String> {
   static Stream<Checked<int>> _items(String kind) async* {
     for (var n = 0; n < 200; n++) {
       if (kind == 'fail' && n == 3) {
-        yield Fail(Issues.single(NotFound('item', '$n')));
+        yield Fail(Issues.single(NotFound('item', id: '$n')));
         return;
       }
       yield Pass(n);

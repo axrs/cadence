@@ -28,7 +28,7 @@ final class GreetingHandler extends ResourceHandler<String, String> {
     'ada' => const Lookup.found('hello ada'),
     'old' => const Lookup.gone(),
     'moved' => Lookup.moved(Uri.parse('/greetings/ada'), permanent: true),
-    'hidden' => Lookup.missing(NotFound('greeting', incoming)),
+    'hidden' => Lookup.missing(NotFound('greeting', id: incoming)),
     _ => const Lookup.missing(),
   };
 
@@ -47,7 +47,7 @@ final class GreetHandler extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
-    if (incoming == 'nobody') return Reply.fail(NotFound('name', incoming));
+    if (incoming == 'nobody') return Reply.fail(NotFound('name', id: incoming));
     log.add('${ctx.requestId} ${ctx.identity?.subject ?? 'anonymous'} greets $incoming');
     return const Reply.noContent();
   }

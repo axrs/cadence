@@ -44,7 +44,7 @@ final class _Create extends ActionHandler<String> {
     switch (incoming) {
       case 'missing':
         ctx.effects.record(const ProductCreated('prd_9'));
-        return Reply.fail(NotFound('product', incoming));
+        return Reply.fail(NotFound('product', id: incoming));
       case 'bad':
         ctx.effects.record(const ProductCreated(''));
       default:

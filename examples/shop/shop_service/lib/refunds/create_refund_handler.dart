@@ -71,7 +71,7 @@ final class CreateRefundHandler extends ResourceHandler<IncomingCreateRefund, Or
   Future<Checked<void>> ensurePaid(IncomingCreateRefund incoming, RequestContext ctx) async =>
       switch (await _shops.findById(incoming.shopId)) {
         Fail(:final issues) => Fail(issues),
-        Pass(value: null) => Fail(Issues.single(NotFound('shop', incoming.shopId))),
+        Pass(value: null) => Fail(Issues.single(NotFound('shop', id: incoming.shopId))),
         Pass(value: Shop(:final features)) when features.contains('refunds_api') => Checked.ok,
         Pass(value: Shop(:final plan)) => Fail(Issues.single(PaymentRequired(feature: 'refunds_api', plan: plan))),
       };
@@ -80,7 +80,7 @@ final class CreateRefundHandler extends ResourceHandler<IncomingCreateRefund, Or
   Future<Lookup<Order>> load(IncomingCreateRefund incoming, RequestContext ctx) async =>
       switch (await _orders.findInShop(incoming.shopId, incoming.orderId)) {
         Fail(:final issues) => Lookup.failed(issues),
-        Pass(value: null) => Lookup.missing(NotFound('order', incoming.orderId)),
+        Pass(value: null) => Lookup.missing(NotFound('order', id: incoming.orderId)),
         Pass(value: final Order order) => Lookup.found(order),
       };
 

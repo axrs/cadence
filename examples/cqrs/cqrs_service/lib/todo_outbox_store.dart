@@ -152,7 +152,7 @@ final class TodoOutboxStore implements OutboxStore {
   /// the entry.
   Checked<void> _change(String effectId, int? attempt, OutboxRow Function(OutboxRow row) change) {
     final row = _tables.read<OutboxRow>(table, effectId);
-    if (row == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
+    if (row == null) return Fail(Issues.single(NotFound('outbox entry', id: effectId)));
     if (attempt != null && (row.status != .claimed || row.attempts != attempt)) {
       return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
     }

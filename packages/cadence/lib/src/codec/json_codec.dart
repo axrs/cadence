@@ -94,13 +94,13 @@ final class JsonCodec implements SequenceCodec {
       case _TooManyKeys():
         return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));
       case _BadAt(:final offset):
-        return Fail(Issues.single(Malformed('json', offset)));
+        return Fail(Issues.single(Malformed('json', offset: offset)));
       case null:
     }
     try {
       return Pass(jsonDecode(utf8.decode(bytes)));
     } on FormatException catch (error) {
-      return Fail(Issues.single(Malformed('json', error.offset)));
+      return Fail(Issues.single(Malformed('json', offset: error.offset)));
     } on Object {
       // A body with a very deep structure can stop the parser. It is an error of the client.
       return Fail(Issues.single(const Malformed('json')));

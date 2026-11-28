@@ -178,7 +178,7 @@ RETURNING 1''');
           ? Checked.ok
           : Fail(
               Issues.single(
-                attempt == null ? NotFound('outbox entry', effectId) : OutboxStore.claimLost,
+                attempt == null ? NotFound('outbox entry', id: effectId) : OutboxStore.claimLost,
               ),
             ),
     );

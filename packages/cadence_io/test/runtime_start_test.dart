@@ -83,7 +83,7 @@ void main() {
     test('writes each issue of a Fail under the title', () async {
       final errors = StringBuffer();
       final built = await buildForRuntime<String, String>(
-        () => Fail(Issues.of(_issue(), [_issue()])),
+        () => Fail(Issues.of(_issue(), rest: [_issue()])),
         runtime: 'relic',
         err: errors,
         title: 'The cadence app did not build.',
@@ -224,7 +224,7 @@ void main() {
 
   test('writeIssues writes the title with the count, and one line for each issue', () {
     final out = StringBuffer();
-    writeIssues(out, 'The app did not build.', Issues.of(_issue(), [_issue()]));
+    writeIssues(out, 'The app did not build.', Issues.of(_issue(), rest: [_issue()]));
     final line = '  - ${_issue().describe()}';
     expect('$out', 'The app did not build. Issues: 2.\n$line\n$line\n');
   });

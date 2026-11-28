@@ -50,7 +50,7 @@ final class GetVersionedNoteHandler extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (notes.notes[incoming]) {
-    null => Reply.fail(NotFound('note', incoming)),
+    null => Reply.fail(NotFound('note', id: incoming)),
     final note when ctx.version < const ApiVersion.major(2) => Reply.ok(Note.contract.of(note)),
     final note => Reply.ok(OutgoingNote.contract.of(OutgoingNote(id: incoming, text: note.text, tags: const []))),
   };

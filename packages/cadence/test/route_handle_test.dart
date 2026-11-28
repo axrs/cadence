@@ -22,7 +22,7 @@ final class _Deps {
 }
 
 Future<Reply> _delete(String id, RequestContext ctx, _Deps deps) async {
-  if (id == 'nte_missing') return Reply.fail(NotFound('note', id));
+  if (id == 'nte_missing') return Reply.fail(NotFound('note', id: id));
   deps.deleted.add(id);
   return const Reply.noContent();
 }

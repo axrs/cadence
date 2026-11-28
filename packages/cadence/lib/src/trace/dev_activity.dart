@@ -94,7 +94,7 @@ final class DevActivity {
   Future<Checked<Map<String, Object?>>> runNow(String name) async {
     final attempt = _attempt;
     final scheduled = _registry.any((job) => job['name'] == name && job.containsKey('schedule'));
-    if (attempt == null || !scheduled) return Fail(Issues.single(NotFound('job', name)));
+    if (attempt == null || !scheduled) return Fail(Issues.single(NotFound('job', id: name)));
     final now = clock.now().toUtc();
     final job = QueuedJob(
       jobId: '$name@${now.toIso8601String()}/now',

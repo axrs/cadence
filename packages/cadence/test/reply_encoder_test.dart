@@ -133,7 +133,7 @@ void main() {
 
   group('Reject', () {
     test('is a problem with the status of the issues', () {
-      final encoded = encode(Reply.fail(const NotFound('product', 'prd_9')));
+      final encoded = encode(Reply.fail(const NotFound('product', id: 'prd_9')));
       expect(encoded.response.status, 404);
       expect(encoded.response.body.contentType, 'application/problem+json');
       expect(encoded.response.body.fixesMediaType, isTrue);

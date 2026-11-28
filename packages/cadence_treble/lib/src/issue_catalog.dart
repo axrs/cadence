@@ -128,7 +128,7 @@ final class IssueCatalog {
   static final Map<String, KindDecoder> _standard = {
     // Errors of the HTTP exchange.
     Malformed.info.code: (p) => switch (_text(p['format'])) {
-      final format? => Malformed(format, _int(p['offset'])),
+      final format? => Malformed(format, offset: _int(p['offset'])),
       null => null,
     },
     PayloadTooLarge.info.code: (p) => switch (_int(p['limit'])) {
@@ -220,7 +220,7 @@ final class IssueCatalog {
       final List<Object?> allowed => NotOneOf(List.unmodifiable(allowed)),
       _ => null,
     },
-    NoVariantMatched.info.code: (p) => NoVariantMatched(_text(p['discriminator'])),
+    NoVariantMatched.info.code: (p) => NoVariantMatched(discriminator: _text(p['discriminator'])),
     DuplicateItem.info.code: (p) => switch (_int(p['index'])) {
       final index? => DuplicateItem(index, by: _text(p['by'])),
       null => null,
@@ -255,11 +255,11 @@ final class IssueCatalog {
     CursorExpired.info.code: (p) => const CursorExpired(),
     // Resources and the system.
     NotFound.info.code: (p) => switch (_text(p['resource'])) {
-      final resource? => NotFound(resource, _text(p['id'])),
+      final resource? => NotFound(resource, id: _text(p['id'])),
       null => null,
     },
     Gone.info.code: (p) => switch (_text(p['resource'])) {
-      final resource? => Gone(resource, _text(p['id'])),
+      final resource? => Gone(resource, id: _text(p['id'])),
       null => null,
     },
     Conflict.info.code: (p) => Conflict(reason: _text(p['reason'])),

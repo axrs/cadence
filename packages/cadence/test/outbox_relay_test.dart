@@ -195,7 +195,7 @@ void main() {
   });
 
   test('a failure that is not retryable is dead at once, with its issues', () async {
-    failing = {'prd_a': const NotFound('product', 'prd_a')};
+    failing = {'prd_a': const NotFound('product', id: 'prd_a')};
     await outbox.append([_envelope('a')]);
     final report = (await relay().runOnce()).valueOrNull!;
     expect(report.dead, {'a'});

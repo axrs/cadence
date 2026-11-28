@@ -14,7 +14,7 @@ import 'issue_kind.dart';
 /// its code, for example `shop.sku_taken`, and its [args] are its params.
 final class MessageKey {
   /// Makes a key with its arguments.
-  const MessageKey(this.key, [this.args = const {}]);
+  const MessageKey(this.key, {this.args = const {}});
 
   /// The key of the text of the message of [issue].
   factory MessageKey.of(Issue issue) => _keyOf(issue.kind);
@@ -51,37 +51,37 @@ final class MessageKey {
 }
 
 MessageKey _keyOf(IssueKind kind) => switch (kind) {
-  Malformed(:final format, offset: null) => .new('malformed', {'format': format}),
-  Malformed(:final format, :final offset?) => .new('malformedAtByte', {'format': format, 'offset': offset}),
-  FieldNotSelectable(:final path, :final allowed) => .new('fieldNotSelectable', {
+  Malformed(:final format, offset: null) => _key('malformed', {'format': format}),
+  Malformed(:final format, :final offset?) => _key('malformedAtByte', {'format': format, 'offset': offset}),
+  FieldNotSelectable(:final path, :final allowed) => _key('fieldNotSelectable', {
     'path': path,
     'allowed': allowed.join(', '),
   }),
-  PayloadTooLarge(:final limit) => .new('payloadTooLarge', {'n': limit}),
-  RequestTimedOut(:final limit) => .new('requestTimedOut', {'n': limit.inMilliseconds}),
-  ResponseTooLarge(:final limit) => .new('responseTooLarge', {'n': limit}),
+  PayloadTooLarge(:final limit) => _key('payloadTooLarge', {'n': limit}),
+  RequestTimedOut(:final limit) => _key('requestTimedOut', {'n': limit.inMilliseconds}),
+  ResponseTooLarge(:final limit) => _key('responseTooLarge', {'n': limit}),
   UnsupportedMediaType(received: null) => const .new('mediaTypeRequired'),
-  UnsupportedMediaType(:final received?) => .new('unsupportedMediaType', {'received': received}),
+  UnsupportedMediaType(:final received?) => _key('unsupportedMediaType', {'received': received}),
   NotAcceptable() => const .new('notAcceptable'),
-  NotImplemented(:final method) => .new('notImplemented', {'method': method}),
-  MethodNotAllowed(:final method, :final allowed) => .new('methodNotAllowed', {
+  NotImplemented(:final method) => _key('notImplemented', {'method': method}),
+  MethodNotAllowed(:final method, :final allowed) => _key('methodNotAllowed', {
     'method': method,
     'allowed': allowed.join(', '),
   }),
   AuthenticationRequired() => const .new('authenticationRequired'),
   AuthenticationInvalid() => const .new('authenticationInvalid'),
-  InsufficientUserAuthentication(:final maxAge) => .new('insufficientUserAuthentication', {
+  InsufficientUserAuthentication(:final maxAge) => _key('insufficientUserAuthentication', {
     'n': maxAge.inSeconds,
   }),
   IdentityUnresolvable() => const .new('identityUnresolvable'),
-  InsufficientScope(:final required) => .new('insufficientScope', {'required': required.join(', ')}),
+  InsufficientScope(:final required) => _key('insufficientScope', {'required': required.join(', ')}),
   Forbidden(permission: null) => const .new('forbidden'),
-  Forbidden(:final permission?) => .new('forbiddenPermission', {'permission': permission}),
+  Forbidden(:final permission?) => _key('forbiddenPermission', {'permission': permission}),
   PaymentRequired(plan: null) => const .new('paymentRequired'),
-  PaymentRequired(:final plan?) => .new('paymentRequiredPlan', {'plan': plan}),
+  PaymentRequired(:final plan?) => _key('paymentRequiredPlan', {'plan': plan}),
   CrossSiteRequest() => const .new('crossSiteRequest'),
-  RateLimited(:final retryAfter) => .new('rateLimited', {'n': wholeSeconds(retryAfter)}),
-  QuotaExceeded(:final policy, :final resetsAt) => .new('quotaExceeded', {
+  RateLimited(:final retryAfter) => _key('rateLimited', {'n': wholeSeconds(retryAfter)}),
+  QuotaExceeded(:final policy, :final resetsAt) => _key('quotaExceeded', {
     'policy': policy,
     'resetsAt': resetsAt.toUtc().toIso8601String(),
   }),
@@ -91,54 +91,54 @@ MessageKey _keyOf(IssueKind kind) => switch (kind) {
   NullNotAllowed() => const .new('nullNotAllowed'),
   TooSmall(:final bound) => _boundKey('tooSmall', bound, bound.inclusive ? 'AtLeast' : 'MoreThan'),
   TooLarge(:final bound) => _boundKey('tooLarge', bound, bound.inclusive ? 'AtMost' : 'LessThan'),
-  NotMultipleOf(:final step) => .new('notMultipleOf', {'step': _number(step)}),
-  InvalidFormat(:final format) when format.isPattern => .new('invalidFormatPattern', {
+  NotMultipleOf(:final step) => _key('notMultipleOf', {'step': _number(step)}),
+  InvalidFormat(:final format) when format.isPattern => _key('invalidFormatPattern', {
     'name': format.name.replaceAll('_', ' '),
     'aName': _withArticle(format.name.replaceAll('_', ' ')),
   }),
   InvalidFormat(:final format) when _formats.contains(format.name) => .new(
     'invalidFormat${_camel(format.name)}',
   ),
-  InvalidFormat(:final format) => .new('invalidFormat', {'name': format.name}),
-  NotOneOf(:final allowed) => .new('notOneOf', {'allowed': allowed.join(', ')}),
+  InvalidFormat(:final format) => _key('invalidFormat', {'name': format.name}),
+  NotOneOf(:final allowed) => _key('notOneOf', {'allowed': allowed.join(', ')}),
   NoVariantMatched() => const .new('noVariantMatched'),
-  DuplicateItem(:final index, by: null) => .new('duplicateItem', {'index': index}),
-  DuplicateItem(:final index, :final by?) => .new('duplicateItemBy', {'index': index, 'by': by}),
-  Inconsistent(:final fields, :final rule) => .new('inconsistent', {'fields': fields.join(', '), 'rule': rule}),
-  FileTypeNotAllowed(:final received, :final allowed) => .new('fileTypeNotAllowed', {
+  DuplicateItem(:final index, by: null) => _key('duplicateItem', {'index': index}),
+  DuplicateItem(:final index, :final by?) => _key('duplicateItemBy', {'index': index, 'by': by}),
+  Inconsistent(:final fields, :final rule) => _key('inconsistent', {'fields': fields.join(', '), 'rule': rule}),
+  FileTypeNotAllowed(:final received, :final allowed) => _key('fileTypeNotAllowed', {
     'received': received,
     'allowed': allowed.join(', '),
   }),
-  FileTypeMismatch(:final declared, :final sniffed) => .new('fileTypeMismatch', {
+  FileTypeMismatch(:final declared, :final sniffed) => _key('fileTypeMismatch', {
     'declared': declared,
     'sniffed': sniffed,
   }),
   InvalidImage() => const .new('invalidImage'),
-  TooDeep(:final limit) => .new('tooDeep', {'n': limit}),
+  TooDeep(:final limit) => _key('tooDeep', {'n': limit}),
   InvalidCursor() => const .new('invalidCursor'),
-  CursorMismatch(:final part) => .new('cursorMismatch', {'part': part}),
+  CursorMismatch(:final part) => _key('cursorMismatch', {'part': part}),
   CursorExpired() => const .new('cursorExpired'),
-  TooManyIssues(:final limit) => .new('tooManyIssues', {'n': limit}),
-  NotFound(:final resource) => .new('notFound', {'resource': resource}),
-  Gone(:final resource) => .new('gone', {'resource': resource}),
+  TooManyIssues(:final limit) => _key('tooManyIssues', {'n': limit}),
+  NotFound(:final resource) => _key('notFound', {'resource': resource}),
+  Gone(:final resource) => _key('gone', {'resource': resource}),
   Conflict(reason: null) => const .new('conflict'),
-  Conflict(:final reason?) => .new('conflictReason', {'reason': reason}),
-  PreconditionRequired(:final header) => .new('preconditionRequired', {'header': header}),
-  PreconditionFailed(:final header) => .new('preconditionFailed', {'header': header}),
+  Conflict(:final reason?) => _key('conflictReason', {'reason': reason}),
+  PreconditionRequired(:final header) => _key('preconditionRequired', {'header': header}),
+  PreconditionFailed(:final header) => _key('preconditionFailed', {'header': header}),
   IdempotencyInProgress() => const .new('idempotencyInProgress'),
   IdempotencyKeyReused() => const .new('idempotencyKeyReused'),
-  UpstreamFailed(:final service) => .new('upstreamFailed', {'service': service}),
-  UpstreamTimedOut(:final service) => .new('upstreamTimedOut', {'service': service}),
-  UpstreamUnavailable(:final service) => .new('upstreamUnavailable', {'service': service}),
+  UpstreamFailed(:final service) => _key('upstreamFailed', {'service': service}),
+  UpstreamTimedOut(:final service) => _key('upstreamTimedOut', {'service': service}),
+  UpstreamUnavailable(:final service) => _key('upstreamUnavailable', {'service': service}),
   DeadlineExceeded() => const .new('deadlineExceeded'),
   Unavailable() => const .new('unavailable'),
-  VersionRequired(:final sources) => .new('versionRequired', {'sources': sources.join(' or ')}),
-  UnsupportedVersion(:final requested, :final supported) => .new('unsupportedVersion', {
+  VersionRequired(:final sources) => _key('versionRequired', {'sources': sources.join(' or ')}),
+  UnsupportedVersion(:final requested, :final supported) => _key('unsupportedVersion', {
     'requested': '$requested',
     'supported': supported.join(', '),
   }),
-  VersionConflict(:final values) => .new('versionConflict', {'sources': values.keys.join(' and ')}),
-  VersionRetired(:final version, :final sunset) => .new('versionRetired', {
+  VersionConflict(:final values) => _key('versionConflict', {'sources': values.keys.join(' and ')}),
+  VersionRetired(:final version, :final sunset) => _key('versionRetired', {
     'version': '$version',
     'sunset': sunset.toUtc().toIso8601String().substring(0, 10),
   }),
@@ -149,16 +149,19 @@ MessageKey _keyOf(IssueKind kind) => switch (kind) {
   UnregisteredEffect() ||
   NoSample() ||
   Internal() => const .new('internal'),
-  DomainIssue(:final code, :final params) => .new(code, {
+  DomainIssue(:final code, :final params) => _key(code, {
     for (final MapEntry(:key, :value) in params.entries) key: ?value,
   }),
 };
 
+/// Makes the key [key] with the arguments [args].
+MessageKey _key(String key, Map<String, Object> args) => .new(key, args: args);
+
 MessageKey _boundKey(String prefix, Bound bound, String comparison) {
   final key = '$prefix${_upperFirst(bound.measure.name)}$comparison';
   return switch (bound.measure) {
-    .value => .new(key, {'limit': _number(bound.limit)}),
-    .length || .bytes || .pixels || .items || .scale => .new(key, {'n': _whole(bound.limit)}),
+    .value => _key(key, {'limit': _number(bound.limit)}),
+    .length || .bytes || .pixels || .items || .scale => _key(key, {'n': _whole(bound.limit)}),
   };
 }
 

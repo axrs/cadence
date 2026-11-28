@@ -35,7 +35,7 @@ final class StrictHandler extends ActionHandler<String> {
     'ok' => Reply.ok(Product.contract.of(const Product('prd_1', 'Lamp'))),
     'created' => Reply.created(Product.contract.of(const Product('prd_1', 'Lamp')), location: Uri.parse('/p')),
     'gone' => Reply.fail(const Gone()),
-    'missing' => Reply.fail(const NotFound('item', 'missing')),
+    'missing' => Reply.fail(const NotFound('item', id: 'missing')),
     'unprocessable' => Reply.reject(Issues.single(const Gone()), status: 422),
     'throws' => throw StateError('broken'),
     'bad' => Reply.ok(Product.contract.of(const Product('bad', 'Lamp'))),

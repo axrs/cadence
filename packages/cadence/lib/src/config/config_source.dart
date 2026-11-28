@@ -40,7 +40,7 @@ Future<Checked<T>> loadConfig<T>(ConfigContract<T> contract, {required List<Conf
     for (final result in read)
       if (result case Fail(:final issues)) ...issues,
   ];
-  if (failed.isNotEmpty) return Fail(Issues.of(failed.first, failed.skip(1)));
+  if (failed.isNotEmpty) return Fail(Issues.of(failed.first, rest: failed.skip(1)));
   return contract.parse({
     for (final result in read) ...?result.valueOrNull,
   });

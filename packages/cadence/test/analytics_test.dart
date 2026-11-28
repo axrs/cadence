@@ -42,7 +42,7 @@ final class _View extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     ctx.effects.analytics(ProductViewed(incoming == 'bad' ? '' : incoming));
-    if (incoming == 'missing') return Reply.fail(NotFound('product', incoming));
+    if (incoming == 'missing') return Reply.fail(NotFound('product', id: incoming));
     return const Reply.noContent();
   }
 }

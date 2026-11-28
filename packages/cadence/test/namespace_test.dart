@@ -40,7 +40,7 @@ final class _Handler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (incoming) {
     'taken' => Reply.fail(const SkuTaken()),
-    'gone' => Reply.fail(const NotFound('item', 'gone')),
+    'gone' => Reply.fail(const NotFound('item', id: 'gone')),
     _ => const Reply.noContent(),
   };
 }

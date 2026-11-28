@@ -53,7 +53,7 @@ final class _Counting extends ActionHandler<int> {
     calls.add(incoming);
     await gate;
     return switch (incoming) {
-      13 => Reply.reject(Issues.single(const NotFound('order', 'ord_13'))),
+      13 => Reply.reject(Issues.single(const NotFound('order', id: 'ord_13'))),
       7 => const Reply.ok(RawPayload(EncodedBody.bytes([1, 2], contentType: 'application/octet-stream'))),
       _ => Reply.created(
         _refund.of(incoming),

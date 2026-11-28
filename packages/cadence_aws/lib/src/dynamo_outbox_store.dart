@@ -269,7 +269,7 @@ final class DynamoOutboxStore implements OutboxStore {
     });
     return switch (result) {
       Fail(:final issues) when isConditionFailed(issues) => Fail(
-        Issues.single(attempt == null ? NotFound('outbox entry', effectId) : OutboxStore.claimLost),
+        Issues.single(attempt == null ? NotFound('outbox entry', id: effectId) : OutboxStore.claimLost),
       ),
       Pass() || Fail() => _done(result),
     };

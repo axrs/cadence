@@ -39,7 +39,7 @@ final class _RefundHandler extends ActionHandler<int> {
   @override
   Future<Reply> handle(int incoming, RequestContext ctx) async {
     calls.add(incoming);
-    if (incoming == 13) return Reply.fail(const NotFound('order', 'ord_13'));
+    if (incoming == 13) return Reply.fail(const NotFound('order', id: 'ord_13'));
     return Reply.created(_refund.of(incoming), location: Uri.parse('/refunds/$incoming'));
   }
 }

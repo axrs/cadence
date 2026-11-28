@@ -31,7 +31,7 @@ final class GetProductHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _products.findById(incoming)) {
     Fail(:final issues) => Reply.reject(issues),
-    Pass(value: null) => Reply.fail(NotFound('product', incoming)),
+    Pass(value: null) => Reply.fail(NotFound('product', id: incoming)),
     Pass(value: final product?) => Reply.ok(OutgoingProduct.contract.of(_outgoing(product))),
   };
 }

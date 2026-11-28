@@ -55,7 +55,7 @@ final class StartupIssues {
   /// The `Fail` also has the warnings, so a person can see all issues together. This method calls [build] only if
   /// there is no error.
   Checked<T> finish<T>(T Function() build) =>
-      hasErrors ? Fail(Issues.of(_issues.first, _issues.skip(1))) : Pass(build());
+      hasErrors ? Fail(Issues.of(_issues.first, rest: _issues.skip(1))) : Pass(build());
 
   void _add(String group, String name, IssueKind kind, String reason, Severity severity) => _issues.add(
     Issue(

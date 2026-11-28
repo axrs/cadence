@@ -188,7 +188,7 @@ final class CadenceConfig {
       document = loadYaml(text);
     } on YamlException catch (error) {
       return Fail(
-        Issues.of(Issue(Malformed('yaml', error.span?.start.offset), hint: Because(error.message))),
+        Issues.of(Issue(Malformed('yaml', offset: error.span?.start.offset), hint: Because(error.message))),
       );
     }
     final issues = <Issue>[];

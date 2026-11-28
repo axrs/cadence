@@ -151,7 +151,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
           ? Checked.ok
           : Fail(
               Issues.single(
-                attempt == null ? NotFound('outbox entry', effectId) : OutboxStore.claimLost,
+                attempt == null ? NotFound('outbox entry', id: effectId) : OutboxStore.claimLost,
               ),
             ),
     );

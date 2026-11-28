@@ -19,7 +19,7 @@ final class LoggedNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     final note = notes.notes[incoming];
-    if (note == null) return Reply.fail(NotFound('note', incoming));
+    if (note == null) return Reply.fail(NotFound('note', id: incoming));
     // A short event name as the message, and each value in a field.
     ctx.logger.info('note.read', {'noteId': incoming, 'length': note.text.length});
     return Reply.ok(Note.contract.of(note));

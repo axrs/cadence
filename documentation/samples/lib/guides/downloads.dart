@@ -36,7 +36,7 @@ final class GetReportHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     final report = reports[incoming];
-    if (report == null) return Reply.fail(NotFound('report', incoming));
+    if (report == null) return Reply.fail(NotFound('report', id: incoming));
     return Reply.ok(
       RawPayload(EncodedBody.bytes(utf8.encode(report.csv), contentType: 'text/csv; charset=utf-8')),
       headers: Headers.of({'etag': '"$incoming-${report.version}"'}),
@@ -52,7 +52,7 @@ Future<Reply> sendFile(FileSource files, String path) async {
     case Fail(:final issues):
       return Reply.reject(issues);
     case Pass(value: null):
-      return Reply.fail(NotFound('file', path));
+      return Reply.fail(NotFound('file', id: path));
     case Pass(value: final info?):
       return switch (await files.read(path)) {
         Fail(:final issues) => Reply.reject(issues),

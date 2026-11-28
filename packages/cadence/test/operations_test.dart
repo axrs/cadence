@@ -67,7 +67,7 @@ final class StartExportHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     final operation = ctx.effects.startOperation(OperationsTest.export, incoming);
-    if (incoming == 'rollback') return Reply.fail(NotFound('month', incoming));
+    if (incoming == 'rollback') return Reply.fail(NotFound('month', id: incoming));
     return Reply.operation(operation);
   }
 }
@@ -84,7 +84,7 @@ final class ExportHandler extends JobHandler<String> {
 
   @override
   Future<Checked<JobOutcome>> run(String job, JobContext ctx) async {
-    if (job == 'fail') return Fail(Issues.single(NotFound('month', job)));
+    if (job == 'fail') return Fail(Issues.single(NotFound('month', id: job)));
     if (job == 'cancel') return const Pass(JobOutcome.cancelled(reason: 'no orders'));
     if (job == 'watch') return _watch(ctx);
     await ctx.progress(0.5, message: 'half of the orders');

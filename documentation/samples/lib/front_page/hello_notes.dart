@@ -29,7 +29,7 @@ final class GetNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (notes[incoming]) {
     final note? => Reply.ok(Note.contract.of(note)),
-    null => Reply.fail(NotFound('note', incoming)),
+    null => Reply.fail(NotFound('note', id: incoming)),
   };
 }
 

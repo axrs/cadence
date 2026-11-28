@@ -1,7 +1,7 @@
 part of '../issue_kind.dart';
 
 // The constructors of the kinds use one rule. The thing that the issue is about is positional, for example the
-// resource and the id of `NotFound('note', id)`. A reason or a qualifier is named, for example
+// resource and the id of `NotFound('note', id: id)`. A reason or a qualifier is named, for example
 // `Conflict(reason: 'concurrent_update')` and `Forbidden(permission: 'notes.write')`.
 
 /// The base of the kinds for the state of a resource. The source is resource.
@@ -15,7 +15,7 @@ sealed class _ResourceKind extends IssueKind {
 /// The resource does not exist, or the caller cannot know that it exists.
 final class NotFound extends _ResourceKind {
   /// Makes the kind for the type of [resource], for example `product`, and its [id], if known.
-  const NotFound(this.resource, [this.id]);
+  const NotFound(this.resource, {this.id});
 
   /// The public description of this kind.
   static const info = IssueInfo<NotFound>('cadence.not_found', status: 404);
@@ -36,7 +36,7 @@ final class NotFound extends _ResourceKind {
 /// The resource existed, but it does not exist now.
 final class Gone extends _ResourceKind {
   /// Makes the kind for the type of [resource] and its [id], if known.
-  const Gone(this.resource, [this.id]);
+  const Gone(this.resource, {this.id});
 
   /// The public description of this kind.
   static const info = IssueInfo<Gone>('cadence.gone', status: 410);

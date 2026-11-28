@@ -32,7 +32,7 @@ final class GetPageHandler extends ResourceHandler<String, WikiPage> {
   @override
   Future<Lookup<WikiPage>> load(String incoming, RequestContext ctx) async => switch (pages[incoming]) {
     final page? => Lookup.found(page),
-    null => Lookup.missing(NotFound('page', incoming)),
+    null => Lookup.missing(NotFound('page', id: incoming)),
   };
 
   @override

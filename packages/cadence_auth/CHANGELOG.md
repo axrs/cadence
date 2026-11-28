@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in the test kit and the extensions
 - feature: share the comparison in constant time and the upload id
 - feature: move the test helpers out of the runtime of the extensions

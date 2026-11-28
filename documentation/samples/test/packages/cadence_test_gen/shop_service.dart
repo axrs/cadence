@@ -70,7 +70,8 @@ final class GetProductHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.from(
     await products.findById(incoming),
-    (product) => product == null ? Reply.fail(NotFound('product', incoming)) : Reply.ok(Product.contract.of(product)),
+    (product) =>
+        product == null ? Reply.fail(NotFound('product', id: incoming)) : Reply.ok(Product.contract.of(product)),
   );
 }
 

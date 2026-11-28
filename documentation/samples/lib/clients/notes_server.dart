@@ -18,7 +18,7 @@ final class _FetchNoteHandler extends ActionHandler<IncomingFetchNote> {
   @override
   Future<Reply> handle(IncomingFetchNote incoming, RequestContext ctx) async => switch (notes[incoming.noteId]) {
     final note? => Reply.ok(Note.contract.of(note), headers: Headers.of({'etag': '"${note.text.hashCode}"'})),
-    null => Reply.fail(NotFound('note', incoming.noteId)),
+    null => Reply.fail(NotFound('note', id: incoming.noteId)),
   };
 }
 

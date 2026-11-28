@@ -196,7 +196,7 @@ void main() {
       final client = ScriptedClient([{}]);
       final result = await LambdaRuntime(client).serveInvocations<void>(
         init: () => Fail(
-          Issues.of(Issue(const Required()), [Issue(const Unavailable(), hint: const Because('no database'))]),
+          Issues.of(Issue(const Required()), rest: [Issue(const Unavailable(), hint: const Because('no database'))]),
         ),
         handle: (_, _) async => const Pass(LambdaReply(null)),
       );

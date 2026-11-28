@@ -35,7 +35,7 @@ void main() {
   });
 
   group('Redaction.namespace', () {
-    final issues = Issues.of(Issue(const NotFound('note', 'nte_1')));
+    final issues = Issues.of(Issue(const NotFound('note', id: 'nte_1')));
 
     test('the standard rule gives the codes of the framework with cadence', () {
       expect(standard.codes(issues), ['cadence.not_found']);
@@ -131,9 +131,12 @@ void main() {
       final union = Issue(
         const NoVariantMatched(),
         at: IssuePath.header / 'authorization',
-        causes: Issues.of(recorded(IssuePath.header / 'authorization', 'Bearer x'), [
-          recorded(IssuePath.body / 'note', 'n' * 300),
-        ]),
+        causes: Issues.of(
+          recorded(IssuePath.header / 'authorization', 'Bearer x'),
+          rest: [
+            recorded(IssuePath.body / 'note', 'n' * 300),
+          ],
+        ),
       );
       final causes = standard.issue(union).causes!.toList();
       expect(causes[0].received, isA<Redacted>());
@@ -202,9 +205,12 @@ void main() {
 
   group('the pass before each log sink', () {
     test('a log line does not contain a secret from a field or from a trace', () {
-      final issues = Issues.of(recorded(IssuePath.header / 'authorization', 'Bearer s3cr3t'), [
-        ...?pin.parse('12').issuesOrNull?.prefixed(const FieldKey('pin')).under(.body),
-      ]);
+      final issues = Issues.of(
+        recorded(IssuePath.header / 'authorization', 'Bearer s3cr3t'),
+        rest: [
+          ...?pin.parse('12').issuesOrNull?.prefixed(const FieldKey('pin')).under(.body),
+        ],
+      );
       final trace =
           (TraceRecorder(requestId: 'req_1', startedAt: DateTime.utc(2026), clock: () => Duration.zero)
                 ..visit(.fromContent, .fail, issues: issues)

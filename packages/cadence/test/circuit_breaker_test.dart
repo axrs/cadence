@@ -39,7 +39,7 @@ final class _Rates extends ActionHandler<String> {
       (headers) async => statuses.removeAt(0),
     );
     return switch (result) {
-      Pass(value: 404) => Reply.fail(NotFound('rate', incoming)),
+      Pass(value: 404) => Reply.fail(NotFound('rate', id: incoming)),
       Pass() => const Reply.noContent(),
       Fail(:final issues) => Reply.reject(issues),
     };
@@ -102,7 +102,7 @@ void main() {
 
     test('a Fail that is not a fault of the service passes', () async {
       for (var i = 0; i < 4; i++) {
-        await breaker.run(_Call(Fail(Issues.single(const NotFound('rate', 'x')))).call);
+        await breaker.run(_Call(Fail(Issues.single(const NotFound('rate', id: 'x')))).call);
       }
       expect(breaker.state, BreakerState.closed);
       expect(CircuitBreaker.isFailure(Fail(Issues.single(const UpstreamTimedOut('rates')))), isTrue);

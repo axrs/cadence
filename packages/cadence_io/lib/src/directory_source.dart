@@ -56,7 +56,7 @@ final class DirectorySource implements FileSource {
     final real = await Checked.guardAsync(() => _resolve(path));
     return switch (real) {
       Fail(:final issues) => Fail(issues),
-      Pass(value: null) => Fail(Issues.single(NotFound('file', path))),
+      Pass(value: null) => Fail(Issues.single(NotFound('file', id: path))),
       Pass(value: final real?) => Pass(
         range == null ? io.File(real).openRead() : io.File(real).openRead(range.start, range.end + 1),
       ),

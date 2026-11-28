@@ -21,7 +21,7 @@ final class _Command extends JobHandler<String> {
     return switch (job) {
       'later' => const Pass(JobOutcome.retryLater(after: Duration(minutes: 1))),
       'flaky' => Fail(Issues.single(const UpstreamFailed('search'))),
-      'bad' => Fail(Issues.single(const NotFound('product', 'p-1'))),
+      'bad' => Fail(Issues.single(const NotFound('product', id: 'p-1'))),
       'slow' => Future<void>.delayed(const Duration(milliseconds: 300)).then((_) => const Pass(JobOutcome.done())),
       _ => const Pass(JobOutcome.done()),
     };

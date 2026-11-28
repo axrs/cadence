@@ -148,7 +148,7 @@ final class Union<T> extends Schema<T> {
     return Fail(
       Issues.of(
         Issue(
-          NoVariantMatched(discriminator),
+          NoVariantMatched(discriminator: discriminator),
           causes: Issues.tryOf(causes),
         ),
       ),
