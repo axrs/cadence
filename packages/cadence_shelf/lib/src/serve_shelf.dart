@@ -26,6 +26,8 @@ final class CadenceShelfServer implements RunningServer {
     TrackedServerSocket? connections,
     TrackedServerSocket? adminConnections,
     this.unreadWait = GuardedBody.defaultUnreadWait,
+    // `_closeSockets` closes the sockets in `stop`.
+    // ignore: dispose-class-fields
   }) : _sockets = [?connections, ?adminConnections],
        uri = _uriOf(server),
        adminUri = adminServer == null ? null : _uriOf(adminServer) {

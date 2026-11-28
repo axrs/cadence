@@ -29,9 +29,13 @@ final class DynamoWebhookStoreUnderTest implements WebhookStoreUnderTest {
   final DynamoWebhookStore _store;
 
   @override
+  // The interface names the getter.
+  // ignore: match-getter-setter-field-names
   SubscriptionStore get subscriptions => _store;
 
   @override
+  // The interface names the getter.
+  // ignore: match-getter-setter-field-names
   DeliveryStore get deliveries => _store;
 
   @override
@@ -43,6 +47,8 @@ final class DynamoWebhookStoreUnderTest implements WebhookStoreUnderTest {
 }
 
 void main() {
+  // The function `runWebhookStoreConformance` declares the tests of the group.
+  // ignore: avoid-empty-test-groups
   group('DynamoWebhookStore', skip: noEmulator, () {
     runWebhookStoreConformance('DynamoWebhookStore', DynamoWebhookStoreUnderTest.create);
   });

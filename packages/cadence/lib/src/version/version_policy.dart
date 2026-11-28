@@ -321,7 +321,7 @@ final class VersionPolicy {
   String unversionedPath(String path) {
     for (final source in sources) {
       if (source is PathVersion) {
-        if (source.split(path) case (rest: final rest, version: _)) return rest;
+        if (source.split(path)?.rest case final rest?) return rest;
       }
     }
     return path;

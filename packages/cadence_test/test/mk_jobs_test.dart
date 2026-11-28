@@ -98,6 +98,8 @@ void main() {
   });
 
   /// Builds an app with the job `GenerateThumbnails`, the [relay] options and the job store [store].
+  // One test gives `null` for an app with no relay. The other test keeps the default options.
+  // ignore: avoid-always-null-parameters
   App<String, String> built(FakeJobStore store, {RelayJobOptions? relay = const RelayJobOptions(batch: 7)}) =>
       expectPass(
         App.build<String, String>(
@@ -118,7 +120,10 @@ void main() {
       for (final job in app.app.jobRegistry.jobs)
         if (job.name == RelayJobOptions.name) job.create('deps'),
     ];
-    expect(relays, [isA<OutboxRelayHandler<String, String>>().having((relay) => relay.options.batch, 'batch', 7)]);
+    expect(
+      relays,
+      orderedEquals([isA<OutboxRelayHandler<String, String>>().having((relay) => relay.options.batch, 'batch', 7)]),
+    );
     expect(app.app.effectRegistry.routes.where((route) => route.name == EnqueueJob.routeName), hasLength(1));
     expect(await app.send(MkRequest.post('/uploads/ok')), hasStatus(204));
     expect(app.jobs.queued, hasLength(1));

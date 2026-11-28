@@ -94,8 +94,6 @@ final class FormCodec implements Codec {
     final fields = SeededHash.textMap<Object?>();
     var offset = 0;
     for (final part in text.split('&')) {
-      // The next line changes the offset, so the start must come first.
-      // ignore: move-variable-closer-to-its-usage
       final start = offset;
       offset += part.length + 1;
       if (part.isEmpty) continue;

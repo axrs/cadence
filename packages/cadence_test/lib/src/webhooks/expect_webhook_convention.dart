@@ -56,11 +56,7 @@ Future<void> expectWebhookConvention<D>(
       .post(path).raw(utf8.encode(jsonEncode(event))).contentType('application/json');
 
   // Step 1: no signature.
-  expect(
-    await app.send(unsigned(signer.withNewId(sample))),
-    unauthorized,
-    reason: 'step 1: a delivery with no signature gives 401',
-  );
+  expect(await app.send(unsigned(signer.withNewId(sample))), unauthorized, reason: 'step 1: no signature gives 401');
 
   // Step 2: a wrong secret.
   expect(
@@ -84,7 +80,8 @@ Future<void> expectWebhookConvention<D>(
     );
   }
 
-  // Step 5: a correct delivery.
+  // Step 5: a correct delivery. Each call of `withNewId` gives a new id, so this event is not the event of step 3.
+  // ignore: avoid-duplicate-initializers
   final event = signer.withNewId(sample);
   final delivery = signed(event);
   final first = await app.send(delivery);

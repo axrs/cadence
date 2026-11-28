@@ -189,9 +189,13 @@ final class InMemoryWebhookStoreUnderTest implements WebhookStoreUnderTest {
   final InMemoryWebhookStore _store;
 
   @override
+  // The interface names the getter.
+  // ignore: match-getter-setter-field-names
   SubscriptionStore get subscriptions => _store;
 
   @override
+  // The interface names the getter.
+  // ignore: match-getter-setter-field-names
   DeliveryStore get deliveries => _store;
 
   @override

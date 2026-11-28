@@ -41,8 +41,8 @@ void main() {
     });
 
     test('a literal segment with an escape, a query or a fragment is a problem', () {
-      expect(reasons('/files/my%20docs'), [contains('"my%20docs"')]);
-      expect(reasons('/a?b/c#d'), [contains('"a?b"'), contains('"c#d"')]);
+      expect(reasons('/files/my%20docs'), orderedEquals([contains('"my%20docs"')]));
+      expect(reasons('/a?b/c#d'), orderedEquals([contains('"a?b"'), contains('"c#d"')]));
       expect(template('/files/my docs').match('/files/my%20docs'), <String, String>{});
     });
 

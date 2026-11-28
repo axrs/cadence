@@ -61,7 +61,7 @@ Page<T> keysetPageOf<T>(PageRequest<Enum> request, List<T> rows, {required List<
     items: List.unmodifiable(items),
     request: request,
     next: backward || more ? last : null,
-    prev: (backward && more) || (!backward && request.cursor != null) ? first : null,
+    prev: (backward ? more : request.cursor != null) ? first : null,
   );
 }
 

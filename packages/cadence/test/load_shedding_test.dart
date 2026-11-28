@@ -93,7 +93,7 @@ void main() {
   });
 
   void releaseAll() {
-    for (final gate in [...held]) {
+    for (final gate in held.toList()) {
       if (!gate.isCompleted) gate.complete();
     }
   }

@@ -94,6 +94,8 @@ final class LocalDiskUploadStore implements UploadStore {
 
   /// The old name of [baseUri].
   @Deprecated('Use baseUri. This name goes away in a later version.')
+  // The interface names the getter.
+  // ignore: match-getter-setter-field-names
   Uri get baseUrl => baseUri;
 
   final List<int> _secret;

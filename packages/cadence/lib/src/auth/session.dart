@@ -60,6 +60,8 @@ final class Session {
   bool isLiveAt(DateTime now) => now.isBefore(idleExpiresAt);
 
   /// Returns a copy with the [hash], the [touchedAt] time and the [data] that you give.
+  // A store changes only these fields. The subject and the times of the end stay the same for the life of the session.
+  // ignore: avoid-incomplete-copy-with
   Session copyWith({String? hash, DateTime? touchedAt, Map<String, Object?>? data}) => .new(
     hash: hash ?? this.hash,
     subject: subject,
@@ -89,7 +91,7 @@ final class Session {
 
   /// Shows the subject and the start of the hash. It does not show the data, because the data can be a secret.
   @override
-  String toString() => 'Session($subject, ${hash.substring(0, hash.length < 8 ? hash.length : 8)})';
+  String toString() => 'Session($subject, ${hash.length < 8 ? hash : hash.substring(0, 8)})';
 }
 
 /// Keeps the sessions of browser callers.

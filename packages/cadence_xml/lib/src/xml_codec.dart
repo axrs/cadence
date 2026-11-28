@@ -299,4 +299,7 @@ final class _Malformed implements Exception {
 // ignore: prefer-public-exception-classes
 final class _TooManyKeys implements Exception {
   const _TooManyKeys();
+
+  @override
+  String toString() => '_TooManyKeys: an object has more keys than the limit of the codec';
 }

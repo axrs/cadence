@@ -207,7 +207,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     Fail(:final issues) when issues.firstOrNull?.kind == const Conflict(reason: 'condition_failed') => Fail(
       Issues.single(NotFound('subscription', id)),
     ),
-    _ => result,
+    Pass() || Fail() => result,
   };
 
   static Map<String, Object?> _key(String id) => {

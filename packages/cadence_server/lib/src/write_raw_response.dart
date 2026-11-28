@@ -37,7 +37,7 @@ Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuar
     status: response.status,
     headers: response.wireHeaders(),
     body: body.stream ?? Stream.value(body.bytes ?? const []),
-    length: body.stream == null ? body.bytes?.length ?? 0 : body.length,
+    length: body.stream == null ? (body.bytes?.length ?? 0) : body.length,
     buffer: body.stream == null,
     guard: guard,
   );

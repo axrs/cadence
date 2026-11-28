@@ -246,6 +246,8 @@ Set<String> _publicMembers(List<ClassMember> members) => {
     ...switch (member) {
       MethodDeclaration(:final name) => [name.lexeme],
       FieldDeclaration(:final fields) => [for (final variable in fields.variables) variable.name.lexeme],
+      // The analyzer can add a kind of member. A constructor and each new kind add no public name to the count.
+      // ignore: avoid-wildcard-cases-with-sealed-classes
       _ => <String>[],
     },
 }..removeWhere((name) => name.startsWith('_'));
@@ -416,6 +418,8 @@ final class _Finder extends RecursiveAstVisitor<void> {
       BlockFunctionBody(:final block) => _lineOf(block.rightBracket) - _lineOf(block.leftBracket) - 1,
       ExpressionFunctionBody(:final functionDefinition, :final endToken) =>
         _lineOf(endToken) - _lineOf(functionDefinition),
+      // An empty body and a native body have no lines. The analyzer can also add a kind of body.
+      // ignore: avoid-wildcard-cases-with-sealed-classes
       _ => 0,
     };
     return count < 0 ? 0 : count;

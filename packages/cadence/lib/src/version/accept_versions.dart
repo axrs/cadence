@@ -41,5 +41,5 @@ String? vendorVersionIn(String vendor, AcceptHeader accept) {
 String? readVersion(VersionSource source, AcceptHeader accept, RawRequest request) => switch (source) {
   MediaTypeParamVersion(:final param) => paramVersionIn(param, accept),
   VendorMediaTypeVersion(:final vendor) => vendorVersionIn(vendor, accept),
-  _ => source.read(request),
+  PathVersion() || HeaderVersion() || QueryVersion() => source.read(request),
 };

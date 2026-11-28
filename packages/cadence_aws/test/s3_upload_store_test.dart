@@ -68,6 +68,8 @@ final class S3UploadStoreUnderTest implements UploadStoreUnderTest {
 }
 
 void main() {
+  // The function `runUploadStoreConformance` declares the tests of the group.
+  // ignore: avoid-empty-test-groups
   group('on the emulator', skip: noEmulator, () {
     runUploadStoreConformance('S3UploadStore', S3UploadStoreUnderTest.create);
   });

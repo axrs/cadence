@@ -134,7 +134,7 @@ final class StandardWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
       try {
         signatures.add(base64.decode(value.substring(3)));
       } on FormatException {
-        continue;
+        // A signature that is not base64 cannot match. Try the next signature.
       }
     }
     if (signatures.isEmpty) return null;

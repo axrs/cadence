@@ -211,8 +211,6 @@ List<List<CommentLine>> dartComments(String source) {
   var inString = false;
   final lines = source.split('\n');
   for (var i = 0; i < lines.length; i++) {
-    // The loop keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
     final raw = lines[i].trimRight();
     final quotes = "'''".allMatches(raw).length + '"""'.allMatches(raw).length;
     final wasInString = inString;
@@ -251,8 +249,6 @@ List<List<CommentLine>> yamlComments(String source) {
   var current = <CommentLine>[];
   final lines = source.split('\n');
   for (var i = 0; i < lines.length; i++) {
-    // The loop keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
     final raw = lines[i].trimRight();
     final trimmed = raw.trimLeft();
     int? at;
@@ -458,13 +454,13 @@ List<SteFinding> becauseFindings(String path, String source) {
     final text = [
       for (final literal in _literal.allMatches(match.group(1) ?? '')) literal.group(1) ?? literal.group(2) ?? '',
     ].join();
-    final line = '\n'.allMatches(source.substring(0, match.start)).length + 1;
     final rest = text.replaceFirst(_namePrefix, '');
     final interpolation = RegExp(r'^(?:\$\{[^}]*\}|\$\w+)').firstMatch(rest);
     final capital =
         rest != text || RegExp('^[A-Z]').hasMatch(rest) || (interpolation != null && interpolation.end < rest.length);
     final period = RegExp(r'[.?!]$').hasMatch(text.trimRight()) || _reasonAtEnd.hasMatch(text);
     if (!capital || !period) {
+      final line = '\n'.allMatches(source.substring(0, match.start)).length + 1;
       findings.add(SteFinding(path, line, .becauseForm, "'$text'"));
     }
   }

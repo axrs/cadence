@@ -3,10 +3,15 @@ import 'package:cadence_io/cadence_io.dart';
 import 'package:test/test.dart';
 
 /// The code of a call of `exit` in a test.
+// The test catches this exception. It does not leave the test.
+// ignore: prefer-public-exception-classes
 final class _Exited implements Exception {
   const _Exited(this.code);
 
   final int code;
+
+  @override
+  String toString() => '_Exited: exit($code)';
 }
 
 Never _exit(int code) => throw _Exited(code);

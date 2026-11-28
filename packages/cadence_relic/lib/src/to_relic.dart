@@ -153,7 +153,7 @@ relic.BodyType? _bodyType(String? contentType) {
     final charset = header.charset;
     return relic.BodyType(
       mimeType: header.mimeType,
-      encoding: charset == null ? null : Encoding.getByName(charset) ?? _Named(charset),
+      encoding: charset == null ? null : (Encoding.getByName(charset) ?? _Named(charset)),
       parameters: {
         for (final MapEntry(:key, :value) in header.parameters.entries)
           if (key.toLowerCase() != 'charset') key: value,

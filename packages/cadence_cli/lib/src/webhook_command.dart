@@ -148,7 +148,7 @@ Future<int> webhookSend(
   final at = now ?? DateTime.now().toUtc();
   // The clock of some systems gives the same time two times. Thus the id also has a count.
   final count = '${DateTime.now().microsecondsSinceEpoch}_${++_sends}';
-  final (String id, List<int> body, Map<String, String> signature)? signed = options.provider == 'stripe'
+  final (String, List<int>, Map<String, String>)? signed = options.provider == 'stripe'
       ? _stripe(options, options.id ?? 'evt_cli_$count', secret, at, err)
       : _standard(options, options.id ?? 'msg_cli_$count', secret, at, err);
   if (signed == null) return exitUsage;

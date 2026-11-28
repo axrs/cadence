@@ -119,14 +119,18 @@ final class Union<T> extends Schema<T> {
   Checked<T> _tryEach(Map<String, Object?> data, ParseContext context) {
     // Each variant parses the same nested objects again. In a recursive union, this makes the time exponential. Thus
     // the outer union keeps each result for the time of its parse, and a nested union uses the kept result.
-    if (Zone.current[_tried] case final Map<Object, Object> tried) {
+    if (Zone.current[_tried] case final Map<Record, Object> tried) {
       final key = (data, this, context.depth, context.coercion, context.policy, context.ignoreUnknownFields);
+      // The map keeps the records of each union. The key is one of these records.
+      // ignore: avoid-collection-methods-with-unrelated-types
       return switch (tried[key]) {
         final Checked<T> kept => kept,
+        // The map keeps the records of each union. The key is one of these records.
+        // ignore: avoid-collection-methods-with-unrelated-types
         _ => tried[key] = _tryEachVariant(data, context),
       };
     }
-    return runZoned(() => _tryEach(data, context), zoneValues: {_tried: <Object, Object>{}});
+    return runZoned(() => _tryEach(data, context), zoneValues: {_tried: <Record, Object>{}});
   }
 
   Checked<T> _tryEachVariant(Map<String, Object?> data, ParseContext context) {

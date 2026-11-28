@@ -161,11 +161,9 @@ Future<void> expectSecureDefaults<D>(
       }
     }
 
-    final reader = route.authenticator ?? core.authenticator;
-    if (!const {'GET', 'HEAD', 'OPTIONS', 'TRACE'}.contains(endpoint.method.value) &&
+    if (_readsCookies(route.authenticator ?? core.authenticator) &&
+        !const {'GET', 'HEAD', 'OPTIONS', 'TRACE'}.contains(endpoint.method.value) &&
         endpoint.authentication != .none &&
-        reader is ReadsCookies &&
-        (reader as ReadsCookies).readsCookies &&
         !core.security.crossSite.exempt.contains(name)) {
       final caller = authenticate ?? (MkRequest request) => request;
       final response = await send(caller(base).header('sec-fetch-site', 'cross-site').header('origin', _refusedOrigin));
@@ -337,3 +335,6 @@ final class _Throws<R> implements Interceptor<R> {
   Future<RawResponse> intercept(Exchange<R> exchange, Next<R> next) =>
       throw StateError('expectSecureDefaults: a forced 500');
 }
+
+/// Whether the [authenticator] reads the cookies of a request. An authenticator can also implement `ReadsCookies`.
+bool _readsCookies(Object? authenticator) => authenticator is ReadsCookies && authenticator.readsCookies;

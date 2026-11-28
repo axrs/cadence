@@ -102,6 +102,8 @@ void main() {
       requests = [];
       answer = (200, '{}');
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      // The test server answers each request on its own. The stream does not wait for the answer.
+      // ignore: avoid-passing-async-when-sync-expected
       server.listen((request) async {
         final headers = <String, String>{};
         request.headers.forEach((name, values) => headers[name] = values.join(','));

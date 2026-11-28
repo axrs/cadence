@@ -91,6 +91,8 @@ void main() {
     });
   });
 
+  // The function `runKeysetConformance` declares the tests of the group.
+  // ignore: avoid-empty-test-groups
   group('on Postgres', skip: skipWithoutRuntime, () {
     late PgContainer container;
     late PgPool pool;

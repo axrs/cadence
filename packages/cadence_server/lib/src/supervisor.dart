@@ -213,5 +213,5 @@ Uri? localUri(String text) {
   if (url == null || !url.hasAuthority) return null;
   final host = url.host.toLowerCase();
   if (host == 'localhost') return url;
-  return InternetAddress.tryParse(host)?.isLoopback ?? false ? url : null;
+  return (InternetAddress.tryParse(host)?.isLoopback ?? false) ? url : null;
 }

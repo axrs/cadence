@@ -25,16 +25,16 @@ final class ConcurrencyLease {
   final List<_Slot> _slots = [];
   final Set<_Waiter> _waiting = {};
   final List<void Function()> _releases = [];
-  bool _closed = false;
+  bool _isClosed = false;
 
   /// Whether [close] was called.
-  bool get isClosed => _closed;
+  bool get isClosed => _isClosed;
 
   /// Adds [release] to the work of [close]. If the lease is closed, calls [release] now. [release] must not throw.
   ///
   /// Use it for a count that is not a `concurrent` limit, for example the requests in flight of the process.
   void hold(void Function() release) {
-    if (_closed) {
+    if (_isClosed) {
       release();
     } else {
       _releases.add(release);
@@ -43,12 +43,14 @@ final class ConcurrencyLease {
 
   /// Releases each slot of the request, and refuses each wait of the request. A second call does nothing.
   void close() {
-    if (_closed) return;
-    _closed = true;
-    for (final waiter in [..._waiting]) {
+    if (_isClosed) return;
+    _isClosed = true;
+    for (final waiter in _waiting.toList()) {
       waiter.give(granted: false);
     }
-    for (final slot in [..._slots]) {
+    for (final slot in _slots.toList()) {
+      // The gate counts the slots that it gave, so it needs the slot back.
+      // ignore: avoid-passing-self-as-argument
       slot.gate.release(slot);
     }
     _slots.clear();

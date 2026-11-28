@@ -21,7 +21,7 @@ extension DataPath on Map<String, Object?> {
   /// a step into this map, so an [int] first step is also a key with its text. This method does not throw.
   Map<String, Object?> withPath(List<Object> path, Object? value) => switch (path) {
     [] => this,
-    [final String _, ...] => _set(this, path, value)! as Map<String, Object?>,
+    [String _, ...] => _set(this, path, value)! as Map<String, Object?>,
     [final first, ...final rest] => _set(this, ['$first', ...rest], value)! as Map<String, Object?>,
   };
 

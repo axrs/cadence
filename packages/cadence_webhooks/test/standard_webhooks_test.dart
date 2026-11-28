@@ -93,7 +93,7 @@ void main() {
     Future<String?> reason(RawRequest request, {DateTime? now, List<String> secrets = const [_secret]}) async =>
         switch (await _authenticator(now: now).authenticate(request, secrets)) {
           Refused(:final issues) => (issues.first.kind as AuthenticationInvalid).reason,
-          _ => null,
+          Anonymous() || Authenticated() => null,
         };
     expect(await reason(_request(good, body: '{"test": 1}')), 'signature');
     expect(await reason(_request(good), now: _at.add(const Duration(minutes: 6))), 'timestamp');

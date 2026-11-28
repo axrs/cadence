@@ -90,6 +90,8 @@ final class PgOutboxWake {
       if (await _connect() case Pass()) {
         // Entries can have committed while the connection was closed. Tell the relay to claim.
         _signals.add(null);
+        // The `return` stops the loop. Without it, the loop connects again.
+        // ignore: avoid-unnecessary-return
         return;
       }
     }

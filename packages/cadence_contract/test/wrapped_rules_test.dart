@@ -18,6 +18,8 @@ const productId = Mapped(Uuid(), ProductId.new);
 const evenQuantity = Refined(Integer(min: 2), isEven, oddQuantity);
 
 void main() {
+  // The function `namedWrapperTests` declares the tests of the group.
+  // ignore: avoid-empty-test-groups
   group('a named schema in a wrapper', namedWrapperTests);
 
   group('Nullable', () {

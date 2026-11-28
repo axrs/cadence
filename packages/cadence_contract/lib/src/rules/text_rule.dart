@@ -86,10 +86,6 @@ final class TextRule extends Schema<String> {
     if (lowerCase) text = text.toLowerCase();
     final issues = <Issue>[];
     final length = text.runes.length;
-    final tooLong = switch (maxLength) {
-      final max? => length > max,
-      null => false,
-    };
     if (minLength case final min? when length < min) {
       issues.add(
         Issue(
@@ -109,7 +105,7 @@ final class TextRule extends Schema<String> {
     // Do not run the pattern on a text that is too long. The time of a regular expression can grow faster than the
     // length of the text, so `maxLength` must stop the text first. The URI check takes linear time, so it still runs.
     if (pattern case final source?
-        when !tooLong && !_compiled.putIfAbsent(source, () => RegExp(source)).hasMatch(text)) {
+        when length <= (maxLength ?? length) && !_compiled.putIfAbsent(source, () => RegExp(source)).hasMatch(text)) {
       issues.add(Issue(InvalidFormat(Format.pattern(patternName!)), received: Recorded(data)));
     }
     if (isUri) issues.addAll(_checkUri(text));

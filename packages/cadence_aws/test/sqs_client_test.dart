@@ -40,6 +40,8 @@ void main() {
   test('receive sends the wait in seconds, from 0 to 20', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final waits = <Object?>[];
+    // The test server answers each request on its own. The stream does not wait for the answer.
+    // ignore: avoid-passing-async-when-sync-expected
     server.listen((request) async {
       final body = jsonDecode(await utf8.decodeStream(request)) as Map<String, Object?>;
       waits.add(body['WaitTimeSeconds']);

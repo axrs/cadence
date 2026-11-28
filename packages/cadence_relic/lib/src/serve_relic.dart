@@ -183,7 +183,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   final server = await relicApp.run(() => _adapterOf(connections, timeouts));
   final adminApp = adminConnections == null ? null : relic.RelicApp();
   final adminServer = switch ((adminApp, adminConnections)) {
-    (final relic.RelicApp admin?, final TrackedServerSocket socket?) => await admin.run(
+    (final admin?, final socket?) => await admin.run(
       () => _adapterOf(socket, timeouts),
     ),
     _ => null,

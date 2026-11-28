@@ -45,7 +45,7 @@ void main() {
       final client = SecretsManagerClient.fromEnvironment(_emulator).valueOrNull!;
       final created = await client('CreateSecret', {'Name': id, 'SecretString': text, 'ClientRequestToken': _token()});
       expect(created, isPass());
-      environment = {..._emulator!, 'NOTES_SECRET_ID': id};
+      environment = {...?_emulator, 'NOTES_SECRET_ID': id};
     }
 
     test('init reads the secret, and the function serves the notes', () async {

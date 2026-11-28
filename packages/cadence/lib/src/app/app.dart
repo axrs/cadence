@@ -1387,7 +1387,7 @@ final class App<R, D> {
   /// It has the headers of the CORS settings and the request headers that choose the version, but not `Accept`. The
   /// engine computes it one time. Read it only if the app has CORS.
   late final String _preflightAllowHeaders = ({
-    ...security.cors!.allowHeaders,
+    ...?security.cors?.allowHeaders,
     for (final name in versions.varyHeaders)
       if (name.toLowerCase() != 'accept') name.toLowerCase(),
   }.toList()..sort()).join(', ');
@@ -1396,7 +1396,7 @@ final class App<R, D> {
   ///
   /// The engine computes it one time. Read it only if the app has CORS.
   late final String _exposedHeaders = ({
-    ...security.cors!.exposeHeaders,
+    ...?security.cors?.exposeHeaders,
     ?versions.echoHeader?.toLowerCase(),
   }.toList()..sort()).join(', ');
 
@@ -2535,19 +2535,19 @@ final class App<R, D> {
       logger: _requestLogger(request, endpoint: endpoint, version: exchange.version),
       flags: requestFlags,
     );
-    final lateLimits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
-    final late = rateLimitChecks(
-      lateLimits,
-      app: rateLimits,
-      endpoint: endpoint,
-      request: request,
-      parts: content.parts,
-      ctx: ctx,
-    );
     // A retry after a concurrent update runs this step again. Count the late limits one time for each request.
     final counted = _lateCounted[trace] ?? false;
     _lateCounted[trace] = true;
     if (!counted) {
+      final lateLimits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
+      final late = rateLimitChecks(
+        lateLimits,
+        app: rateLimits,
+        endpoint: endpoint,
+        request: request,
+        parts: content.parts,
+        ctx: ctx,
+      );
       final slots = concurrentBuckets(lateLimits, app: rateLimits, endpoint: endpoint, request: request, ctx: ctx);
       if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty, slots: slots)
           case (final issues, final answer)?) {
@@ -2763,7 +2763,7 @@ final class App<R, D> {
       }
     }
     // A download answers `Range` after the conditional requests. A `304` or a `412` stopped before this step.
-    if (sent case Respond(payload: final RawPayload payload) when encoded.issues == null) {
+    if (sent case Respond(:final RawPayload payload) when encoded.issues == null) {
       switch (await answerRange(request, response, payload)) {
         case Fail(:final issues):
           return halt(.toContent, .fail, issues);
@@ -3202,8 +3202,10 @@ final class App<R, D> {
     if (const {'GET', 'HEAD', 'OPTIONS', 'TRACE'}.contains(request.method.value)) return null;
     if (endpoint.authentication == .none || security.crossSite.exempt.contains(endpoint.name)) return null;
     final reads = route.authenticator ?? authenticator;
-    if (reads is! ReadsCookies || !(reads as ReadsCookies).readsCookies) return null;
-    return (security.crossSite.check(request, cors: security.cors),);
+    // An authenticator can also implement `ReadsCookies`. The check is not always false.
+    // ignore: avoid-unrelated-type-assertions
+    if (reads case ReadsCookies(readsCookies: true)) return (security.crossSite.check(request, cors: security.cors),);
+    return null;
   }
 
   Future<(Checked<Identity?>, List<String>)> _authorize(

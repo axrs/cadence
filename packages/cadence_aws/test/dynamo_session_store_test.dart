@@ -31,6 +31,8 @@ final class DynamoSessionStoreUnderTest implements SessionStoreUnderTest {
 }
 
 void main() {
+  // The function `runSessionStoreConformance` declares the tests of the group.
+  // ignore: avoid-empty-test-groups
   group('DynamoSessionStore', skip: noEmulator, () {
     runSessionStoreConformance('DynamoSessionStore', DynamoSessionStoreUnderTest.create);
   });

@@ -108,14 +108,10 @@ void main() {
       expect(codec.decode(Uint8List.fromList(utf8.encode(text))).valueOrNull, {'a': 'x\uFFFDy\uFFFD', 'k\uFFFD': 'z'});
     });
 
-    for (final (name, data, message) in [
-      ('a number that is not finite', [double.nan], '"/0"'),
-    ]) {
-      test('$name fails with an internal issue at its pointer', () {
-        final kind = (codec.encode(data) as Fail).issues.single.kind as Unexpected;
-        expect('${kind.error}', contains(message));
-      });
-    }
+    test('a number that is not finite fails with an internal issue at its pointer', () {
+      final kind = (codec.encode([double.nan]) as Fail).issues.single.kind as Unexpected;
+      expect('${kind.error}', contains('"/0"'));
+    });
 
     test('the pointer of a deep value that XML cannot write is exact', () {
       Object? data = [1, double.infinity];

@@ -465,6 +465,9 @@ final class _Malformed implements Exception {
 // ignore: prefer-public-exception-classes
 final class _TooManyNodes implements Exception {
   const _TooManyNodes();
+
+  @override
+  String toString() => '_TooManyNodes: the body has more items than the limit of the codec';
 }
 
 /// A map has more keys than the limit of the codec.
@@ -472,4 +475,7 @@ final class _TooManyNodes implements Exception {
 // ignore: prefer-public-exception-classes
 final class _TooManyKeys implements Exception {
   const _TooManyKeys();
+
+  @override
+  String toString() => '_TooManyKeys: a map has more keys than the limit of the codec';
 }

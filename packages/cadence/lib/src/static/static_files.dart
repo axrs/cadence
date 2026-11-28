@@ -212,7 +212,7 @@ final class StaticFiles {
   }
 
   @override
-  String toString() => 'StaticFiles($prefix, $source)';
+  String toString() => 'StaticFiles($prefix, ${source.runtimeType})';
 }
 
 /// A segment that the routes serve: not empty, no `.` at the start, no separator and no control character.
@@ -230,7 +230,7 @@ final class _StaticHandler extends ActionHandler<Object?> {
 
   @override
   Future<Reply> handle(Object? incoming, RequestContext ctx) async {
-    final segments = incoming! as List<String>;
+    final segments = (incoming! as List<Object?>).cast<String>();
     final missing = Reply.fail(NotFound('file', segments.join('/')));
     if (!segments.every(_safe)) return missing;
     final path = segments.join('/');
@@ -251,7 +251,7 @@ final class _StaticHandler extends ActionHandler<Object?> {
             Pass(value: (final path, final info, final coding)) => _serve(candidate, path, info, coding, ctx),
           };
         case Pass(value: null):
-          continue;
+          break;
       }
     }
     return missing;
@@ -285,7 +285,7 @@ final class _StaticHandler extends ActionHandler<Object?> {
           final tag = EntityTag.parse(found.etag)?.withCoding(coding)?.toString() ?? found.etag;
           return Pass((copy, FileInfo(size: found.size, modified: found.modified, etag: tag), coding));
         case Pass(value: null):
-          continue;
+          break;
       }
     }
     return plain;

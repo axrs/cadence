@@ -178,6 +178,8 @@ void main() {
   test('the HTTP client does not follow a redirect, and stops at the timeout', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
+    // The test server answers each request on its own. The stream does not wait for the answer.
+    // ignore: avoid-passing-async-when-sync-expected
     server.listen((request) async {
       if (request.uri.path == '/slow') await Future<void>.delayed(const Duration(seconds: 2));
       request.response

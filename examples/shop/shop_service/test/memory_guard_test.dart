@@ -11,6 +11,8 @@ void main() {
   });
 
   test('a guard that fails refuses the call with its issues', () {
+    // The type `MemoryGuard` names the row, but this guard does not read it.
+    // ignore: avoid-unused-parameters
     Checked<void> readOnly({required bool write, String? row}) =>
         write ? Fail(Issues.single(const Conflict(reason: 'read_only'))) : .ok;
 

@@ -1,6 +1,7 @@
 /// A fake of the notes API: a small HTTP server in the process, for the tests and for a run on a local machine.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,7 +16,7 @@ typedef NotesCall = ({String method, String path, Map<String, String> headers});
 /// - `POST /notes` with `{"text"}` adds a note, and gives `201`.
 final class FakeNotesApiServer {
   FakeNotesApiServer._(this._server) {
-    _server.listen(_handle);
+    _server.listen((request) => unawaited(_handle(request)));
   }
 
   /// Starts the fake on the [port]. The port `0` uses a free port.

@@ -234,6 +234,8 @@ final class _Reader implements ObjectReader {
     _Absent() => _Field.passed(key, Patch<T>.absent()),
     _Present(value: null) when clearable => _Field.passed(key, Patch<T>.cleared()),
     _Present(value: null) => _fail(key, [_issue(const NullNotAllowed(), key)]),
+    // The cases of `null` come first on purpose: they give their result also after the cap of the issues.
+    // ignore: prefer-specific-cases-first
     _Present() when isCapped(_issues, _context) => _skip(key),
     _Present(:final value) => switch (schema.parse(value, context: _context)) {
       Pass(value: final parsed) => _Field.passed(key, Patch.set(parsed)),

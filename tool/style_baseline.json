@@ -433,7 +433,7 @@
     }
   },
   "packages/cadence/lib/src/rate_limit/concurrency_limits.dart": {
-    "ConcurrencyLease._closed": {
+    "ConcurrencyLease._isClosed": {
       "mutable-field": 1
     },
     "_Gate.active": {
@@ -1348,7 +1348,7 @@
   },
   "packages/cadence_contract/lib/src/rules/text_rule.dart": {
     "TextRule.check": {
-      "function-length": 33
+      "function-length": 29
     }
   },
   "packages/cadence_contract/lib/src/rules/union.dart": {
@@ -1943,7 +1943,7 @@
   },
   "packages/cadence_test/lib/src/expect_secure_defaults.dart": {
     "expectSecureDefaults": {
-      "function-length": 172
+      "function-length": 170
     },
     "expectSecureDefaults.check": {
       "positional-parameters": 4
@@ -2298,7 +2298,7 @@
   },
   "packages/cadence_test/lib/src/webhooks/expect_webhook_convention.dart": {
     "expectWebhookConvention": {
-      "function-length": 78
+      "function-length": 75
     }
   },
   "packages/cadence_test/lib/src/webhooks/webhook_store_conformance.dart": {

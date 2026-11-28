@@ -129,7 +129,8 @@ void main() {
     expect((await outbox.append([recorded])).isPass, isTrue);
     const lease = Duration(minutes: 1);
     await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero);
-    await outbox.retryLater('eff_1', at: outbox.now, issues: Issues.single(const NotFound('note', 'nte_1')));
+    final now = outbox.now;
+    await outbox.retryLater('eff_1', at: now, issues: Issues.single(const NotFound('note', 'nte_1')));
     final tx = (await SqliteTx.begin(
       db,
       const WorkOptions(readOnly: false),
