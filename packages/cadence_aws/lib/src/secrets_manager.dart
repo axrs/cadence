@@ -28,10 +28,10 @@ final class SecretsManagerClient {
   /// The endpoint is `AWS_ENDPOINT_URL_SECRETS_MANAGER` or `AWS_ENDPOINT_URL`, else
   /// `https://secretsmanager.<region>.amazonaws.com/`. On AWS Lambda, the environment has the credentials of the role
   /// of the function. If a variable is missing, the result is a `Fail` with each issue.
-  static Checked<SecretsManagerClient> fromEnvironment([Map<String, String>? environment]) {
+  static Checked<SecretsManagerClient> fromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(values);
-    final region = AwsCredentials.regionFromEnvironment(values);
+    final credentials = AwsCredentials.fromEnvironment(environment: values);
+    final region = AwsCredentials.regionFromEnvironment(environment: values);
     final http = AwsEndpoint.httpClient(values);
     switch ((credentials, region, http)) {
       case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
@@ -39,7 +39,7 @@ final class SecretsManagerClient {
           SecretsManagerClient(
             signer: SigV4(keys, region: name, service: 'secretsmanager'),
             endpoint:
-                AwsEndpoint.of('SECRETS_MANAGER', values) ?? Uri.parse('https://secretsmanager.$name.amazonaws.com/'),
+                AwsEndpoint.of(values, 'SECRETS_MANAGER') ?? Uri.parse('https://secretsmanager.$name.amazonaws.com/'),
             http: client,
           ),
         );
@@ -119,7 +119,7 @@ final class SecretsManagerSource implements ConfigSource {
   @override
   Future<Checked<Map<String, String>>> read() async {
     final SecretsManagerClient api;
-    switch (client != null ? Pass(client!) : SecretsManagerClient.fromEnvironment(environment)) {
+    switch (client != null ? Pass(client!) : SecretsManagerClient.fromEnvironment(environment: environment)) {
       case Pass(:final value):
         api = value;
       case Fail(:final issues):

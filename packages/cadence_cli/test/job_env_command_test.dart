@@ -64,9 +64,9 @@ void main() {
 
   test('the queues of an environment are its prefix, in its region', () async {
     final config = (await CadenceConfig.load(directory: dir)).valueOrNull!;
-    final (client, prefix) = environmentQueues(config, 'prod', keys).valueOrNull!;
+    final (client, prefix) = environmentQueues(config, 'prod', environment: keys).valueOrNull!;
     expect((client.endpoint.host, prefix), ('sqs.ap-southeast-2.amazonaws.com', 'shop-prod'));
-    expect(environmentQueues(config, 'bare', keys), isFail(hasIssue(code: 'cadence.required')));
+    expect(environmentQueues(config, 'bare', environment: keys), isFail(hasIssue(code: 'cadence.required')));
     expect(
       await runCli(['job', 'retry', 'job_1', '--env', 'qa'], directory: dir, out: out, err: err, environment: keys),
       exitConfig,
@@ -78,7 +78,7 @@ void main() {
     'retry sends a dead job to its queue again, and discard deletes one, on the AWS Emulator',
     skip: emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null,
     () async {
-      final sqs = SqsClient.fromEnvironment(emulator).valueOrNull!;
+      final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
       final prefix = 'shop${Random().nextInt(1 << 30)}';
       final urls = <String, String>{};
       for (final name in ['$prefix-default', '$prefix-default-dead']) {

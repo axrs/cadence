@@ -22,8 +22,8 @@ final class AwsNotesRoot {
 ///
 /// If a variable is missing, gives a `Fail` with each issue of the two clients.
 Checked<AwsNotesRoot> awsRoot([Map<String, String>? environment]) => Checked.both(
-  DynamoDbClient.fromEnvironment(environment),
-  S3Client.fromEnvironment(environment),
+  DynamoDbClient.fromEnvironment(environment: environment),
+  S3Client.fromEnvironment(environment: environment),
 ).map((clients) => AwsNotesRoot(dynamo: clients.$1, s3: clients.$2));
 // #enddocregion root
 

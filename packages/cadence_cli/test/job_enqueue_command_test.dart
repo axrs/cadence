@@ -107,7 +107,7 @@ void main() {
     'a checked job goes to the queue <prefix>-<queue> as an SQS job message, on the AWS Emulator',
     skip: emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null,
     () async {
-      final sqs = SqsClient.fromEnvironment(emulator).valueOrNull!;
+      final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
       final prefix = 'shop${Random().nextInt(1 << 30)}';
       await sqs('CreateQueue', {'QueueName': '$prefix-mail'});
       final url = (await sqs.queueUrl('$prefix-mail')).valueOrNull!;

@@ -140,17 +140,19 @@ void main() {
 
   group('AwsCredentials.fromEnvironment', () {
     test('reads the keys and the token', () {
-      final keys = AwsCredentials.fromEnvironment(const {
-        'AWS_ACCESS_KEY_ID': 'AKID',
-        'AWS_SECRET_ACCESS_KEY': 'secret',
-        'AWS_SESSION_TOKEN': 'token',
-      });
+      final keys = AwsCredentials.fromEnvironment(
+        environment: const {
+          'AWS_ACCESS_KEY_ID': 'AKID',
+          'AWS_SECRET_ACCESS_KEY': 'secret',
+          'AWS_SESSION_TOKEN': 'token',
+        },
+      );
       expect(keys, isPass(isA<AwsCredentials>().having((k) => k.sessionToken, 'sessionToken', 'token')));
       expect('${keys.valueOrNull}', isNot(contains('secret')));
     });
 
     test('gives every missing variable at one time', () {
-      final result = AwsCredentials.fromEnvironment(const {'AWS_SECRET_ACCESS_KEY': ''});
+      final result = AwsCredentials.fromEnvironment(environment: const {'AWS_SECRET_ACCESS_KEY': ''});
       final issues = (result as Fail<AwsCredentials>).issues.toList();
       expect(
         [for (final issue in issues) '${issue.code} ${issue.at.pointer}'],
@@ -162,8 +164,11 @@ void main() {
     });
 
     test('reads the region', () {
-      expect(AwsCredentials.regionFromEnvironment(const {'AWS_DEFAULT_REGION': 'eu-west-1'}), isPass('eu-west-1'));
-      expect(AwsCredentials.regionFromEnvironment(const {}), isFail(hasIssue(code: 'cadence.required')));
+      expect(
+        AwsCredentials.regionFromEnvironment(environment: const {'AWS_DEFAULT_REGION': 'eu-west-1'}),
+        isPass('eu-west-1'),
+      );
+      expect(AwsCredentials.regionFromEnvironment(environment: const {}), isFail(hasIssue(code: 'cadence.required')));
     });
   });
 }

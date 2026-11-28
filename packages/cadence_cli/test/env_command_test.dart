@@ -102,18 +102,18 @@ void main() {
 
   test('the trace store of an environment is the S3 location in cadence.yaml, in its region', () async {
     final config = (await CadenceConfig.load(directory: dir)).valueOrNull!;
-    final store = environmentTraces(config, 'prod', keys).valueOrNull! as S3TraceStore;
+    final store = environmentTraces(config, 'prod', environment: keys).valueOrNull! as S3TraceStore;
     expect((store.bucket, store.prefix), ('shop-traces', 'prod/'));
     expect(store.client.endpoint.host, 's3.ap-southeast-2.amazonaws.com');
     expect(
-      environmentTraces(config, 'qa', keys),
+      environmentTraces(config, 'qa', environment: keys),
       isFail(hasIssue(code: 'cadence.required', pointer: '/body/environments/qa')),
     );
     expect(
-      environmentTraces(config, 'broken', keys),
+      environmentTraces(config, 'broken', environment: keys),
       isFail(hasIssue(code: 'cadence.required', pointer: '/body/environments/broken/traces')),
     );
-    expect(environmentTraces(config, 'prod', const {}), isFail(hasIssue(code: 'cadence.required')));
+    expect(environmentTraces(config, 'prod', environment: const {}), isFail(hasIssue(code: 'cadence.required')));
     expect(
       await runCli(['trace', 'req_1', '--env', 'qa'], directory: dir, out: out, err: err, environment: keys),
       exitConfig,
@@ -202,8 +202,8 @@ void main() {
     () async {
       final environment = emulator!;
       final bucket = 'cadence-env-${Random().nextInt(1 << 30)}';
-      final client = S3Client.fromEnvironment(environment).valueOrNull!;
-      expect(await client.send('PUT', bucket, ''), isPass());
+      final client = S3Client.fromEnvironment(environment: environment).valueOrNull!;
+      expect(await client.send(bucket, '', method: 'PUT'), isPass());
       await S3TraceStore(client: client, bucket: bucket, prefix: 'qa/').save(stored('req_1', status: 418));
       await File('${dir.path}/cadence.yaml').writeAsString('$shop\nenvironments:\n  qa: { traces: s3://$bucket/qa }\n');
       final code = await runCli(

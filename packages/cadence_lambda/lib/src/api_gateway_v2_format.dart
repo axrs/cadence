@@ -35,13 +35,13 @@ final class ApiGatewayV2Format implements EventFormat {
 
   @override
   bool recognises(Map<String, Object?> event) =>
-      event['version'] == '2.0' && objectAt(objectAt(event, 'requestContext'), 'http') != null;
+      event['version'] == '2.0' && objectAt('http', objectAt('requestContext', event)) != null;
 
   @override
-  Checked<RawRequest> decode(Map<String, Object?> event, Invocation invocation) {
-    final context = objectAt(event, 'requestContext');
-    final method = textAt(objectAt(context, 'http'), 'method');
-    final path = textAt(event, 'rawPath');
+  Checked<RawRequest> decode(Invocation invocation, Map<String, Object?> event) {
+    final context = objectAt('requestContext', event);
+    final method = textAt('method', objectAt('http', context));
+    final path = textAt('rawPath', event);
     if (method == null || path == null) {
       return Fail(
         Issues.single(
@@ -50,7 +50,7 @@ final class ApiGatewayV2Format implements EventFormat {
         ),
       );
     }
-    final query = textAt(event, 'rawQueryString') ?? '';
+    final query = textAt('rawQueryString', event) ?? '';
     final Uri uri;
     try {
       uri = Uri.parse(query.isEmpty ? path : '$path?$query');
@@ -67,19 +67,19 @@ final class ApiGatewayV2Format implements EventFormat {
       case Fail(:final issues):
         return Fail(issues);
     }
-    final stage = textAt(context, 'stage');
-    final domain = textAt(context, 'domainName') ?? '';
+    final stage = textAt('stage', context);
+    final domain = textAt('domainName', context) ?? '';
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
         uri: absoluteUri(uri, scheme: 'https', host: domain),
         headers: _headers(event),
         body: bytes,
-        pathParameters: textsOf(objectAt(event, 'pathParameters')),
+        pathParameters: textsOf(objectAt('pathParameters', event)),
         principal: _principal(context),
         meta: invocation.meta(
           source: domain.contains('.lambda-url.') ? functionUrl : name,
-          clientIp: textAt(objectAt(context, 'http'), 'sourceIp'),
+          clientIp: textAt('sourceIp', objectAt('http', context)),
           raw: event,
           mountPath: stage != null && stage != r'$default' && path.startsWith('/$stage') ? '/$stage' : '',
         ),
@@ -88,10 +88,10 @@ final class ApiGatewayV2Format implements EventFormat {
   }
 
   @override
-  Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event) async {
+  Future<Checked<Map<String, Object?>>> encode(Map<String, Object?> event, RawResponse response) async {
     final headers = response.wireHeaders();
     final cookies = headers.remove('set-cookie') ?? const [];
-    final body = await encodeEventBody(response, headers['content-type']?.first);
+    final body = await encodeEventBody(headers['content-type']?.first, response);
     return switch (body) {
       Pass(value: (:final body, :final isBase64Encoded)) => Pass({
         'statusCode': response.status,
@@ -106,7 +106,7 @@ final class ApiGatewayV2Format implements EventFormat {
 
   static Headers _headers(Map<String, Object?> event) {
     final values = <String, Object>{
-      for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'headers')).entries) key: value,
+      for (final MapEntry(:key, :value) in textsOf(objectAt('headers', event)).entries) key: value,
     };
     if (event['cookies'] case final List<Object?> cookies when cookies.isNotEmpty) {
       values.removeWhere((key, _) => key.toLowerCase() == 'cookie');
@@ -116,8 +116,8 @@ final class ApiGatewayV2Format implements EventFormat {
   }
 
   static Principal? _principal(Map<String, Object?>? context) {
-    final claims = objectAt(objectAt(objectAt(context, 'authorizer'), 'jwt'), 'claims');
+    final claims = objectAt('claims', objectAt('jwt', objectAt('authorizer', context)));
     if (claims == null) return null;
-    return Principal(subject: textAt(claims, 'sub'), claims: Map.unmodifiable(claims));
+    return Principal(subject: textAt('sub', claims), claims: Map.unmodifiable(claims));
   }
 }

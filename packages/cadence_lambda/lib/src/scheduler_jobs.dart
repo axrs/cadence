@@ -33,9 +33,9 @@ abstract final class SchedulerEvent {
   ///
   /// The job id is the slot id, `<name>@<slot>`, so the job id is the same in each retry of the slot. If the job is
   /// not a scheduled job of the app, or if the time is not correct, gives a `Fail`.
-  static Checked<QueuedJob> decode<D>(Map<String, Object?> event, JobRegistry<D> jobs, {DateTime? now}) {
-    final name = textAt(event, 'job');
-    final slot = DateTime.tryParse(textAt(event, 'scheduledFor') ?? '')?.toUtc();
+  static Checked<QueuedJob> decode<D>(JobRegistry<D> jobs, Map<String, Object?> event, {DateTime? now}) {
+    final name = textAt('job', event);
+    final slot = DateTime.tryParse(textAt('scheduledFor', event) ?? '')?.toUtc();
     if (name == null || slot == null) {
       return Fail(
         Issues.single(
@@ -91,7 +91,7 @@ Future<Checked<Map<String, Object?>>> answerSchedulerEvent<R, D>(
   DeadLetter? deadLetter,
 }) async {
   final QueuedJob job;
-  switch (SchedulerEvent.decode(event, runner.jobs, now: runner.clock.now())) {
+  switch (SchedulerEvent.decode(runner.jobs, event, now: runner.clock.now())) {
     case Pass(:final value):
       job = value;
     case Fail(:final issues):

@@ -17,14 +17,14 @@ Map<String, Object?> millisValue(DateTime at) => numberValue(at.millisecondsSinc
 /// Gives the value of the attribute [name] of the [item], with the [type] of DynamoDB, for example `S`.
 ///
 /// If the item does not have the attribute, gives `null`.
-String? attributeOf(Map<String, Object?> item, String name, String type) =>
+String? attributeOf(String type, String name, Map<String, Object?> item) =>
     (item[name] as Map<String, Object?>?)?[type] as String?;
 
 /// Gives the text of the attribute [name] of the [item], or `null` if the item does not have the attribute.
-String? textOf(Map<String, Object?> item, String name) => attributeOf(item, name, 'S');
+String? textOf(String name, Map<String, Object?> item) => attributeOf('S', name, item);
 
 /// Gives the number of the attribute [name] of the [item], or 0 if the item does not have the attribute.
-int intOf(Map<String, Object?> item, String name) => int.parse(attributeOf(item, name, 'N') ?? '0');
+int intOf(String name, Map<String, Object?> item) => int.parse(attributeOf('N', name, item) ?? '0');
 
 /// Whether the [issues] tell that a condition of DynamoDB failed.
 bool isConditionFailed(Issues issues) => issues.any(

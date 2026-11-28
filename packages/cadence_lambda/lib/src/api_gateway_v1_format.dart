@@ -34,21 +34,21 @@ final class ApiGatewayV1Format implements EventFormat {
 
   @override
   bool recognises(Map<String, Object?> event) {
-    final context = objectAt(event, 'requestContext');
-    return textAt(event, 'httpMethod') != null && context != null && !context.containsKey('elb');
+    final context = objectAt('requestContext', event);
+    return textAt('httpMethod', event) != null && context != null && !context.containsKey('elb');
   }
 
   @override
-  Checked<RawRequest> decode(Map<String, Object?> event, Invocation invocation) {
-    final context = objectAt(event, 'requestContext');
-    final method = textAt(event, 'httpMethod');
-    final path = textAt(event, 'path');
+  Checked<RawRequest> decode(Invocation invocation, Map<String, Object?> event) {
+    final context = objectAt('requestContext', event);
+    final method = textAt('httpMethod', event);
+    final path = textAt('path', event);
     if (method == null || path == null) {
       return Fail(
         Issues.single(const Malformed('event'), hint: const Because('The event has no httpMethod or no path.')),
       );
     }
-    final full = textAt(context, 'path');
+    final full = textAt('path', context);
     final mountPath = full != null && full.length > path.length && full.endsWith(path)
         ? full.substring(0, full.length - path.length)
         : '';
@@ -82,14 +82,14 @@ final class ApiGatewayV1Format implements EventFormat {
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
-        uri: absoluteUri(uri, scheme: 'https', host: textAt(context, 'domainName')),
+        uri: absoluteUri(uri, scheme: 'https', host: textAt('domainName', context)),
         headers: headers,
         body: bytes,
-        pathParameters: textsOf(objectAt(event, 'pathParameters')),
+        pathParameters: textsOf(objectAt('pathParameters', event)),
         principal: _principal(context),
         meta: invocation.meta(
           source: name,
-          clientIp: textAt(objectAt(context, 'identity'), 'sourceIp'),
+          clientIp: textAt('sourceIp', objectAt('identity', context)),
           raw: event,
           mountPath: mountPath,
         ),
@@ -98,9 +98,9 @@ final class ApiGatewayV1Format implements EventFormat {
   }
 
   @override
-  Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event) async {
+  Future<Checked<Map<String, Object?>>> encode(Map<String, Object?> event, RawResponse response) async {
     final headers = response.wireHeaders();
-    final body = await encodeEventBody(response, headers['content-type']?.first);
+    final body = await encodeEventBody(headers['content-type']?.first, response);
     return switch (body) {
       Pass(value: (:final body, :final isBase64Encoded)) => Pass({
         'statusCode': response.status,
@@ -113,7 +113,7 @@ final class ApiGatewayV1Format implements EventFormat {
   }
 
   static Map<String, List<String>> _query(Map<String, Object?> event) {
-    final many = objectAt(event, 'multiValueQueryStringParameters');
+    final many = objectAt('multiValueQueryStringParameters', event);
     if (many != null) {
       return {
         for (final MapEntry(:key, :value) in many.entries)
@@ -121,14 +121,14 @@ final class ApiGatewayV1Format implements EventFormat {
       };
     }
     return {
-      for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'queryStringParameters')).entries) key: [value],
+      for (final MapEntry(:key, :value) in textsOf(objectAt('queryStringParameters', event)).entries) key: [value],
     };
   }
 
   static Principal? _principal(Map<String, Object?>? context) {
-    final authorizer = objectAt(context, 'authorizer');
-    final claims = objectAt(authorizer, 'claims') ?? objectAt(objectAt(authorizer, 'jwt'), 'claims');
+    final authorizer = objectAt('authorizer', context);
+    final claims = objectAt('claims', authorizer) ?? objectAt('claims', objectAt('jwt', authorizer));
     if (claims == null) return null;
-    return Principal(subject: textAt(claims, 'sub'), claims: Map.unmodifiable(claims));
+    return Principal(subject: textAt('sub', claims), claims: Map.unmodifiable(claims));
   }
 }

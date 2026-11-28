@@ -20,12 +20,12 @@ Checked<(SigV4, Uri, HttpClient)> _fromEnvironment(
   required String variable,
   required String host,
 }) {
-  final credentials = AwsCredentials.fromEnvironment(environment);
-  final region = AwsCredentials.regionFromEnvironment(environment);
+  final credentials = AwsCredentials.fromEnvironment(environment: environment);
+  final region = AwsCredentials.regionFromEnvironment(environment: environment);
   final http = AwsEndpoint.httpClient(environment);
   switch ((credentials, region, http)) {
     case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
-      final endpoint = AwsEndpoint.of(variable, environment) ?? Uri.parse('https://$host.$name.amazonaws.com/');
+      final endpoint = AwsEndpoint.of(environment, variable) ?? Uri.parse('https://$host.$name.amazonaws.com/');
       return Pass((SigV4(keys, region: name, service: service), endpoint, client));
     case _:
       final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
@@ -50,7 +50,7 @@ final class EventBridgeClient {
   ///
   /// The endpoint is `AWS_ENDPOINT_URL_EVENTBRIDGE` or `AWS_ENDPOINT_URL`, else
   /// `https://events.<region>.amazonaws.com/`. If a variable is missing, the result is a `Fail` with each issue.
-  static Checked<EventBridgeClient> fromEnvironment([Map<String, String>? environment]) => _fromEnvironment(
+  static Checked<EventBridgeClient> fromEnvironment({Map<String, String>? environment}) => _fromEnvironment(
     environment ?? Platform.environment,
     service: 'events',
     variable: 'EVENTBRIDGE',
@@ -97,7 +97,7 @@ final class SnsClient {
   ///
   /// The endpoint is `AWS_ENDPOINT_URL_SNS` or `AWS_ENDPOINT_URL`, else `https://sns.<region>.amazonaws.com/`. If a
   /// variable is missing, the result is a `Fail` with each issue.
-  static Checked<SnsClient> fromEnvironment([Map<String, String>? environment]) =>
+  static Checked<SnsClient> fromEnvironment({Map<String, String>? environment}) =>
       _fromEnvironment(environment ?? Platform.environment, service: 'sns', variable: 'SNS', host: 'sns').map(
         (parts) => SnsClient(signer: parts.$1, endpoint: parts.$2, http: parts.$3),
       );
@@ -135,7 +135,7 @@ final class SnsClient {
         Issues.single(
           UpstreamFailed(
             'sns',
-            cause: '${xmlText(text, 'Code') ?? ''}: ${xmlText(text, 'Message') ?? text}',
+            cause: '${xmlText('Code', text) ?? ''}: ${xmlText('Message', text) ?? text}',
             upstreamStatus: response.statusCode,
           ),
         ),
@@ -149,7 +149,7 @@ final class SnsClient {
   void close() => _http.close(force: true);
 
   /// Gives the text of the first element [name] of the [xml], or `null`. The text must have no other elements.
-  static String? xmlText(String xml, String name) => (_elements[name] ?? _element(name)).firstMatch(xml)?.group(1);
+  static String? xmlText(String name, String xml) => (_elements[name] ?? _element(name)).firstMatch(xml)?.group(1);
 
   /// The patterns of the elements that an error of SNS has. The client makes each pattern one time.
   static final _elements = {

@@ -34,12 +34,12 @@ final class AlbFormat implements EventFormat {
 
   @override
   bool recognises(Map<String, Object?> event) =>
-      textAt(event, 'httpMethod') != null && objectAt(objectAt(event, 'requestContext'), 'elb') != null;
+      textAt('httpMethod', event) != null && objectAt('elb', objectAt('requestContext', event)) != null;
 
   @override
-  Checked<RawRequest> decode(Map<String, Object?> event, Invocation invocation) {
-    final method = textAt(event, 'httpMethod');
-    final path = textAt(event, 'path');
+  Checked<RawRequest> decode(Invocation invocation, Map<String, Object?> event) {
+    final method = textAt('httpMethod', event);
+    final path = textAt('path', event);
     if (method == null || path == null) {
       return Fail(
         Issues.single(const Malformed('event'), hint: const Because('The event has no httpMethod or no path.')),
@@ -76,9 +76,9 @@ final class AlbFormat implements EventFormat {
   }
 
   @override
-  Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event) async {
+  Future<Checked<Map<String, Object?>>> encode(Map<String, Object?> event, RawResponse response) async {
     final headers = response.wireHeaders();
-    final body = await encodeEventBody(response, headers['content-type']?.first);
+    final body = await encodeEventBody(headers['content-type']?.first, response);
     final many = event.containsKey('multiValueHeaders');
     return switch (body) {
       Pass(value: (:final body, :final isBase64Encoded)) => Pass({
@@ -108,7 +108,7 @@ final class AlbFormat implements EventFormat {
 
   /// Gives the query of the [event] as text. The keys and the values stay as the client encoded them.
   static String _query(Map<String, Object?> event) {
-    final many = objectAt(event, 'multiValueQueryStringParameters');
+    final many = objectAt('multiValueQueryStringParameters', event);
     final pairs = many != null
         ? [
             for (final MapEntry(:key, :value) in many.entries)
@@ -116,7 +116,7 @@ final class AlbFormat implements EventFormat {
                 for (final item in value) '$key=${item ?? ''}',
           ]
         : [
-            for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'queryStringParameters')).entries)
+            for (final MapEntry(:key, :value) in textsOf(objectAt('queryStringParameters', event)).entries)
               '$key=$value',
           ];
     return pairs.join('&');

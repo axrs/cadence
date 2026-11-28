@@ -21,7 +21,7 @@ import 'trace_command.dart';
 /// The environment has a `traces` setting: an S3 location, for example `s3://shop-traces/prod`, and a `region`. The
 /// credentials come from the variables of the AWS SDKs in [environment] (see `AwsCredentials`), and the `region` of
 /// the environment replaces `AWS_REGION`. If a setting or a variable is missing, gives a `Fail` with each issue.
-Checked<TraceStore> environmentTraces(CadenceConfig config, String name, [Map<String, String>? environment]) {
+Checked<TraceStore> environmentTraces(CadenceConfig config, String name, {Map<String, String>? environment}) {
   final at = IssuePath.root / 'environments' / name;
   final settings = config.environments[name];
   if (settings == null) {
@@ -44,7 +44,7 @@ Checked<TraceStore> environmentTraces(CadenceConfig config, String name, [Map<St
     );
   }
   final values = {...(environment ?? Platform.environment), 'AWS_REGION': ?settings['region']};
-  return switch (S3Client.fromEnvironment(values)) {
+  return switch (S3Client.fromEnvironment(environment: values)) {
     Pass(value: final client) => Pass(S3TraceStore(client: client, bucket: traces.host, prefix: _prefix(traces.path))),
     Fail(:final issues) => Fail(issues),
   };

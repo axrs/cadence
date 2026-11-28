@@ -24,14 +24,14 @@ abstract interface class EventFormat {
   /// Changes the [event] of the [invocation] into a request of the core.
   ///
   /// If the event is not correct, gives a `Fail`. The runtime then sends the issues to `/invocation/{id}/error`.
-  Checked<RawRequest> decode(Map<String, Object?> event, Invocation invocation);
+  Checked<RawRequest> decode(Invocation invocation, Map<String, Object?> event);
 
   /// Changes the [response] into the response of the [event].
   ///
   /// Some formats need the [event] to choose the shape of the response. For example, a load balancer with
   /// multi-value headers needs `multiValueHeaders` in the response. A response with a stream body is read into
   /// memory. If the stream fails, gives a `Fail`.
-  Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event);
+  Future<Checked<Map<String, Object?>>> encode(Map<String, Object?> event, RawResponse response);
 }
 
 /// The event formats that a function accepts, in the sequence that the runtime tries them.
@@ -84,7 +84,7 @@ typedef EncodedEventBody = ({String body, bool isBase64Encoded});
 ///
 /// A body that is text, with no content encoding, stays text. Each other body becomes base64, for example CBOR,
 /// an image or a gzip body. If the stream of the body fails, gives a `Fail`.
-Future<Checked<EncodedEventBody>> encodeEventBody(RawResponse response, String? contentType) async {
+Future<Checked<EncodedEventBody>> encodeEventBody(String? contentType, RawResponse response) async {
   final body = response.body;
   final List<int> bytes;
   if (body.stream case final stream?) {
@@ -125,13 +125,13 @@ bool isTextType(String? contentType) {
 }
 
 /// Gives the text at [key] in [map], or `null` if the value is not a text.
-String? textAt(Map<String, Object?>? map, String key) => switch (map?[key]) {
+String? textAt(String key, Map<String, Object?>? map) => switch (map?[key]) {
   final String text => text,
   _ => null,
 };
 
 /// Gives the object at [key] in [map], or `null` if the value is not an object.
-Map<String, Object?>? objectAt(Map<String, Object?>? map, String key) => switch (map?[key]) {
+Map<String, Object?>? objectAt(String key, Map<String, Object?>? map) => switch (map?[key]) {
   final Map<String, Object?> object => object,
   _ => null,
 };
@@ -142,9 +142,9 @@ Map<String, Object?>? objectAt(Map<String, Object?>? map, String key) => switch 
 /// each value.
 Headers multiValueHeadersOf(Map<String, Object?> event) {
   final values = <String, Object>{
-    for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'headers')).entries) key.toLowerCase(): value,
+    for (final MapEntry(:key, :value) in textsOf(objectAt('headers', event)).entries) key.toLowerCase(): value,
   };
-  if (objectAt(event, 'multiValueHeaders') case final many?) {
+  if (objectAt('multiValueHeaders', event) case final many?) {
     for (final MapEntry(:key, :value) in many.entries) {
       if (value is List<Object?>) values[key.toLowerCase()] = [for (final item in value) '${item ?? ''}'];
     }

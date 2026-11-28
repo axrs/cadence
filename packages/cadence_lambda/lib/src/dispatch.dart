@@ -92,8 +92,8 @@ final class Dispatch {
 /// If the event has no route key, gives `null`. A load balancer gives no route key, and the key `$default` of
 /// API Gateway v2 is not a route key of a route.
 String? routeKeyOf(Map<String, Object?> event) {
-  if (textAt(event, 'routeKey') case final key? when key != r'$default') return key;
-  if ((textAt(event, 'httpMethod'), textAt(event, 'resource')) case (final method?, final resource?)) {
+  if (textAt('routeKey', event) case final key? when key != r'$default') return key;
+  if ((textAt('httpMethod', event), textAt('resource', event)) case (final method?, final resource?)) {
     return '$method $resource';
   }
   return null;

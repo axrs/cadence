@@ -45,17 +45,17 @@ final class SqsClient {
   /// The endpoint is `AWS_ENDPOINT_URL_SQS` or `AWS_ENDPOINT_URL`, else `https://sqs.<region>.amazonaws.com/`. The
   /// client also trusts the certificates of `AWS_CA_BUNDLE` (see [AwsEndpoint]). If a variable is missing or the
   /// bundle cannot be read, the result is a `Fail` with each issue.
-  static Checked<SqsClient> fromEnvironment([Map<String, String>? environment]) {
+  static Checked<SqsClient> fromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(values);
-    final region = AwsCredentials.regionFromEnvironment(values);
+    final credentials = AwsCredentials.fromEnvironment(environment: values);
+    final region = AwsCredentials.regionFromEnvironment(environment: values);
     final http = AwsEndpoint.httpClient(values);
     switch ((credentials, region, http)) {
       case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
         return Pass(
           SqsClient(
             signer: SigV4(keys, region: name, service: 'sqs'),
-            endpoint: AwsEndpoint.of('SQS', values) ?? Uri.parse('https://sqs.$name.amazonaws.com/'),
+            endpoint: AwsEndpoint.of(values, 'SQS') ?? Uri.parse('https://sqs.$name.amazonaws.com/'),
             http: client,
           ),
         );

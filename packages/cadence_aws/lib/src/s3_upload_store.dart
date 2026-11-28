@@ -58,9 +58,9 @@ final class S3UploadStore implements UploadStore {
     };
     final Uri url;
     switch (client.presign(
-      'PUT',
       bucket,
       _pendingKey(upload.id),
+      method: 'PUT',
       expires: expires,
       headers: {...headers, 'content-length': '${upload.size}'},
     )) {
@@ -77,7 +77,7 @@ final class S3UploadStore implements UploadStore {
   @override
   Future<Checked<Upload?>> find(String uploadId) async {
     if (!isUploadId(uploadId)) return const Pass(null);
-    switch (await client.send('GET', bucket, _recordKey(uploadId))) {
+    switch (await client.send(bucket, _recordKey(uploadId), method: 'GET')) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: S3Response(status: 404)):
@@ -134,9 +134,9 @@ final class S3UploadStore implements UploadStore {
     // replaces the metadata. Thus the object has the type that the server checked, and no header that the uploader
     // added with no signature, for example `Content-Disposition`.
     final copied = await client.send(
-      'PUT',
       bucket,
       objectKey(uploadId),
+      method: 'PUT',
       headers: {
         'x-amz-copy-source': Uri.encodeFull('/$bucket/${_pendingKey(uploadId)}'),
         'x-amz-metadata-directive': 'REPLACE',
@@ -153,12 +153,11 @@ final class S3UploadStore implements UploadStore {
         return Fail(Issues.single(UpstreamFailed('s3', cause: 'The copy of $uploadId did not make the object')));
       case Pass():
     }
-    if (await client.send('DELETE', bucket, _pendingKey(uploadId)) case Fail(:final issues)) return Fail(issues);
-    return const Pass(true);
+    return (await client.send(bucket, _pendingKey(uploadId), method: 'DELETE')).map((_) => true);
   }
 
   /// Gives the `content-length` of the object at [key], or `null` if there is no object.
-  Future<Checked<String?>> _sizeOf(String key) async => switch (await client.send('HEAD', bucket, key)) {
+  Future<Checked<String?>> _sizeOf(String key) async => switch (await client.send(bucket, key, method: 'HEAD')) {
     Fail(:final issues) => Fail(issues),
     Pass(value: S3Response(status: 404)) => const Pass(null),
     Pass(value: final response) => Pass(response.headers['content-length'] ?? ''),
@@ -168,7 +167,7 @@ final class S3UploadStore implements UploadStore {
   Future<Checked<void>> save(Upload upload, {UploadState? expected}) async {
     String? etag;
     if (expected != null) {
-      switch (await client.send('GET', bucket, _recordKey(upload.id))) {
+      switch (await client.send(bucket, _recordKey(upload.id), method: 'GET')) {
         case Fail(:final issues):
           return Fail(issues);
         case Pass(value: final response):
@@ -179,9 +178,9 @@ final class S3UploadStore implements UploadStore {
     }
     // With `If-Match`, S3 keeps the record only if no other request changed it after the read.
     final saved = await client.send(
-      'PUT',
       bucket,
       _recordKey(upload.id),
+      method: 'PUT',
       headers: {'content-type': 'application/json', 'if-match': ?etag},
       body: utf8.encode(jsonEncode(upload.toRecord())),
     );

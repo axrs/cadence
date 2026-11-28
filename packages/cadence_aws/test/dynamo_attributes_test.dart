@@ -24,23 +24,23 @@ void main() {
 
   group('the values that a store reads', () {
     test('textOf gives the text of an S attribute', () {
-      expect(textOf(item, 'name'), 'a');
+      expect(textOf('name', item), 'a');
     });
 
     test('textOf gives null for an attribute that is not there', () {
-      expect(textOf(item, 'other'), isNull);
+      expect(textOf('other', item), isNull);
     });
 
     test('intOf gives the number of an N attribute', () {
-      expect(intOf(item, 'count'), 7);
+      expect(intOf('count', item), 7);
     });
 
     test('intOf gives 0 for an attribute that is not there', () {
-      expect(intOf(item, 'other'), 0);
+      expect(intOf('other', item), 0);
     });
 
     test('attributeOf gives the value of the attribute with the type', () {
-      expect(attributeOf(item, 'count', 'N'), '7');
+      expect(attributeOf('N', 'count', item), '7');
     });
   });
 

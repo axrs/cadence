@@ -72,7 +72,7 @@ final class SnsPublisher implements EventPublisher {
     return (await client('Publish', {
       'TopicArn': event.topic,
       'Message': jsonEncode(event.toData()),
-      if (fifo) ..._fifo(event, 'MessageGroupId', 'MessageDeduplicationId'),
+      if (fifo) ..._fifo('MessageGroupId', 'MessageDeduplicationId', event),
     })).map((_) {});
   }
 }
@@ -97,7 +97,7 @@ final class SqsPublisher implements EventPublisher {
     return (await client('SendMessage', {
       'QueueUrl': event.topic,
       'MessageBody': jsonEncode(event.toData()),
-      if (fifo) ..._fifo(event, 'MessageGroupId', 'MessageDeduplicationId'),
+      if (fifo) ..._fifo('MessageGroupId', 'MessageDeduplicationId', event),
     })).map((_) {});
   }
 }
@@ -106,7 +106,7 @@ final class SqsPublisher implements EventPublisher {
 ///
 /// A key that is longer than the limit of 128 characters gives its SHA-256 in hex: the key stays the same for each
 /// attempt.
-Map<String, String> _fifo(CloudEvent event, String group, String deduplication) => {
+Map<String, String> _fifo(String group, String deduplication, CloudEvent event) => {
   group: _short(event.orderingKey ?? event.type),
   deduplication: _short(event.id),
 };

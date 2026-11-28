@@ -73,13 +73,13 @@ void main() {
     });
 
     test('the errors of DynamoDB become issue kinds', () {
-      IssueKind of(String type, [List<String> reasons = const []]) => DynamoDbClient.errorOf({
+      IssueKind of(String type, [List<String> reasons = const []]) => DynamoDbClient.errorOf(400, {
         '__type': 'com.amazonaws.dynamodb.v20120810#$type',
         'message': 'm',
         'CancellationReasons': [
           for (final code in reasons) {'Code': code},
         ],
-      }, 400);
+      });
       expect(
         of('TransactionConflictException'),
         isA<Conflict>().having((k) => k.reason, 'reason', 'concurrent_update'),
@@ -96,33 +96,41 @@ void main() {
     });
 
     test('fromEnvironment reads the endpoint of the service, then AWS_ENDPOINT_URL, then the endpoint of AWS', () {
-      final client = DynamoDbClient.fromEnvironment(const {
-        'AWS_ACCESS_KEY_ID': 'a',
-        'AWS_SECRET_ACCESS_KEY': 'b',
-        'AWS_REGION': 'eu-west-1',
-        'AWS_ENDPOINT_URL_DYNAMODB': 'http://localhost:8000/',
-      });
+      final client = DynamoDbClient.fromEnvironment(
+        environment: const {
+          'AWS_ACCESS_KEY_ID': 'a',
+          'AWS_SECRET_ACCESS_KEY': 'b',
+          'AWS_REGION': 'eu-west-1',
+          'AWS_ENDPOINT_URL_DYNAMODB': 'http://localhost:8000/',
+        },
+      );
       expect(client.valueOrNull?.endpoint, Uri.parse('http://localhost:8000/'));
-      final aws = DynamoDbClient.fromEnvironment(const {
-        'AWS_ACCESS_KEY_ID': 'a',
-        'AWS_SECRET_ACCESS_KEY': 'b',
-        'AWS_REGION': 'eu-west-1',
-      });
+      final aws = DynamoDbClient.fromEnvironment(
+        environment: const {
+          'AWS_ACCESS_KEY_ID': 'a',
+          'AWS_SECRET_ACCESS_KEY': 'b',
+          'AWS_REGION': 'eu-west-1',
+        },
+      );
       expect(aws.valueOrNull?.endpoint, Uri.parse('https://dynamodb.eu-west-1.amazonaws.com/'));
-      expect(DynamoDbClient.fromEnvironment(const {}), isFail(hasIssue(code: 'cadence.required')));
-      final shared = DynamoDbClient.fromEnvironment(const {
-        'AWS_ACCESS_KEY_ID': 'a',
-        'AWS_SECRET_ACCESS_KEY': 'b',
-        'AWS_REGION': 'us-east-1',
-        'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
-      });
+      expect(DynamoDbClient.fromEnvironment(environment: const {}), isFail(hasIssue(code: 'cadence.required')));
+      final shared = DynamoDbClient.fromEnvironment(
+        environment: const {
+          'AWS_ACCESS_KEY_ID': 'a',
+          'AWS_SECRET_ACCESS_KEY': 'b',
+          'AWS_REGION': 'us-east-1',
+          'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
+        },
+      );
       expect(shared.valueOrNull?.endpoint, Uri.parse('https://127.0.0.1:9297'));
-      final s3 = S3Client.fromEnvironment(const {
-        'AWS_ACCESS_KEY_ID': 'a',
-        'AWS_SECRET_ACCESS_KEY': 'b',
-        'AWS_REGION': 'us-east-1',
-        'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
-      }).valueOrNull!;
+      final s3 = S3Client.fromEnvironment(
+        environment: const {
+          'AWS_ACCESS_KEY_ID': 'a',
+          'AWS_SECRET_ACCESS_KEY': 'b',
+          'AWS_REGION': 'us-east-1',
+          'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
+        },
+      ).valueOrNull!;
       expect((s3.endpoint, s3.pathStyle), (Uri.parse('https://127.0.0.1:9297'), true));
     });
 
@@ -134,10 +142,10 @@ void main() {
         'AWS_CA_BUNDLE': 'no/such/ca.pem',
       };
       expect(
-        DynamoDbClient.fromEnvironment(environment),
+        DynamoDbClient.fromEnvironment(environment: environment),
         isFail(hasIssue(code: 'cadence.unavailable', pointer: '/environment/AWS_CA_BUNDLE')),
       );
-      expect(S3Client.fromEnvironment(environment), isFail(hasIssue(code: 'cadence.unavailable')));
+      expect(S3Client.fromEnvironment(environment: environment), isFail(hasIssue(code: 'cadence.unavailable')));
       expect(AwsEndpoint.httpClient(const {}), isPass());
     });
   });

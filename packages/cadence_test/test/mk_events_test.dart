@@ -16,7 +16,7 @@ final invocation = Invocation(requestId: 'inv_1', deadline: DateTime.utc(2030), 
 
 RawRequest decode(Map<String, Object?> event) {
   final format = EventFormats.auto().of(event)!;
-  return (format.decode(event, invocation) as Pass<RawRequest>).value;
+  return (format.decode(invocation, event) as Pass<RawRequest>).value;
 }
 
 /// The names of the fields of [event] and of its request context, sorted.

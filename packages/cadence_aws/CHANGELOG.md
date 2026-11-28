@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of aws and lambda
 - feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in core
 - feature: give the stores the same names

@@ -15,12 +15,12 @@ final Map<String, String>? emulator = _read(Platform.environment['CADENCE_AWS_EM
 final String? noEmulator = emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null;
 
 /// The credentials of the [emulator].
-AwsCredentials get emulatorKeys => AwsCredentials.fromEnvironment(emulator).valueOrNull!;
+AwsCredentials get emulatorKeys => AwsCredentials.fromEnvironment(environment: emulator).valueOrNull!;
 
 /// Gives a DynamoDB client of the [emulator]. The [clock] signs each call.
 DynamoDbClient emulatorDynamo({DateTime Function()? clock, AwsCredentials? keys}) => DynamoDbClient(
   signer: SigV4(keys ?? emulatorKeys, region: 'us-east-1', service: 'dynamodb'),
-  endpoint: AwsEndpoint.of('DYNAMODB', emulator!)!,
+  endpoint: AwsEndpoint.of(emulator!, 'DYNAMODB')!,
   clock: clock,
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
@@ -47,7 +47,7 @@ Future<Checked<Object?>> createTable(DynamoDbClient client, Map<String, Object?>
 /// Gives an S3 client of the [emulator]. The [clock] signs each call.
 S3Client emulatorS3({DateTime Function()? clock, AwsCredentials? keys}) => S3Client(
   signer: SigV4(keys ?? emulatorKeys, region: 'us-east-1', service: 's3'),
-  endpoint: AwsEndpoint.of('S3', emulator!)!,
+  endpoint: AwsEndpoint.of(emulator!, 'S3')!,
   pathStyle: true,
   clock: clock,
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
@@ -56,35 +56,35 @@ S3Client emulatorS3({DateTime Function()? clock, AwsCredentials? keys}) => S3Cli
 /// Gives an SQS client of the [emulator].
 SqsClient emulatorSqs() => SqsClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'sqs'),
-  endpoint: AwsEndpoint.of('SQS', emulator!)!,
+  endpoint: AwsEndpoint.of(emulator!, 'SQS')!,
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 
 /// Gives an EventBridge client of the [emulator].
 EventBridgeClient emulatorEvents() => EventBridgeClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'events'),
-  endpoint: AwsEndpoint.of('EVENTBRIDGE', emulator!)!,
+  endpoint: AwsEndpoint.of(emulator!, 'EVENTBRIDGE')!,
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 
 /// Gives an SNS client of the [emulator].
 SnsClient emulatorSns() => SnsClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'sns'),
-  endpoint: AwsEndpoint.of('SNS', emulator!)!,
+  endpoint: AwsEndpoint.of(emulator!, 'SNS')!,
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 
 /// Gives a Secrets Manager client of the [emulator].
 SecretsManagerClient emulatorSecrets() => SecretsManagerClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'secretsmanager'),
-  endpoint: AwsEndpoint.of('SECRETS_MANAGER', emulator!)!,
+  endpoint: AwsEndpoint.of(emulator!, 'SECRETS_MANAGER')!,
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 
 /// Gives a Parameter Store client of the [emulator].
 ParameterStoreClient emulatorParameters() => ParameterStoreClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'ssm'),
-  endpoint: AwsEndpoint.of('SSM', emulator!)!,
+  endpoint: AwsEndpoint.of(emulator!, 'SSM')!,
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 

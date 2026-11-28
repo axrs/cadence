@@ -54,7 +54,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
           return Fail(issues);
         case Pass(:final value):
           final found = ((value['Responses'] as Map<String, Object?>?)?[table] as List<Object?>?) ?? const [];
-          items = {for (final item in found.cast<Map<String, Object?>>()) textOf(item, 'pk')!: item};
+          items = {for (final item in found.cast<Map<String, Object?>>()) textOf('pk', item)!: item};
       }
       final steps = [
         for (final check in checks)
@@ -113,18 +113,18 @@ final class DynamoRateLimitStore implements RateLimitStore {
 
   static RateLimitCounter? _counterOf(Map<String, Object?>? item) {
     if (item == null) return null;
-    final expiresAt = _time(item, 'expiresAt')!;
+    final expiresAt = _time('expiresAt', item)!;
     if (item.containsKey('tokens')) {
       final tokens = double.parse((item['tokens']! as Map<String, Object?>)['N']! as String);
-      return BucketCounter(tokens, _time(item, 'at')!, expiresAt: expiresAt);
+      return BucketCounter(tokens, _time('at', item)!, expiresAt: expiresAt);
     }
-    return WindowCounter(_time(item, 'start')!, intOf(item, 'current'), intOf(item, 'previous'), expiresAt: expiresAt);
+    return WindowCounter(_time('start', item)!, intOf('current', item), intOf('previous', item), expiresAt: expiresAt);
   }
 
-  static int _version(Map<String, Object?>? item) => item == null ? 0 : intOf(item, 'version');
+  static int _version(Map<String, Object?>? item) => item == null ? 0 : intOf('version', item);
 
-  static DateTime? _time(Map<String, Object?> item, String name) =>
-      item.containsKey(name) ? .fromMicrosecondsSinceEpoch(intOf(item, name), isUtc: true) : null;
+  static DateTime? _time(String name, Map<String, Object?> item) =>
+      item.containsKey(name) ? .fromMicrosecondsSinceEpoch(intOf(name, item), isUtc: true) : null;
 
   static bool _raced(Issues issues) => issues.any(
     (issue) => switch (issue.kind) {

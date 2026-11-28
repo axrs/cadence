@@ -182,14 +182,14 @@ final class DynamoOutboxStore implements OutboxStore {
       }
       for (final item in (value['Items']! as List<Object?>).cast<Map<String, Object?>>()) {
         if (claimed.length >= limit) return Pass(claimed);
-        final key = textOf(item, 'orderingKey');
+        final key = textOf('orderingKey', item);
         // An earlier open entry with the same key holds this entry back.
         if (key != null && !blocked.add(key)) continue;
-        final attempts = intOf(item, 'attempts');
-        final due = switch (textOf(item, 'status')) {
-          'claimed' => intOf(item, 'leaseUntil'),
-          _ when attempts == 0 && _bool(item, 'eager') => intOf(item, 'recordedAt') + eagerGrace.inMilliseconds,
-          _ => intOf(item, 'due'),
+        final attempts = intOf('attempts', item);
+        final due = switch (textOf('status', item)) {
+          'claimed' => intOf('leaseUntil', item),
+          _ when attempts == 0 && _bool('eager', item) => intOf('recordedAt', item) + eagerGrace.inMilliseconds,
+          _ => intOf('due', item),
         };
         if (due > now) continue;
         final updated = await client('UpdateItem', {
@@ -211,7 +211,7 @@ final class DynamoOutboxStore implements OutboxStore {
               OutboxEntry(
                 _envelopeOf(item),
                 attempt: attempts + 1,
-                issues: StoredIssue.fromJson(_json(item, 'issues')),
+                issues: StoredIssue.fromJson(_json('issues', item)),
               ),
             );
           case Fail(:final issues) when !isConditionFailed(issues):
@@ -226,33 +226,37 @@ final class DynamoOutboxStore implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
-      _close(effectId, 'SET #status = :status REMOVE #open, leaseUntil', {':status': textValue('delivered')}, attempt);
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) => _close(
+    'SET #status = :status REMOVE #open, leaseUntil',
+    {':status': textValue('delivered')},
+    effectId,
+    attempt: attempt,
+  );
 
   @override
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
       _close(
-        effectId,
         'SET #status = :status, due = :due, issues = :issues REMOVE leaseUntil',
         {
           ':status': textValue('pending'),
           ':due': numberValue(at.toUtc().millisecondsSinceEpoch),
           ':issues': textValue(jsonEncode(StoredIssue.toJson(issues))),
         },
-        attempt,
+        effectId,
+        attempt: attempt,
       );
 
   @override
   Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) => _close(
-    effectId,
     'SET #status = :status, issues = :issues REMOVE #open, leaseUntil',
     {':status': textValue('dead'), ':issues': textValue(jsonEncode(StoredIssue.toJson(issues)))},
-    attempt,
+    effectId,
+    attempt: attempt,
   );
 
   /// Changes the entry [effectId] with the [update]. If [attempt] is not `null`, the entry must be claimed with that
   /// attempt, else the result is `Fail` with `Conflict`.
-  Future<Checked<void>> _close(String effectId, String update, Map<String, Object?> values, int? attempt) async {
+  Future<Checked<void>> _close(String update, Map<String, Object?> values, String effectId, {int? attempt}) async {
     if (batch?.check() case Fail(:final issues)) return Fail(issues);
     final result = await client('UpdateItem', {
       'TableName': table,
@@ -320,12 +324,12 @@ final class DynamoOutboxStore implements OutboxStore {
       effectId: envelope.effectId,
       type: envelope.type,
       endpoint: envelope.endpoint,
-      status: textOf(item, 'status') ?? 'pending',
-      attempts: intOf(item, 'attempts'),
+      status: textOf('status', item) ?? 'pending',
+      attempts: intOf('attempts', item),
       recordedAt: envelope.recordedAt,
-      due: DateTime.fromMillisecondsSinceEpoch(intOf(item, 'due'), isUtc: true),
+      due: DateTime.fromMillisecondsSinceEpoch(intOf('due', item), isUtc: true),
       issues: [
-        for (final issue in (_json(item, 'issues') as List<Object?>?) ?? const [])
+        for (final issue in (_json('issues', item) as List<Object?>?) ?? const [])
           if (issue case {'code': final String code}) code,
       ],
     );
@@ -368,16 +372,16 @@ final class DynamoOutboxStore implements OutboxStore {
   }
 
   static EffectEnvelope _envelopeOf(Map<String, Object?> item) {
-    final stored = _json(item, 'envelope')! as Map<String, Object?>;
+    final stored = _json('envelope', item)! as Map<String, Object?>;
     return EffectEnvelope(
-      effectId: textOf(item, 'pk')!,
+      effectId: textOf('pk', item)!,
       type: stored['type']! as String,
       data: stored['data'],
-      eager: _bool(item, 'eager'),
+      eager: _bool('eager', item),
       requestId: stored['requestId']! as String,
       endpoint: stored['endpoint']! as String,
-      recordedAt: DateTime.fromMillisecondsSinceEpoch(intOf(item, 'recordedAt'), isUtc: true),
-      orderingKey: textOf(item, 'orderingKey'),
+      recordedAt: DateTime.fromMillisecondsSinceEpoch(intOf('recordedAt', item), isUtc: true),
+      orderingKey: textOf('orderingKey', item),
       traceId: stored['traceId'] as String?,
       traceparent: stored['traceparent'] as String?,
       subject: stored['subject'] as String?,
@@ -385,9 +389,9 @@ final class DynamoOutboxStore implements OutboxStore {
     );
   }
 
-  static bool _bool(Map<String, Object?> item, String name) => (item[name] as Map<String, Object?>?)?['BOOL'] == true;
+  static bool _bool(String name, Map<String, Object?> item) => (item[name] as Map<String, Object?>?)?['BOOL'] == true;
 
-  static Object? _json(Map<String, Object?> item, String name) => switch (textOf(item, name)) {
+  static Object? _json(String name, Map<String, Object?> item) => switch (textOf(name, item)) {
     final text? => jsonDecode(text),
     null => null,
   };

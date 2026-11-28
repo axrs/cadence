@@ -59,7 +59,7 @@ final class LambdaRuntime {
   ///
   /// The default [environment] is the environment of the process. If the variable is not set, the runtime has no
   /// client, and [serveInvocations] gives a `Fail`.
-  factory LambdaRuntime.fromEnvironment([Map<String, String>? environment]) {
+  factory LambdaRuntime.fromEnvironment({Map<String, String>? environment}) {
     final api = (environment ?? Platform.environment)['AWS_LAMBDA_RUNTIME_API'];
     return api == null ? LambdaRuntime._none() : LambdaRuntime(HttpLambdaRuntimeClient(api));
   }
@@ -95,7 +95,7 @@ final class LambdaRuntime {
   /// of its process, so the runtime keeps the header in the zone of the invocation. Outside of an invocation, this
   /// gives `_X_AMZN_TRACE_ID` of the [environment], or `null`. The default [environment] is the environment of
   /// the process.
-  static String? traceId([Map<String, String>? environment]) =>
+  static String? traceId({Map<String, String>? environment}) =>
       current?.traceId ?? (environment ?? Platform.environment)['_X_AMZN_TRACE_ID'];
 
   /// Serves the HTTP events of Lambda with the `App` that [init] makes.
@@ -192,7 +192,7 @@ final class LambdaRuntime {
       );
     }
     final RawRequest request;
-    switch (format.decode(event, invocation)) {
+    switch (format.decode(invocation, event)) {
       case Pass(:final value):
         request = value;
       case Fail(:final issues):
@@ -215,9 +215,9 @@ final class LambdaRuntime {
         ),
       );
     }
-    var encoded = await format.encode(handled.response, event);
+    var encoded = await format.encode(event, handled.response);
     if (encoded case Pass(:final value) when utf8.encode(jsonEncode(value)).length > bufferedPayloadLimit) {
-      encoded = await format.encode(_tooLarge(request, served.namespace), event);
+      encoded = await format.encode(event, _tooLarge(served.namespace, request));
     }
     return switch (encoded) {
       Pass(:final value) => Pass(LambdaReply(value, afterResponse: handled.afterResponse)),
@@ -228,7 +228,7 @@ final class LambdaRuntime {
   /// The `413` problem for a response that a buffered integration cannot carry.
   ///
   /// The codes of the framework in the problem are in the [namespace] of the app.
-  static RawResponse _tooLarge(RawRequest request, String namespace) {
+  static RawResponse _tooLarge(String namespace, RawRequest request) {
     final requestId = request.meta.requestId;
     final issue = Issue(
       const ResponseTooLarge(bufferedPayloadLimit),

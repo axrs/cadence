@@ -75,9 +75,9 @@ void main() {
 
   test('the outbox of an environment is its DynamoDB table, in its region', () async {
     final config = (await CadenceConfig.load(directory: dir)).valueOrNull!;
-    final store = environmentOutbox(config, 'prod', keys).valueOrNull!;
+    final store = environmentOutbox(config, 'prod', environment: keys).valueOrNull!;
     expect((store.table, store.client.endpoint.host), ('shop-outbox', 'dynamodb.ap-southeast-2.amazonaws.com'));
-    expect(environmentOutbox(config, 'bare', keys), isFail(hasIssue(code: 'cadence.required')));
+    expect(environmentOutbox(config, 'bare', environment: keys), isFail(hasIssue(code: 'cadence.required')));
     expect(
       await runCli(['outbox', '--env', 'bare'], directory: dir, out: out, err: err, environment: keys),
       exitConfig,
@@ -89,7 +89,7 @@ void main() {
     'outbox --env writes the open entries with the lag, and --failed the dead entries, on the AWS Emulator',
     skip: emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null,
     () async {
-      final client = DynamoDbClient.fromEnvironment(emulator).valueOrNull!;
+      final client = DynamoDbClient.fromEnvironment(environment: emulator).valueOrNull!;
       final table = 'cadence_outbox_${Random().nextInt(1 << 30)}';
       await createOutbox(client, table);
       final recorded = DateTime.now().toUtc().subtract(const Duration(minutes: 5));

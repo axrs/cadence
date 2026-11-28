@@ -42,7 +42,7 @@ void main() {
 
     Future<void> secret(String text) async {
       final id = 'notes/${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
-      final client = SecretsManagerClient.fromEnvironment(_emulator).valueOrNull!;
+      final client = SecretsManagerClient.fromEnvironment(environment: _emulator).valueOrNull!;
       final created = await client('CreateSecret', {'Name': id, 'SecretString': text, 'ClientRequestToken': _token()});
       expect(created, isPass());
       environment = {...?_emulator, 'NOTES_SECRET_ID': id};

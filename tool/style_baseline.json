@@ -728,9 +728,6 @@
     }
   },
   "packages/cadence_aws/lib/src/dynamo_outbox_store.dart": {
-    "DynamoOutboxStore._close": {
-      "positional-parameters": 4
-    },
     "DynamoOutboxStore._itemOf": {
       "function-length": 25
     },
@@ -793,7 +790,7 @@
   },
   "packages/cadence_aws/lib/src/s3_trace_store.dart": {
     "S3TraceStore.save": {
-      "function-length": 26
+      "function-length": 25
     }
   },
   "packages/cadence_aws/lib/src/s3_upload_store.dart": {
@@ -801,7 +798,7 @@
       "function-length": 25
     },
     "S3UploadStore.received": {
-      "function-length": 48
+      "function-length": 47
     },
     "S3UploadStore.save": {
       "function-length": 30

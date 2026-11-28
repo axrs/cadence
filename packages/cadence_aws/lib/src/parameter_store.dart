@@ -26,17 +26,17 @@ final class ParameterStoreClient {
   ///
   /// The endpoint is `AWS_ENDPOINT_URL_SSM` or `AWS_ENDPOINT_URL`, else `https://ssm.<region>.amazonaws.com/`. If a
   /// variable is missing, the result is a `Fail` with each issue.
-  static Checked<ParameterStoreClient> fromEnvironment([Map<String, String>? environment]) {
+  static Checked<ParameterStoreClient> fromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(values);
-    final region = AwsCredentials.regionFromEnvironment(values);
+    final credentials = AwsCredentials.fromEnvironment(environment: values);
+    final region = AwsCredentials.regionFromEnvironment(environment: values);
     final http = AwsEndpoint.httpClient(values);
     switch ((credentials, region, http)) {
       case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
         return Pass(
           ParameterStoreClient(
             signer: SigV4(keys, region: name, service: 'ssm'),
-            endpoint: AwsEndpoint.of('SSM', values) ?? Uri.parse('https://ssm.$name.amazonaws.com/'),
+            endpoint: AwsEndpoint.of(values, 'SSM') ?? Uri.parse('https://ssm.$name.amazonaws.com/'),
             http: client,
           ),
         );
@@ -166,7 +166,7 @@ final class ParameterStoreSource implements ConfigSource {
   @override
   Future<Checked<Map<String, String>>> read() async {
     final ParameterStoreClient api;
-    switch (client != null ? Pass(client!) : ParameterStoreClient.fromEnvironment(environment)) {
+    switch (client != null ? Pass(client!) : ParameterStoreClient.fromEnvironment(environment: environment)) {
       case Pass(:final value):
         api = value;
       case Fail(:final issues):

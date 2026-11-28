@@ -51,7 +51,7 @@ final class S3UploadStoreUnderTest implements UploadStoreUnderTest {
   static Future<S3UploadStoreUnderTest> create() async {
     final client = emulatorS3();
     final bucket = 'cadence-${Random().nextInt(1 << 30)}';
-    expect(await client.send('PUT', bucket, ''), isPass());
+    expect(await client.send(bucket, '', method: 'PUT'), isPass());
     return S3UploadStoreUnderTest._(client, S3UploadStore(client: client, bucket: bucket, prefix: 'shop/'));
   }
 
@@ -99,8 +99,11 @@ void main() {
     );
     for (final key in ['avatars/42/../../../private-bucket/payroll.csv', 'users/42/../43/a.png', './a', '..', 'a/.']) {
       expect(local.objectUri('public-bucket', key).issuesOrNull?.first.code, 'cadence.invalid_format', reason: key);
-      expect(local.presign('GET', 'public-bucket', key, expires: const Duration(minutes: 1)).issuesOrNull, isNotNull);
-      final sent = await local.send('GET', 'public-bucket', key);
+      expect(
+        local.presign('public-bucket', key, method: 'GET', expires: const Duration(minutes: 1)).issuesOrNull,
+        isNotNull,
+      );
+      final sent = await local.send('public-bucket', key, method: 'GET');
       expect(sent.issuesOrNull?.first.code, 'cadence.invalid_format', reason: key);
     }
     expect(local.objectUri('shop', 'a/..b/c.d/...').valueOrNull?.path, '/shop/a/..b/c.d/...');
@@ -115,7 +118,7 @@ void main() {
     setUp(() async {
       client = emulatorS3();
       bucket = 'cadence-${Random().nextInt(1 << 30)}';
-      expect(await client.send('PUT', bucket, ''), isPass());
+      expect(await client.send(bucket, '', method: 'PUT'), isPass());
       store = S3UploadStore(client: client, bucket: bucket, prefix: 'shop/');
     });
 
@@ -130,7 +133,7 @@ void main() {
       expect(ticket.url.queryParameters['X-Amz-SignedHeaders'], 'content-length;content-type;host');
       expect(await put(ticket, bytes), 200);
       expect(await store.received('upl_1'), isPass(true));
-      final stored = await client.send('GET', bucket, store.objectKey('upl_1'));
+      final stored = await client.send(bucket, store.objectKey('upl_1'), method: 'GET');
       expect(stored.valueOrNull!.bytes, bytes);
     });
 
@@ -144,7 +147,7 @@ void main() {
       final other = List.generate(bytes.length, (i) => 255 - i % 256);
       expect(await put(ticket, other), 200, reason: 'S3 accepts a presigned URL until it expires');
       expect(await store.received('upl_9'), isPass(true));
-      final stored = await client.send('GET', bucket, store.objectKey('upl_9'));
+      final stored = await client.send(bucket, store.objectKey('upl_9'), method: 'GET');
       expect(stored.valueOrNull!.bytes, bytes);
     });
 

@@ -53,7 +53,7 @@ Map<String, Object?> v1Event({
 };
 
 RawRequest decoded(Map<String, Object?> event) =>
-    (const ApiGatewayV1Format().decode(event, invocation) as Pass<RawRequest>).value;
+    (const ApiGatewayV1Format().decode(invocation, event) as Pass<RawRequest>).value;
 
 void main() {
   const format = ApiGatewayV1Format();
@@ -170,10 +170,10 @@ void main() {
     });
 
     test('an event with a bad body or no path gives a Fail', () {
-      final bad = format.decode(v1Event(body: 'not base64!', base64: true), invocation);
+      final bad = format.decode(invocation, v1Event(body: 'not base64!', base64: true));
       expect((bad as Fail).issues.single.kind, isA<Malformed>());
       final event = v1Event()..remove('path');
-      expect(format.decode(event, invocation), isA<Fail<RawRequest>>());
+      expect(format.decode(invocation, event), isA<Fail<RawRequest>>());
     });
   });
 
@@ -186,7 +186,7 @@ void main() {
         }),
         body: EncodedBody.bytes(utf8.encode('{"a":1}'), contentType: 'application/json'),
       );
-      final encoded = (await format.encode(response, const {}) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(const {}, response) as Pass<Map<String, Object?>>).value;
       expect(encoded, {
         'statusCode': 201,
         'multiValueHeaders': {
@@ -203,7 +203,7 @@ void main() {
         status: 200,
         body: EncodedBody.bytes([0xa1, 0x01], contentType: 'application/cbor'),
       );
-      final encoded = (await format.encode(response, const {}) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(const {}, response) as Pass<Map<String, Object?>>).value;
       expect(encoded['isBase64Encoded'], isTrue);
       expect(base64Decode(encoded['body']! as String), [0xa1, 0x01]);
     });

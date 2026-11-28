@@ -41,7 +41,7 @@ Map<String, Object?> albEvent({
 };
 
 RawRequest decoded(Map<String, Object?> event) =>
-    (const AlbFormat().decode(event, invocation) as Pass<RawRequest>).value;
+    (const AlbFormat().decode(invocation, event) as Pass<RawRequest>).value;
 
 void main() {
   const format = AlbFormat();
@@ -128,10 +128,10 @@ void main() {
     });
 
     test('an event with a bad body or no path gives a Fail', () {
-      final bad = format.decode(albEvent(body: 'not base64!', base64: true), invocation);
+      final bad = format.decode(invocation, albEvent(body: 'not base64!', base64: true));
       expect((bad as Fail).issues.single.kind, isA<Malformed>());
       final event = albEvent()..remove('path');
-      expect(format.decode(event, invocation), isA<Fail<RawRequest>>());
+      expect(format.decode(invocation, event), isA<Fail<RawRequest>>());
     });
   });
 
@@ -145,7 +145,7 @@ void main() {
     );
 
     test('without multi-value headers, joins the values of each header in headers', () async {
-      final encoded = (await format.encode(response, albEvent()) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(albEvent(), response) as Pass<Map<String, Object?>>).value;
       expect(encoded, {
         'statusCode': 200,
         'headers': {'x-many': '1,2', 'content-type': 'application/json'},
@@ -155,7 +155,7 @@ void main() {
     });
 
     test('with multi-value headers, gives each header with its list of values', () async {
-      final encoded = (await format.encode(response, albEvent(many: true)) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(albEvent(many: true), response) as Pass<Map<String, Object?>>).value;
       expect(encoded['multiValueHeaders'], {
         'x-many': ['1', '2'],
         'content-type': ['application/json'],
@@ -168,7 +168,7 @@ void main() {
         status: 200,
         body: EncodedBody.bytes([0xa1, 0x01], contentType: 'application/cbor'),
       );
-      final encoded = (await format.encode(binary, albEvent()) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(albEvent(), binary) as Pass<Map<String, Object?>>).value;
       expect(encoded['isBase64Encoded'], isTrue);
       expect(base64Decode(encoded['body']! as String), [0xa1, 0x01]);
     });

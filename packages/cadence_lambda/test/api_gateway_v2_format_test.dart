@@ -114,7 +114,7 @@ Map<String, Object?> v2Event({
 };
 
 RawRequest decoded(Map<String, Object?> event) =>
-    (const ApiGatewayV2Format().decode(event, invocation) as Pass<RawRequest>).value;
+    (const ApiGatewayV2Format().decode(invocation, event) as Pass<RawRequest>).value;
 
 void main() {
   const format = ApiGatewayV2Format();
@@ -184,10 +184,10 @@ void main() {
     });
 
     test('an event with a bad body or no method gives a Fail', () {
-      final bad = format.decode(v2Event(body: 'not base64!', base64: true), invocation);
+      final bad = format.decode(invocation, v2Event(body: 'not base64!', base64: true));
       expect((bad as Fail).issues.single.kind, isA<Malformed>());
       final event = v2Event()..remove('rawPath');
-      expect(format.decode(event, invocation), isA<Fail<RawRequest>>());
+      expect(format.decode(invocation, event), isA<Fail<RawRequest>>());
     });
   });
 
@@ -201,7 +201,7 @@ void main() {
         }),
         body: EncodedBody.bytes(utf8.encode('{"a":1}'), contentType: 'application/json'),
       );
-      final encoded = (await format.encode(response, const {}) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(const {}, response) as Pass<Map<String, Object?>>).value;
       expect(encoded, {
         'statusCode': 200,
         'headers': {'x-many': '1,2', 'content-type': 'application/json'},
@@ -213,7 +213,7 @@ void main() {
 
     test('gives a binary, a compressed or a stream body as base64', () async {
       Future<Map<String, Object?>> encode(EncodedBody body) async =>
-          (await format.encode(RawResponse(status: 200, body: body), const {}) as Pass<Map<String, Object?>>).value;
+          (await format.encode(const {}, RawResponse(status: 200, body: body)) as Pass<Map<String, Object?>>).value;
       final cbor = await encode(const EncodedBody.bytes([0xa1, 0x01], contentType: 'application/cbor'));
       expect(cbor['isBase64Encoded'], isTrue);
       expect(base64Decode(cbor['body']! as String), [0xa1, 0x01]);
@@ -230,7 +230,7 @@ void main() {
 
     test('a stream that fails gives a Fail', () async {
       final body = EncodedBody.stream(Stream<List<int>>.error(StateError('gone')), contentType: 'text/plain');
-      expect(await format.encode(RawResponse(status: 200, body: body), const {}), isA<Fail<Map<String, Object?>>>());
+      expect(await format.encode(const {}, RawResponse(status: 200, body: body)), isA<Fail<Map<String, Object?>>>());
     });
   });
 

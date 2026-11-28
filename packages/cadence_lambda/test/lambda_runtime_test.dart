@@ -222,14 +222,17 @@ void main() {
   });
 
   test('fromEnvironment with no AWS_LAMBDA_RUNTIME_API gives a Fail and does not throw', () async {
-    final runtime = LambdaRuntime.fromEnvironment(const {});
+    final runtime = LambdaRuntime.fromEnvironment(environment: const {});
     expect(runtime.client, isNull);
     final result = await runtime.serveInvocations<void>(
       init: () => Checked.ok,
       handle: (_, _) async => const Pass(LambdaReply(null)),
     );
     expect('${(result as Fail).issues.single.hint}', contains('AWS_LAMBDA_RUNTIME_API'));
-    expect(LambdaRuntime.fromEnvironment(const {'AWS_LAMBDA_RUNTIME_API': '127.0.0.1:9001'}).client, isNotNull);
+    expect(
+      LambdaRuntime.fromEnvironment(environment: const {'AWS_LAMBDA_RUNTIME_API': '127.0.0.1:9001'}).client,
+      isNotNull,
+    );
   });
   group('deadline and trace', () {
     const xray = 'Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1';
@@ -261,14 +264,16 @@ void main() {
         handle: (_, invocation) async {
           seen.add(LambdaRuntime.current?.requestId);
           await Future<void>.delayed(.zero);
-          seen.add(LambdaRuntime.traceId(const {}));
-          return Pass(LambdaReply(null, afterResponse: () async => seen.add(LambdaRuntime.traceId(const {}))));
+          seen.add(LambdaRuntime.traceId(environment: const {}));
+          return Pass(
+            LambdaReply(null, afterResponse: () async => seen.add(LambdaRuntime.traceId(environment: const {}))),
+          );
         },
       );
       expect(seen, ['inv_1', xray, xray]);
       expect(LambdaRuntime.current, isNull);
-      expect(LambdaRuntime.traceId(const {'_X_AMZN_TRACE_ID': 'Root=1-x'}), 'Root=1-x');
-      expect(LambdaRuntime.traceId(const {}), isNull);
+      expect(LambdaRuntime.traceId(environment: const {'_X_AMZN_TRACE_ID': 'Root=1-x'}), 'Root=1-x');
+      expect(LambdaRuntime.traceId(environment: const {}), isNull);
     });
 
     test('the loop stops to wait for the work after the response at the margin before the deadline', () async {

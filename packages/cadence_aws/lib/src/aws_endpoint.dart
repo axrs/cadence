@@ -16,7 +16,7 @@ abstract final class AwsEndpoint {
   /// Gives the endpoint of the service [service] in the [environment], or `null` for the endpoint of AWS.
   ///
   /// The [service] is the part of the variable name after `AWS_ENDPOINT_URL_`, for example `DYNAMODB`.
-  static Uri? of(String service, Map<String, String> environment) {
+  static Uri? of(Map<String, String> environment, String service) {
     for (final name in ['AWS_ENDPOINT_URL_$service', 'AWS_ENDPOINT_URL']) {
       if (environment[name] case final url? when url.isNotEmpty) return Uri.parse(url);
     }

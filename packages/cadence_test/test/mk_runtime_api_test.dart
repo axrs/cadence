@@ -92,7 +92,7 @@ void main() {
         init: () => Checked.ok,
         handle: (_, invocation) async {
           seen.add(invocation);
-          return Pass(LambdaReply(LambdaRuntime.traceId(const {})));
+          return Pass(LambdaReply(LambdaRuntime.traceId(environment: const {})));
         },
       );
 

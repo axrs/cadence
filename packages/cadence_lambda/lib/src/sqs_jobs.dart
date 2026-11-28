@@ -50,10 +50,10 @@ abstract final class SqsJobMessage {
     if (data is! Map<String, Object?>) {
       return Fail(Issues.single(const Malformed('event'), hint: const Because('The message is not a JSON object.')));
     }
-    final jobId = textAt(data, 'jobId');
-    final name = textAt(data, 'name');
-    final enqueuedAt = DateTime.tryParse(textAt(data, 'enqueuedAt') ?? '');
-    final dueAt = DateTime.tryParse(textAt(data, 'dueAt') ?? '');
+    final jobId = textAt('jobId', data);
+    final name = textAt('name', data);
+    final enqueuedAt = DateTime.tryParse(textAt('enqueuedAt', data) ?? '');
+    final dueAt = DateTime.tryParse(textAt('dueAt', data) ?? '');
     if (jobId == null || name == null || enqueuedAt == null || dueAt == null) {
       return Fail(
         Issues.single(
@@ -62,7 +62,7 @@ abstract final class SqsJobMessage {
         ),
       );
     }
-    final slot = textAt(data, 'scheduledFor');
+    final slot = textAt('scheduledFor', data);
     return Pass(
       QueuedJob(
         jobId: jobId,
@@ -70,11 +70,11 @@ abstract final class SqsJobMessage {
         input: data['input'],
         enqueuedAt: enqueuedAt.toUtc(),
         dueAt: dueAt.toUtc(),
-        queue: textAt(data, 'queue') ?? 'standard',
-        dedupeKey: textAt(data, 'dedupeKey'),
-        requestId: textAt(data, 'requestId'),
-        traceId: textAt(data, 'traceId'),
-        traceparent: textAt(data, 'traceparent'),
+        queue: textAt('queue', data) ?? 'standard',
+        dedupeKey: textAt('dedupeKey', data),
+        requestId: textAt('requestId', data),
+        traceId: textAt('traceId', data),
+        traceparent: textAt('traceparent', data),
         scheduledFor: slot == null ? null : DateTime.tryParse(slot)?.toUtc(),
       ),
     );
@@ -114,13 +114,13 @@ Future<Map<String, Object?>> answerSqsBatch<R, D>(
   final failed = <String>[];
   final records = [...(event['Records']! as List<Object?>).whereType<Map<String, Object?>>()];
   for (final record in records) {
-    final messageId = textAt(record, 'messageId') ?? '';
+    final messageId = textAt('messageId', record) ?? '';
     if (deadline != null && !DateTime.now().toUtc().isBefore(deadline.subtract(LambdaRuntime.afterResponseMargin))) {
       failed.add(messageId);
       continue;
     }
     final QueuedJob job;
-    switch (SqsJobMessage.decode(textAt(record, 'body') ?? '')) {
+    switch (SqsJobMessage.decode(textAt('body', record) ?? '')) {
       case Pass(:final value):
         job = value;
       case Fail(:final issues):
@@ -128,7 +128,7 @@ Future<Map<String, Object?>> answerSqsBatch<R, D>(
         failed.add(messageId);
         continue;
     }
-    final count = int.tryParse(textAt(objectAt(record, 'attributes'), 'ApproximateReceiveCount') ?? '') ?? 1;
+    final count = int.tryParse(textAt('ApproximateReceiveCount', objectAt('attributes', record)) ?? '') ?? 1;
     final attempt = await runner.attempt(job, attempt: count < 1 ? 1 : count);
     final decision = runner.decide(attempt);
     switch (decision.next) {

@@ -9,7 +9,7 @@ import 'api_gateway_v2_format_test.dart' show invocation, v2Event;
 
 RawRequest decode(Map<String, Object?> event) {
   final format = EventFormats.auto().of(event)!;
-  return (format.decode(event, invocation) as Pass<RawRequest>).value;
+  return (format.decode(invocation, event) as Pass<RawRequest>).value;
 }
 
 final class _Ok extends ActionHandler<Object?> {

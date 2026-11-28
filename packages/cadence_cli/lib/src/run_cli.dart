@@ -364,7 +364,7 @@ Future<int> runCli(
         config = value;
     }
     final TraceStore traces;
-    switch (environmentTraces(config, options.environment, environment)) {
+    switch (environmentTraces(config, options.environment, environment: environment)) {
       case Fail(:final issues):
         errors.writeln('cadence $command: the environment ${options.environment} has no trace store that it can read.');
         for (final issue in issues) {
@@ -409,7 +409,7 @@ Future<int> runCli(
       case Pass(:final value):
         config = value;
     }
-    switch (environmentOutbox(config, options.environment, environment)) {
+    switch (environmentOutbox(config, options.environment, environment: environment)) {
       case Fail(:final issues):
         errors.writeln('cadence outbox: the environment ${options.environment} has no outbox that it can read.');
         for (final issue in issues) {
@@ -441,7 +441,7 @@ Future<int> runCli(
       case Pass(:final value):
         config = value;
     }
-    switch (environmentQueues(config, options.environment, environment)) {
+    switch (environmentQueues(config, options.environment, environment: environment)) {
       case Fail(:final issues):
         errors.writeln('cadence job: the environment ${options.environment} has no queues that it can read.');
         for (final issue in issues) {

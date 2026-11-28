@@ -100,7 +100,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           return Fail(issues);
         case Pass(:final value):
           final item = value['Item'] as Map<String, Object?>?;
-          if (item == null || int.parse(attributeOf(item, 'until', 'N')!) < now.millisecondsSinceEpoch) continue;
+          if (item == null || int.parse(attributeOf('N', 'until', item)!) < now.millisecondsSinceEpoch) continue;
           return Pass(_claimOf(fingerprint, item));
       }
     }
@@ -208,14 +208,14 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
   /// Gives the claim on a key from its live [item].
   static IdempotencyClaim _claimOf(String fingerprint, Map<String, Object?> item) => IdempotencyClaim.ofStored(
     fingerprint: fingerprint,
-    storedFingerprint: textOf(item, 'fingerprint'),
+    storedFingerprint: textOf('fingerprint', item),
     response: _responseOf(item),
   );
 
   /// Gives the stored response of the [item], or `null` if the item is still a claim.
   static StoredResponse? _responseOf(Map<String, Object?> item) {
-    if (textOf(item, 'state') != 'completed') return null;
-    final stored = jsonDecode(textOf(item, 'response')!) as Map<String, Object?>;
+    if (textOf('state', item) != 'completed') return null;
+    final stored = jsonDecode(textOf('response', item)!) as Map<String, Object?>;
     return StoredResponse(
       status: stored['status']! as int,
       headers: StoredResponse.headersFromJson(stored['headers']),

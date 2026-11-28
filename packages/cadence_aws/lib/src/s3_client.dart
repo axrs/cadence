@@ -47,15 +47,15 @@ final class S3Client {
   /// The endpoint is `AWS_ENDPOINT_URL_S3` or `AWS_ENDPOINT_URL`, with path-style URLs, else
   /// `https://s3.<region>.amazonaws.com`. The client also trusts the certificates of `AWS_CA_BUNDLE` (see
   /// [AwsEndpoint]). If a variable is missing or the bundle cannot be read, the result is a `Fail` with each issue.
-  static Checked<S3Client> fromEnvironment([Map<String, String>? environment]) {
+  static Checked<S3Client> fromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(values);
-    final region = AwsCredentials.regionFromEnvironment(values);
+    final credentials = AwsCredentials.fromEnvironment(environment: values);
+    final region = AwsCredentials.regionFromEnvironment(environment: values);
     final http = AwsEndpoint.httpClient(values);
     switch ((credentials, region, http)) {
       case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
         final signer = SigV4(keys, region: name, service: 's3');
-        return switch (AwsEndpoint.of('S3', values)) {
+        return switch (AwsEndpoint.of(values, 'S3')) {
           final url? => Pass(S3Client(signer: signer, endpoint: url, pathStyle: true, http: client)),
           _ => Pass(S3Client(signer: signer, endpoint: Uri.parse('https://s3.$name.amazonaws.com'), http: client)),
         };
@@ -105,9 +105,9 @@ final class S3Client {
   /// a `.` or `..` segment gives a `Fail` with `InvalidFormat`, and the client sends nothing. This method does not
   /// throw.
   Future<Checked<S3Response>> send(
-    String method,
     String bucket,
     String key, {
+    required String method,
     Map<String, String> headers = const {},
     Map<String, String> query = const {},
     List<int>? body,
@@ -152,9 +152,9 @@ final class S3Client {
   /// The result has a maximum of [limit] keys, and at most 1000. This method does not throw.
   Future<Checked<List<String>>> list(String bucket, {String prefix = '', int limit = 1000}) async {
     final answer = await send(
-      'GET',
       bucket,
       '',
+      method: 'GET',
       query: {'list-type': '2', 'prefix': prefix, 'max-keys': '${limit.clamp(0, 1000)}'},
     );
     return switch (answer) {
@@ -183,9 +183,9 @@ final class S3Client {
   /// The client must send each of the [headers] with the same value. A [key] with a `.` or `..` segment gives a `Fail`
   /// with `InvalidFormat`. This method does not throw.
   Checked<Uri> presign(
-    String method,
     String bucket,
     String key, {
+    required String method,
     required Duration expires,
     Map<String, String> headers = const {},
   }) => switch (objectUri(bucket, key)) {

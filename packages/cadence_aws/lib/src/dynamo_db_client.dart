@@ -30,17 +30,17 @@ final class DynamoDbClient {
   /// `https://dynamodb.<region>.amazonaws.com/`. Thus a test can use the AWS Emulator. The client also trusts the
   /// certificates of `AWS_CA_BUNDLE` (see [AwsEndpoint]). If a variable is missing or the bundle cannot be read, the
   /// result is a `Fail` with each issue.
-  static Checked<DynamoDbClient> fromEnvironment([Map<String, String>? environment]) {
+  static Checked<DynamoDbClient> fromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(values);
-    final region = AwsCredentials.regionFromEnvironment(values);
+    final credentials = AwsCredentials.fromEnvironment(environment: values);
+    final region = AwsCredentials.regionFromEnvironment(environment: values);
     final http = AwsEndpoint.httpClient(values);
     switch ((credentials, region, http)) {
       case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
         return Pass(
           DynamoDbClient(
             signer: SigV4(keys, region: name, service: 'dynamodb'),
-            endpoint: AwsEndpoint.of('DYNAMODB', values) ?? Uri.parse('https://dynamodb.$name.amazonaws.com/'),
+            endpoint: AwsEndpoint.of(values, 'DYNAMODB') ?? Uri.parse('https://dynamodb.$name.amazonaws.com/'),
             http: client,
           ),
         );
@@ -84,7 +84,7 @@ final class DynamoDbClient {
       final text = await utf8.decodeStream(response);
       final data = text.isEmpty ? const <String, Object?>{} : jsonDecode(text) as Map<String, Object?>;
       if (response.statusCode == 200) return Pass(data);
-      return Fail(Issues.single(errorOf(data, response.statusCode)));
+      return Fail(Issues.single(errorOf(response.statusCode, data)));
     } on Object catch (error) {
       return Fail(Issues.single(UpstreamFailed('dynamodb', cause: error)));
     }
@@ -94,7 +94,7 @@ final class DynamoDbClient {
   void close() => _http.close(force: true);
 
   /// Gives the issue kind of the error [data] that DynamoDB sent with the [status].
-  static IssueKind errorOf(Map<String, Object?> data, int status) {
+  static IssueKind errorOf(int status, Map<String, Object?> data) {
     final type = '${data['__type'] ?? ''}'.split('#').last;
     final reasons = [
       for (final reason in (data['CancellationReasons'] as List<Object?>?) ?? const [])

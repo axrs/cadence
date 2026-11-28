@@ -56,7 +56,7 @@ final class SigV4 {
       if (contentSha256 ?? (service == 's3')) 'x-amz-content-sha256': payload,
       'x-amz-security-token': ?credentials.sessionToken,
     };
-    final signed = _canonicalHeaders({...headers, ...added}, url);
+    final signed = _canonicalHeaders(url, {...headers, ...added});
     final canonical = canonicalRequest(
       method: method,
       url: url,
@@ -86,7 +86,7 @@ final class SigV4 {
     Map<String, String> headers = const {},
   }) {
     final time = amzDate(at);
-    final signed = _canonicalHeaders(headers, url);
+    final signed = _canonicalHeaders(url, headers);
     final query = [
       ..._queryOf(url),
       ('X-Amz-Algorithm', _algorithm),
@@ -163,7 +163,7 @@ final class SigV4 {
     return encoded.map((pair) => '${pair.$1}=${pair.$2}').join('&');
   }
 
-  static Map<String, String> _canonicalHeaders(Map<String, String> headers, Uri url) {
+  static Map<String, String> _canonicalHeaders(Uri url, Map<String, String> headers) {
     final all = {'host': url.hasPort && !_defaultPort(url) ? '${url.host}:${url.port}' : url.host};
     for (final MapEntry(:key, :value) in headers.entries) {
       all[key.toLowerCase()] = value.trim().replaceAll(_spaces, ' ');

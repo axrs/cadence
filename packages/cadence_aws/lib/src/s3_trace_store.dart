@@ -55,19 +55,18 @@ final class S3TraceStore implements TraceStore {
     final time = '${_end - now}'.padLeft(13, '0');
     final key = '${prefix}recent/$time-${_id(trace.requestId)}.json';
     const json = {'content-type': 'application/json'};
-    if (await client.send('PUT', bucket, key, headers: json, body: utf8.encode(jsonEncode(trace.data))) case Fail(
-      :final issues,
-    )) {
+    final data = utf8.encode(jsonEncode(trace.data));
+    if (await client.send(bucket, key, method: 'PUT', headers: json, body: data) case Fail(:final issues)) {
       return Fail(issues);
     }
     final pointer = utf8.encode(jsonEncode({'key': key}));
-    if (await client.send('PUT', bucket, _pointerKey(trace.requestId), headers: json, body: pointer) case Fail(
+    if (await client.send(bucket, _pointerKey(trace.requestId), method: 'PUT', headers: json, body: pointer) case Fail(
       :final issues,
     )) {
       return Fail(issues);
     }
     if (earlier != null && earlier != key) {
-      if (await client.send('DELETE', bucket, earlier) case Fail(:final issues)) return Fail(issues);
+      if (await client.send(bucket, earlier, method: 'DELETE') case Fail(:final issues)) return Fail(issues);
     }
     return Checked.ok;
   }
@@ -105,7 +104,7 @@ final class S3TraceStore implements TraceStore {
 
   // Gives the key of the trace of [requestId], or `null` if the store has no trace for it.
   Future<Checked<String?>> _pointer(String requestId) async {
-    switch (await client.send('GET', bucket, _pointerKey(requestId))) {
+    switch (await client.send(bucket, _pointerKey(requestId), method: 'GET')) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: S3Response(status: 404)):
@@ -119,7 +118,7 @@ final class S3TraceStore implements TraceStore {
   }
 
   // Gives the trace at [key], or `null` if the object is not there or is not a trace.
-  Future<Checked<StoredTrace?>> _read(String key) async => switch (await client.send('GET', bucket, key)) {
+  Future<Checked<StoredTrace?>> _read(String key) async => switch (await client.send(bucket, key, method: 'GET')) {
     Fail(:final issues) => Fail(issues),
     Pass(value: S3Response(status: 404)) => const Pass(null),
     Pass(value: final response) => Pass(StoredTrace.fromData(_json(response.bytes)).valueOrNull),

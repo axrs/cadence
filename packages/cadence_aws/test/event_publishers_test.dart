@@ -64,7 +64,7 @@ void main() {
       expect(await EventBridgePublisher(events).publish(_event(bus)), isPass());
 
       final created = await sns('CreateTopic', {'Name': 'cadence-topic-$_suffix'});
-      final topic = SnsClient.xmlText(created.valueOrNull!, 'TopicArn')!;
+      final topic = SnsClient.xmlText('TopicArn', created.valueOrNull!)!;
       addTearDown(() => sns('DeleteTopic', {'TopicArn': topic}));
       expect(await SnsPublisher(sns).publish(_event(topic)), isPass());
       final missing = await SnsPublisher(sns).publish(_event('$topic-missing'));

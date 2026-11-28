@@ -17,7 +17,7 @@ final class AwsCredentials {
   /// The variables are `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and, for temporary credentials,
   /// `AWS_SESSION_TOKEN`. AWS Lambda sets all three. If a required variable is missing or empty, the result is a
   /// `Fail` with one `Required` issue for each missing variable. This method does not throw.
-  static Checked<AwsCredentials> fromEnvironment([Map<String, String>? environment]) {
+  static Checked<AwsCredentials> fromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
     String? read(String name) => switch (values[name]) {
       final value? when value.isNotEmpty => value,
@@ -36,7 +36,7 @@ final class AwsCredentials {
   /// Reads the region from the [environment]: `AWS_REGION`, else `AWS_DEFAULT_REGION`.
   ///
   /// If the two variables are missing, the result is a `Fail` with `Required`. This method does not throw.
-  static Checked<String> regionFromEnvironment([Map<String, String>? environment]) {
+  static Checked<String> regionFromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
     for (final name in const ['AWS_REGION', 'AWS_DEFAULT_REGION']) {
       if (values[name] case final region? when region.isNotEmpty) return Pass(region);

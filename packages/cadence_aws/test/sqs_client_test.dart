@@ -12,16 +12,23 @@ import 'support/aws_emulator.dart';
 void main() {
   test('fromEnvironment reads the endpoint of SQS, then AWS_ENDPOINT_URL, then the endpoint of AWS', () {
     const keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b', 'AWS_REGION': 'eu-west-1'};
-    expect(SqsClient.fromEnvironment(keys).valueOrNull?.endpoint, Uri.parse('https://sqs.eu-west-1.amazonaws.com/'));
     expect(
-      SqsClient.fromEnvironment({...keys, 'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297'}).valueOrNull?.endpoint,
+      SqsClient.fromEnvironment(environment: keys).valueOrNull?.endpoint,
+      Uri.parse('https://sqs.eu-west-1.amazonaws.com/'),
+    );
+    expect(
+      SqsClient.fromEnvironment(
+        environment: {...keys, 'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297'},
+      ).valueOrNull?.endpoint,
       Uri.parse('https://127.0.0.1:9297'),
     );
     expect(
-      SqsClient.fromEnvironment({...keys, 'AWS_ENDPOINT_URL_SQS': 'http://localhost:4566/'}).valueOrNull?.endpoint,
+      SqsClient.fromEnvironment(
+        environment: {...keys, 'AWS_ENDPOINT_URL_SQS': 'http://localhost:4566/'},
+      ).valueOrNull?.endpoint,
       Uri.parse('http://localhost:4566/'),
     );
-    expect(SqsClient.fromEnvironment(const {}), isFail(hasIssue(code: 'cadence.required')));
+    expect(SqsClient.fromEnvironment(environment: const {}), isFail(hasIssue(code: 'cadence.required')));
   });
 
   test('a failed connection gives UpstreamFailed', () async {
