@@ -46,8 +46,8 @@ import 'package:shelf/shelf.dart' as shelf;
 ///
 /// This function does not throw for an error of the handler, or for an error of [onError].
 Future<void> handleHttpRequest(
-  HttpRequest request,
-  shelf.Handler handler, {
+  shelf.Handler handler,
+  HttpRequest request, {
   int unreadLimit = GuardedBody.defaultUnreadLimit,
   Duration unreadWait = GuardedBody.defaultUnreadWait,
   void Function(Object error, StackTrace stackTrace)? onError,
@@ -100,7 +100,7 @@ Future<void> handleHttpRequest(
     ),
     _ => null,
   };
-  await _write(response, request.response, guard);
+  await _write(request.response, guard, response);
 }
 
 void _report(void Function(Object error, StackTrace stackTrace)? onError, Object error, StackTrace stackTrace) {
@@ -111,7 +111,7 @@ void _report(void Function(Object error, StackTrace stackTrace)? onError, Object
   }
 }
 
-Future<void> _write(shelf.Response response, HttpResponse out, WriteGuard? guard) => writeHttpResponse(
+Future<void> _write(HttpResponse out, WriteGuard? guard, shelf.Response response) => writeHttpResponse(
   out,
   status: response.statusCode,
   headers: response.headersAll,

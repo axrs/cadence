@@ -44,7 +44,7 @@ GeneratedResponses generateClientResponses(LibraryElement library, {required Str
       errors.add('${variable.displayName}: the value of the endpoint is not a constant.');
       continue;
     }
-    final written = _EndpointWriter(name, value, library, imports, errors).write();
+    final written = _EndpointWriter(library, imports, errors, variable: name, value: value).write();
     if (written != null) parts.add(written);
   }
   if (errors.isNotEmpty || parts.isEmpty) return GeneratedResponses._(null, errors);
@@ -96,9 +96,17 @@ String _fieldOf(String header) {
 
 final _identifier = RegExp(r'^[A-Za-z_$][\w$]*$');
 
+/// One documented status of an endpoint. The fields are:
+///
+/// - `name`: the name of the result class of the status.
+/// - `status`: the status code.
+/// - `body`: the Dart type of the body, or `null` if the status has no body.
+/// - `fields`: the field, the type, the read expression and the header name of each header.
+typedef _Variant = ({String name, int status, String? body, List<(String, String, String, String)> fields});
+
 /// Writes the result types and the typed call of one endpoint.
 final class _EndpointWriter {
-  _EndpointWriter(this.variable, this.value, this.library, this.imports, this.errors);
+  _EndpointWriter(this.library, this.imports, this.errors, {required this.variable, required this.value});
 
   final String variable;
   final DartObject value;
@@ -136,7 +144,6 @@ final class _EndpointWriter {
         errors.add('$variable: the name "$variant" of the status $status is used two times.');
         continue;
       }
-      final body = _bodyOf(spec);
       final headers = [
         for (final header in spec.getField('headers')?.toSetValue() ?? const <DartObject>{}) ?header.toStringValue(),
       ]..sort();
@@ -154,8 +161,9 @@ final class _EndpointWriter {
         };
         fields.add((field, type, read, header));
       }
-      classes.add(_variant(base, variant, status, body, fields));
-      mappers.add(_mapper(variant, status, body, fields));
+      final shape = (name: variant, status: status, body: _bodyOf(spec), fields: fields);
+      classes.add(_variant(base, shape));
+      mappers.add(_mapper(shape));
     }
     final incomingType = _typeName(incoming);
     return [
@@ -228,22 +236,17 @@ final class _EndpointWriter {
     errors.add('$variable: the library $uri is not in a package or in the folder of the endpoint.');
   }
 
-  String _variant(
-    String base,
-    String variant,
-    int status,
-    String? body,
-    List<(String, String, String, String)> fields,
-  ) {
+  String _variant(String base, _Variant variant) {
+    final (name: _, :status, :body, :fields) = variant;
     final parameters = [
       if (body != null) 'this.body',
       '{${[for (final (field, _, _, _) in fields) 'required this.$field', 'required super.meta'].join(', ')}}',
     ];
     return [
       '/// The status $status of `$variable`.',
-      'final class $variant extends $base {',
+      'final class ${variant.name} extends $base {',
       '  /// Makes the result of the status $status.',
-      '  const $variant(${parameters.join(', ')});',
+      '  const ${variant.name}(${parameters.join(', ')});',
       if (body != null) ...['', '  /// The body of the response.', '  final $body body;'],
       for (final (field, type, _, header) in fields) ...[
         '',
@@ -255,18 +258,19 @@ final class _EndpointWriter {
     ].join('\n');
   }
 
-  String _mapper(String variant, int status, String? body, List<(String, String, String, String)> fields) {
+  String _mapper(_Variant variant) {
+    final (:name, :status, :body, :fields) = variant;
     final arguments = [
       if (body != null) body == 'Object?' ? 'body' : 'body as $body',
       for (final (field, _, _, _) in fields) '$field: $field',
       'meta: meta',
     ].join(', ');
-    if (fields.isEmpty) return '$status: (body, meta) => $variant($arguments),';
+    if (fields.isEmpty) return '$status: (body, meta) => $name($arguments),';
     return [
       '$status: (body, meta) {',
       for (final (field, _, read, _) in fields) 'final $field = $read;',
       'if (${[for (final (field, _, _, _) in fields) '$field == null'].join(' || ')}) return null;',
-      'return $variant($arguments);',
+      'return $name($arguments);',
       '},',
     ].join('\n');
   }

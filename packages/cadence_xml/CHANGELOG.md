@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of the servers, adapters, codecs and generators
 - feature: name the optional arguments of the issue kinds
 - fix: build the pointer of a value only when the encoder fails
 - fix: refuse an object with too many keys, and seed the hash of the sets of a client

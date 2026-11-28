@@ -56,7 +56,7 @@ final class ShelfUnderTest implements AdapterUnderTest {
   Future<void> start(App<Object?, Object?> app) async {
     final server = _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final handler = toShelf(app, afterResponse: _queue);
-    server.listen((request) => handleHttpRequest(request, handler));
+    server.listen((request) => handleHttpRequest(handler, request));
   }
 
   @override

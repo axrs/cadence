@@ -36,7 +36,7 @@ void main() {
     final shop = await resolveFile(_shop);
     final changes = convertRequestContract(_requestContract(shop), content: shop.content, fileName: 'get_product.dart');
     expect(changes, isNotNull);
-    final converted = _formatter.format(SourceChange.applyAll(shop.content, changes!).replaceAll('\r\n', '\n'));
+    final converted = _formatter.format(SourceChange.applyAll(changes!, shop.content).replaceAll('\r\n', '\n'));
     if (_update) File(_converted).writeAsStringSync(converted);
     expect(converted, _read(_converted), reason: 'Run the tests with UPDATE_GOLDENS=1.');
   });
@@ -49,7 +49,7 @@ void main() {
     addTearDown(file.deleteSync);
     final unit = await resolveFile(file.path);
     final changes = convertRequestContract(_requestContract(unit), content: unit.content, fileName: 'get_product.dart');
-    final converted = SourceChange.applyAll(unit.content, changes!);
+    final converted = SourceChange.applyAll(changes!, unit.content);
     expect(converted, contains('@Default(<ProductInclude>{})'));
   });
 

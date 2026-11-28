@@ -30,7 +30,7 @@ import 'package:cadence_io/cadence_io.dart';
 ///
 /// `dart:io` can refuse a header, for example a value that is not ASCII. Then the result is an empty `500`, and not
 /// the status of [response] with no headers. This function does not throw.
-Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuard? guard}) {
+Future<void> writeRawResponse(HttpResponse out, RawResponse response, {WriteGuard? guard}) {
   final body = response.body;
   return writeHttpResponse(
     out,

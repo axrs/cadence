@@ -1280,15 +1280,6 @@
     }
   },
   "packages/cadence_contract_gen/lib/src/client_responses.dart": {
-    "_EndpointWriter._mapper": {
-      "positional-parameters": 4
-    },
-    "_EndpointWriter._variant": {
-      "positional-parameters": 5
-    },
-    "_EndpointWriter.new": {
-      "positional-parameters": 5
-    },
     "_EndpointWriter.write": {
       "function-length": 77
     },
@@ -1298,25 +1289,19 @@
   },
   "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
     "_ClassWriter._issue": {
-      "function-length": 48,
-      "positional-parameters": 4
+      "function-length": 48
     },
     "_ClassWriter._members": {
       "function-length": 58
     },
     "_ClassWriter._object": {
-      "function-length": 25,
-      "positional-parameters": 5
+      "function-length": 25
     },
     "_ClassWriter._read": {
       "function-length": 66
     },
-    "_ClassWriter._request": {
-      "positional-parameters": 5
-    },
     "_ClassWriter._requestRead": {
-      "function-length": 28,
-      "positional-parameters": 4
+      "function-length": 28
     },
     "_ClassWriter._ruleFits": {
       "function-length": 21
@@ -1327,11 +1312,8 @@
     "_ClassWriter._union": {
       "function-length": 56
     },
-    "_ClassWriter.new": {
-      "positional-parameters": 5
-    },
     "_ClassWriter.write": {
-      "function-length": 37
+      "function-length": 33
     },
     "_namedArguments": {
       "function-length": 24
@@ -1466,22 +1448,11 @@
     }
   },
   "packages/cadence_lints/lib/src/contract_conversion.dart": {
-    "_defaultSource": {
-      "positional-parameters": 4
-    },
-    "_qualified": {
-      "positional-parameters": 4
-    },
     "_reads": {
       "function-length": 46
     },
     "convertRequestContract": {
       "function-length": 73
-    }
-  },
-  "packages/cadence_lints/lib/src/unsafe_methods_declare_idempotency.dart": {
-    "_Finder._check": {
-      "positional-parameters": 4
     }
   },
   "packages/cadence_otel/lib/src/otlp_spans.dart": {
@@ -1511,9 +1482,6 @@
     },
     "_ProxiedSocket.encoding=": {
       "setter": 1
-    },
-    "_ProxiedSocket.new": {
-      "positional-parameters": 4
     }
   },
   "packages/cadence_server/lib/src/serve_cadence.dart": {
@@ -1522,11 +1490,6 @@
     },
     "startWorker": {
       "function-length": 29
-    }
-  },
-  "packages/cadence_server/lib/src/server_worker.dart": {
-    "ServerWorker._": {
-      "positional-parameters": 6
     }
   },
   "packages/cadence_server/lib/src/supervisor.dart": {

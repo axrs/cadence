@@ -194,14 +194,14 @@ void main() {
     test('writes the issues of a failed claim', () {
       final out = StringBuffer();
       final errors = StringBuffer();
-      writeRelayBatch(Fail(Issues.of(_issue())), out, errors);
+      writeRelayBatch(out, errors, Fail(Issues.of(_issue())));
       expect('$out', isEmpty);
       expect('$errors', startsWith('The outbox relay did not claim a batch. Issues: 1.\n  - '));
     });
 
     test('writes nothing for a batch with no entries', () {
       final out = StringBuffer();
-      writeRelayBatch(const Pass(RelayReport()), out, out);
+      writeRelayBatch(out, out, const Pass(RelayReport()));
       expect('$out', isEmpty);
     });
 
@@ -209,9 +209,9 @@ void main() {
       final out = StringBuffer();
       final errors = StringBuffer();
       writeRelayBatch(
-        Pass(RelayReport(claimed: 2, delivered: 1, failures: {'e1': Issues.of(_issue())})),
         out,
         errors,
+        Pass(RelayReport(claimed: 2, delivered: 1, failures: {'e1': Issues.of(_issue())})),
       );
       expect('$out', startsWith('Outbox relay: RelayReport(claimed: 2, delivered: 1, failed: 1'));
       expect('$errors', startsWith('The outbox relay did not deliver e1. Issues: 1.\n  - '));

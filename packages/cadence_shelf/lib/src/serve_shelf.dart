@@ -39,7 +39,7 @@ final class CadenceShelfServer implements RunningServer {
 
   void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen(
     (request) => _open.track(
-      handleHttpRequest(request, handler, unreadWait: unreadWait, onError: onError, connections: connections),
+      handleHttpRequest(handler, request, unreadWait: unreadWait, onError: onError, connections: connections),
     ),
   );
 

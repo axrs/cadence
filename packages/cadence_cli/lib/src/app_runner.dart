@@ -646,7 +646,7 @@ Future<void> _serve<R, D>(
     exit(1);
   }
   _port = server.port;
-  server.listen((request) => handleHttpRequest(request, (shelfRequest) => handler(shelfRequest)));
+  server.listen((request) => handleHttpRequest((shelfRequest) => handler(shelfRequest), request));
   registerExtension('$rebuildExtension', (method, parameters) async {
     switch (await _build(build, auth)) {
       case Fail(:final issues):

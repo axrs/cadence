@@ -167,7 +167,7 @@ final class _Forwarded extends ClientIp {
 
   @override
   String? addressOf(ConnectionView request) {
-    final chain = [..._forwardedOf(request, header), _socketOf(request)];
+    final chain = [..._forwardedOf(header, request), _socketOf(request)];
     final index = chain.length - 1 - trustedHops;
     // The check above keeps the index in the range of the list.
     // ignore: avoid-unsafe-collection-methods
@@ -178,7 +178,7 @@ final class _Forwarded extends ClientIp {
   bool isHttps(ConnectionView request) {
     if (super.isHttps(request)) return true;
     if (trustedHops == 0) return false;
-    final protocols = _protocolsOf(request, header);
+    final protocols = _protocolsOf(header, request);
     if (protocols.isEmpty) return false;
     final index = protocols.length - trustedHops;
     // The check above keeps the index in the range of the list.
@@ -198,7 +198,7 @@ String? _socketOf(ConnectionView request) => request.socketAddress;
 
 /// The forwarded addresses of [request] in the [header], from left to right. A value that is not an address stays
 /// in the list, so that it keeps its place in the chain.
-List<String?> _forwardedOf(ConnectionView request, ForwardedHeader header) => switch (header) {
+List<String?> _forwardedOf(ForwardedHeader header, ConnectionView request) => switch (header) {
   .forwarded => [
     for (final element in (request.headers['forwarded'] ?? const <String>[]).expand((value) => value.split(',')))
       _forParameter(element),
@@ -211,7 +211,7 @@ List<String?> _forwardedOf(ConnectionView request, ForwardedHeader header) => sw
 
 /// The forwarded protocols of [request] for the [header], from left to right. Each proxy adds one. An element of
 /// `Forwarded` with no `proto` stays in the list as `null`, so that it keeps its place in the chain.
-List<String?> _protocolsOf(ConnectionView request, ForwardedHeader header) => switch (header) {
+List<String?> _protocolsOf(ForwardedHeader header, ConnectionView request) => switch (header) {
   .forwarded => [
     for (final element in (request.headers['forwarded'] ?? const <String>[]).expand((value) => value.split(',')))
       _parameter(element, 'proto'),

@@ -126,7 +126,7 @@ Future<int> explorerFromEnvironment(
   server.listen((request) {
     final asset = _asset(namespace, request.uri.path);
     if (asset == null) {
-      unawaited(handleHttpRequest(request, handler));
+      unawaited(handleHttpRequest(handler, request));
       return;
     }
     request.response

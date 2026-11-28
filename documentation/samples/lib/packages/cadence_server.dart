@@ -24,7 +24,7 @@ Future<void> answerOwnServer(SimpleApp<NotesDeps> app) async {
   final server = await HttpServer.bind('localhost', 8080);
   final queue = AfterResponseQueue();
   await for (final request in server) {
-    unawaited(handleHttpRequest(request, app, afterResponse: queue));
+    unawaited(handleHttpRequest(app, request, afterResponse: queue));
   }
   // #enddocregion own-server
 }

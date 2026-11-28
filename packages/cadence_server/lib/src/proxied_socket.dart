@@ -102,7 +102,7 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
         timer.cancel();
         final client = end > _maxLine ? null : _clientOf(buffer.sublist(0, end));
         if (client == null) return _refuse(socket, ready);
-        ready.complete(_ProxiedSocket(socket, rest.stream, client.$1, client.$2));
+        ready.complete(_ProxiedSocket(socket, rest.stream, remoteAddress: client.$1, remotePort: client.$2));
         if (end + 2 < buffer.length) rest.add(Uint8List.fromList(buffer.sublist(end + 2)));
       },
       onError: (Object error, StackTrace stackTrace) {
@@ -158,7 +158,7 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
 
 /// A socket with the address of the client from the first line, and the bytes after that line.
 final class _ProxiedSocket extends Stream<Uint8List> implements Socket {
-  _ProxiedSocket(this._inner, this._rest, this.remoteAddress, this.remotePort);
+  _ProxiedSocket(this._inner, this._rest, {required this.remoteAddress, required this.remotePort});
 
   final Socket _inner;
   final Stream<Uint8List> _rest;

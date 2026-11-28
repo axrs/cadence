@@ -52,7 +52,7 @@ Future<Response> cadenceFrog(
     if (cached.$2 case contract.Fail(:final issues)) _writeIssues(issues);
   }
   return switch (cached.$2) {
-    contract.Pass(value: final app) => serveWith(context, provided, app, pathParameters: pathParameters),
+    contract.Pass(value: final app) => serveWith(app, provided, context, pathParameters: pathParameters),
     contract.Fail() => Response(
       statusCode: 500,
       body: jsonEncode({'type': 'about:blank', 'title': 'Internal Server Error', 'status': 500}),

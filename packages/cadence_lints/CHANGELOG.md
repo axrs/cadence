@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of the servers, adapters, codecs and generators
 - feature: put the data last in Schema.check
 - feature: name the optional arguments of the issue kinds
 

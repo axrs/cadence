@@ -80,7 +80,7 @@ Checked<RelayWorker<R, D>?> relayWorkerOf<R, D>(
           value,
           idle: relay.idle,
           wake: relay.wake,
-          onBatch: (result) => writeRelayBatch(result, out, err),
+          onBatch: (result) => writeRelayBatch(out, err, result),
         ),
       );
   }
@@ -109,7 +109,7 @@ void startRelayWorker(
 /// - If the claim failed, writes the issues to [err].
 /// - If the batch had entries, writes the report to [out], and the issues of each entry that failed to [err].
 /// - If the batch had no entries, writes nothing.
-void writeRelayBatch(Checked<RelayReport> result, StringSink out, StringSink err) {
+void writeRelayBatch(StringSink out, StringSink err, Checked<RelayReport> result) {
   switch (result) {
     case Fail(:final issues):
       writeIssues(err, 'The outbox relay did not claim a batch.', issues);

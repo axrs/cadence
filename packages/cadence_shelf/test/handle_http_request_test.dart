@@ -13,7 +13,7 @@ Future<(HttpClientResponse, String)> fetch(
   void Function(Object error, StackTrace stackTrace)? onError,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-  server.listen((request) => handleHttpRequest(request, handler, onError: onError));
+  server.listen((request) => handleHttpRequest(handler, request, onError: onError));
   final client = HttpClient();
   try {
     final request = await client.getUrl(Uri.parse('http://${server.address.host}:${server.port}$target'));
@@ -67,8 +67,8 @@ void main() {
     addTearDown(() => server.close(force: true));
     server.listen(
       (request) => handleHttpRequest(
-        request,
         (_) => shelf.Response.ok(chunks.stream, context: {'shelf.io.buffer_output': false}),
+        request,
       ),
     );
     final client = HttpClient();
@@ -132,11 +132,11 @@ void main() {
     late shelf.Request got;
     late String body;
     server.listen(
-      (request) => handleHttpRequest(request, (shelf.Request request) async {
+      (request) => handleHttpRequest((shelf.Request request) async {
         got = request;
         body = await request.readAsString();
         return shelf.Response(204);
-      }),
+      }, request),
     );
     final client = HttpClient();
     final request = await client.postUrl(Uri.parse('http://${server.address.host}:${server.port}/a?b=1'));
@@ -165,7 +165,7 @@ void main() {
 
     Future<void> serve(shelf.Handler handler, {int unreadLimit = 1 << 20}) async {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      server.listen((request) => handleHttpRequest(request, handler, unreadLimit: unreadLimit));
+      server.listen((request) => handleHttpRequest(handler, request, unreadLimit: unreadLimit));
       client = HttpClient();
     }
 

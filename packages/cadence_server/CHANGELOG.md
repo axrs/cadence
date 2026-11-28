@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of the servers, adapters, codecs and generators
 - feature: name the optional arguments of the issue kinds
 - feature: give the servers the same names
 - feature: run the stop and the workers of each server in one suite

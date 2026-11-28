@@ -29,8 +29,8 @@ import 'write_raw_response.dart';
 /// Then the app does not get the request, and the response has `Connection: close`. See `unsafeUriHeaderOf`. This
 /// function does not throw.
 Future<void> handleHttpRequest(
-  HttpRequest request,
-  App<Object?, Object?> app, {
+  App<Object?, Object?> app,
+  HttpRequest request, {
   required AfterResponseQueue afterResponse,
   ClientIp clientIp = const ClientIp.socket(),
   int unreadLimit = GuardedBody.defaultUnreadLimit,
@@ -53,7 +53,7 @@ Future<void> handleHttpRequest(
     ),
     _ => null,
   };
-  await writeRawResponse(response, request.response, guard: guard);
+  await writeRawResponse(request.response, response, guard: guard);
 }
 
 /// A worker: one `dart:io` server that serves an app in the current process.
@@ -67,13 +67,20 @@ Future<void> handleHttpRequest(
 ///
 /// Use [stop] to stop the worker and let the open work finish. Use [close] to stop it at once.
 final class ServerWorker implements RunningServer {
-  ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit, this._connections)
-    : uri = serverUri(server.address, server.port) {
+  ServerWorker._({
+    required this.server,
+    required this.app,
+    required this.afterResponse,
+    required this.clientIp,
+    required this.unreadLimit,
+    required TrackedServerSocket connections,
+  }) : _connections = connections,
+       uri = serverUri(server.address, server.port) {
     server.listen(
       (request) => _open.track(
         handleHttpRequest(
-          request,
           app,
+          request,
           afterResponse: afterResponse,
           clientIp: clientIp,
           unreadLimit: unreadLimit,
@@ -118,7 +125,16 @@ final class ServerWorker implements RunningServer {
     }
     final server = HttpServer.listenOn(connections)..defaultResponseHeaders.clear();
     timeouts.applyTo(server);
-    return Pass(ServerWorker._(server, app, AfterResponseQueue(), clientIp, unreadLimit, connections));
+    return Pass(
+      ServerWorker._(
+        server: server,
+        app: app,
+        afterResponse: AfterResponseQueue(),
+        clientIp: clientIp,
+        unreadLimit: unreadLimit,
+        connections: connections,
+      ),
+    );
   }
 
   /// The `dart:io` server.

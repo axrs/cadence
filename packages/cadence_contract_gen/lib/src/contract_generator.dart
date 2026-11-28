@@ -41,7 +41,7 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
     final kind = _kindOf(type);
     // The union writes the functions of each variant.
     if (kind == null || kind == .variant) continue;
-    final generated = _ClassWriter(type, kind, library.typeSystem, rules, errors).write();
+    final generated = _ClassWriter(library.typeSystem, rules, errors, type: type, kind: kind).write();
     if (generated != null) parts.add(generated);
   }
   parts.addAll(rules.wireFunctions.values);
@@ -158,9 +158,16 @@ Map<String, String> _namedArguments(String source) {
   };
 }
 
+/// The parts of the read function of a contract. The fields are:
+///
+/// - `reads`: the statements that read each field.
+/// - `arguments`: the arguments of the constructor.
+/// - `fields`: the fields of the class.
+typedef _Shape = ({List<String> reads, List<String> arguments, List<FieldElement> fields});
+
 /// Writes the contract of one class.
 final class _ClassWriter {
-  _ClassWriter(this.type, this.kind, this.types, this.rules, this.errors);
+  _ClassWriter(this.types, this.rules, this.errors, {required this.type, required this.kind});
 
   final ClassElement type;
   final _Kind kind;
@@ -200,17 +207,13 @@ final class _ClassWriter {
     ];
     if (kind == .incomingRequest) _checkBody(fields);
     if (reads.length != fields.length) return null;
-    final construct = arguments.isEmpty && constructor.isConst ? 'const $className()' : null;
-    if (kind == .issue) return _issue(reads, arguments, fields, construct);
+    final shape = (reads: reads, arguments: arguments, fields: fields);
+    if (kind == .issue) return _issue(shape);
     final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
     final contract = switch (kind) {
-      .incomingRequest => _request(contractName, reads, arguments, fields, construct),
+      .incomingRequest => _request(contractName, shape),
       .union => _union(),
-      .incomingBody ||
-      .outgoing ||
-      .row ||
-      .variant ||
-      .issue => _object(contractName, [...reads, ...groups], arguments, fields, construct),
+      .incomingBody || .outgoing || .row || .variant || .issue => _object(contractName, _grouped(groups, shape)),
     };
     if (contract == null || kind == .union) return contract;
     return '$contract\n${_members(fields, constructor)}';
@@ -314,7 +317,7 @@ mixin _\$${className}Members {
       }
       final value = _string(variant.$1, 'type');
       variants[value] = subclass;
-      final written = _ClassWriter(subclass, .variant, types, rules, errors).write();
+      final written = _ClassWriter(types, rules, errors, type: subclass, kind: .variant).write();
       if (written != null) parts.add(written);
       cases.add(
         'final $name variant => {${dartLiteral(discriminator)}: ${dartLiteral(value)}, ..._\$${name}ToData(variant)},',
@@ -352,20 +355,14 @@ ${parts.join('\n')}''';
   String _reader(List<FieldElement> fields, String name) =>
       fields.any((field) => field.name == name) ? '\$$name' : name;
 
-  String _object(
-    String contractName,
-    List<String> reads,
-    List<String> arguments,
-    List<FieldElement> fields,
-    String? construct,
-  ) {
-    final f = _reader(fields, 'f');
+  String _object(String contractName, _Shape shape) {
+    final f = _reader(shape.fields, 'f');
     final strict = switch (kind) {
       .incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
       .incomingRequest || .outgoing || .row || .union || .variant || .issue => kind != .row,
     };
     final schema = strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
-    final data = [for (final field in fields) _entry(field)];
+    final data = [for (final field in shape.fields) _entry(field)];
     final variant = kind == .variant;
     final contract = variant
         ? ''
@@ -376,8 +373,8 @@ const _\$${className}Contract = Contract<$className>(name: ${dartLiteral(contrac
 ''';
     return '''
 $contract${variant ? '/// Reads the variant [$className] of a union.\n' : ''}Checked<$className> _\$${className}Read(ObjectReader $f) {
-${reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
-  ${_build(f, arguments, construct)}
+${shape.reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
+  ${_build(f, shape)}
 }
 
 ${variant ? '/// Gives the Data of the variant [$className], with no discriminator.\nMap<String, Object?>' : 'Object?'} _\$${className}ToData($className value) => {
@@ -391,7 +388,7 @@ ${data.join('\n')}
   ///
   /// The class must extend `DomainIssue`. The code must not have the prefix `cadence.`, and the status must be from
   /// 400 to 599.
-  String? _issue(List<String> reads, List<String> arguments, List<FieldElement> fields, String? construct) {
+  String? _issue(_Shape shape) {
     final annotation = classAnnotations[kind.annotation]!.$1;
     final code = _string(annotation, 'code');
     final status = annotation.getField('status')?.toIntValue() ?? 0;
@@ -406,14 +403,14 @@ ${data.join('\n')}
     }
     if (status < 400 || status > 599) _error('the status $status of an issue kind must be from 400 to 599.');
     if (!domain || code.isEmpty || code.startsWith('cadence.') || status < 400 || status > 599) return null;
-    final f = _reader(fields, 'f');
-    final params = fields.isEmpty
+    final f = _reader(shape.fields, 'f');
+    final params = shape.fields.isEmpty
         ? '  Map<String, Object?> get params => const {};'
         : '''
   Map<String, Object?> get params {
     final value = this as $className;
     return {
-${[for (final field in fields) "      ${dartLiteral(_key(field))}: ${_param(field)},"].join('\n')}
+${[for (final field in shape.fields) "      ${dartLiteral(_key(field))}: ${_param(field)},"].join('\n')}
     };
   }''';
     return '''
@@ -427,8 +424,8 @@ Checked<$className> _\$${className}FromParams(Map<String, Object?> params) =>
     const ObjectRule(_\$${className}Read, strict: false).parse(params);
 
 Checked<$className> _\$${className}Read(ObjectReader $f) {
-${reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
-  ${_build(f, arguments, construct)}
+${shape.reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
+  ${_build(f, shape)}
 }
 
 /// The members of the issue kind [$className]: `descriptor` and `params`. Only [$className] mixes in this mixin.
@@ -449,25 +446,19 @@ $params
     return data.contains(' ') ? '?($data)' : '?$data';
   }
 
-  String _request(
-    String contractName,
-    List<String> reads,
-    List<String> arguments,
-    List<FieldElement> fields,
-    String? construct,
-  ) {
-    final r = _reader(fields, 'r');
+  String _request(String contractName, _Shape shape) {
+    final r = _reader(shape.fields, 'r');
     final body = _bodyRule;
     final bodyArgument = body == 'none' ? '' : ', body: BodyRule.$body';
-    final toRequest = _toRequest(fields);
+    final toRequest = _toRequest(shape.fields);
     final toRequestArgument = toRequest == null ? '' : ', toRequest: _\$${className}ToRequest';
     return '''
 /// The request contract `$contractName` of [$className].
 const _\$${className}Contract = RequestContract<$className>(name: ${dartLiteral(contractName)}, read: _\$${className}Read$bodyArgument$toRequestArgument);
 
 Checked<$className> _\$${className}Read(RequestReader $r) {
-${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
-  ${_build(r, arguments, construct)}
+${shape.reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
+  ${_build(r, shape)}
 }
 ${toRequest ?? ''}''';
   }
@@ -529,9 +520,15 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     if (body != 'none' && !hasBody) _error('`body: BodyRule.$body` needs a field with `@Body()`.');
   }
 
+  /// Gives the [shape] with the reads of the [groups] of `@Together` after its own reads.
+  static _Shape _grouped(List<String> groups, _Shape shape) =>
+      (reads: [...shape.reads, ...groups], arguments: shape.arguments, fields: shape.fields);
+
   /// Gives the call to `build`, with the rules across fields of the `@Check` annotations.
-  String _build(String reader, List<String> arguments, [String? value]) {
-    final construct = '$reader.build(() => ${value ?? '$className(${arguments.join(', ')})'})';
+  String _build(String reader, _Shape shape) {
+    final constant = shape.arguments.isEmpty && (type.unnamedConstructor?.isConst ?? false);
+    final value = constant ? 'const $className()' : '$className(${shape.arguments.join(', ')})';
+    final construct = '$reader.build(() => $value)';
     final checks = [
       for (final annotation in type.metadata.annotations)
         if (_cadenceName(annotation.computeConstantValue()) == 'Check') _argument(annotation.toSource()),
@@ -667,7 +664,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       _error('`@Present()` on `$name` needs an incoming field of a nullable type.');
     }
     if (fallback != null && kind == .outgoing) _error('`@Default` on `$name`: an outgoing contract has each key.');
-    if (kind == .incomingRequest && patch == null) return _requestRead(field, annotations, rule, nullable);
+    if (kind == .incomingRequest && patch == null) return _requestRead(annotations, field, rule, nullable: nullable);
     final key = _key(field);
     if (patch != null) {
       if (kind != .incomingBody && kind != .variant) {
@@ -707,7 +704,12 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       _sets.contains(name) ? '${_constant(source)}.toList()' : _constant(source);
 
   /// Gives the line that reads a field of an incoming request from its part of the request.
-  String? _requestRead(FieldElement field, Map<String, (DartObject, String)> annotations, String rule, bool nullable) {
+  String? _requestRead(
+    Map<String, (DartObject, String)> annotations,
+    FieldElement field,
+    String rule, {
+    required bool nullable,
+  }) {
     final name = field.name ?? '';
     final sources = [
       for (final source in const ['Path', 'Query', 'Header', 'CookieParam', 'Body'])

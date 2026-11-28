@@ -22,7 +22,7 @@ final class SourceChange {
   final String text;
 
   /// Applies each change in [changes] to [source], and gives the new text.
-  static String applyAll(String source, List<SourceChange> changes) {
+  static String applyAll(List<SourceChange> changes, String source) {
     final sorted = [...changes]..sort((a, b) => b.offset.compareTo(a.offset));
     var result = source;
     for (final change in sorted) {
@@ -103,12 +103,12 @@ List<SourceChange>? convertRequestContract(
     final isBody = annotation == 'Body';
     final rule = arguments[isBody ? 0 : 1];
     final fallback = method.endsWith('Or') ? arguments.last : null;
-    final indent = _indent(content, target.firstTokenAfterCommentAndMetadata.offset);
+    final indent = _indent(target.firstTokenAfterCommentAndMetadata.offset, content);
     final lines = [
       if (isBody) '@Body()' else '@$annotation(${content.substring(arguments[0].offset, arguments[0].end)})',
-      '@Rule(${_qualified(rule, element, className, content)})',
+      '@Rule(${_qualified(element, content, rule, className: className)})',
       if (fallback != null)
-        '@Default(${_defaultSource(fallback, element, className, content, toSet: toSet, field: target.fields.type?.type)})',
+        '@Default(${_defaultSource(element, content, fallback, className: className, toSet: toSet, field: target.fields.type?.type)})',
     ];
     changes.add(
       SourceChange(target.firstTokenAfterCommentAndMetadata.offset, 0, '${lines.join('\n$indent')}\n$indent'),
@@ -151,7 +151,7 @@ Map<String, (String, List<Expression>, bool)>? _reads(MethodDeclaration read, Cl
     if (statement is! VariableDeclarationStatement || statement.variables.variables.length != 1) return null;
     final variable = statement.variables.variables.single;
     final value = variable.initializer;
-    if (value is! MethodInvocation || !_isTarget(value.target, reader)) return null;
+    if (value is! MethodInvocation || !_isTarget(reader, value.target)) return null;
     final method = value.methodName.name;
     final arguments = value.argumentList.arguments;
     if (!_sources.containsKey(method) || arguments.any((argument) => argument is NamedArgument)) return null;
@@ -161,7 +161,7 @@ Map<String, (String, List<Expression>, bool)>? _reads(MethodDeclaration read, Cl
   final last = statements.last;
   if (last is! ReturnStatement) return null;
   final build = last.expression;
-  if (build is! MethodInvocation || !_isTarget(build.target, reader) || build.methodName.name != 'build') return null;
+  if (build is! MethodInvocation || !_isTarget(reader, build.target) || build.methodName.name != 'build') return null;
   final function = build.argumentList.arguments.singleOrNull;
   if (function is! FunctionExpression) return null;
   final functionBody = function.body;
@@ -194,7 +194,7 @@ String? _fieldOf(Expression value) => switch (value) {
   _ => null,
 };
 
-bool _isTarget(Expression? target, String reader) => target is SimpleIdentifier && target.name == reader;
+bool _isTarget(String reader, Expression? target) => target is SimpleIdentifier && target.name == reader;
 
 MethodDeclaration? _staticMethod(List<ClassMember> members, String name) =>
     members.whereType<MethodDeclaration>().where((method) => method.isStatic && method.name.lexeme == name).firstOrNull;
@@ -215,7 +215,7 @@ SourceChange _removal(List<ClassMember> members, MethodDeclaration method) {
 }
 
 /// Gives the spaces before [offset] on its line.
-String _indent(String content, int offset) {
+String _indent(int offset, String content) {
   final start = content.lastIndexOf('\n', offset - 1) + 1;
   return content.substring(start, offset);
 }
@@ -223,7 +223,7 @@ String _indent(String content, int offset) {
 /// Gives the source of [expression], with the name of the class before each static member of [element].
 ///
 /// An annotation can use a static member of its class with no prefix, but the generated part file cannot.
-String _qualified(Expression expression, ClassElement element, String className, String content) {
+String _qualified(ClassElement element, String content, Expression expression, {required String className}) {
   final offsets = <int>[];
   void visit(AstNode node) {
     if (node is SimpleIdentifier && _isUnqualifiedStatic(node, element)) offsets.add(node.offset);
@@ -254,16 +254,18 @@ bool _isUnqualifiedStatic(SimpleIdentifier node, ClassElement element) {
 /// Gives the source of the `@Default` value. An annotation is a constant, so the source has no `const`. For a set
 /// field, a list literal becomes a set literal.
 String _defaultSource(
-  Expression fallback,
   ClassElement element,
-  String className,
-  String content, {
+  String content,
+  Expression fallback, {
+  required String className,
   required bool toSet,
   DartType? field,
 }) {
   if (toSet && fallback is ListLiteral) {
     final types = fallback.typeArguments;
-    final items = [for (final item in fallback.elements) _qualified(item as Expression, element, className, content)];
+    final items = [
+      for (final item in fallback.elements) _qualified(element, content, item as Expression, className: className),
+    ];
     // An empty `{}` with no type is a map. Thus an empty set gets the item type of the [field].
     final typeText = switch ((types, field)) {
       (final types?, _) => content.substring(types.offset, types.end),
@@ -277,6 +279,6 @@ String _defaultSource(
     InstanceCreationExpression(:final keyword?) when keyword.lexeme == 'const' => keyword,
     _ => null,
   };
-  final text = _qualified(fallback, element, className, content);
+  final text = _qualified(element, content, fallback, className: className);
   return constKeyword == null ? text : text.substring(constKeyword.end - fallback.offset).trimLeft();
 }

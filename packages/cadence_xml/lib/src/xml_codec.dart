@@ -106,7 +106,7 @@ final class XmlCodec implements ProblemCodec {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('xml')));
     }
-    if (_startTags(bytes, maxNodes) > maxNodes) {
+    if (_startTags(maxNodes, bytes) > maxNodes) {
       return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
     }
     try {
@@ -128,7 +128,7 @@ final class XmlCodec implements ProblemCodec {
   ///
   /// An end tag (`</`), a comment, a DTD (`<!`) and an instruction (`<?`) do not count. A `<` in a CDATA section can
   /// count, so the count can be larger than the true count, but it is never smaller.
-  static int _startTags(Uint8List bytes, int limit) {
+  static int _startTags(int limit, Uint8List bytes) {
     var count = 0;
     for (var i = 0; i + 1 < bytes.length && count <= limit; i++) {
       // The loop keeps the index in the range of the list.
@@ -179,15 +179,15 @@ final class XmlCodec implements ProblemCodec {
   }
 
   @override
-  Checked<EncodedBody> encode(Object? data) => _encode(data, 'data');
+  Checked<EncodedBody> encode(Object? data) => _encode('data', data);
 
   /// Writes the problem [data] in the root `<problem>`, in the namespace [problemNamespace].
   @override
   Checked<EncodedBody> encodeProblem(Object? data) =>
-      _encode(data, 'problem', attributes: const {'xmlns': problemNamespace});
+      _encode('problem', data, attributes: const {'xmlns': problemNamespace});
 
   /// Writes [data] in the root element [root], with the attributes [attributes] on the root.
-  Checked<EncodedBody> _encode(Object? data, String root, {Map<String, String> attributes = const {}}) {
+  Checked<EncodedBody> _encode(String root, Object? data, {Map<String, String> attributes = const {}}) {
     final writer = _Writer();
     if (UnwritableValue.guard(() => writer.element(root, data)) case Fail(:final issues)) return Fail(issues);
     final rootAttributes = {

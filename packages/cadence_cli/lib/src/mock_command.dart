@@ -85,7 +85,7 @@ Future<void> _serve<R, D>(
     exit(1);
   }
   final handler = toShelf(app);
-  server.listen((request) => handleHttpRequest(request, handler));
+  server.listen((request) => handleHttpRequest(handler, request));
   stdout
     ..writeln('Each handler gives a documented response, with the seed $seed.')
     ..writeln('Choose a response with the header Prefer: code=<status> or Prefer: example=<name>.')

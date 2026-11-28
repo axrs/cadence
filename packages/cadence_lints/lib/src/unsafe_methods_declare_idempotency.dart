@@ -65,20 +65,30 @@ final class _Finder extends RecursiveAstVisitor<void> {
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    _check(node.constructorName.element, node.constructorName.name?.name, node.argumentList, node.constructorName);
+    _check(
+      node.constructorName.element,
+      node.argumentList,
+      name: node.constructorName.name?.name,
+      creation: node.constructorName,
+    );
     super.visitInstanceCreationExpression(node);
   }
 
   // A dot shorthand, for example `.post(…)` or `.new(…)`, is not an `InstanceCreationExpression`.
   @override
   void visitDotShorthandConstructorInvocation(DotShorthandConstructorInvocation node) {
-    _check(node.element, node.constructorName.name, node.argumentList, node.constructorName);
+    _check(node.element, node.argumentList, name: node.constructorName.name, creation: node.constructorName);
     super.visitDotShorthandConstructorInvocation(node);
   }
 
   /// Checks a call of the [constructor] with the [name] and the [arguments]. If the call has a problem, adds
   /// [creation] or the argument `idempotency` to [found].
-  void _check(ConstructorElement? constructor, String? name, ArgumentList arguments, AstNode creation) {
+  void _check(
+    ConstructorElement? constructor,
+    ArgumentList arguments, {
+    required String? name,
+    required AstNode creation,
+  }) {
     if (constructor == null || !isContractElement(constructor.enclosingElement, 'Endpoint')) return;
     if (!_isUnsafe(name, arguments)) return;
     final idempotency = _argument(arguments, 'idempotency');

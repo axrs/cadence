@@ -7,7 +7,7 @@ Answer the requests of your own `dart:io` server with an app:
 final server = await HttpServer.bind('localhost', 8080);
 final queue = AfterResponseQueue();
 await for (final request in server) {
-  unawaited(handleHttpRequest(request, app, afterResponse: queue));
+  unawaited(handleHttpRequest(app, request, afterResponse: queue));
 }
 ```
 

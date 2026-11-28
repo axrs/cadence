@@ -82,7 +82,7 @@ final class TypeRules {
   /// Gives the expression that makes the Data of the [value] of the type [type], or `null` if there is none.
   ///
   /// The [depth] makes the names of the parameters in nested functions different.
-  String? dataOf(DartType type, String value, [int depth = 0]) {
+  String? dataOf(DartType type, String value, {int depth = 0}) {
     if (type is! InterfaceType || type.nullabilitySuffix == .question) return null;
     final element = type.element;
     if (element is EnumElement) {
@@ -92,13 +92,13 @@ final class TypeRules {
     if (element is ClassElement && isContract(element)) return '${element.displayName}.contract.toData($value)';
     final item = depth == 0 ? 'item' : 'item$depth';
     if (type.isDartCoreList || type.isDartCoreSet) {
-      final data = dataOf(type.typeArguments.single, item, depth + 1);
+      final data = dataOf(type.typeArguments.single, item, depth: depth + 1);
       if (data == null) return null;
       if (data == item) return type.isDartCoreSet ? '$value.toList()' : value;
       return '$value.map(($item) => $data).toList()';
     }
     if (type.isDartCoreMap && type.typeArguments.first.isDartCoreString) {
-      final data = dataOf(type.typeArguments.last, item, depth + 1);
+      final data = dataOf(type.typeArguments.last, item, depth: depth + 1);
       if (data == null) return null;
       return data == item ? value : '$value.map((key, $item) => MapEntry(key, $data))';
     }

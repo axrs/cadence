@@ -22,7 +22,7 @@ Future<(HttpServer, List<RawRequest>)> serve(
     final raw = fromHttpRequest(request, clientIp: clientIp);
     seen.add(raw);
     await raw.body.read().drain<void>();
-    await writeRawResponse(respond(raw), request.response);
+    await writeRawResponse(request.response, respond(raw));
   });
   return (server, seen);
 }

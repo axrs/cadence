@@ -29,7 +29,7 @@ const dartFrogSource = 'dart_frog';
 /// `ProvidedApp`, and `context.read` throws. The app itself does not throw.
 Future<Response> cadenceApp(RequestContext context) {
   final provided = context.read<ProvidedApp>();
-  return serveWith(context, provided, provided.app);
+  return serveWith(provided.app, provided, context);
 }
 
 /// Sends the request of [context] to [app], with the settings of [provided] and the [pathParameters].
@@ -42,9 +42,9 @@ Future<Response> cadenceApp(RequestContext context) {
 /// If the server comes from `CadenceHost.serve`, the response has the write time of [app]. Then the server closes
 /// the connection of a client that does not read the response in this time. This function does not throw.
 Future<Response> serveWith(
-  RequestContext context,
+  App<Object?, Object?> app,
   ProvidedApp provided,
-  App<Object?, Object?> app, {
+  RequestContext context, {
   Map<String, String> pathParameters = const {},
 }) async {
   final frogRequest = context.request;
