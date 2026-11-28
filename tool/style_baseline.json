@@ -158,9 +158,6 @@
     }
   },
   "packages/cadence/lib/src/app/system_phase.dart": {
-    "_SystemPhase._answer": {
-      "function-length": 174
-    },
     "_SystemPhase._authorize": {
       "function-length": 32,
       "positional-parameters": 4

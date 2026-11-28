@@ -406,180 +406,185 @@ extension _SystemPhase<R, D> on App<R, D> {
   }
 
   Future<Handled> _answer(RawRequest request, TraceRecorder trace) async {
-    final accept = AcceptHeader.parse(request.header('accept'));
-    Handled halt(Node node, Answer answer, Issues issues, {int? status}) {
-      trace.visit(node, answer, issues: issues);
-      return _reject(request, trace, node, issues, accept: accept, status: status);
-    }
-
-    if (system.isServiceAvailable?.call() case Fail(:final issues)) {
-      return halt(.isServiceAvailable, .no, issues, status: 503);
-    }
-    trace.visit(.isServiceAvailable, .yes);
-
-    final uri = request.uri;
-    final uriLength = uri.path.length + (uri.hasQuery ? uri.query.length + 1 : 0);
-    final limits = security.limits;
-    if (uriLength > limits.uriLength) {
-      final bound = Bound(measure: .length, limit: limits.uriLength);
-      return halt(.isUriTooLong, .yes, Issues.single(TooLarge(bound), source: .path), status: 414);
-    }
-    trace.visit(.isUriTooLong, .no);
-
-    if (request.headers.byteLength > limits.headerBytes) {
-      final bound = Bound(measure: .bytes, limit: limits.headerBytes);
-      final issues = Issues.single(TooLarge(bound), source: .header);
-      return halt(.areHeadersTooLarge, .yes, issues, status: 431);
-    }
-    trace.visit(.areHeadersTooLarge, .no);
-
-    // The check of the dot segments runs after the router, so that it can read the flag of the route.
-    final dotted = !limits.allowDotSegments && hasDotSegment(uri.path);
-    Handled refuseDotSegments() => halt(
-      .hasDotSegments,
-      .yes,
-      Issues.single(
-        const Malformed('path'),
-        source: .path,
-        hint: const Because('A segment of the path has only dots, for example "..".'),
-      ),
-      status: 400,
-    );
-
-    // A browser sends a preflight with no version header, and with `Accept: */*`. Thus answer it before the version
-    // resolution, with the methods of the path in each version. A path with a dot segment does not get this answer.
-    if (!dotted && _isPreflight(request)) {
-      final methods = _table.allowedMethods(versions.unversionedPath(request.routePath));
-      if (methods.isNotEmpty && !methods.contains(HttpMethod.options)) {
-        trace
-          ..visit(.routeMatched, .yes)
-          ..visit(.isMethodOptions, .yes);
-        return _preflight(request, trace, [
-          for (final allowed in {...methods, HttpMethod.options}) allowed.value,
-        ]);
-      }
-    }
-
-    final ResolvedVersion resolved;
-    switch (resolveVersionWith(versions, accept, request, now: clock.now())) {
+    final gate = _Gate<R, D>.of(this, request, trace);
+    if (_systemHalt(gate) ?? _earlyPreflight(gate) case final handled?) return handled;
+    switch (_resolveVersion(gate)) {
       case Fail(:final issues):
-        return halt(.resolveVersion, .fail, issues, status: issues.status);
-      case Pass(:final value):
-        resolved = value;
+        return gate.halt(.resolveVersion, .fail, issues, status: issues.status);
+      case Pass(value: ResolvedVersion(:final path, :final version)):
+        return _route(gate, _table.matches(path), version);
     }
-    if (!versions.isSingle) {
-      trace
-        ..visit(.resolveVersion, .pass)
-        ..note('version', {
-          'version': '${resolved.version}',
-          'source': ?resolved.source?.label,
-          if (resolved.requested case final requested? when requested != resolved.version) 'requested': '$requested',
-        });
-    }
-    final matches = _table.matches(resolved.path);
+  }
 
-    final method = request.method;
-    if (!system.knownMethods.contains(method)) {
-      return halt(.isMethodImplemented, .no, Issues.single(NotImplemented(method.value)), status: 501);
-    }
-    trace.visit(.isMethodImplemented, .yes);
-
-    final version = resolved.version;
+  /// Finds the route of the request in [matches], and runs it. Gives a `Handled` that refuses the method if no route
+  /// takes it.
+  Future<Handled> _route(_Gate<R, D> gate, RouteMatches<D> matches, ApiVersion version) async {
     final methods = matches.allowedMethods(version: version);
-    if (methods.isEmpty) {
-      if (dotted) {
-        trace.visit(.routeMatched, .no);
-        return refuseDotSegments();
-      }
-      final available = matches.availableIn(versions.known);
-      final hint = available.isEmpty ? null : AvailableIn(available);
-      return halt(.routeMatched, .no, Issues.single(const NotFound('route'), hint: hint));
-    }
-    trace.visit(.routeMatched, .yes);
+    if (_methodHalt(gate, matches, methods) case final handled?) return handled;
     final allow = [
       for (final allowed in {...methods, HttpMethod.options}) allowed.value,
     ];
+    if (_optionsHalt(gate, methods, allow) case final handled?) return handled;
+    return switch (matches.find(gate.request.method, version: version)) {
+      RouteMatched(:final route, :final parameters) => await _matched(gate, route, (parameters, version)),
+      RouteMethodNotAllowed() ||
+      RouteNotFound() ||
+      RouteNotInVersion() => gate.notAllowed(.isMethodAllowed, .no, allow),
+    };
+  }
 
-    Handled notAllowed(Node node, Answer answer) {
-      if (dotted) return refuseDotSegments();
-      final handled = halt(node, answer, Issues.single(MethodNotAllowed(method.value, allow)), status: 405);
-      return handled.withHeader('allow', allow.join(', '));
+  /// Gives a `Handled` if the service is not available, the URI is too long or the headers are too large.
+  Handled? _systemHalt(_Gate<R, D> gate) {
+    final (request, trace, limits) = (gate.request, gate.trace, security.limits);
+    if (system.isServiceAvailable?.call() case Fail(:final issues)) {
+      return gate.halt(.isServiceAvailable, .no, issues, status: 503);
     }
+    trace.visit(.isServiceAvailable, .yes);
+    if (_uriLength(request.uri) > limits.uriLength) {
+      final bound = Bound(measure: .length, limit: limits.uriLength);
+      return gate.halt(.isUriTooLong, .yes, Issues.single(TooLarge(bound), source: .path), status: 414);
+    }
+    trace.visit(.isUriTooLong, .no);
+    if (request.headers.byteLength > limits.headerBytes) {
+      final bound = Bound(measure: .bytes, limit: limits.headerBytes);
+      return gate.halt(.areHeadersTooLarge, .yes, Issues.single(TooLarge(bound), source: .header), status: 431);
+    }
+    trace.visit(.areHeadersTooLarge, .no);
+    return null;
+  }
 
+  /// Answers a preflight before the version resolution, with the methods of the path in each version.
+  ///
+  /// A browser sends a preflight with no version header, and with `Accept: */*`. A path with a dot segment does not
+  /// get this answer. If the request is not such a preflight, gives `null`.
+  Handled? _earlyPreflight(_Gate<R, D> gate) {
+    if (gate.dotted || !_isPreflight(gate.request)) return null;
+    final methods = _table.allowedMethods(versions.unversionedPath(gate.request.routePath));
+    if (methods.isEmpty || methods.contains(HttpMethod.options)) return null;
+    gate.trace
+      ..visit(.routeMatched, .yes)
+      ..visit(.isMethodOptions, .yes);
+    return _preflight(gate.request, gate.trace, [
+      for (final allowed in {...methods, HttpMethod.options}) allowed.value,
+    ]);
+  }
+
+  /// Resolves the version of the request. If the app has more than one version, notes the version in the trace.
+  Checked<ResolvedVersion> _resolveVersion(_Gate<R, D> gate) {
+    final resolved = resolveVersionWith(versions, gate.accept, gate.request, now: clock.now());
+    if (resolved case Pass(:final value) when !versions.isSingle) {
+      gate.trace
+        ..visit(.resolveVersion, .pass)
+        ..note('version', {
+          'version': '${value.version}',
+          'source': ?value.source?.label,
+          if (value.requested case final requested? when requested != value.version) 'requested': '$requested',
+        });
+    }
+    return resolved;
+  }
+
+  /// Gives a `Handled` if the method is not known, or if no route has the path in the version.
+  Handled? _methodHalt(_Gate<R, D> gate, RouteMatches<D> matches, Set<HttpMethod> methods) {
+    final method = gate.request.method;
+    if (!system.knownMethods.contains(method)) {
+      return gate.halt(.isMethodImplemented, .no, Issues.single(NotImplemented(method.value)), status: 501);
+    }
+    gate.trace.visit(.isMethodImplemented, .yes);
+    if (methods.isNotEmpty) {
+      gate.trace.visit(.routeMatched, .yes);
+      return null;
+    }
+    if (gate.dotted) {
+      gate.trace.visit(.routeMatched, .no);
+      return gate.refuseDotSegments();
+    }
+    final available = matches.availableIn(versions.known);
+    final hint = available.isEmpty ? null : AvailableIn(available);
+    return gate.halt(.routeMatched, .no, Issues.single(const NotFound('route'), hint: hint));
+  }
+
+  /// Answers an `OPTIONS` request that no route takes, and refuses a `TRACE` request if the system does not allow it.
+  Handled? _optionsHalt(_Gate<R, D> gate, Set<HttpMethod> methods, List<String> allow) {
+    final method = gate.request.method;
     if (method == HttpMethod.options && !methods.contains(HttpMethod.options)) {
-      if (dotted) return refuseDotSegments();
-      trace.visit(.isMethodOptions, .yes);
-      return _preflight(request, trace, allow);
+      if (gate.dotted) return gate.refuseDotSegments();
+      gate.trace.visit(.isMethodOptions, .yes);
+      return _preflight(gate.request, gate.trace, allow);
     }
-    trace.visit(.isMethodOptions, .no);
+    gate.trace.visit(.isMethodOptions, .no);
+    if (method == HttpMethod.trace && !system.allowTrace) return gate.notAllowed(.isMethodTrace, .yes, allow);
+    gate.trace.visit(.isMethodTrace, .no);
+    return null;
+  }
 
-    if (method == HttpMethod.trace && !system.allowTrace) return notAllowed(.isMethodTrace, .yes);
-    trace.visit(.isMethodTrace, .no);
+  /// Runs the matched [route]: the checks of the route, the early rate limits, the interceptors and the engine.
+  ///
+  /// The [match] has the path parameters and the version of the request.
+  Future<Handled> _matched(
+    _Gate<R, D> gate,
+    Route<Object?, D> route,
+    (Map<String, String>, ApiVersion) match,
+  ) async {
+    if (_matchHalt(gate, route) case final handled?) return handled;
+    final rates = _rates[gate.trace] = _RateHeaders();
+    if (await _earlyRateHalt(gate, route) case final handled?) return rates.apply(handled);
+    final (response, processed) = await _intercepted(gate, route, match);
+    return rates.apply(_interceptedHandled(gate.trace, response, processed));
+  }
 
-    switch (matches.find(method, version: version)) {
-      case RouteMatched(:final route, :final parameters):
-        trace
-          ..endpoint = route.endpoint.name
-          ..routeTemplate = route.endpoint.path
-          ..visit(.isMethodAllowed, .yes);
-        if (dotted) {
-          if (!route.allowDotSegments) return refuseDotSegments();
-          trace.visit(.hasDotSegments, .skipped);
-        }
-        if (_shed(route, trace) case final issues?) {
-          final wait = security.limits.inFlightRetryAfter;
-          return halt(
-            .isOverloaded,
-            .yes,
-            issues,
-            status: 503,
-          ).withHeader('retry-after', '${wholeSeconds(wait)}', replace: true);
-        }
-        final rates = _rates[trace] = _RateHeaders();
-        final earlyLimits = rateLimits.of(route.endpoint).where(checksEarly).toList();
-        final early = rateLimitChecks(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
-        final earlySlots = concurrentBuckets(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
-        if (await _rateLimit(early, request, trace, declared: earlyLimits.isNotEmpty, slots: earlySlots)
-            case (final issues, final answer)?) {
-          return rates.apply(halt(.isRateLimited, answer, issues));
-        }
-        Handled? processed;
-        Future<RawResponse> engine(Exchange<R> exchange) async {
-          final handled = await _process(exchange, route, accept);
-          processed = handled;
-          return handled.response;
-        }
-        final exchange = Exchange<R>(
-          request: request,
-          endpoint: route.endpoint,
-          pathParameters: parameters,
-          root: root,
-          trace: trace,
-          version: version,
-        );
-        final response = await _intercept(exchange, 0, engine);
-        switch (processed) {
-          case null:
-            trace.visit(.intercepted, .yes);
-            return rates.apply(
-              Handled(response, trace.finish(status: response.status, terminalNode: .intercepted)),
-            );
-          case final handled when identical(handled.response, response):
-            return rates.apply(handled);
-          case final handled:
-            // An interceptor replaced the response. The work settled, so its after-response work stays.
-            return rates.apply(
-              Handled(
-                response,
-                trace.finish(status: response.status, terminalNode: handled.trace.terminalNode),
-                afterResponse: handled.afterResponse,
-                effects: handled.effects,
-              ),
-            );
-        }
-      case RouteMethodNotAllowed() || RouteNotFound() || RouteNotInVersion():
-        return notAllowed(.isMethodAllowed, .no);
+  /// Notes the route in the trace. Gives a `Handled` for a dot segment that the route refuses, or for a full server.
+  Handled? _matchHalt(_Gate<R, D> gate, Route<Object?, D> route) {
+    gate.trace
+      ..endpoint = route.endpoint.name
+      ..routeTemplate = route.endpoint.path
+      ..visit(.isMethodAllowed, .yes);
+    if (gate.dotted) {
+      if (!route.allowDotSegments) return gate.refuseDotSegments();
+      gate.trace.visit(.hasDotSegments, .skipped);
     }
+    final issues = _shed(route, gate.trace);
+    if (issues == null) return null;
+    final wait = security.limits.inFlightRetryAfter;
+    return gate
+        .halt(.isOverloaded, .yes, issues, status: 503)
+        .withHeader('retry-after', '${wholeSeconds(wait)}', replace: true);
+  }
+
+  /// Applies the rate limits that the engine checks before the interceptors. If a limit refuses, gives a `Handled`.
+  Future<Handled?> _earlyRateHalt(_Gate<R, D> gate, Route<Object?, D> route) async {
+    final (request, endpoint) = (gate.request, route.endpoint);
+    final limits = rateLimits.of(endpoint).where(checksEarly).toList();
+    final checks = rateLimitChecks(limits, app: rateLimits, endpoint: endpoint, request: request);
+    final slots = concurrentBuckets(limits, app: rateLimits, endpoint: endpoint, request: request);
+    return switch (await _rateLimit(checks, request, gate.trace, declared: limits.isNotEmpty, slots: slots)) {
+      (final issues, final answer) => gate.halt(.isRateLimited, answer, issues),
+      null => null,
+    };
+  }
+
+  /// Runs the interceptors around the engine. Gives the response, and the `Handled` of the engine if it ran.
+  Future<(RawResponse, Handled?)> _intercepted(
+    _Gate<R, D> gate,
+    Route<Object?, D> route,
+    (Map<String, String>, ApiVersion) match,
+  ) async {
+    Handled? processed;
+    Future<RawResponse> engine(Exchange<R> exchange) async {
+      final handled = await _process(exchange, route, gate.accept);
+      processed = handled;
+      return handled.response;
+    }
+
+    final exchange = Exchange<R>(
+      request: gate.request,
+      endpoint: route.endpoint,
+      pathParameters: match.$1,
+      root: root,
+      trace: gate.trace,
+      version: match.$2,
+    );
+    return (await _intercept(exchange, 0, engine), processed);
   }
 
   /// Runs the interceptor at [index] around the rest of the request. After the last interceptor, runs [engine].
@@ -733,5 +738,79 @@ extension _SystemPhase<R, D> on App<R, D> {
       }(),
     };
     return RequestFlags(snapshot, context, note: trace.note);
+  }
+}
+
+/// Gives the length of the path and the query of [uri], as the request line has them.
+int _uriLength(Uri uri) => uri.path.length + (uri.hasQuery ? uri.query.length + 1 : 0);
+
+/// Gives the `Handled` of a request that ran through the interceptors.
+///
+/// If the engine did not run, an interceptor answered. If an interceptor replaced the response, the work settled, so
+/// the after-response work and the effects stay.
+Handled _interceptedHandled(TraceRecorder trace, RawResponse response, Handled? processed) {
+  switch (processed) {
+    case null:
+      trace.visit(.intercepted, .yes);
+      return Handled(response, trace.finish(status: response.status, terminalNode: .intercepted));
+    case final handled when identical(handled.response, response):
+      return handled;
+    case final handled:
+      return Handled(
+        response,
+        trace.finish(status: response.status, terminalNode: handled.trace.terminalNode),
+        afterResponse: handled.afterResponse,
+        effects: handled.effects,
+      );
+  }
+}
+
+/// The request, the trace and the accepted media types of one request in the SYSTEM and REQUEST phases.
+///
+/// Each step uses it to stop the request with a problem.
+final class _Gate<R, D> {
+  _Gate(this.app, this.request, this.trace, {required this.accept, required this.dotted});
+
+  /// Makes the gate of [request]. The check of the dot segments runs after the router, so that it can read the flag
+  /// of the route.
+  factory _Gate.of(App<R, D> app, RawRequest request, TraceRecorder trace) => _Gate(
+    app,
+    request,
+    trace,
+    accept: AcceptHeader.parse(request.header('accept')),
+    dotted: !app.security.limits.allowDotSegments && hasDotSegment(request.uri.path),
+  );
+
+  final App<R, D> app;
+  final RawRequest request;
+  final TraceRecorder trace;
+  final AcceptHeader accept;
+
+  /// Whether the path has a dot segment that the app does not allow.
+  final bool dotted;
+
+  /// Notes [node] and [answer] in the trace, and gives the problem response of [issues].
+  Handled halt(Node node, Answer answer, Issues issues, {int? status}) {
+    trace.visit(node, answer, issues: issues);
+    return app._reject(request, trace, node, issues, accept: accept, status: status);
+  }
+
+  /// Refuses a path with a dot segment.
+  Handled refuseDotSegments() => halt(
+    .hasDotSegments,
+    .yes,
+    Issues.single(
+      const Malformed('path'),
+      source: .path,
+      hint: const Because('A segment of the path has only dots, for example "..".'),
+    ),
+    status: 400,
+  );
+
+  /// Refuses the method of the request, with the methods in [allow].
+  Handled notAllowed(Node node, Answer answer, List<String> allow) {
+    if (dotted) return refuseDotSegments();
+    final handled = halt(node, answer, Issues.single(MethodNotAllowed(request.method.value, allow)), status: 405);
+    return handled.withHeader('allow', allow.join(', '));
   }
 }
