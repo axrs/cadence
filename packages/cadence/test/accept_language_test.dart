@@ -75,39 +75,39 @@ void main() {
     const available = ['en', 'de', 'pt-BR'];
 
     test('chooses by quality, then by the order of the header', () {
-      expect(chooseLanguage('en;q=0.5, de', available), 'de');
-      expect(chooseLanguage('de, en', available), 'de');
-      expect(chooseLanguage('fr, en;q=0.1', available), 'en');
+      expect(chooseLanguage(available, 'en;q=0.5, de'), 'de');
+      expect(chooseLanguage(available, 'de, en'), 'de');
+      expect(chooseLanguage(available, 'fr, en;q=0.1'), 'en');
     });
 
     test('shortens a range, and a language range takes the first tag of the language', () {
-      expect(chooseLanguage('de-CH', available), 'de');
-      expect(chooseLanguage('PT', available), 'pt-BR');
-      expect(chooseLanguage('pt-br', available), 'pt-BR');
+      expect(chooseLanguage(available, 'de-CH'), 'de');
+      expect(chooseLanguage(available, 'PT'), 'pt-BR');
+      expect(chooseLanguage(available, 'pt-br'), 'pt-BR');
     });
 
     test('a long range and the ranges after the first 32 are ignored', () {
-      expect(chooseLanguage('${'a-' * 8000}a, fr', ['fr', 'en']), 'fr');
-      expect(chooseLanguage('${List.filled(32, 'xx').join(', ')}, fr', ['fr', 'en']), isNull);
+      expect(chooseLanguage(['fr', 'en'], '${'a-' * 8000}a, fr'), 'fr');
+      expect(chooseLanguage(['fr', 'en'], '${List.filled(32, 'xx').join(', ')}, fr'), isNull);
     });
 
     test('a range with the quality 0 excludes its tags, also for *', () {
-      expect(chooseLanguage('fr;q=0, *', ['fr', 'en']), 'en');
-      expect(chooseLanguage('fr;q=0, *', ['fr-CA', 'fr', 'de']), 'de');
-      expect(chooseLanguage('fr;q=0, *', ['fr']), isNull);
-      expect(chooseLanguage('fr-CA, fr;q=0', ['fr-CA', 'en']), isNull);
+      expect(chooseLanguage(['fr', 'en'], 'fr;q=0, *'), 'en');
+      expect(chooseLanguage(['fr-CA', 'fr', 'de'], 'fr;q=0, *'), 'de');
+      expect(chooseLanguage(['fr'], 'fr;q=0, *'), isNull);
+      expect(chooseLanguage(['fr-CA', 'en'], 'fr-CA, fr;q=0'), isNull);
     });
 
     test('* takes the first tag, and the quality 0 is not acceptable', () {
-      expect(chooseLanguage('fr, *', available), 'en');
-      expect(chooseLanguage('de;q=0, fr', available), isNull);
+      expect(chooseLanguage(available, 'fr, *'), 'en');
+      expect(chooseLanguage(available, 'de;q=0, fr'), isNull);
     });
 
     test('no header, no range that agrees, and a header that is not valid give null', () {
-      expect(chooseLanguage(null, available), isNull);
-      expect(chooseLanguage('fr', available), isNull);
-      expect(chooseLanguage(',;;=,', available), isNull);
-      expect(chooseLanguage('de', const []), isNull);
+      expect(chooseLanguage(available, null), isNull);
+      expect(chooseLanguage(available, 'fr'), isNull);
+      expect(chooseLanguage(available, ',;;=,'), isNull);
+      expect(chooseLanguage(const [], 'de'), isNull);
     });
   });
 

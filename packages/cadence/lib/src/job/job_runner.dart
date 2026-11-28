@@ -702,7 +702,7 @@ final class JobRunner<R, D> {
         case Pass(:final value):
           outcome = value;
       }
-      if (_settler.check(records, .job) case final issues?) return failed(issues, records);
+      if (_settler.check(.job, records) case final issues?) return failed(issues, records);
       final origin = EffectOrigin.job(
         id: job.jobId,
         endpoint: job.name,
@@ -712,7 +712,7 @@ final class JobRunner<R, D> {
         deadline: deadline,
       );
       final List<EffectEnvelope> envelopes;
-      switch (_settler.envelopes(records, origin)) {
+      switch (_settler.envelopes(origin, records)) {
         case Fail(:final issues):
           return failed(issues, records);
         case Pass(:final value):
@@ -751,8 +751,8 @@ final class JobRunner<R, D> {
       }
       if (unbound case final make?) {
         await _settler.deliver(
-          records,
           origin,
+          records,
           deps: () => make(root),
           thrown: (error, _) => ctx.logger.log(
             .error,

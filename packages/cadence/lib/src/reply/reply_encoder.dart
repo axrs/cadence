@@ -283,8 +283,8 @@ final class ReplyEncoder {
     }
     final writer = writers[best ?? writers.keys.first]!();
     final body = streamBody(
-      payload,
       writer,
+      payload,
       problem: (issues) => Problem.toData(
         issues,
         status: issues.status,
@@ -298,7 +298,7 @@ final class ReplyEncoder {
     );
     // A comment line of Server-Sent Events keeps the connection open through a proxy.
     final beats = writer is SseWriter && payload.heartbeat > .zero
-        ? withHeartbeat(body, payload.heartbeat, SseWriter.heartbeatBytes)
+        ? withHeartbeat(payload.heartbeat, SseWriter.heartbeatBytes, body)
         : body;
     return EncodedReply(
       RawResponse(

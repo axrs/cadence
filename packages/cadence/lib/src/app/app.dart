@@ -542,7 +542,7 @@ final class App<R, D> {
   (String, IssueMessages) _languageOf(RawRequest request) {
     if (languages.isEmpty) return (defaultLanguage, messages);
     if (_chosenLanguages[request] case final (String, IssueMessages) chosen) return chosen;
-    final tag = chooseLanguage(request.header('accept-language'), [defaultLanguage, ...languages.keys]);
+    final tag = chooseLanguage([defaultLanguage, ...languages.keys], request.header('accept-language'));
     final chosen = switch (languages[tag]) {
       final found? => (tag!, found),
       null => (defaultLanguage, messages),
@@ -1896,7 +1896,7 @@ final class App<R, D> {
       final discarded = _settled(records, committed: false);
       // With no unit of work, the policy still decides if the effects go out.
       if (!(_explaining[trace] ?? false) && _commits(route, handled, ctx, trace)) {
-        final issues = _settler.check(records, .request) ?? _outboxWithNoWork(records);
+        final issues = _settler.check(.request, records) ?? _outboxWithNoWork(records);
         if (issues != null) {
           trace.visit(.settle, .fail, issues: issues);
           return _reject(request, trace, .settle, _settleFailed, accept: accept, status: 500).withEffects(discarded);
@@ -2097,7 +2097,7 @@ final class App<R, D> {
           handled.trace,
         );
       } else if (processed != null && !(_explaining[trace] ?? false) && _commits(route, handled, ctx, trace)) {
-        if (_settler.check(records, .request) case final issues?) {
+        if (_settler.check(.request, records) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(.settle, .fail, issues: issues);
           return (
@@ -2106,7 +2106,7 @@ final class App<R, D> {
           );
         }
         // Add the outbox effects in the work, so that they commit with the data.
-        final appended = switch (_settler.envelopes(records, _originOf(request, route, ctx, trace))) {
+        final appended = switch (_settler.envelopes(_originOf(request, route, ctx, trace), records)) {
           Pass(value: final envelopes) when envelopes.isEmpty => Checked.ok,
           Pass(value: final envelopes) => await Work.runIn(begun, () async {
             trace.note('effects.appended', envelopes.length);
@@ -2407,8 +2407,8 @@ final class App<R, D> {
   Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request, EffectOrigin origin) {
     final byId = {for (final effect in settled) effect.record.effectId: effect};
     return _settler.deliver(
-      [for (final effect in settled) effect.record],
       origin,
+      [for (final effect in settled) effect.record],
       deps: () => _effectDeps!(root),
       thrown: (error, stackTrace) => _logThrown(request, error, stackTrace, afterResponse: true),
       settled: (record, {required delivered}) => byId[record.effectId]!._status = delivered ? .delivered : .failed,
@@ -3580,7 +3580,7 @@ final class App<R, D> {
       parts,
       policy: contracts.withCursors(Cursors(paging, endpoint: endpoint.name, version: version, subject: subject)),
     );
-    final key = idempotencyKeyFrom(parts, endpoint.idempotency, acceptBareToken: idempotencyPolicy.acceptBareToken);
+    final key = idempotencyKeyFrom(endpoint.idempotency, parts, acceptBareToken: idempotencyPolicy.acceptBareToken);
     return switch ((parsed, key, selection)) {
       (Fail(issues: final first), Fail(issues: final second), _) => Fail(
         _withSelection(_withNew(first, second), selection),

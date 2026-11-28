@@ -47,7 +47,7 @@ final class KeepWhen {
     return KeepWhen._(
       'signed $name header',
       rate,
-      (_, request) => DebugHeader.verify(request.headers.first(name), keys, clock: clock),
+      (_, request) => DebugHeader.verify(keys, request.headers.first(name), clock: clock),
     );
   }
 

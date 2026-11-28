@@ -146,7 +146,7 @@ final class AnalyticsPolicy {
   final String? _key;
 
   /// Returns the [data] of an event with each personal field of its [description] removed or changed.
-  Object? apply(Object? data, SchemaDescription description) => switch (_apply(description, data)) {
+  Object? apply(SchemaDescription description, Object? data) => switch (_apply(description, data)) {
     _Dropped() => null,
     final value => value,
   };

@@ -26,7 +26,7 @@ const _maxRangeLength = 35;
 /// `fr-CA` (RFC 9110, section 12.4.2).
 ///
 /// If the header is `null`, or no range finds a tag, the result is `null`. This function does not throw.
-String? chooseLanguage(String? header, List<String> available) {
+String? chooseLanguage(List<String> available, String? header) {
   if (header == null || available.isEmpty) return null;
   final ranges = <(String, double)>[];
   final excluded = <String>[];

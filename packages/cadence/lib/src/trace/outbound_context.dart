@@ -26,7 +26,7 @@ Map<String, String> outboundHeadersOf(SpanContext? span, {String? requestId}) =>
 /// Gives the time from now to [deadline], less the [margin], or `null` if there is no deadline.
 ///
 /// If the time is less than the margin, gives `Duration.zero`. The result is never negative.
-Duration? timeLeftOf(DateTime? deadline, Duration margin, Clock clock) {
+Duration? timeLeftOf(Clock clock, Duration margin, DateTime? deadline) {
   if (deadline == null) return null;
   final left = deadline.difference(clock.now()) - margin;
   return left.isNegative ? Duration.zero : left;

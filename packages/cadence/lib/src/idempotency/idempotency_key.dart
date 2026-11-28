@@ -42,13 +42,13 @@ final class IdempotencyPolicy {
 /// - `Fail` with the issues of `IdempotencyRules.providerKey` if the value is not a correct key.
 ///
 /// This function does not throw.
-Checked<String?> idempotencyKeyFrom(RequestParts parts, Idempotency declaration, {required bool acceptBareToken}) {
+Checked<String?> idempotencyKeyFrom(Idempotency declaration, RequestParts parts, {required bool acceptBareToken}) {
   if (!declaration.usesKeys) return const Pass(null);
   switch (declaration.key) {
     case HeaderKeySource(:final name):
       return idempotencyKeyOf(
-        parts.headers[name.toLowerCase()] ?? const [],
         declaration,
+        parts.headers[name.toLowerCase()] ?? const [],
         acceptBareToken: acceptBareToken,
       );
     case final BodyKeySource source:
@@ -79,7 +79,7 @@ Checked<String?> idempotencyKeyFrom(RequestParts parts, Idempotency declaration,
 /// - `Fail` with the issues of `IdempotencyRules.key` if the text is not a correct key.
 ///
 /// Each issue is at `/header/<name>`. This function does not throw.
-Checked<String?> idempotencyKeyOf(List<String> values, Idempotency declaration, {required bool acceptBareToken}) {
+Checked<String?> idempotencyKeyOf(Idempotency declaration, List<String> values, {required bool acceptBareToken}) {
   if (!declaration.usesKeys) return const Pass(null);
   final at = switch (declaration.key) {
     final HeaderKeySource source => source.at,

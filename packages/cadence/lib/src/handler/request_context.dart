@@ -120,7 +120,7 @@ final class RequestContext {
   /// The [margin] is the time that the handler keeps to make its response after the call. If the time is less than
   /// the margin, gives `Duration.zero`. If the request has no deadline, gives `null`. Give a [clock] in tests.
   Duration? timeLeft({Duration margin = const Duration(milliseconds: 250), Clock clock = const Clock.system()}) =>
-      timeLeftOf(deadline, margin, clock);
+      timeLeftOf(clock, margin, deadline);
 
   /// Runs the [call] of the app to the [service], and records it in the trace of the request.
   ///

@@ -17,7 +17,7 @@ Checked<String?> read(
   List<String> values, {
   Idempotency declaration = const Idempotency.required(),
   bool bare = true,
-}) => idempotencyKeyOf(values, declaration, acceptBareToken: bare);
+}) => idempotencyKeyOf(declaration, values, acceptBareToken: bare);
 
 Checked<int> readAmount(RequestReader r) {
   final body = r.body(const ObjectRule(_amount));
@@ -129,12 +129,12 @@ void main() {
     const byBody = Idempotency.required(key: IdempotencyKeySource.body('id'));
 
     test('a body key is the text of the field, and a short id of a provider is correct', () {
-      expect(idempotencyKeyFrom(parts(body: {'id': 'evt_1'}), byBody, acceptBareToken: true), isPass('evt_1'));
+      expect(idempotencyKeyFrom(byBody, parts(body: {'id': 'evt_1'}), acceptBareToken: true), isPass('evt_1'));
     });
 
     test('a body key that is missing, or not a text, has an issue at /body/<field>', () {
       Checked<String?> from(Object? body, [Idempotency declaration = byBody]) =>
-          idempotencyKeyFrom(parts(body: body), declaration, acceptBareToken: true);
+          idempotencyKeyFrom(declaration, parts(body: body), acceptBareToken: true);
       expect(issuesOf(from({'type': 'x'})), [('cadence.required', '/body/id')]);
       expect(issuesOf(from(const ['evt_1'])), [('cadence.required', '/body/id')]);
       expect(issuesOf(from({'id': 7})), [('cadence.type_mismatch', '/body/id')]);
@@ -145,16 +145,16 @@ void main() {
     test('a header source reads that header', () {
       const byHeader = Idempotency.required(key: IdempotencyKeySource.header('X-GitHub-Delivery'));
       final read = idempotencyKeyFrom(
+        byHeader,
         parts(
           headers: {
             'x-github-delivery': [key],
           },
         ),
-        byHeader,
         acceptBareToken: true,
       );
       expect(read, isPass(key));
-      expect(issuesOf(idempotencyKeyFrom(parts(), byHeader, acceptBareToken: true)), [
+      expect(issuesOf(idempotencyKeyFrom(byHeader, parts(), acceptBareToken: true)), [
         ('cadence.required', '/header/x-github-delivery'),
       ]);
     });

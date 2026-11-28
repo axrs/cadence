@@ -51,7 +51,7 @@ final class Operations<D> {
   ];
 
   /// Gives the operation [id] if the caller of [ctx] started it. Else gives `NotFound`.
-  Future<Checked<StoredOperation>> owned(OperationStore operations, String id, RequestContext ctx) async {
+  Future<Checked<StoredOperation>> owned(OperationStore operations, RequestContext ctx, String id) async {
     final StoredOperation? found;
     switch (await operations.find(id)) {
       case Fail(:final issues):
@@ -83,8 +83,8 @@ final class _GetHandler<D> extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await operations.owned(
     store,
-    incoming,
     ctx,
+    incoming,
   )) {
     Pass(:final value) => Reply.ok(OperationStatus.contract.of(value.status)),
     Fail(:final issues) => Reply.reject(issues),
@@ -104,7 +104,7 @@ final class _CancelHandler<D> extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     final StoredOperation found;
-    switch (await operations.owned(store, incoming, ctx)) {
+    switch (await operations.owned(store, ctx, incoming)) {
       case Fail(:final issues):
         return Reply.reject(issues);
       case Pass(:final value):

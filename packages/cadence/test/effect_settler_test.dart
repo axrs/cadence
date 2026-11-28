@@ -193,13 +193,13 @@ void main() {
 
     test('check gives the limit first, then each type with no route', () {
       final records = [record(const Stray(), 'e1'), record(const Stray(), 'e2')];
-      expect(settler.check(records, .request)!.single.hint, isA<Because>());
+      expect(settler.check(.request, records)!.single.hint, isA<Because>());
       expect(
-        (settler.check(records, .job)!.single.hint! as Because).reason,
+        (settler.check(.job, records)!.single.hint! as Because).reason,
         'The attempt recorded 2 effects. Enqueue the work in more jobs.',
       );
-      expect(full.check(records, .request)!.single.kind, isA<UnregisteredEffect>());
-      expect(full.check([record(const Purged('/a'), 'e1')], .job), isNull);
+      expect(full.check(.request, records)!.single.kind, isA<UnregisteredEffect>());
+      expect(full.check(.job, [record(const Purged('/a'), 'e1')]), isNull);
     });
 
     test('envelopes take the fields of the origin of a request or a job', () {
@@ -207,7 +207,6 @@ void main() {
       final logger = Logger.none();
       final request = full
           .envelopes(
-            records,
             EffectOrigin.request(
               id: 'req_1',
               endpoint: 'Purge',
@@ -216,6 +215,7 @@ void main() {
               traceparent: '00-tp',
               subject: 'usr_1',
             ),
+            records,
           )
           .valueOrNull!
           .single;
@@ -232,12 +232,12 @@ void main() {
       );
       expect((request.traceId, request.traceparent, request.recordedAt), ('trace_1', '00-tp', at));
       final job = full
-          .envelopes(records, EffectOrigin.job(id: 'job_1', endpoint: 'PurgeAll', logger: logger, traceId: 'trace_2'))
+          .envelopes(EffectOrigin.job(id: 'job_1', endpoint: 'PurgeAll', logger: logger, traceId: 'trace_2'), records)
           .valueOrNull!
           .single;
       expect((job.requestId, job.endpoint, job.traceId, job.subject), ('job_1', 'PurgeAll', 'trace_2', null));
       expect(
-        full.envelopes([record(const Indexed(''), 'e3')], EffectOrigin.job(id: 'j', endpoint: 'J', logger: logger)),
+        full.envelopes(EffectOrigin.job(id: 'j', endpoint: 'J', logger: logger), [record(const Indexed(''), 'e3')]),
         isFail(hasIssue(code: 'cadence.contract_violation')),
       );
     });
@@ -247,8 +247,8 @@ void main() {
       final logger = Logger(write: lines.add);
       final results = <String, bool>{};
       await full.deliver(
-        [record(const Indexed('k'), 'e1'), record(const Purged('/a'), 'e2'), record(const Purged('/fail'), 'e3')],
         EffectOrigin.job(id: 'job_1', endpoint: 'PurgeAll', logger: logger),
+        [record(const Indexed('k'), 'e1'), record(const Purged('/a'), 'e2'), record(const Purged('/fail'), 'e3')],
         deps: () => 'deps',
         thrown: (_, _) => fail('the dependencies did not throw'),
         settled: (record, {required delivered}) => results[record.effectId] = delivered,
@@ -265,8 +265,8 @@ void main() {
       final results = <String, bool>{};
       Object? error;
       await full.deliver(
-        [record(const Purged('/a'), 'e1')],
         EffectOrigin.request(id: 'req_1', endpoint: 'Purge', logger: Logger.none()),
+        [record(const Purged('/a'), 'e1')],
         deps: () => throw StateError('no deps'),
         thrown: (thrown, _) => error = thrown,
         settled: (record, {required delivered}) => results[record.effectId] = delivered,

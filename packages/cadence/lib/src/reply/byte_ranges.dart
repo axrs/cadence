@@ -39,7 +39,7 @@ sealed class RangeAsked {
   ///
   /// The function ignores a range that starts after the body. It merges the ranges that overlap or touch, and
   /// sorts the ranges by their start.
-  static RangeAsked parse(String? text, int size) {
+  static RangeAsked parse(int size, String? text) {
     if (text == null) return const WholeBody();
     final equals = text.indexOf('=');
     if (equals < 0 || text.substring(0, equals).trim().toLowerCase() != 'bytes') return const WholeBody();
@@ -178,7 +178,7 @@ Future<Checked<(RawResponse, String?)>> answerRange(
   final whole = Pass<(RawResponse, String?)>((RawResponse(status: 200, headers: headers, body: body), null));
   if (request.method != HttpMethod.get || accepted?.trim().toLowerCase() == 'none') return whole;
   if (!_ifRangeMatches(request.header('if-range'), etag, headers.first('last-modified'))) return whole;
-  switch (RangeAsked.parse(request.header('range'), size)) {
+  switch (RangeAsked.parse(size, request.header('range'))) {
     case WholeBody():
       return whole;
     case ManyRanges() when body.contentEncoding != null:

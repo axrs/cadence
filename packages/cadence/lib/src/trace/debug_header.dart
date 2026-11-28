@@ -46,7 +46,7 @@ abstract final class DebugHeader {
   /// To change the key with no downtime, give more than one key. Put the new key first. Keep the old key until each
   /// old value expires. This method ignores each key with fewer than [minKeyBytes] bytes. If [value] is `null` or no key
   /// is left, gives `false`. This method does not throw.
-  static bool verify(String? value, List<String> keys, {Clock clock = const Clock.system()}) {
+  static bool verify(List<String> keys, String? value, {Clock clock = const Clock.system()}) {
     final strong = [
       for (final key in keys)
         if (utf8.encode(key).length >= minKeyBytes) key,

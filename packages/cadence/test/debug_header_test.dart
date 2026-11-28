@@ -38,36 +38,36 @@ void main() {
     test('a signed value is correct until it expires', () {
       final value = DebugHeader.sign('debug-key-1-0123456', clock: clock, lifetime: const Duration(minutes: 5));
       expect(value, startsWith('${DateTime.utc(2026, 12, 8, 12, 5).millisecondsSinceEpoch ~/ 1000}.'));
-      expect(DebugHeader.verify(value, ['debug-key-1-0123456'], clock: clock), isTrue);
+      expect(DebugHeader.verify(['debug-key-1-0123456'], value, clock: clock), isTrue);
       clock.time = clock.time.add(const Duration(minutes: 5));
-      expect(DebugHeader.verify(value, ['debug-key-1-0123456'], clock: clock), isFalse);
+      expect(DebugHeader.verify(['debug-key-1-0123456'], value, clock: clock), isFalse);
     });
 
     test('a value with another key, a changed expiry or no signature is not correct', () {
       final value = DebugHeader.sign('debug-key-1-0123456', clock: clock);
       final expiry = value.split('.').first;
-      expect(DebugHeader.verify(value, ['debug-key-2-0123456'], clock: clock), isFalse);
+      expect(DebugHeader.verify(['debug-key-2-0123456'], value, clock: clock), isFalse);
       expect(
-        DebugHeader.verify('${int.parse(expiry) - 60}.${value.split('.').last}', ['debug-key-1-0123456'], clock: clock),
+        DebugHeader.verify(['debug-key-1-0123456'], '${int.parse(expiry) - 60}.${value.split('.').last}', clock: clock),
         isFalse,
       );
-      expect(DebugHeader.verify(expiry, ['debug-key-1-0123456'], clock: clock), isFalse);
-      expect(DebugHeader.verify('$expiry.', ['debug-key-1-0123456'], clock: clock), isFalse);
-      expect(DebugHeader.verify('yes', ['debug-key-1-0123456'], clock: clock), isFalse);
-      expect(DebugHeader.verify(null, ['debug-key-1-0123456'], clock: clock), isFalse);
-      expect(DebugHeader.verify(value, const [], clock: clock), isFalse);
+      expect(DebugHeader.verify(['debug-key-1-0123456'], expiry, clock: clock), isFalse);
+      expect(DebugHeader.verify(['debug-key-1-0123456'], '$expiry.', clock: clock), isFalse);
+      expect(DebugHeader.verify(['debug-key-1-0123456'], 'yes', clock: clock), isFalse);
+      expect(DebugHeader.verify(['debug-key-1-0123456'], null, clock: clock), isFalse);
+      expect(DebugHeader.verify(const [], value, clock: clock), isFalse);
     });
 
     test('a key with fewer than 16 bytes is ignored, so an empty key signs nothing', () {
-      expect(DebugHeader.verify(DebugHeader.sign('', clock: clock), [''], clock: clock), isFalse);
-      expect(DebugHeader.verify(DebugHeader.sign('short-key', clock: clock), ['short-key'], clock: clock), isFalse);
+      expect(DebugHeader.verify([''], DebugHeader.sign('', clock: clock), clock: clock), isFalse);
+      expect(DebugHeader.verify(['short-key'], DebugHeader.sign('short-key', clock: clock), clock: clock), isFalse);
       final value = DebugHeader.sign('debug-key-1-0123456', clock: clock);
-      expect(DebugHeader.verify(value, ['', 'debug-key-1-0123456'], clock: clock), isTrue);
+      expect(DebugHeader.verify(['', 'debug-key-1-0123456'], value, clock: clock), isTrue);
     });
 
     test('the old key works while the key changes, and a value is correct for 15 minutes at most', () {
       final old = DebugHeader.sign('debug-key-1-0123456', clock: clock);
-      expect(DebugHeader.verify(old, ['debug-key-2-0123456', 'debug-key-1-0123456'], clock: clock), isTrue);
+      expect(DebugHeader.verify(['debug-key-2-0123456', 'debug-key-1-0123456'], old, clock: clock), isTrue);
 
       final long = DebugHeader.sign('debug-key-1-0123456', clock: clock, lifetime: const Duration(days: 1));
       expect(long, old, reason: 'the lifetime is cut to 15 minutes');
@@ -75,7 +75,7 @@ void main() {
       final forged =
           '$later.${DebugHeader.sign('debug-key-1-0123456', clock: _Clock()..time = DateTime.utc(2026, 12, 8, 12, 45)).split('.').last}';
       expect(
-        DebugHeader.verify(forged, ['debug-key-1-0123456'], clock: clock),
+        DebugHeader.verify(['debug-key-1-0123456'], forged, clock: clock),
         isFalse,
         reason: 'it expires in more than 15 minutes',
       );

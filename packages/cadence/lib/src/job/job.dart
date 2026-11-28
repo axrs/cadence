@@ -184,7 +184,7 @@ final class JobContext {
   /// If the time is less than the margin, gives `Duration.zero`. If you do not give a [clock], the method uses the
   /// [clock] of the context.
   Duration timeLeft({Duration margin = const Duration(milliseconds: 250), Clock? clock}) =>
-      timeLeftOf(deadline, margin, clock ?? this.clock)!;
+      timeLeftOf(clock ?? this.clock, margin, deadline)!;
 
   /// Adds a note to the trace of the attempt.
   void note(String key, Object? value) => _onNote?.call(key, value);

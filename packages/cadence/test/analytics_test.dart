@@ -254,16 +254,16 @@ void personalTests() {
 
   test('pseudonymize changes a personal timestamp or decimal, and does not throw', () {
     const policy = AnalyticsPolicy.pseudonymize('key-1');
-    final born = policy.apply(DataTimestamp(DateTime.utc(1990)), const PersonalField(Timestamp()).describe());
-    final salary = policy.apply(DataDecimal(BigInt.from(9100000), 2), const PersonalField(DecimalRule()).describe());
+    final born = policy.apply(const PersonalField(Timestamp()).describe(), DataTimestamp(DateTime.utc(1990)));
+    final salary = policy.apply(const PersonalField(DecimalRule()).describe(), DataDecimal(BigInt.from(9100000), 2));
     expect([born, salary], everyElement(startsWith('p_')));
   });
 
   test('a personal key of a map is dropped or changed into a pseudonym', () {
     final description = const MapOf<int>(Integer(), key: PersonalField(Email())).describe();
     final counts = {'alice@example.com': 3};
-    expect(const AnalyticsPolicy.drop().apply(counts, description), <Object?, Object?>{});
-    final pseudonyms = const AnalyticsPolicy.pseudonymize('key-1').apply(counts, description)! as Map;
+    expect(const AnalyticsPolicy.drop().apply(description, counts), <Object?, Object?>{});
+    final pseudonyms = const AnalyticsPolicy.pseudonymize('key-1').apply(description, counts)! as Map;
     expect(pseudonyms.keys.single, startsWith('p_'));
     expect(pseudonyms.values.single, 3);
   });
@@ -283,8 +283,8 @@ void personalTests() {
         'bot': SchemaDescription('object', children: {'email': SchemaDescription('string')}),
       },
     );
-    expect(policy.apply({'type': 'user', 'email': 'a@example.com'}, description), {'type': 'user'});
-    expect(policy.apply({'type': 'bot', 'email': 'bot@example.com'}, description), {
+    expect(policy.apply(description, {'type': 'user', 'email': 'a@example.com'}), {'type': 'user'});
+    expect(policy.apply(description, {'type': 'bot', 'email': 'bot@example.com'}), {
       'type': 'bot',
       'email': 'bot@example.com',
     });
@@ -296,7 +296,7 @@ void personalTests() {
         'team': SchemaDescription('object', children: {'name': SchemaDescription('string')}),
       },
     );
-    expect(policy.apply({'email': 'a@example.com', 'name': 'ops'}, loose), {'name': 'ops'});
+    expect(policy.apply(loose, {'email': 'a@example.com', 'name': 'ops'}), {'name': 'ops'});
   });
 
   test('App.build fails for an analytics event with a sensitive field', () {

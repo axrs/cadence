@@ -124,8 +124,8 @@ final class CsvWriter implements ItemWriter {
 /// the contract, or the stream can give an error. Then the function sends the problem item of [problem] and stops. It then
 /// calls [failed] with the issues. The function does not throw.
 Stream<List<int>> streamBody<T>(
-  StreamedPayload<T> payload,
-  ItemWriter writer, {
+  ItemWriter writer,
+  StreamedPayload<T> payload, {
   required Object? Function(Issues issues) problem,
   String? requestId,
   void Function(Issues issues)? failed,
@@ -161,7 +161,7 @@ Stream<List<int>> streamBody<T>(
 ///
 /// The function stops the heartbeat when [body] ends, and when the client cancels the stream. While the client
 /// pauses the stream, the function sends no heartbeat.
-Stream<List<int>> withHeartbeat(Stream<List<int>> body, Duration every, List<int> beat) {
+Stream<List<int>> withHeartbeat(Duration every, List<int> beat, Stream<List<int>> body) {
   final out = StreamController<List<int>>();
   StreamSubscription<List<int>>? source;
   Timer? timer;
