@@ -190,7 +190,7 @@ Future<int> explain(
     'headers': headers,
     'body': ?body,
   });
-  final data = await _call(api, options._api('explain'), err, body: request);
+  final data = await _call(api, err, options._api('explain'), body: request);
   if (data == null) return exitProblem;
   final trace = data['trace'];
   if (trace is! Map<String, Object?>) {
@@ -226,7 +226,7 @@ Future<int> trace(
   DevApi api = httpDevApi,
 }) async {
   final requestId = options.requestId!;
-  final data = await _call(api, options._api('traces/${Uri.encodeComponent(requestId)}'), err, missing: requestId);
+  final data = await _call(api, err, options._api('traces/${Uri.encodeComponent(requestId)}'), missing: requestId);
   if (data == null) return exitProblem;
   out.write(options.json ? '${const JsonEncoder.withIndent('  ').convert(data)}\n' : traceText(data));
   return exitOk;
@@ -236,8 +236,8 @@ Future<int> trace(
 /// gives `null`.
 Future<Map<String, Object?>?> _call(
   DevApi api,
-  Uri url,
-  StringSink err, {
+  StringSink err,
+  Uri url, {
   String? body,
   String? missing,
 }) async {

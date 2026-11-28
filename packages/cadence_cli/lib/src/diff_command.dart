@@ -15,7 +15,7 @@ import 'runner_result.dart';
 ///
 /// The files are `test/contracts/v<version>.snapshot.json` in [directory]. If there are no files, gives an empty
 /// map. If git cannot read the reference, gives `Fail` with `Unavailable`. A function of this type does not throw.
-typedef SnapshotReader = Future<Checked<Map<String, String>>> Function(String ref, Directory directory);
+typedef SnapshotReader = Future<Checked<Map<String, String>>> Function(Directory directory, String ref);
 
 /// The folder of the old snapshots, relative to the package of the service.
 const _folder = '.dart_tool/cadence/diff';
@@ -25,7 +25,7 @@ final _snapshotFile = RegExp(r'^test/contracts/v([^/]+)\.snapshot\.json$');
 /// A [SnapshotReader] that reads the files with `git ls-tree` and `git show` in [directory].
 ///
 /// If [ref] starts with `-`, gives `Fail`: it is not a reference. This method does not throw.
-Future<Checked<Map<String, String>>> gitSnapshots(String ref, Directory directory) async {
+Future<Checked<Map<String, String>>> gitSnapshots(Directory directory, String ref) async {
   Checked<Map<String, String>> failed(String reason) =>
       Fail(Issues.of(Issue(const Unavailable(), hint: Because(reason))));
   if (ref.isEmpty || ref.startsWith('-')) return failed('$ref is not a git reference');
@@ -91,7 +91,7 @@ Future<int> diff(
   SnapshotReader read = gitSnapshots,
 }) async {
   final Map<String, String> old;
-  switch (await read(ref, directory)) {
+  switch (await read(directory, ref)) {
     case Fail(:final issues):
       err.writeln('cadence diff could not read the contract snapshots at $ref.');
       for (final issue in issues) {
@@ -114,9 +114,9 @@ Future<int> diff(
   }
 
   final (result, code) = await runRunner(
+    config,
     'diff',
     diffRunnerSource(config, folder: _folder),
-    config,
     directory: directory,
     runner: runner,
     err: err,

@@ -162,11 +162,11 @@ extra: true
 
     test('reads cadence.yaml in the directory', () async {
       await File('${dir.path}/cadence.yaml').writeAsString(shop);
-      expect((await CadenceConfig.load(dir)).valueOrNull!.app.name, 'buildShopApp');
+      expect((await CadenceConfig.load(directory: dir)).valueOrNull!.app.name, 'buildShopApp');
     });
 
     test('a missing file is Required, with the reason', () async {
-      final issue = (await CadenceConfig.load(dir)).issuesOrNull!.single;
+      final issue = (await CadenceConfig.load(directory: dir)).issuesOrNull!.single;
       expect(issue.code, 'cadence.required');
       expect((issue.hint! as Because).reason, contains('There is no cadence.yaml'));
     });

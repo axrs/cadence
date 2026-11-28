@@ -101,7 +101,7 @@ void main() {
   });
 
   test('the trace store of an environment is the S3 location in cadence.yaml, in its region', () async {
-    final config = (await CadenceConfig.load(dir)).valueOrNull!;
+    final config = (await CadenceConfig.load(directory: dir)).valueOrNull!;
     final store = environmentTraces(config, 'prod', keys).valueOrNull! as S3TraceStore;
     expect((store.bucket, store.prefix), ('shop-traces', 'prod/'));
     expect(store.client.endpoint.host, 's3.ap-southeast-2.amazonaws.com');

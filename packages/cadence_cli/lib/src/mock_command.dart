@@ -26,9 +26,9 @@ Future<int> mock(
   int seed = 0,
   String? cors,
 }) => runner.serve(
+  directory,
   'mock',
   mockRunnerSource(config, seed: seed, cors: cors),
-  directory,
   environment: {if (port != null) 'PORT': '$port'},
 );
 

@@ -136,7 +136,7 @@ String _fnv(String text) {
 /// Runs `dart` with the [arguments] in the [directory], with the pub cache of the tests.
 ///
 /// Give it as the `step` of `create`, and use it for each `dart` command in a project that a test made.
-Future<Checked<(int, String)>> projectStep(List<String> arguments, String directory) async {
+Future<Checked<(int, String)>> projectStep(String directory, List<String> arguments) async {
   final cache = await testPubCache();
   try {
     final result = await Process.run(

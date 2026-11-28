@@ -96,7 +96,7 @@ void main() {
     tags: 'e2e',
     () async {
       final service = shopDirectory.absolute;
-      final config = (await CadenceConfig.load(service)).valueOrNull!;
+      final config = (await CadenceConfig.load(directory: service)).valueOrNull!;
       Future<Map<String, Object?>> invoked(String path) async {
         await event.writeAsString(jsonEncode(_event(path)));
         out.clear();

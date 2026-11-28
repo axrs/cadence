@@ -17,13 +17,13 @@ import 'templates/shelf_template.g.dart';
 /// output.
 ///
 /// The step does not throw. If `dart` does not start, the result is a `Fail` with `Unavailable`.
-typedef CreateStep = Future<Checked<(int, String)>> Function(List<String> arguments, String directory);
+typedef CreateStep = Future<Checked<(int, String)>> Function(String directory, List<String> arguments);
 
 /// A [CreateStep] that runs the `dart` program that [findDart] finds.
 ///
 /// The program can run through `cmd.exe`. If an argument then has a character that `cmd.exe` reads as a command, the
 /// step does not run, and gives `Fail` with `Unavailable`.
-Future<Checked<(int, String)>> dartStep(List<String> arguments, String directory) async {
+Future<Checked<(int, String)>> dartStep(String directory, List<String> arguments) async {
   final DartProgram dart;
   switch (findDart()) {
     case Fail(:final issues):
@@ -337,7 +337,7 @@ Future<int> create(
     ['format', '.'],
   ]) {
     final command = 'dart ${arguments.join(' ')}';
-    switch (await step(arguments, root.path)) {
+    switch (await step(root.path, arguments)) {
       case Fail(:final issues):
         final hint = issues.first.hint;
         err.writeln(
@@ -356,7 +356,7 @@ Future<int> create(
   if (options.infra case final infra?) {
     final service = Directory('${root.path}${Platform.pathSeparator}${options.name}_service');
     final format = InfraFormat.values.byName(infra);
-    final exported = switch (await CadenceConfig.load(service)) {
+    final exported = switch (await CadenceConfig.load(directory: service)) {
       Pass(value: final config) => await infraExport(
         config,
         directory: service,

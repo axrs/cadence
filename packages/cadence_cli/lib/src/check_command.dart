@@ -63,9 +63,9 @@ Future<int> check(
   IssueFinder finder = findIssues,
 }) async {
   final (result, code) = await runRunner(
+    config,
     'check',
     checkRunnerSource(config, samples: checkSamples),
-    config,
     directory: directory,
     runner: runner,
     err: err,
@@ -139,14 +139,14 @@ Future<int> check(
     }
   }
 
-  final sampleProblems = checkSamples && issues.isEmpty ? _samples(result['samples'], out) : 0;
+  final sampleProblems = checkSamples && issues.isEmpty ? _samples(out, result['samples']) : 0;
 
   var issueFindings = 0;
   if (checkIssues && issues.isEmpty) {
-    issueFindings = await _issues(directory, result, finder, out);
+    issueFindings = await _issues(finder, out, result, directory: directory);
     if (!failOnIssues) issueFindings = 0;
   } else if (suggestIssues && issues.isEmpty) {
-    await _suggest(directory, result['documented'], finder, out);
+    await _suggest(finder, out, result['documented'], directory: directory);
   }
 
   if (issues.isEmpty &&
@@ -168,7 +168,7 @@ Future<int> check(
 }
 
 /// Writes the result of `--samples` from the [samples] of the runner, and gives the number of problems.
-int _samples(Object? samples, StringSink out) {
+int _samples(StringSink out, Object? samples) {
   final checked = objectsOf(samples);
   final failed = [
     for (final sample in checked)
@@ -191,7 +191,7 @@ int _samples(Object? samples, StringSink out) {
 }
 
 /// Writes each kind that a handler can give and that its endpoint does not document, from the [documented] codes.
-Future<void> _suggest(Directory directory, Object? documented, IssueFinder finder, StringSink out) async {
+Future<void> _suggest(IssueFinder finder, StringSink out, Object? documented, {required Directory directory}) async {
   switch (await finder(lintFolders(directory))) {
     case Fail(:final issues):
       out.writeln('--suggest-issues could not run: ${issues.first.kind.code}.');
@@ -223,7 +223,12 @@ Future<void> _suggest(Directory directory, Object? documented, IssueFinder finde
 /// Writes the report of `--issues` from the [result] of the runner, and gives the number of findings.
 ///
 /// If there is no coverage, it tells the developer to run `dart test`, and gives 1.
-Future<int> _issues(Directory directory, Map<String, Object?> result, IssueFinder finder, StringSink out) async {
+Future<int> _issues(
+  IssueFinder finder,
+  StringSink out,
+  Map<String, Object?> result, {
+  required Directory directory,
+}) async {
   final coverage = readCoverage(directory);
   if (coverage == null) {
     out.writeln('--issues: there are no records of issue coverage in $coverageFolder. Run dart test first.');

@@ -59,9 +59,9 @@ Future<void> expectProjectPasses(Directory service) async {
     exitOk,
     reason: '$checkOut$checkErr',
   );
-  final analyzed = await projectStep(['analyze', '--fatal-infos'], service.parent.path);
+  final analyzed = await projectStep(service.parent.path, ['analyze', '--fatal-infos']);
   expect(analyzed.valueOrNull?.$1, 0, reason: analyzed.valueOrNull?.$2 ?? '');
-  final tested = await projectStep(['test'], service.path);
+  final tested = await projectStep(service.path, ['test']);
   expect(tested.valueOrNull?.$1, 0, reason: tested.valueOrNull?.$2 ?? '');
 }
 

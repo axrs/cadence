@@ -36,9 +36,9 @@ Future<int> routes(
   bool anonymous = false,
 }) async {
   final (result, code) = await runRunner(
+    config,
     'routes',
     routesRunnerSource(config, anonymous: anonymous),
-    config,
     directory: directory,
     runner: runner,
     err: err,
@@ -80,7 +80,7 @@ Future<int> routeUses(
   required StringSink out,
   required StringSink err,
 }) async {
-  final (export, code) = await runExport('routes', config, directory: directory, runner: runner, err: err);
+  final (export, code) = await runExport(config, 'routes', directory: directory, runner: runner, err: err);
   if (export == null) return code;
   final use = contractUses(export.versions)[contract];
   if (use == null) {
@@ -136,14 +136,14 @@ Future<int> routeIndexes(
   required StringSink err,
   String? sqlFile,
 }) async {
-  final (export, code) = await runExport('routes', config, directory: directory, runner: runner, err: err);
+  final (export, code) = await runExport(config, 'routes', directory: directory, runner: runner, err: err);
   if (export == null) return code;
   final found = sortIndexes(export.versions);
   if (found.isEmpty) {
     out.writeln('No endpoint declares a sort, so the app needs no index for a sort.');
     return exitOk;
   }
-  if (sqlFile != null) return _writeIndexSql(config, found, export.routes, sqlFile, out: out, err: err);
+  if (sqlFile != null) return _writeIndexSql(config, export.routes, found, path: sqlFile, out: out, err: err);
   final rows = [
     for (final (:endpoint, :columns, :versions) in found)
       [
@@ -167,9 +167,9 @@ Future<int> routeIndexes(
 /// configuration, the file has a comment in place of its statements, and the exit code is [exitProblem].
 Future<int> _writeIndexSql(
   CadenceConfig config,
-  List<({String endpoint, List<String> columns, List<String> versions})> found,
   Map<String, Map<String, Object?>> routes,
-  String path, {
+  List<({String endpoint, List<String> columns, List<String> versions})> found, {
+  required String path,
   required StringSink out,
   required StringSink err,
 }) async {

@@ -34,9 +34,9 @@ Future<int> jobs(
   bool json = false,
 }) async {
   final (result, code) = await runRunner(
+    config,
     'jobs',
     jobsRunnerSource(config),
-    config,
     directory: directory,
     runner: runner,
     err: err,

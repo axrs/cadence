@@ -156,7 +156,7 @@ final class CadenceConfig {
   ///
   /// If the file does not exist, gives `Fail` with `Required` at the root. If the file cannot be read, gives
   /// `Fail` with `Unavailable`. Else gives the result of [parse]. This method does not throw.
-  static Future<Checked<CadenceConfig>> load([Directory? directory]) async {
+  static Future<Checked<CadenceConfig>> load({Directory? directory}) async {
     final file = File('${(directory ?? .current).path}${Platform.pathSeparator}$fileName');
     final String text;
     try {
@@ -199,7 +199,7 @@ final class CadenceConfig {
       if (!_keys.contains(key)) issues.add(Issue(UnknownField('$key'), at: IssuePath.root / '$key', atKey: true));
     }
 
-    FunctionRef? ref(Object? value, IssuePath at, {required bool required}) {
+    FunctionRef? ref(IssuePath at, Object? value, {required bool required}) {
       switch (value) {
         case null:
           if (required) issues.add(Issue(const Required(), at: at));
@@ -223,7 +223,7 @@ final class CadenceConfig {
       }
     }
 
-    final app = ref(document['app'], IssuePath.root / 'app', required: true);
+    final app = ref(IssuePath.root / 'app', document['app'], required: true);
     final roots = document['roots'];
     FunctionRef? tooling;
     FunctionRef? dev;
@@ -241,8 +241,8 @@ final class CadenceConfig {
       for (final key in roots.keys) {
         if (!_roots.contains(key)) issues.add(Issue(UnknownField('$key'), at: rootsAt / '$key', atKey: true));
       }
-      tooling = ref(roots['tooling'], rootsAt / 'tooling', required: true);
-      dev = ref(roots['dev'], rootsAt / 'dev', required: false);
+      tooling = ref(rootsAt / 'tooling', roots['tooling'], required: true);
+      dev = ref(rootsAt / 'dev', roots['dev'], required: false);
     }
 
     FunctionRef? devAuth;
@@ -257,8 +257,8 @@ final class CadenceConfig {
             issues.add(Issue(UnknownField('${key ?? ''}'), at: authAt / '${key ?? ''}', atKey: true));
           }
         }
-        devAuth = ref(auth['dev'], authAt / 'dev', required: false);
-        localAuth = ref(auth['local'], authAt / 'local', required: false);
+        devAuth = ref(authAt / 'dev', auth['dev'], required: false);
+        localAuth = ref(authAt / 'local', auth['local'], required: false);
       case final other:
         issues.add(
           Issue(
@@ -305,8 +305,8 @@ final class CadenceConfig {
 
     final lambdaFunctions = _functions(document['lambda'], issues);
     final indexes = _indexes(document['indexes'], issues);
-    final namespace = _namespace(document['namespace'], issues);
-    final contract = ref(document['config'], IssuePath.root / 'config', required: false);
+    final namespace = _namespace(issues, document['namespace']);
+    final contract = ref(IssuePath.root / 'config', document['config'], required: false);
 
     if (Issues.tryOf(issues) case final found?) return Fail(found);
     return Pass(
@@ -326,7 +326,7 @@ final class CadenceConfig {
   }
 
   /// Reads `namespace`, and adds an issue if it is not a lowercase name. If there is no value, gives `null`.
-  static String? _namespace(Object? value, List<Issue> issues) {
+  static String? _namespace(List<Issue> issues, Object? value) {
     const at = IssuePath.root;
     switch (value) {
       case null:

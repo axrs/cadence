@@ -48,7 +48,7 @@ Future<int> openApi(
   String? server,
   bool asyncApi = false,
 }) async {
-  final (export, code) = await runExport('openapi', config, directory: directory, runner: runner, err: err);
+  final (export, code) = await runExport(config, 'openapi', directory: directory, runner: runner, err: err);
   if (export == null) return code;
   const encoder = JsonEncoder.withIndent('  ');
   if (asyncApi) {

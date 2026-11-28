@@ -86,7 +86,7 @@ Future<int> contracts(
   required StringSink err,
   String? name,
 }) async {
-  final (export, code) = await runExport('contracts', config, directory: directory, runner: runner, err: err);
+  final (export, code) = await runExport(config, 'contracts', directory: directory, runner: runner, err: err);
   if (export == null) return code;
   final all = contractUses(export.versions);
   if (name == null) {

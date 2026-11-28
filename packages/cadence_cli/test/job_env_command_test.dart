@@ -63,7 +63,7 @@ void main() {
   });
 
   test('the queues of an environment are its prefix, in its region', () async {
-    final config = (await CadenceConfig.load(dir)).valueOrNull!;
+    final config = (await CadenceConfig.load(directory: dir)).valueOrNull!;
     final (client, prefix) = environmentQueues(config, 'prod', keys).valueOrNull!;
     expect((client.endpoint.host, prefix), ('sqs.ap-southeast-2.amazonaws.com', 'shop-prod'));
     expect(environmentQueues(config, 'bare', keys), isFail(hasIssue(code: 'cadence.required')));

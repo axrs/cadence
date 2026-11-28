@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of the CLI
 - feature: put the data last in the arguments of the test kit
 - feature: name the optional arguments of the public functions of the core
 - feature: put the data last in the public functions of the core

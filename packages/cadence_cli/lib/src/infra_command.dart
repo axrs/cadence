@@ -173,9 +173,9 @@ Future<int> infraExport(
   String? outDirectory,
 }) async {
   final (result, code) = await runRunner(
+    config,
     'infra',
     infraRunnerSource(config),
-    config,
     directory: directory,
     runner: runner,
     err: err,

@@ -109,7 +109,7 @@ void main() {
       // The project overrides only the packages that it uses.
       expect(workspace, isNot(contains('cadence_test_gen:')));
       expect(workspace, isNot(contains('cadence_aws:')));
-      final tested = await dartStep(['test'], '${directory.path}/my_notes/my_notes_service');
+      final tested = await dartStep('${directory.path}/my_notes/my_notes_service', ['test']);
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
     },
     tags: 'e2e',
@@ -163,7 +163,7 @@ void main() {
     expect('$err', contains('is not empty'));
 
     final ran = <List<String>>[];
-    Future<Checked<(int, String)>> failing(List<String> arguments, String _) async {
+    Future<Checked<(int, String)>> failing(String _, List<String> arguments) async {
       ran.add(arguments);
       return const Pass((65, 'no network'));
     }

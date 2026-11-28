@@ -31,9 +31,9 @@ abstract interface class AppRunner {
   /// The runner gets the variables of this process and the [environment]. When [stop] completes, the runner stops,
   /// and the method gives 0.
   Future<int> serve(
+    Directory directory,
     String name,
-    String source,
-    Directory directory, {
+    String source, {
     Map<String, String> environment = const {},
     Future<void>? stop,
   });
@@ -85,9 +85,9 @@ final class DartAppRunner implements AppRunner {
 
   @override
   Future<int> serve(
+    Directory directory,
     String name,
-    String source,
-    Directory directory, {
+    String source, {
     Map<String, String> environment = const {},
     Future<void>? stop,
   }) async {

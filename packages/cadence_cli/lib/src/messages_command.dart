@@ -62,9 +62,9 @@ Future<int> messagesInit(
     return exitProblem;
   }
   final (result, code) = await runRunner(
+    config,
     'messages',
     messagesRunnerSource(config),
-    config,
     directory: directory,
     runner: runner,
     err: err,
@@ -204,9 +204,9 @@ Future<int> messagesCheck(
     return exitProblem;
   }
   final (result, code) = await runRunner(
+    config,
     'messages',
     messagesRunnerSource(config),
-    config,
     directory: directory,
     runner: runner,
     err: err,

@@ -35,7 +35,7 @@ Future<void> recordNamespace(Directory service, String namespace) async {
 /// 3. `cadence`.
 ///
 /// This function does not throw.
-Future<String> namespaceOf(Directory service, CadenceConfig? config) async {
+Future<String> namespaceOf(CadenceConfig? config, Directory service) async {
   if (config?.namespace case final namespace?) return namespace;
   try {
     final file = File('${service.path}/$namespaceRecordPath');

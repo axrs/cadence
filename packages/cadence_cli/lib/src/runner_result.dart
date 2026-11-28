@@ -15,9 +15,9 @@ import 'exit_codes.dart';
 /// has an `error`, writes it to [err], and gives [exitConfig] with no result. Else gives the result and [exitOk].
 /// This method does not throw.
 Future<(Map<String, Object?>?, int)> runRunner(
+  CadenceConfig config,
   String command,
-  String source,
-  CadenceConfig config, {
+  String source, {
   required Directory directory,
   required AppRunner runner,
   required StringSink err,
@@ -94,16 +94,16 @@ typedef Export = ({
 /// If the app does not build, writes each issue to [err], and gives [exitProblem] with no result. The other exit
 /// codes are as [runRunner] gives them. This method does not throw.
 Future<(Export?, int)> runExport(
-  String command,
-  CadenceConfig config, {
+  CadenceConfig config,
+  String command, {
   required Directory directory,
   required AppRunner runner,
   required StringSink err,
 }) async {
   final (result, code) = await runRunner(
+    config,
     command,
     exportRunnerSource(config),
-    config,
     directory: directory,
     runner: runner,
     err: err,

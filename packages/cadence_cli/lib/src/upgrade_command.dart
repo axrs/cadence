@@ -204,7 +204,7 @@ Future<int> upgrade(
     return exitProblem;
   }
   final arguments = ['pub', 'upgrade', if (offline) '--offline', ...before.keys.toList()..sort()];
-  switch (await step(arguments, directory.path)) {
+  switch (await step(directory.path, arguments)) {
     case Fail(:final issues):
       final hint = issues.first.hint;
       err.writeln(

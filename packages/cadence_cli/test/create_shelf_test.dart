@@ -74,7 +74,7 @@ void main() {
         ['analyze', '--fatal-infos'],
         ['test', 'test/jobs', 'test/webhooks'],
       ]) {
-        final result = await projectStep(arguments, service.path);
+        final result = await projectStep(service.path, arguments);
         expect(result.valueOrNull?.$1, 0, reason: 'dart ${arguments.join(' ')}:\n${result.valueOrNull?.$2 ?? ''}');
       }
     },

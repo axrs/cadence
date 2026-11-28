@@ -84,9 +84,9 @@ Future<int> enqueueJob(
   Random? random,
 }) async {
   final (result, code) = await runRunner(
+    config,
     'job',
     enqueueRunnerSource(config, job, input),
-    config,
     directory: directory,
     runner: runner,
     err: err,

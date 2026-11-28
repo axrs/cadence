@@ -65,5 +65,5 @@ Future<int> dev(
     }
   }
   final source = devRunnerSource(config, clockSpeed: clockSpeed, localSeedFile: seedFile);
-  return runner.serve('dev', source, directory, environment: {if (port != null) 'PORT': '$port'});
+  return runner.serve(directory, 'dev', source, environment: {if (port != null) 'PORT': '$port'});
 }

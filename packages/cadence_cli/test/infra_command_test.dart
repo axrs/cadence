@@ -208,7 +208,7 @@ void main() {
 
     test('exports the routes of the example shop', tags: 'e2e', () async {
       final service = shopDirectory.absolute;
-      final config = (await CadenceConfig.load(service)).valueOrNull!;
+      final config = (await CadenceConfig.load(directory: service)).valueOrNull!;
       final code = await infraExport(config, directory: service, runner: const DartAppRunner(), out: out, err: err);
       expect(err.toString(), isEmpty);
       expect(code, exitOk);

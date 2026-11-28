@@ -34,7 +34,7 @@ void main() {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  Future<Checked<Map<String, String>>> oldFiles(String _, Directory _) async => const Pass({'1': '{"GetProduct": {}}'});
+  Future<Checked<Map<String, String>>> oldFiles(Directory _, String _) async => const Pass({'1': '{"GetProduct": {}}'});
 
   Future<int> cli(List<String> arguments, FakeAppRunner runner, {SnapshotReader? read}) =>
       runCli(arguments, directory: dir, out: out, err: err, runner: runner, read: read ?? oldFiles);
@@ -76,7 +76,7 @@ void main() {
   });
 
   test('if git cannot read the reference, gives the reason, and gives 1', () async {
-    Future<Checked<Map<String, String>>> broken(String _, Directory _) async =>
+    Future<Checked<Map<String, String>>> broken(Directory _, String _) async =>
         Fail(Issues.of(Issue(const Unavailable(), hint: const Because('git ls-tree nothing: bad ref'))));
     final runner = FakeAppRunner(const Pass(_changed));
     expect(await cli(const ['diff', 'nothing'], runner, read: broken), exitProblem);
@@ -113,12 +113,12 @@ void main() {
         ...['commit', '-q', '-m', 'one'],
       ]);
       await File('${dir.path}/test/contracts/v1.snapshot.json').writeAsString('{"a": 9}');
-      expect((await gitSnapshots('HEAD', dir) as Pass<Map<String, String>>).value, {
+      expect((await gitSnapshots(dir, 'HEAD') as Pass<Map<String, String>>).value, {
         '1': '{"a": 1}',
         '2': '{"b": "échoué ✓"}',
       }, reason: 'the text is UTF-8, not the code page of the system');
-      expect(await gitSnapshots('nothing', dir), isA<Fail<Map<String, String>>>());
-      expect(await gitSnapshots('--output=x', dir), isA<Fail<Map<String, String>>>());
+      expect(await gitSnapshots(dir, 'nothing'), isA<Fail<Map<String, String>>>());
+      expect(await gitSnapshots(dir, '--output=x'), isA<Fail<Map<String, String>>>());
     });
   });
 
@@ -129,7 +129,7 @@ void main() {
       final now = File('${shopDirectory.path}/test/contracts/v1.snapshot.json').readAsStringSync();
       final snapshot = jsonDecode(now) as Map<String, Object?>;
       final before = {...snapshot, 'GetProductOld': snapshot['GetProduct']};
-      final config = (await CadenceConfig.load(shopDirectory) as Pass<CadenceConfig>).value;
+      final config = (await CadenceConfig.load(directory: shopDirectory) as Pass<CadenceConfig>).value;
       final code = await diff(
         config,
         'main',

@@ -22,7 +22,7 @@ Future<void> _expectLambda(String service) async {
   if (!compileBootstrap) return;
   final binary = '$service/build/bootstrap${Platform.isWindows ? '.exe' : ''}';
   await Directory('$service/build').create();
-  final compiled = await projectStep(['compile', 'exe', 'bin/bootstrap.dart', '-o', binary], service);
+  final compiled = await projectStep(service, ['compile', 'exe', 'bin/bootstrap.dart', '-o', binary]);
   expect(compiled.valueOrNull?.$1, 0, reason: compiled.valueOrNull?.$2 ?? '');
   final api = FakeRuntimeApiServer();
   final started = await api.start();

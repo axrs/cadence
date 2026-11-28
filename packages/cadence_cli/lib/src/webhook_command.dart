@@ -149,8 +149,8 @@ Future<int> webhookSend(
   // The clock of some systems gives the same time two times. Thus the id also has a count.
   final count = '${DateTime.now().microsecondsSinceEpoch}_${++_sends}';
   final (String, List<int>, Map<String, String>)? signed = options.provider == 'stripe'
-      ? _stripe(options, options.id ?? 'evt_cli_$count', secret, at, err)
-      : _standard(options, options.id ?? 'msg_cli_$count', secret, at, err);
+      ? _stripe(err, options, id: options.id ?? 'evt_cli_$count', secret: secret, at: at)
+      : _standard(err, options, id: options.id ?? 'msg_cli_$count', secret: secret, at: at);
   if (signed == null) return exitUsage;
   final (id, body, signature) = signed;
   final headers = {'content-type': 'application/json', ...signature};
@@ -170,12 +170,12 @@ Future<int> webhookSend(
 
 /// Gives the id, the body and the signature of a sample event of Stripe, or `null` after a message to [err].
 (String, List<int>, Map<String, String>)? _stripe(
-  WebhookSendOptions options,
-  String id,
-  String secret,
-  DateTime at,
   StringSink err,
-) {
+  WebhookSendOptions options, {
+  required String id,
+  required String secret,
+  required DateTime at,
+}) {
   final event = StripeSamples.of(options.type, id: id);
   if (event == null) {
     err.writeln(
@@ -190,12 +190,12 @@ Future<int> webhookSend(
 
 /// Gives the id, the body and the headers of a Standard Webhooks event, or `null` after a message to [err].
 (String, List<int>, Map<String, String>)? _standard(
-  WebhookSendOptions options,
-  String id,
-  String secret,
-  DateTime at,
   StringSink err,
-) {
+  WebhookSendOptions options, {
+  required String id,
+  required String secret,
+  required DateTime at,
+}) {
   final StandardWebhookSigner signer;
   switch (StandardWebhookSigner.of([secret])) {
     case Fail():

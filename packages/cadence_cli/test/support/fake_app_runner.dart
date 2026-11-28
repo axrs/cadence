@@ -32,9 +32,9 @@ final class FakeAppRunner implements AppRunner {
 
   @override
   Future<int> serve(
+    Directory directory,
     String name,
-    String source,
-    Directory directory, {
+    String source, {
     Map<String, String> environment = const {},
     Future<void>? stop,
   }) async {

@@ -94,7 +94,7 @@ void main() {
       offline: true,
       codemods: const [_rename],
       lints: (_) async => const Pass([]),
-      step: (arguments, directory) async {
+      step: (directory, arguments) async {
         steps.add([...arguments, directory]);
         if (upgradeTo != null) await File('$directory/pubspec.lock').writeAsString(_lock(upgradeTo));
         return Pass((code, 'pub output'));

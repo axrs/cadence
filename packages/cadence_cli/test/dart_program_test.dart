@@ -83,7 +83,7 @@ void main() {
         '\n',
       );
       expect(findDart().valueOrNull?.shell, isFalse);
-      final ran = await dartStep(['run', script.path, 'x&echo y'], directory.path);
+      final ran = await dartStep(directory.path, ['run', script.path, 'x&echo y']);
       expect(ran.valueOrNull?.$1, 0);
       expect(ran.valueOrNull?.$2, contains('said x&echo y'));
     },

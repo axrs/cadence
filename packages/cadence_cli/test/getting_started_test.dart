@@ -90,7 +90,7 @@ void main() {
       expect(await runCli(['routes'], directory: service, out: routesOut, err: routesOut), exitOk);
       final routesBlock = {for (final (label, block) in _marked(layout, 'output')) label: block}['cadence routes'];
       expect('$routesOut', contains(routesBlock!.trimRight()));
-      final tested = await projectStep(['test'], service.path);
+      final tested = await projectStep(service.path, ['test']);
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
 
       // cadence dev, on a free port in place of 8080.

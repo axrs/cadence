@@ -100,9 +100,9 @@ Future<int> invoke(
     return exitProblem;
   }
   final (result, code) = await runRunner(
+    config,
     'invoke',
     invokeRunnerSource(config, file.path),
-    config,
     directory: directory,
     runner: runner,
     err: err,

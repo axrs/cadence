@@ -71,7 +71,7 @@ Future<int> traceFromEnvironment(
   switch (await traces.find(requestId)) {
     case Fail(:final issues):
       err.writeln('cadence trace: the trace store of $name did not answer.');
-      _writeReasons(issues, err);
+      _writeReasons(err, issues);
       return exitProblem;
     case Pass(value: null):
       err.writeln('cadence trace: the trace store of $name has no trace of the request $requestId.');
@@ -110,7 +110,7 @@ Future<int> explorerFromEnvironment(
   switch (built) {
     case Fail(:final issues):
       err.writeln('cadence explorer: the explorer did not build.');
-      _writeReasons(issues, err);
+      _writeReasons(err, issues);
       return exitProblem;
     case Pass(:final value):
       app = value;
@@ -124,7 +124,7 @@ Future<int> explorerFromEnvironment(
   }
   final handler = toShelf(app);
   server.listen((request) {
-    final asset = _asset(request.uri.path, namespace);
+    final asset = _asset(namespace, request.uri.path);
     if (asset == null) {
       unawaited(handleHttpRequest(request, handler));
       return;
@@ -165,7 +165,7 @@ Future<int> explorerFromEnvironment(
 /// Gives the content type and the text of the explorer file at [path], or `null` for an API route.
 ///
 /// The explorer is at `/_<namespace>`.
-(String, String)? _asset(String path, String namespace) {
+(String, String)? _asset(String namespace, String path) {
   final page = path.endsWith('/') ? path.substring(0, path.length - 1) : path;
   final base = '/_$namespace';
   return switch (page) {
@@ -183,7 +183,7 @@ Future<int> explorerFromEnvironment(
   };
 }
 
-void _writeReasons(Issues issues, StringSink err) {
+void _writeReasons(StringSink err, Issues issues) {
   for (final issue in issues) {
     err.writeln(
       '  - ${issue.describe()}',

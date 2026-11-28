@@ -897,12 +897,10 @@
   },
   "packages/cadence_cli/lib/src/check_command.dart": {
     "_issues": {
-      "function-length": 40,
-      "positional-parameters": 4
+      "function-length": 40
     },
     "_suggest": {
-      "function-length": 26,
-      "positional-parameters": 4
+      "function-length": 26
     },
     "check": {
       "function-length": 103
@@ -1094,8 +1092,7 @@
   },
   "packages/cadence_cli/lib/src/routes_command.dart": {
     "_writeIndexSql": {
-      "function-length": 47,
-      "positional-parameters": 4
+      "function-length": 47
     },
     "routeIndexes": {
       "function-length": 22
@@ -1111,9 +1108,6 @@
     }
   },
   "packages/cadence_cli/lib/src/run_cli.dart": {
-    "_option": {
-      "positional-parameters": 5
-    },
     "runCli": {
       "function-length": 419
     }
@@ -1169,12 +1163,6 @@
   "packages/cadence_cli/lib/src/webhook_command.dart": {
     "WebhookSendOptions.parse": {
       "function-length": 36
-    },
-    "_standard": {
-      "positional-parameters": 5
-    },
-    "_stripe": {
-      "positional-parameters": 5
     },
     "webhookSend": {
       "function-length": 40

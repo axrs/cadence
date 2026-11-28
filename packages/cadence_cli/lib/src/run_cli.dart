@@ -229,7 +229,7 @@ String versionText(Map<String, String> locked) => [
 ].join('\n');
 
 /// Writes the help of the [topic] to [out], and gives the exit code.
-int _helpOf(String topic, StringSink out, StringSink err) {
+int _helpOf(StringSink out, StringSink err, String topic) {
   if (commandUsage(topic) case final text?) {
     out.writeln(text);
     return exitOk;
@@ -239,7 +239,7 @@ int _helpOf(String topic, StringSink out, StringSink err) {
 }
 
 /// Writes why the arguments [rest] of the [command] are wrong, and the help of the command, to [err].
-void _wrongArguments(String command, List<String> rest, StringSink err) {
+void _wrongArguments(StringSink err, String command, List<String> rest) {
   final example = _examples[command];
   final firstOption = rest.where((argument) => argument.startsWith('-')).firstOrNull;
   if (rest.every((argument) => argument.startsWith('-')) && example != null) {
@@ -304,11 +304,11 @@ Future<int> runCli(
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
-  final current = _currentSpelling(arguments, errors);
+  final current = _currentSpelling(errors, arguments);
   final command = current.firstOrNull;
   if (command == null || command == 'help' || command == '--help' || command == '-h') {
     final topic = command == 'help' ? current.elementAtOrNull(1) : null;
-    if (topic != null) return _helpOf(topic, output, errors);
+    if (topic != null) return _helpOf(output, errors, topic);
     output.writeln(usage);
     return exitOk;
   }
@@ -321,13 +321,13 @@ Future<int> runCli(
     return exitUsage;
   }
   if (current.skip(1).any((argument) => argument == '--help' || argument == '-h')) {
-    return _helpOf(command, output, errors);
+    return _helpOf(output, errors, command);
   }
   var rest = current.skip(1).toList();
   if (command == 'add') {
     final options = AddOptions.parse(rest);
     if (options == null) {
-      _wrongArguments(command, rest, errors);
+      _wrongArguments(errors, command, rest);
       return exitUsage;
     }
     final service = directory ?? .current;
@@ -341,7 +341,7 @@ Future<int> runCli(
   if (command == 'create') {
     final options = CreateOptions.parse(rest);
     if (options == null) {
-      _wrongArguments(command, rest, errors);
+      _wrongArguments(errors, command, rest);
       return exitUsage;
     }
     return create(options, directory: directory ?? .current, out: output, err: errors);
@@ -349,11 +349,11 @@ Future<int> runCli(
   if (command == 'explorer' || (command == 'trace' && rest.contains('--env'))) {
     final options = EnvOptions.parse(command, rest);
     if (options == null) {
-      _wrongArguments(command, rest, errors);
+      _wrongArguments(errors, command, rest);
       return exitUsage;
     }
     final CadenceConfig config;
-    switch (await CadenceConfig.load(directory)) {
+    switch (await CadenceConfig.load(directory: directory)) {
       case Fail(:final issues):
         errors.writeln('${CadenceConfig.fileName} has problems. Issues: ${issues.length}.');
         for (final issue in issues) {
@@ -389,17 +389,17 @@ Future<int> runCli(
             out: output,
             err: errors,
             port: options.port,
-            namespace: await namespaceOf(directory ?? .current, config),
+            namespace: await namespaceOf(config, directory ?? .current),
           );
   }
   if (command == 'outbox') {
     final options = OutboxOptions.parse(rest);
     if (options == null) {
-      _wrongArguments(command, rest, errors);
+      _wrongArguments(errors, command, rest);
       return exitUsage;
     }
     final CadenceConfig config;
-    switch (await CadenceConfig.load(directory)) {
+    switch (await CadenceConfig.load(directory: directory)) {
       case Fail(:final issues):
         errors.writeln('${CadenceConfig.fileName} has problems. Issues: ${issues.length}.');
         for (final issue in issues) {
@@ -427,11 +427,11 @@ Future<int> runCli(
   if (command == 'job' && rest.firstOrNull != 'list') {
     final options = JobEnvOptions.parse(rest);
     if (options == null) {
-      _wrongArguments(command, rest, errors);
+      _wrongArguments(errors, command, rest);
       return exitUsage;
     }
     final CadenceConfig config;
-    switch (await CadenceConfig.load(directory)) {
+    switch (await CadenceConfig.load(directory: directory)) {
       case Fail(:final issues):
         errors.writeln('${CadenceConfig.fileName} has problems. Issues: ${issues.length}.');
         for (final issue in issues) {
@@ -473,12 +473,12 @@ Future<int> runCli(
   if (command == 'explain' || command == 'trace') {
     // These commands need no cadence.yaml. The namespace gives the path of the dev API.
     final namespace = await namespaceOf(
+      (await CadenceConfig.load(directory: directory)).valueOrNull,
       directory ?? .current,
-      (await CadenceConfig.load(directory)).valueOrNull,
     );
     final options = TraceOptions.parse(command, rest, namespace: namespace);
     if (options == null) {
-      _wrongArguments(command, rest, errors);
+      _wrongArguments(errors, command, rest);
       return exitUsage;
     }
     return command == 'explain'
@@ -593,12 +593,12 @@ Future<int> runCli(
   final options = rest.toSet();
   final known = _options[command];
   if (wrong || known == null || !known.containsAll(options) || options.length != rest.length) {
-    _wrongArguments(command, current.skip(1).toList(), errors);
+    _wrongArguments(errors, command, current.skip(1).toList());
     return exitUsage;
   }
 
   final CadenceConfig config;
-  switch (await CadenceConfig.load(directory)) {
+  switch (await CadenceConfig.load(directory: directory)) {
     case Fail(:final issues):
       errors.writeln('${CadenceConfig.fileName} has problems. Issues: ${issues.length}.');
       for (final issue in issues) {
@@ -760,7 +760,7 @@ String issueLine(Issue issue) => '  - ${issue.describe()}';
 /// - `cadence openapi --version <v>` is now `--api-version <v>`.
 ///
 /// For each old spelling, writes one line to [err] that gives the new spelling.
-List<String> _currentSpelling(List<String> arguments, StringSink err) {
+List<String> _currentSpelling(StringSink err, List<String> arguments) {
   void hint(String old, String current) =>
       err.writeln('cadence: $old is now $current. The old spelling works for one more version only.');
   switch (arguments) {
@@ -771,9 +771,12 @@ List<String> _currentSpelling(List<String> arguments, StringSink err) {
       hint('cadence jobs', 'cadence job list');
       return ['help', 'job', ...rest];
     case ['job', ...final rest] when rest.contains('enqueue'):
-      return ['job', ..._option(rest, 'cadence job enqueue', '--json', '--input', hint)];
+      return ['job', ..._option(hint, rest, command: 'cadence job enqueue', old: '--json', current: '--input')];
     case ['openapi', ...final rest]:
-      return ['openapi', ..._option(rest, 'cadence openapi', '--version', '--api-version', hint)];
+      return [
+        'openapi',
+        ..._option(hint, rest, command: 'cadence openapi', old: '--version', current: '--api-version'),
+      ];
   }
   return arguments;
 }
@@ -782,12 +785,12 @@ List<String> _currentSpelling(List<String> arguments, StringSink err) {
 ///
 /// The option can have the form `--name value` or `--name=value`. If [old] occurs, calls [hint] one time.
 List<String> _option(
-  List<String> arguments,
-  String command,
-  String old,
-  String current,
   void Function(String old, String current) hint,
-) {
+  List<String> arguments, {
+  required String command,
+  required String old,
+  required String current,
+}) {
   final result = [
     for (final argument in arguments)
       if (argument == old || argument.startsWith('$old=')) current + argument.substring(old.length) else argument,
