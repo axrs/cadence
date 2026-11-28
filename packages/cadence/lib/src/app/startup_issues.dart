@@ -35,12 +35,6 @@ final class StartupIssues {
   /// Make sure that each issue tells its route or its setting. This method does not change the issues.
   void addAll(Iterable<Issue> issues) => _issues.addAll(issues);
 
-  /// Adds the issues of [result], if it is a `Fail`, and gives its value, or `null`.
-  T? take<T>(Checked<T> result) {
-    if (result case Fail(:final issues)) addAll(issues);
-    return result.valueOrNull;
-  }
-
   /// All issues, in the sequence that the checks added them.
   List<Issue> get issues => .unmodifiable(_issues);
 
@@ -65,4 +59,13 @@ final class StartupIssues {
       hint: Because('$name: $reason'),
     ),
   );
+}
+
+/// Runs [check] with a new `StartupIssues`, and gives the issues that the check added.
+///
+/// A startup check uses this function to give its issues, so that `App.build` can collect them.
+List<Issue> collectStartupIssues(void Function(StartupIssues startup) check) {
+  final startup = StartupIssues();
+  check(startup);
+  return startup.issues;
 }

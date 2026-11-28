@@ -1,4 +1,5 @@
 import 'package:cadence/cadence.dart';
+import 'package:cadence/src/app/startup_issues.dart' show collectStartupIssues;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
@@ -61,11 +62,12 @@ void main() {
     expect(startup.warnings, hasLength(1));
   });
 
-  test('take keeps the issues of the route table with the other issues', () {
+  test('addAll keeps the issues of the route table with the other issues', () {
     final startup = StartupIssues();
-    final table = startup.take(RouteTable.build([route('A', '/a/:id'), route('B', '/a/:other'), route('C', 'c')]));
-    startup.setting('authenticator', const Required(), 'no authenticator is set');
-    expect(table, isNull);
+    final table = RouteTable.build([route('A', '/a/:id'), route('B', '/a/:other'), route('C', 'c')]);
+    startup
+      ..addAll([...?table.issuesOrNull])
+      ..setting('authenticator', const Required(), 'no authenticator is set');
     expect(
       [for (final issue in startup.issues) (issue.hint! as Because).reason],
       [
@@ -76,11 +78,17 @@ void main() {
     );
   });
 
-  test('take gives the value of a Pass and adds no issue', () {
-    final startup = StartupIssues();
-    final table = startup.take(RouteTable.build([route('A', '/a')]));
-    expect(table?.routeKeys(), ['GET /a']);
-    expect(startup.issues, isEmpty);
-    expect(startup.finish(() => table).valueOrNull, same(table));
+  test('collectStartupIssues gives the issues that the check adds, in sequence', () {
+    final issues = collectStartupIssues(
+      (startup) => startup
+        ..route('A', const Required(), 'one')
+        ..setting('work', const Required(), 'two', severity: .warning),
+    );
+    expect([for (final issue in issues) (issue.hint! as Because).reason], ['A: one', 'work: two']);
+    expect(issues.last.severity, Severity.warning);
+  });
+
+  test('collectStartupIssues gives no issue for a check that adds none', () {
+    expect(collectStartupIssues((_) {}), isEmpty);
   });
 }

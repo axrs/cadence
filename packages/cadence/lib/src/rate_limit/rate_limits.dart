@@ -117,8 +117,8 @@ final class RateLimits {
 /// The kind of an issue for a declaration with a wrong value, for example a limit of 0.
 const _invalid = Inconsistent(['rateLimits'], 'invalid_rate_limit');
 
-/// Adds an issue to [startup] for each problem of the limits of the app and of the [routes].
-void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, StartupIssues startup) {
+/// Gives an issue for each problem of the limits of the app and of the [routes].
+List<Issue> checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes) => collectStartupIssues((startup) {
   if (limits.isOff) return;
   for (final limit in limits.defaults) {
     if (limit.isExempt) {
@@ -134,10 +134,8 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
     }
     _checkHooks(limit, limits.hooks, (kind, reason) => startup.setting('rateLimits', kind, reason));
   }
-  final keyed = [
-    ...limits.defaults,
-    for (final route in routes) ...route.endpoint.rateLimits,
-  ].where((limit) => limit.key == .apiKeyId);
+  final all = [...limits.defaults, for (final route in routes) ...route.endpoint.rateLimits];
+  final keyed = all.where((limit) => limit.key == .apiKeyId);
   if (keyed.isNotEmpty && limits.apiKeyIdOf == null) {
     startup.setting(
       'rateLimits',
@@ -173,7 +171,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
     }
     _checkNames(limits.of(endpoint), add);
   }
-}
+});
 
 /// Adds an issue for each hook of [limit] that has no function, or a function of the wrong kind.
 void _checkHooks(RateLimit limit, Map<String, RateLimitHook> hooks, void Function(IssueKind, String) add) {

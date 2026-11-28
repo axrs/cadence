@@ -52,7 +52,7 @@ SchemaDescription? _pageItem(Contract<Object?>? contract) {
   return children['items']?.children['item'];
 }
 
-/// Adds an issue to [startup] for each problem of the paging of [endpoint].
+/// Gives an issue for each problem of the paging of [endpoint].
 ///
 /// The checks are:
 ///
@@ -61,7 +61,7 @@ SchemaDescription? _pageItem(Contract<Object?>? contract) {
 /// 3. Each key of the default sort must be a sort of the endpoint.
 /// 4. If the item is an object, each sort and the tie-breaker must be a field of the item. The cursor shows the
 ///    sort values, so a client must see them in the items.
-void checkPaging(Endpoint<Object?> endpoint, PagingPolicy policy, StartupIssues startup) {
+List<Issue> checkPaging(Endpoint<Object?> endpoint, PagingPolicy policy) => collectStartupIssues((startup) {
   final name = endpoint.name;
   final paging = endpoint.paging;
   final item = _pageItem(endpoint.responses[200]?.contract);
@@ -90,8 +90,7 @@ void checkPaging(Endpoint<Object?> endpoint, PagingPolicy policy, StartupIssues 
       'the incoming contract reads a page, but the response 200 is not ResponseSpec.page.',
     );
   }
-  for (final key in paging.defaultSort.split(',')) {
-    final field = key.startsWith('-') ? key.substring(1) : key;
+  for (final field in paging.defaultSort.split(',').map((key) => key.startsWith('-') ? key.substring(1) : key)) {
     if (!paging.sorts.contains(field)) {
       startup.route(name, NotOneOf(paging.sorts), 'the default sort has "$field", which is not a sort of the route.');
     }
@@ -108,4 +107,4 @@ void checkPaging(Endpoint<Object?> endpoint, PagingPolicy policy, StartupIssues 
       );
     }
   }
-}
+});

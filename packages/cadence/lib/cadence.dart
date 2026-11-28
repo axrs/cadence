@@ -49,7 +49,7 @@ export 'src/app/cross_site.dart';
 export 'src/app/method_policy.dart';
 export 'src/app/route_listing.dart';
 export 'src/app/security_policy.dart';
-export 'src/app/startup_issues.dart';
+export 'src/app/startup_issues.dart' show StartupIssues;
 export 'src/app/system_policy.dart';
 export 'src/auth/authenticator.dart';
 export 'src/auth/identity.dart';

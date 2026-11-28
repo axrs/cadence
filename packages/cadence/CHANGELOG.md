@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: collect the startup issues with pure checks
 - feature: put the data last in the arguments of the test kit
 - feature: name the optional arguments of the public functions of the core
 - feature: put the data last in the public functions of the core

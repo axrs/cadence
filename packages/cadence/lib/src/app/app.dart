@@ -253,8 +253,8 @@ final class App<R, D> {
     );
     final (messages, defaultLanguage) = (languages.messages, languages.defaultLanguage);
     var jobRegistry = jobs.registry;
-    _checkNamespace(namespace, routes, startup);
-    final table = startup.take(RouteTable.build(routes));
+    final table = RouteTable.build(routes);
+    startup.addAll([..._checkNamespace(namespace, routes), ...?table.issuesOrNull]);
     final allEffects = jobRegistry.jobs.isEmpty || jobStore == null
         ? effects.registry
         : EffectRegistry<D>([...effects.registry.routes, enqueueJobRoute(jobRegistry, jobStore)]);
@@ -306,7 +306,7 @@ final class App<R, D> {
       startup.setting('versions', const InvalidFormat(.apiVersion), problem);
     }
     for (final route in routes) {
-      _checkIncoming(route.endpoint, startup);
+      startup.addAll(_checkIncoming(route.endpoint));
       // An action has no current representation, so the engine cannot compare `If-Match` for it.
       if (route.isFunction && route.endpoint.preconditions != .none) {
         startup.route(
@@ -419,16 +419,17 @@ final class App<R, D> {
             break;
         }
       }
-      _checkMethod(route, methods, workDefaults, startup, hasWork: hasWork);
-      _checkStream(route, workDefaults, startup);
-      checkPaging(route.endpoint, paging, startup);
-      _checkDeclaration(
-        route.endpoint,
-        idempotencyPolicy,
-        security,
-        startup,
-        hasStore: idempotencyStore != null,
-        hasWork: hasWork,
+      startup.addAll(_checkMethod(route, methods, workDefaults, hasWork: hasWork));
+      startup.addAll(_checkStream(route, workDefaults));
+      startup.addAll(checkPaging(route.endpoint, paging));
+      startup.addAll(
+        _checkDeclaration(
+          route.endpoint,
+          idempotencyPolicy,
+          security,
+          hasStore: idempotencyStore != null,
+          hasWork: hasWork,
+        ),
       );
       if (route.endpoint.cache.scope == .public && route.endpoint.authentication == .required) {
         startup.route(
@@ -457,8 +458,7 @@ final class App<R, D> {
         );
       }
     }
-    checkRateLimits(rateLimits, routes, startup);
-    _checkSecurity(security, routes, startup);
+    startup.addAll([...checkRateLimits(rateLimits, routes), ..._checkSecurity(security, routes)]);
     if (security.environment.resolve() == .production) {
       for (final route in routes) {
         if (!route.devOnly) continue;
@@ -493,7 +493,7 @@ final class App<R, D> {
         jobRegistry,
         jobStore,
         effectDeps,
-        table!,
+        table.valueOrNull!,
         appAuthenticator,
         registry,
         system,
@@ -752,8 +752,7 @@ final class App<R, D> {
       }
     }
     if (startup.hasErrors) return startup.finish(() => this);
-    final table = startup.take(RouteTable.build(chosen));
-    return startup.finish(() => _withTable(table!));
+    return RouteTable.build(chosen).map(_withTable);
   }
 
   /// Gives an app that has the settings of this app, and the routes that [change] gives for each route.
@@ -777,8 +776,7 @@ final class App<R, D> {
       changed.add(next);
     }
     if (startup.hasErrors) return startup.finish(() => this);
-    final table = startup.take(RouteTable.build(changed));
-    return startup.finish(() => _withTable(table!));
+    return RouteTable.build(changed).map(_withTable);
   }
 
   /// Gives an app that has the settings of this app, and the routes of [table].

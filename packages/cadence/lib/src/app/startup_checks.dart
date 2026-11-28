@@ -5,16 +5,15 @@ const _attemptOnRoute = 'the scope attempt is for jobs only. Give a route the sc
 /// The scopes that a route can have.
 const _routeScopes = ['request', 'none'];
 
-/// Adds an issue to [startup] if [methods] is strict, and the work of [route] writes for a safe method.
+/// Gives an issue if [methods] is strict, and the work of [route] writes for a safe method.
 ///
 /// The check accepts a route with no work, and a route with a reason in `Route.writesBecause`.
-void _checkMethod(
+List<Issue> _checkMethod(
   Route<Object?, Object?> route,
   MethodPolicy methods,
-  WorkOptions defaults,
-  StartupIssues startup, {
+  WorkOptions defaults, {
   required bool hasWork,
-}) {
+}) => collectStartupIssues((startup) {
   if (!methods.readOnlySafeMethods || !hasWork || route.writesBecause != null) return;
   final method = route.endpoint.method;
   if (!MethodPolicy.safeMethods.contains(method)) return;
@@ -27,12 +26,12 @@ void _checkMethod(
     'a ${method.value} route is safe, so MethodPolicy.strict keeps its work read-only, but $from sets '
     'readOnly: false. Remove it, or give Route.of(writesBecause:) a reason.',
   );
-}
+});
 
-/// Adds an issue to [startup] for each rule of a stream response that [route] breaks.
+/// Gives an issue for each rule of a stream response that [route] breaks.
 ///
 /// A stream is a read: the route must be a `GET`, and its work must be read-only.
-void _checkStream(Route<Object?, Object?> route, WorkOptions defaults, StartupIssues startup) {
+List<Issue> _checkStream(Route<Object?, Object?> route, WorkOptions defaults) => collectStartupIssues((startup) {
   final endpoint = route.endpoint;
   if (!endpoint.responses.values.any((spec) => spec.streams)) return;
   if (endpoint.method != HttpMethod.get) {
@@ -49,108 +48,107 @@ void _checkStream(Route<Object?, Object?> route, WorkOptions defaults, StartupIs
       'a stream response keeps its work open while the client reads it, so the work must be read-only.',
     );
   }
-}
+});
 
 /// The scope of the work of [route]: the scope of the route, of the [defaults], or [WorkScope.request].
 WorkScope _scopeOf(Route<Object?, Object?> route, WorkOptions defaults) =>
     (route.work ?? const WorkOptions()).over(defaults).scope ?? .request;
 
-/// Adds the issues of the [security] settings to [startup].
+/// Gives the issues of the [security] settings.
 ///
 /// The relaxed settings and the internal problems are errors in production. The relaxed settings give a warning
 /// in a different environment, so the start log shows them each time.
-void _checkSecurity(SecurityPolicy security, List<Route<Object?, Object?>> routes, StartupIssues startup) {
-  final limits = security.limits;
-  if (limits.inFlight case final max? when max < 1) {
-    startup.setting(
-      'security.limits',
-      const Inconsistent(['security', 'limits', 'inFlight'], 'invalid_in_flight'),
-      'RequestLimits.inFlight is $max, but it must be 1 or more. Give null for no limit.',
-    );
-  }
-  if (limits.inFlightRetryAfter <= .zero) {
-    startup.setting(
-      'security.limits',
-      const Inconsistent(['security', 'limits', 'inFlightRetryAfter'], 'invalid_in_flight'),
-      'RequestLimits.inFlightRetryAfter is ${limits.inFlightRetryAfter}, but it must be longer than 0.',
-    );
-  }
-  if (limits.allowDotSegments) {
-    startup.setting(
-      'security.limits',
-      const Inconsistent(['security', 'limits', 'allowDotSegments'], 'dot_segments_allowed'),
-      'RequestLimits.allowDotSegments is true: each route accepts a path with a dot segment, for example "..". '
-          'Give Route.allowDotSegments to the routes that need it.',
-      severity: .warning,
-    );
-  }
-  final crossSite = security.crossSite;
-  for (final origin in crossSite.origins) {
-    if (!const Cors.allow(origins: {}).isValidOrigin(origin)) {
-      startup.setting(
-        'security.crossSite',
-        const InvalidFormat(.uri),
-        'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example.',
-      );
-    }
-  }
-  final names = {for (final route in routes) route.endpoint.name};
-  for (final name in crossSite.exempt.difference(names)) {
-    startup.setting(
-      'security.crossSite',
-      NotFound('endpoint', id: name),
-      'the exempt endpoint $name is not a route of the app.',
-    );
-  }
-  if (security.cors case final cors?) {
-    if (cors.anyOrigin && cors.credentials) {
-      startup.setting(
-        'security.cors',
-        const Inconsistent(['origins', 'credentials'], 'any_origin_with_credentials'),
-        'the origin * with credentials: true lets each web page use the cookies of a user. Name the origins.',
-      );
-    }
-    for (final origin in cors.origins) {
-      if (origin != '*' && !cors.isValidOrigin(origin)) {
+List<Issue> _checkSecurity(SecurityPolicy security, List<Route<Object?, Object?>> routes) =>
+    collectStartupIssues((startup) {
+      final limits = security.limits;
+      if (limits.inFlight case final max? when max < 1) {
         startup.setting(
-          'security.cors',
-          const InvalidFormat(.uri),
-          'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example.',
+          'security.limits',
+          const Inconsistent(['security', 'limits', 'inFlight'], 'invalid_in_flight'),
+          'RequestLimits.inFlight is $max, but it must be 1 or more. Give null for no limit.',
         );
       }
-    }
-  }
-  final production = security.environment.resolve() == .production;
-  if (security.relaxed) {
-    if (production) {
-      startup.setting(
-        'security',
-        const Inconsistent(['security', 'environment'], 'relaxed_in_production'),
-        'SecurityPolicy.relaxed() is for local development, and the environment is production. Give '
-            'Environment.local, or use SecurityPolicy.strict().',
-      );
-    } else {
-      startup.setting(
-        'security',
-        const Inconsistent(['security'], 'relaxed'),
-        'SecurityPolicy.relaxed() is on: problems show internal detail. Do not use it in production.',
-        severity: .warning,
-      );
-    }
-  } else if (security.problems == .internal && production) {
-    startup.setting(
-      'security',
-      const Inconsistent(['security.problems', 'environment'], 'internal_problems_in_production'),
-      'ProblemExposure.internal shows internal detail in each 500, and the environment is production.',
-    );
-  }
-}
+      if (limits.inFlightRetryAfter <= .zero) {
+        startup.setting(
+          'security.limits',
+          const Inconsistent(['security', 'limits', 'inFlightRetryAfter'], 'invalid_in_flight'),
+          'RequestLimits.inFlightRetryAfter is ${limits.inFlightRetryAfter}, but it must be longer than 0.',
+        );
+      }
+      if (limits.allowDotSegments) {
+        startup.setting(
+          'security.limits',
+          const Inconsistent(['security', 'limits', 'allowDotSegments'], 'dot_segments_allowed'),
+          'RequestLimits.allowDotSegments is true: each route accepts a path with a dot segment, for example "..". '
+              'Give Route.allowDotSegments to the routes that need it.',
+          severity: .warning,
+        );
+      }
+      for (final origin in security.crossSite.origins) {
+        if (!const Cors.allow(origins: {}).isValidOrigin(origin)) {
+          startup.setting(
+            'security.crossSite',
+            const InvalidFormat(.uri),
+            'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example.',
+          );
+        }
+      }
+      for (final name in security.crossSite.exempt.difference({for (final route in routes) route.endpoint.name})) {
+        startup.setting(
+          'security.crossSite',
+          NotFound('endpoint', id: name),
+          'the exempt endpoint $name is not a route of the app.',
+        );
+      }
+      if (security.cors case final cors?) {
+        if (cors.anyOrigin && cors.credentials) {
+          startup.setting(
+            'security.cors',
+            const Inconsistent(['origins', 'credentials'], 'any_origin_with_credentials'),
+            'the origin * with credentials: true lets each web page use the cookies of a user. Name the origins.',
+          );
+        }
+        for (final origin in cors.origins) {
+          if (origin != '*' && !cors.isValidOrigin(origin)) {
+            startup.setting(
+              'security.cors',
+              const InvalidFormat(.uri),
+              'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example.',
+            );
+          }
+        }
+      }
+      final production = security.environment.resolve() == .production;
+      if (security.relaxed) {
+        if (production) {
+          startup.setting(
+            'security',
+            const Inconsistent(['security', 'environment'], 'relaxed_in_production'),
+            'SecurityPolicy.relaxed() is for local development, and the environment is production. Give '
+                'Environment.local, or use SecurityPolicy.strict().',
+          );
+        } else {
+          startup.setting(
+            'security',
+            const Inconsistent(['security'], 'relaxed'),
+            'SecurityPolicy.relaxed() is on: problems show internal detail. Do not use it in production.',
+            severity: .warning,
+          );
+        }
+      } else if (security.problems == .internal && production) {
+        startup.setting(
+          'security',
+          const Inconsistent(['security.problems', 'environment'], 'internal_problems_in_production'),
+          'ProblemExposure.internal shows internal detail in each 500, and the environment is production.',
+        );
+      }
+    });
 
-/// Adds an issue to [startup] if [namespace] is not correct, or if it makes two codes the same.
+/// Gives an issue if [namespace] is not correct, or if it makes two codes the same.
 ///
 /// A code of the framework in the namespace, for example `shop.not_found`, must not be the code of a domain kind
 /// that a route declares.
-void _checkNamespace<D>(String namespace, List<Route<Object?, D>> routes, StartupIssues startup) {
+List<Issue> _checkNamespace<D>(String namespace, List<Route<Object?, D>> routes) => collectStartupIssues((startup) {
   if (!Problem.namespacePattern.hasMatch(namespace)) {
     startup.setting(
       'namespace',
@@ -159,13 +157,10 @@ void _checkNamespace<D>(String namespace, List<Route<Object?, D>> routes, Startu
     );
     return;
   }
+  final infos = routes.expand((route) => route.endpoint.documentedIssues.values.expand((infos) => infos));
   final codes = <String, Set<String>>{};
-  for (final route in routes) {
-    for (final infos in route.endpoint.documentedIssues.values) {
-      for (final info in infos) {
-        (codes[Problem.publicCode(info.code, namespace: namespace)] ??= {}).add(info.code);
-      }
-    }
+  for (final info in infos) {
+    (codes[Problem.publicCode(info.code, namespace: namespace)] ??= {}).add(info.code);
   }
   for (final MapEntry(key: public, value: sources) in codes.entries) {
     if (sources.length < 2) continue;
@@ -176,24 +171,22 @@ void _checkNamespace<D>(String namespace, List<Route<Object?, D>> routes, Startu
           'Give the domain kind a different code, or use a different namespace.',
     );
   }
-}
+});
 
-/// Adds the issues of the idempotency declaration of [endpoint] to [startup].
-void _checkDeclaration(
+/// Gives the issues of the idempotency declaration of [endpoint].
+List<Issue> _checkDeclaration(
   Endpoint<Object?> endpoint,
   IdempotencyPolicy policy,
-  SecurityPolicy security,
-  StartupIssues startup, {
+  SecurityPolicy security, {
   required bool hasStore,
   required bool hasWork,
-}) {
+}) => collectStartupIssues((startup) {
   final declaration = endpoint.idempotency;
-  final name = endpoint.name;
   if (policy.requireDeclaration &&
       declaration.mode == .none &&
       (endpoint.method == HttpMethod.post || endpoint.method == HttpMethod.patch)) {
     startup.route(
-      name,
+      endpoint.name,
       const Required(),
       'a ${endpoint.method.value} endpoint must declare its idempotency. Give Idempotency.required, '
       'Idempotency.optional, or Idempotency.notApplicable with a reason.',
@@ -202,35 +195,35 @@ void _checkDeclaration(
   if (!declaration.usesKeys) return;
   if (declaration.key is BodyKeySource && endpoint.incoming.body == .none) {
     startup.route(
-      name,
+      endpoint.name,
       const Inconsistent(['incoming.body', 'idempotency.key'], 'body_key_needs_body'),
       'the idempotency key comes from the body (${declaration.key}), but the endpoint takes no body.',
     );
   }
   if (endpoint.method == HttpMethod.query) {
     startup.route(
-      name,
+      endpoint.name,
       const Inconsistent(['method', 'idempotency'], 'query_takes_no_keys'),
       'a QUERY endpoint is idempotent, so it takes no idempotency keys. Give Idempotency.none.',
     );
   }
   if (!hasWork) {
     startup.route(
-      name,
+      endpoint.name,
       const Inconsistent(['work', 'idempotency'], 'idempotency_needs_work'),
       'the endpoint uses idempotency keys, which need a unit of work, but the app has none. Give App.build a work.',
     );
   }
   if (!hasStore) {
     startup.route(
-      name,
+      endpoint.name,
       const Required(),
       'the endpoint uses idempotency keys, but the app has no store. Give App.build an idempotency function.',
     );
   }
   if (declaration.scope.usesCaller && endpoint.authentication != .required) {
     startup.route(
-      name,
+      endpoint.name,
       const Inconsistent(['authentication', 'idempotency.scope'], 'anonymous_idempotency_needs_scope'),
       'an anonymous caller has no subject, so a key would be shared by all callers. Give the declaration a '
       'scope, for example IdempotencyScope.by(clientIdOf, name: "client_id").',
@@ -239,19 +232,19 @@ void _checkDeclaration(
   final timeout = security.limits.timeoutsOf(endpoint).request!;
   if (policy.lease <= timeout) {
     startup.route(
-      name,
+      endpoint.name,
       const Inconsistent(['idempotency.policy.lease', 'timeout'], 'lease_not_longer_than_timeout'),
       'the lease of a claim (${policy.lease}) must be longer than the timeout of the endpoint ($timeout). If '
       'not, a retry can claim the key while the first request still runs.',
     );
   }
-}
+});
 
-/// Adds the issues of the incoming contract of [endpoint] to [startup]: the path parameters and the text patterns.
-void _checkIncoming(Endpoint<Object?> endpoint, StartupIssues startup) {
-  _checkPathParameters(endpoint, startup);
-  checkTextPatterns(endpoint, startup);
-}
+/// Gives the issues of the incoming contract of [endpoint]: the path parameters and the text patterns.
+List<Issue> _checkIncoming(Endpoint<Object?> endpoint) => [
+  ..._checkPathParameters(endpoint),
+  ...checkTextPatterns(endpoint),
+];
 
 /// Compares the parameters of the path template of [endpoint] with the path values that its incoming contract reads.
 ///
@@ -260,12 +253,11 @@ void _checkIncoming(Endpoint<Object?> endpoint, StartupIssues startup) {
 ///   values. A contract that reads no path value gives no warning: the handler ignores the path on purpose.
 ///
 /// A template that does not parse has its issue from `RouteTable.build`, so this function does nothing for it.
-void _checkPathParameters(Endpoint<Object?> endpoint, StartupIssues startup) {
+List<Issue> _checkPathParameters(Endpoint<Object?> endpoint) => collectStartupIssues((startup) {
   if (PathTemplate.parse(endpoint.path) case Pass(value: final template)) {
-    final declared = template.parameters;
     final read = endpoint.incoming.describe().children['path']?.children.keys.toList() ?? const <String>[];
-    final names = declared.isEmpty ? 'no parameters' : 'the parameters ${declared.join(', ')}';
-    for (final name in read.where((name) => !declared.contains(name))) {
+    final names = template.parameters.isEmpty ? 'no parameters' : 'the parameters ${template.parameters.join(', ')}';
+    for (final name in read.where((name) => !template.parameters.contains(name))) {
       startup.route(
         endpoint.name,
         Inconsistent(['path', name], 'path_parameter_not_in_template'),
@@ -273,7 +265,7 @@ void _checkPathParameters(Endpoint<Object?> endpoint, StartupIssues startup) {
         '$names. Each request gets 422. Use the same name in the template and in the contract.',
       );
     }
-    for (final name in read.isEmpty ? const <String>[] : declared.where((name) => !read.contains(name))) {
+    for (final name in read.isEmpty ? const <String>[] : template.parameters.where((name) => !read.contains(name))) {
       startup.route(
         endpoint.name,
         Inconsistent(['path', name], 'path_parameter_not_read'),
@@ -283,4 +275,4 @@ void _checkPathParameters(Endpoint<Object?> endpoint, StartupIssues startup) {
       );
     }
   }
-}
+});

@@ -140,14 +140,10 @@
   },
   "packages/cadence/lib/src/app/startup_checks.dart": {
     "_checkDeclaration": {
-      "function-length": 58,
-      "positional-parameters": 4
-    },
-    "_checkMethod": {
-      "positional-parameters": 4
+      "function-length": 58
     },
     "_checkNamespace": {
-      "function-length": 25
+      "function-length": 23
     },
     "_checkPathParameters": {
       "function-length": 22
@@ -436,7 +432,7 @@
       "function-length": 22
     },
     "checkRateLimits": {
-      "function-length": 54
+      "function-length": 53
     }
   },
   "packages/cadence/lib/src/reply/byte_ranges.dart": {

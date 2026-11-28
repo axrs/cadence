@@ -5,7 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'startup_issues.dart';
 
-/// Adds a warning to [startup] for each text rule of the incoming contract of [endpoint] that has a `pattern` and
+/// Gives a warning for each text rule of the incoming contract of [endpoint] that has a `pattern` and
 /// no `maxLength`.
 ///
 /// The check reads the description of the contract: each part of the request, and each object, list, map, union and
@@ -13,7 +13,7 @@ import 'startup_issues.dart';
 /// example `/body/tags/item`. A client sends the text, and the time of a pattern with nested quantifiers grows
 /// exponentially with the length of the text. The outgoing contracts get no check, because the app makes their
 /// values.
-void checkTextPatterns(Endpoint<Object?> endpoint, StartupIssues startup) {
+List<Issue> checkTextPatterns(Endpoint<Object?> endpoint) => collectStartupIssues((startup) {
   for (final path in _unboundedPatterns(const [], endpoint.incoming.describe())) {
     startup.route(
       endpoint.name,
@@ -23,7 +23,7 @@ void checkTextPatterns(Endpoint<Object?> endpoint, StartupIssues startup) {
       severity: .warning,
     );
   }
-}
+});
 
 /// Gives the path of each text rule in [description] that has a pattern and no maximum length.
 ///
