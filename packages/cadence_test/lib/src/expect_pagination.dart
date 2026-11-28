@@ -61,6 +61,8 @@ Future<void> expectPagination<D>(
     return cursor == null ? asked : asked.query('cursor', cursor);
   }
 
+  _Pager pager(String sort) => (app: app, ask: (cursor) => ask(sort, cursor: cursor), tieBreaker: tieBreaker);
+
   // Step 1: no items.
   await seed(0);
   final empty = await app.send(ask(paging.defaultSort));
@@ -73,7 +75,7 @@ Future<void> expectPagination<D>(
   String? firstNext;
   for (final field in paging.sorts) {
     for (final sort in [field, '-$field']) {
-      final forward = await _walk(app, (cursor) => ask(sort, cursor: cursor), tieBreaker, 'next', null, count);
+      final forward = await _walk(pager(sort), most: count);
       expect(forward.ids, hasLength(count), reason: 'step 2: the next cursors of $sort give each item one time');
       expect(forward.ids.toSet(), hasLength(count), reason: 'step 2: the next cursors of $sort repeat no item');
       firstNext ??= forward.firstNext;
@@ -86,7 +88,7 @@ Future<void> expectPagination<D>(
           }
         }
       }
-      final back = await _walk(app, (cursor) => ask(sort, cursor: cursor), tieBreaker, 'prev', forward.lastPrev, count);
+      final back = await _walk(pager(sort), link: 'prev', start: forward.lastPrev, most: count);
       final all = [...back.ids, ...forward.lastIds];
       expect(all.toSet(), forward.ids.toSet(), reason: 'step 2: the prev cursors of $sort give each item again');
       expect(all, hasLength(count), reason: 'step 2: the prev cursors of $sort repeat no item');
@@ -98,16 +100,9 @@ Future<void> expectPagination<D>(
     await seed(count);
     final sort = paging.defaultSort;
     final first = await app.send(ask(sort));
-    final before = (await _walk(app, (cursor) => ask(sort, cursor: cursor), tieBreaker, 'next', null, count)).ids;
+    final before = (await _walk(pager(sort), most: count)).ids;
     await insert();
-    final rest = await _walk(
-      app,
-      (cursor) => ask(sort, cursor: cursor),
-      tieBreaker,
-      'next',
-      _pageOf(first).next,
-      count * 2,
-    );
+    final rest = await _walk(pager(sort), start: _pageOf(first).next, most: count * 2);
     final seen = [..._idsOf(first, tieBreaker), ...rest.ids];
     expect(seen.toSet(), hasLength(seen.length), reason: 'step 3: after an insert, no item occurs two times');
     expect(seen.toSet().containsAll(before), isTrue, reason: 'step 3: after an insert, no item is skipped');
@@ -171,16 +166,9 @@ typedef _Walk = ({
   List<String> lastIds,
 });
 
-/// Follows the [link] cursors (`next` or `prev`) from [start], and collects the tie-breaker values. The walk fails
-/// after more pages than [most] items can fill.
-Future<_Walk> _walk(
-  MkApp<Object?> app,
-  MkRequest Function(String? cursor) ask,
-  String tieBreaker,
-  String link,
-  String? start,
-  int most,
-) async {
+/// Follows the [link] cursors (`next` or `prev`) of the [pager] from [start], and collects the tie-breaker values.
+/// The walk fails after more pages than [most] items can fill.
+Future<_Walk> _walk(_Pager pager, {String link = 'next', String? start, required int most}) async {
   final ids = <String>[];
   final items = <Map<String, Object?>>[];
   String? firstNext;
@@ -190,10 +178,10 @@ Future<_Walk> _walk(
   for (var pages = 0; ; pages++) {
     if (pages > most + 1) fail('The $link cursors did not stop after $pages pages.');
     if (link == 'prev' && cursor == null) break;
-    final response = await app.send(ask(cursor));
+    final response = await pager.app.send(pager.ask(cursor));
     expect(response, hasStatus(200), reason: 'a page from a $link cursor gives 200');
     final page = (response.data! as Map<String, Object?>)['page']! as Map<String, Object?>;
-    lastIds = _idsOf(response, tieBreaker);
+    lastIds = _idsOf(response, pager.tieBreaker);
     ids.insertAll(link == 'prev' ? 0 : ids.length, lastIds);
     final pageItems = [for (final item in _pageOf(response).items) item! as Map<String, Object?>];
     items.insertAll(link == 'prev' ? 0 : items.length, pageItems);
@@ -207,3 +195,10 @@ Future<_Walk> _walk(
 
 /// Gives the [code] of the framework as the response of [app] has it: in the namespace of the app.
 String _code(MkApp<Object?> app, String code) => Problem.publicCode(code, namespace: app.app.namespace);
+
+/// The requests of one sort that a walk sends.
+///
+/// - `app`: the app that answers the requests.
+/// - `ask`: makes the request for a cursor, or for the first page if the cursor is `null`.
+/// - `tieBreaker`: the field that names each item.
+typedef _Pager = ({MkApp<Object?> app, MkRequest Function(String? cursor) ask, String tieBreaker});

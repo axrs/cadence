@@ -55,7 +55,7 @@ List<String> rulesAgreeProblems<T>(
       ];
     case Pass(value: final samples):
       return [
-        for (final (index, sample) in samples.indexed) ?_roundTripProblem(contract, index, sample, context),
+        for (final (index, sample) in samples.indexed) ?_roundTripProblem(contract, context, sample, index: index),
         ...invalidInputProblems(
           contract.schema,
           description: contract.describe(),
@@ -69,7 +69,7 @@ List<String> rulesAgreeProblems<T>(
 }
 
 /// Gives a line if the `toData` of [sample] does not parse again, or if a second round gives other Data.
-String? _roundTripProblem<T>(Contract<T> contract, int index, T sample, ParseContext context) {
+String? _roundTripProblem<T>(Contract<T> contract, ParseContext context, T sample, {required int index}) {
   switch (contract.encode(sample)) {
     case Fail(:final issues):
       final causes = [for (final issue in issues) ...?issue.causes];

@@ -14,19 +14,25 @@ final class LogRecord {
     try {
       decoded = jsonDecode(line);
     } on FormatException {
-      return LogRecord._(line, null, '', '', const {});
+      return LogRecord._(line);
     }
     if (decoded case final Map<String, Object?> map) {
       final level = LogLevel.values.where((level) => level.name == map['level']).firstOrNull;
-      return LogRecord._(line, level, '${map['message'] ?? ''}', '${map['time'] ?? ''}', {
-        for (final MapEntry(:key, :value) in map.entries)
-          if (key != 'time' && key != 'level' && key != 'message') key: value,
-      });
+      return LogRecord._(
+        line,
+        level: level,
+        message: '${map['message'] ?? ''}',
+        time: '${map['time'] ?? ''}',
+        fields: {
+          for (final MapEntry(:key, :value) in map.entries)
+            if (key != 'time' && key != 'level' && key != 'message') key: value,
+        },
+      );
     }
-    return LogRecord._(line, null, '', '', const {});
+    return LogRecord._(line);
   }
 
-  const LogRecord._(this.line, this.level, this.message, this.time, this.fields);
+  const LogRecord._(this.line, {this.level, this.message = '', this.time = '', this.fields = const {}});
 
   /// The line as the logger wrote it.
   final String line;

@@ -132,7 +132,7 @@ void main() {
   test('when the attempts run out, the response is 409 with Retry-After', () async {
     work = FakeUnitOfWork<Deps>();
     app = MkApp(routes: [route], deps: deps, work: work, strict: false);
-    work.failNextCommitAsRetryable(3);
+    work.failNextCommitAsRetryable(count: 3);
     deps.products.next(MkReply.pass('Lamp'), count: null);
     final res = await app.send(MkRequest.get('/products/p1'));
     expect(res, allOf(hasStatus(409), haltedAt(.settle), hasHeader('Retry-After', ['1'])));

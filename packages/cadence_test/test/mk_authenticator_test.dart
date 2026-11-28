@@ -78,7 +78,7 @@ void main() {
     expect(refused, hasStatus(401));
     expect(refused, hasIssue(code: 'cadence.authentication_invalid'));
     final forbidden = await appWith(
-      MkAuthenticator.refusing(const IdentityUnresolvable()),
+      MkAuthenticator.refusing(kind: const IdentityUnresolvable()),
       log,
     ).send(MkRequest.get('/me'));
     expect(forbidden, hasStatus(403));

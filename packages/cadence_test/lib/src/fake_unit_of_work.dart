@@ -98,16 +98,16 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
       (root) => root;
 
   /// Makes the next `begin` fail with [kind]. The engine then gives a `503`.
-  void failNextBegin([IssueKind kind = const Unavailable()]) => _failBegin = kind;
+  void failNextBegin({IssueKind kind = const Unavailable()}) => _failBegin = kind;
 
   /// Makes the next `commit` fail with [kind]. The engine then gives a `500`.
-  void failNextCommit([IssueKind kind = const Unavailable()]) => _failCommit = kind;
+  void failNextCommit({IssueKind kind = const Unavailable()}) => _failCommit = kind;
 
   /// Makes the next [count] commits fail as a concurrent update, as a serialization failure of a database.
   ///
   /// The commit gives `UnitOfWork.concurrentUpdate`, so the engine runs the request again. If the
   /// attempts of [retry] run out, the response is `409`.
-  void failNextCommitAsRetryable([int count = 1]) => _retryableCommits = count;
+  void failNextCommitAsRetryable({int count = 1}) => _retryableCommits = count;
 
   @override
   Future<Checked<Work<D>>> begin(D root, {required String requestId, WorkOptions options = const WorkOptions()}) async {
@@ -116,7 +116,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
       log.add('begin failed');
       return Fail(Issues.single(kind));
     }
-    final work = FakeWork._(this, works.length + 1, requestId, root, options);
+    final work = FakeWork._(this, works.length + 1, id: requestId, deps: root, options: options);
     works.add(work);
     log.add('begin#${work.number}');
     return Pass(work);
@@ -144,7 +144,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
 
 /// One work of a [FakeUnitOfWork].
 final class FakeWork<D> implements Work<D> {
-  FakeWork._(this._unit, this.number, this.id, this.deps, this.options);
+  FakeWork._(this._unit, this.number, {required this.id, required this.deps, required this.options});
 
   final FakeUnitOfWork<D> _unit;
 

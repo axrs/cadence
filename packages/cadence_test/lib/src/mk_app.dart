@@ -144,12 +144,12 @@ final class MkApp<D> {
   );
 
   MkApp._(
-    this.app,
-    this.logs,
-    this.idempotency,
-    this.outbox,
-    this.jobs,
-    this.rateLimits, {
+    this.app, {
+    required this.logs,
+    required this.idempotency,
+    required this.outbox,
+    required this.jobs,
+    required this.rateLimits,
     required this.strict,
     required this.afterResponse,
     required this.coverage,
@@ -240,11 +240,11 @@ final class MkApp<D> {
     return switch (built) {
       Pass(:final value) => MkApp._(
         value,
-        logs.records,
-        store,
-        outboxStore,
-        MkJobs(value, store: jobStore, clock: time),
-        limits,
+        logs: logs.records,
+        idempotency: store,
+        outbox: outboxStore,
+        jobs: MkJobs(value, store: jobStore, clock: time),
+        rateLimits: limits,
         strict: strict,
         afterResponse: afterResponse,
         coverage: strict ? (coverage ?? .shared) : null,
@@ -480,10 +480,10 @@ final class MkApp<D> {
       }
     }
     if (strict) {
-      coverage?.record(handled, app.routes);
+      coverage?.record(app.routes, handled);
       final problems = strictProblems(
-        handled,
         app.routes,
+        handled,
         rateLimits: app.rateLimits,
         namespace: app.namespace,
       );

@@ -271,7 +271,7 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
     });
 
     test('the static files give their statuses through the adapter', () async {
-      Future<RawResponse> get(String path, [String? range]) {
+      Future<RawResponse> get(String path, {String? range}) {
         var request = MkRequest.get(path);
         if (range != null) request = request.header('range', range);
         return adapter.send(_raw(request, 'req_adapter'));
@@ -288,7 +288,7 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
         ('/files/.env', null, 404),
         ('/files/notes/%2e%2e/%2e%2e/%2e%2e/secret.txt', null, 404),
       ]) {
-        expect((await get(path, range)).status, status, reason: '$path ${range ?? 'with no range'}');
+        expect((await get(path, range: range)).status, status, reason: '$path ${range ?? 'with no range'}');
       }
       // If the path keeps `%2F..` and `%5C..`, the engine refuses the dot segment with 400. A platform can
       // decode the path before the adapter, for example API Gateway REST APIs. Then `%2F..` and `%5C..` become dot
@@ -346,12 +346,12 @@ Future<Map<String, Object?>> comparableResponse(RawResponse response, {Set<Strin
     'headers': {for (final name in headers.keys.toList()..sort()) name: headers[name]},
     'contentType': body.contentType,
     'contentEncoding': body.contentEncoding,
-    'body': requestId == null ? bytes : _replace(bytes, utf8.encode(requestId), utf8.encode('{requestId}')),
+    'body': requestId == null ? bytes : _replace(utf8.encode(requestId), utf8.encode('{requestId}'), bytes),
   };
 }
 
 /// Gives [bytes] with each [pattern] replaced by [replacement].
-List<int> _replace(List<int> bytes, List<int> pattern, List<int> replacement) {
+List<int> _replace(List<int> pattern, List<int> replacement, List<int> bytes) {
   if (pattern.isEmpty) return bytes;
   final result = <int>[];
   var index = 0;

@@ -37,20 +37,20 @@ abstract final class MkEvents {
   /// Makes the REST API event of [r]. The [claims] are the claims of a Cognito authorizer. The default [claims] are
   /// the claims of the principal of [r]. The default [resource] is `/{proxy+}`.
   static Future<Map<String, Object?>> apiGatewayV1(MkRequest r, {Map<String, Object?>? claims, String? resource}) =>
-      _of(r, .apiGatewayV1, claims: claims, routeKey: resource);
+      _of(.apiGatewayV1, r, claims: claims, routeKey: resource);
 
   /// Makes the HTTP API event of [r]. The [claims] are the claims of a JWT authorizer. The default [claims] are the
   /// claims of the principal of [r]. The default [routeKey] is `$default`.
   static Future<Map<String, Object?>> apiGatewayV2(MkRequest r, {String? routeKey, Map<String, Object?>? claims}) =>
-      _of(r, .apiGatewayV2, claims: claims, routeKey: routeKey);
+      _of(.apiGatewayV2, r, claims: claims, routeKey: routeKey);
 
   /// Makes the Function URL event of [r].
-  static Future<Map<String, Object?>> functionUrl(MkRequest r) => _of(r, .functionUrl);
+  static Future<Map<String, Object?>> functionUrl(MkRequest r) => _of(.functionUrl, r);
 
   /// Makes the load balancer event of [r]. If [multiValueHeaders] is `false`, the target group has no multi-value
   /// headers.
   static Future<Map<String, Object?>> alb(MkRequest r, {bool multiValueHeaders = true}) =>
-      _of(r, multiValueHeaders ? .alb : .albSingleValue);
+      _of(multiValueHeaders ? .alb : .albSingleValue, r);
 
   /// Makes the event that EventBridge Scheduler sends for the [slot] of the scheduled job [job]
   /// (`SchedulerEvent.input`, with the time in place of the context attribute).
@@ -90,8 +90,8 @@ abstract final class MkEvents {
   };
 
   static Future<Map<String, Object?>> _of(
-    MkRequest r,
-    MkEventKind kind, {
+    MkEventKind kind,
+    MkRequest r, {
     Map<String, Object?>? claims,
     String? routeKey,
   }) async {
@@ -99,15 +99,15 @@ abstract final class MkEvents {
       Pass(:final value) => value,
       Fail(:final issues) => fail('$r does not encode: ${issues.map((issue) => issue.code).toList()}'),
     };
-    return eventOf(raw, kind, claims: claims ?? r.principal?.claims, routeKey: routeKey);
+    return eventOf(kind, raw, claims: claims ?? r.principal?.claims, routeKey: routeKey);
   }
 
   /// Makes the event of the [kind] for the [request]. The conformance adapters of Lambda use it.
   ///
   /// For API Gateway v1, [routeKey] is the resource. For API Gateway v2, it is the route key.
   static Future<Map<String, Object?>> eventOf(
-    RawRequest request,
-    MkEventKind kind, {
+    MkEventKind kind,
+    RawRequest request, {
     Map<String, Object?>? claims,
     String? routeKey,
   }) async {
@@ -117,15 +117,19 @@ abstract final class MkEvents {
     for (final MapEntry(:key, :value) in request.headers.entries) {
       (headers[key.toLowerCase()] ??= []).add(value);
     }
-    final method = request.method.value;
-    final uri = request.uri;
-    final ip = request.meta.clientIp ?? MkRequest.defaultClientIp;
+    final _EventParts parts = (
+      method: request.method.value,
+      uri: request.uri,
+      headers: headers,
+      body: body,
+      ip: request.meta.clientIp ?? MkRequest.defaultClientIp,
+    );
     return switch (kind) {
-      .apiGatewayV1 => _v1(method, uri, headers, body, claims, routeKey ?? '/{proxy+}', ip),
-      .apiGatewayV2 => _v2(method, uri, headers, body, claims, routeKey ?? r'$default', _apiDomain, ip),
-      .functionUrl => _v2(method, uri, headers, body, null, r'$default', _urlDomain, ip),
-      .alb => _alb(method, uri, _forwarded(headers, ip), body, many: true),
-      .albSingleValue => _alb(method, uri, _forwarded(headers, ip), body, many: false),
+      .apiGatewayV1 => _v1(parts, claims: claims, resource: routeKey ?? '/{proxy+}'),
+      .apiGatewayV2 => _v2(parts, claims: claims, routeKey: routeKey ?? r'$default', domain: _apiDomain),
+      .functionUrl => _v2(parts, claims: null, routeKey: r'$default', domain: _urlDomain),
+      .alb => _alb(parts, headers: _forwarded(headers, parts.ip), many: true),
+      .albSingleValue => _alb(parts, headers: _forwarded(headers, parts.ip), many: false),
     };
   }
 
@@ -157,22 +161,18 @@ abstract final class MkEvents {
   }
 
   static Map<String, Object?> _v1(
-    String method,
-    Uri uri,
-    Map<String, List<String>> headers,
-    ({String? text, bool base64}) body,
-    Map<String, Object?>? claims,
-    String resource,
-    String ip,
-  ) {
-    final path = Uri.decodeFull(uri.path);
-    final query = uri.queryParametersAll;
+    _EventParts parts, {
+    required Map<String, Object?>? claims,
+    required String resource,
+  }) {
+    final path = Uri.decodeFull(parts.uri.path);
+    final query = parts.uri.queryParametersAll;
     return {
       'resource': resource,
       'path': path,
-      'httpMethod': method,
-      'headers': {for (final MapEntry(:key, :value) in headers.entries) key: value.last},
-      'multiValueHeaders': headers,
+      'httpMethod': parts.method,
+      'headers': {for (final MapEntry(:key, :value) in parts.headers.entries) key: value.last},
+      'multiValueHeaders': parts.headers,
       'queryStringParameters': query.isEmpty
           ? null
           : {for (final MapEntry(:key, :value) in query.entries) key: value.last},
@@ -184,43 +184,39 @@ abstract final class MkEvents {
         'apiId': 'abcdefghij',
         if (claims != null) 'authorizer': {'claims': claims},
         'domainName': _apiDomain,
-        'httpMethod': method,
-        'identity': {'sourceIp': ip, 'userAgent': headers['user-agent']?.last},
+        'httpMethod': parts.method,
+        'identity': {'sourceIp': parts.ip, 'userAgent': parts.headers['user-agent']?.last},
         'path': path,
         'protocol': 'HTTP/1.1',
         'requestId': 'c6af9ac6-7b61-11e6-9a41-93e8deadbeef',
         'resourcePath': resource,
         'stage': 'prod',
       },
-      'body': body.text,
-      'isBase64Encoded': body.base64,
+      'body': parts.body.text,
+      'isBase64Encoded': parts.body.base64,
     };
   }
 
   static Map<String, Object?> _v2(
-    String method,
-    Uri uri,
-    Map<String, List<String>> headers,
-    ({String? text, bool base64}) body,
-    Map<String, Object?>? claims,
-    String routeKey,
-    String domain,
-    String ip,
-  ) {
+    _EventParts parts, {
+    required Map<String, Object?>? claims,
+    required String routeKey,
+    required String domain,
+  }) {
     final cookies = [
-      for (final line in headers['cookie'] ?? const <String>[])
+      for (final line in parts.headers['cookie'] ?? const <String>[])
         for (final part in line.split(';'))
           if (part.trim().isNotEmpty) part.trim(),
     ];
-    final query = uri.queryParametersAll;
+    final query = parts.uri.queryParametersAll;
     return {
       'version': '2.0',
       'routeKey': routeKey,
-      'rawPath': uri.path,
-      'rawQueryString': uri.query,
+      'rawPath': parts.uri.path,
+      'rawQueryString': parts.uri.query,
       if (cookies.isNotEmpty) 'cookies': cookies,
       'headers': {
-        for (final MapEntry(:key, :value) in headers.entries)
+        for (final MapEntry(:key, :value) in parts.headers.entries)
           if (key != 'cookie') key: value.join(','),
       },
       if (query.isNotEmpty)
@@ -235,11 +231,11 @@ abstract final class MkEvents {
         'domainName': domain,
         'domainPrefix': 'abcdefghij',
         'http': {
-          'method': method,
-          'path': uri.path,
+          'method': parts.method,
+          'path': parts.uri.path,
           'protocol': 'HTTP/1.1',
-          'sourceIp': ip,
-          'userAgent': headers['user-agent']?.last ?? 'agent',
+          'sourceIp': parts.ip,
+          'userAgent': parts.headers['user-agent']?.last ?? 'agent',
         },
         'requestId': 'JKJaXmPLvHcESHA=',
         'routeKey': routeKey,
@@ -247,20 +243,18 @@ abstract final class MkEvents {
         'time': '10/Mar/2020:00:03:58 +0000',
         'timeEpoch': 1583798639428,
       },
-      'body': ?body.text,
-      'isBase64Encoded': body.base64,
+      'body': ?parts.body.text,
+      'isBase64Encoded': parts.body.base64,
     };
   }
 
   static Map<String, Object?> _alb(
-    String method,
-    Uri uri,
-    Map<String, List<String>> headers,
-    ({String? text, bool base64}) body, {
+    _EventParts parts, {
+    required Map<String, List<String>> headers,
     required bool many,
   }) {
     final query = <String, List<String>>{};
-    for (final pair in uri.query.split('&')) {
+    for (final pair in parts.uri.query.split('&')) {
       if (pair.isEmpty) continue;
       final at = pair.indexOf('=');
       (query[at < 0 ? pair : pair.substring(0, at)] ??= []).add(at < 0 ? '' : pair.substring(at + 1));
@@ -272,8 +266,8 @@ abstract final class MkEvents {
               'arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/lambda-279XGJDqGZ5rsrHC2Fjr/49e9d65c45c6791a',
         },
       },
-      'httpMethod': method,
-      'path': uri.path,
+      'httpMethod': parts.method,
+      'path': parts.uri.path,
       if (many) ...{
         'multiValueQueryStringParameters': query,
         'multiValueHeaders': headers,
@@ -281,8 +275,23 @@ abstract final class MkEvents {
         'queryStringParameters': {for (final MapEntry(:key, :value) in query.entries) key: value.last},
         'headers': {for (final MapEntry(:key, :value) in headers.entries) key: value.last},
       },
-      'body': body.text ?? '',
-      'isBase64Encoded': body.base64,
+      'body': parts.body.text ?? '',
+      'isBase64Encoded': parts.body.base64,
     };
   }
 }
+
+/// The parts of a request that each form of event reads.
+///
+/// - `method`: the HTTP method.
+/// - `uri`: the URI of the request.
+/// - `headers`: the headers, with lowercase names.
+/// - `body`: the body as text, and whether the text is base64.
+/// - `ip`: the IP address of the client.
+typedef _EventParts = ({
+  String method,
+  Uri uri,
+  Map<String, List<String>> headers,
+  ({String? text, bool base64}) body,
+  String ip,
+});

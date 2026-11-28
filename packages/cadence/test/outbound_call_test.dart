@@ -126,7 +126,10 @@ void main() {
     expect(client.end.difference(client.start), step.took);
 
     expect(
-      telemetry.metric(StandardMetrics.clientDuration, {'service': 'rates', 'method': 'GET', 'status': '2xx'}),
+      telemetry.metric(
+        StandardMetrics.clientDuration,
+        dimensions: {'service': 'rates', 'method': 'GET', 'status': '2xx'},
+      ),
       greaterThanOrEqualTo(0),
     );
     expect(telemetry.metrics.where((metric) => metric.name == StandardMetrics.clientDuration), hasLength(1));
@@ -138,7 +141,7 @@ void main() {
     expect(results.single.valueOrNull?.status, 503);
     expect(spans.spans.singleWhere((span) => span.kind == .client).error, isTrue);
     expect(stepOf(handled).failed, isTrue);
-    expect(telemetry.metric(StandardMetrics.clientDuration, {'status': '5xx'}), greaterThanOrEqualTo(0));
+    expect(telemetry.metric(StandardMetrics.clientDuration, dimensions: {'status': '5xx'}), greaterThanOrEqualTo(0));
   });
 
   test('an exception of the call gives a Fail, and the call never throws', () async {

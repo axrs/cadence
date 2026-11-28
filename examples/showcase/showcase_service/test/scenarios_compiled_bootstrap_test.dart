@@ -83,7 +83,7 @@ final class _CompiledBootstrapAdapter implements AdapterUnderTest {
 
   @override
   Future<RawResponse> send(RawRequest request) async {
-    final event = await MkEvents.eventOf(request, .apiGatewayV2);
+    final event = await MkEvents.eventOf(.apiGatewayV2, request);
     final id = _server.enqueue(event, timeout: const Duration(seconds: 30));
     return switch (await _server.result(id, timeout: const Duration(minutes: 1))) {
       Pass(value: MkInvocationResult(:final Map<String, Object?> payload)) => responseOf(

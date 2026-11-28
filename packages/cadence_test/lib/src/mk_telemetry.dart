@@ -44,7 +44,7 @@ final class MkTelemetry {
   /// Returns the sum of the values of the metric [name], for each measurement that has each of the [dimensions].
   ///
   /// A measurement can have more dimensions than [dimensions]. If no measurement agrees, the sum is 0.
-  num metric(String name, [Map<String, String> dimensions = const {}]) => metrics
+  num metric(String name, {Map<String, String> dimensions = const {}}) => metrics
       .where(
         (metric) =>
             metric.name == name &&

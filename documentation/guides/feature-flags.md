@@ -131,7 +131,7 @@ void main() {
   });
 
   test('the flag ranking selects the order, and the trace has each evaluation', () async {
-    final flags = MkFlags({'new-search': true, 'ranking': 'relevance'});
+    final flags = MkFlags(values: {'new-search': true, 'ranking': 'relevance'});
     final app = MkApp(routes: FeatureFlags.routes, deps: 'none', flags: flags);
     final res = await app.send(MkRequest.get('/search'));
     expect(res, hasData({'order': 'relevance'}));

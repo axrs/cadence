@@ -97,7 +97,7 @@ void main() {
 
   group('ctx.flags', () {
     test('a handler reads the flags of the source for each request', () async {
-      final flags = MkFlags({'tone': 'warm'});
+      final flags = MkFlags(values: {'tone': 'warm'});
       final app = MkApp(
         routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
         deps: 'deps',
@@ -112,7 +112,7 @@ void main() {
       final app = MkApp(
         routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
         deps: 'deps',
-        flags: MkFlags({'new-greeting': true}),
+        flags: MkFlags(values: {'new-greeting': true}),
       );
       final res = await app.send(MkRequest.get('/greet'));
       expect(res.trace, hasNote('flag', {'name': 'new-greeting', 'value': true, 'fallback': false}));
@@ -120,7 +120,7 @@ void main() {
     });
 
     test('if the source fails, each flag has its fallback, the request passes, and the app logs a warning', () async {
-      final flags = MkFlags({'new-greeting': true})..failing = true;
+      final flags = MkFlags(values: {'new-greeting': true})..failing = true;
       final app = MkApp(
         routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
         deps: 'deps',

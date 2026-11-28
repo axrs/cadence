@@ -45,7 +45,7 @@ void expectRoundTrip<T>(
   final problems = <String>[];
   var failed = 0;
   for (final (index, sample) in samples.indexed) {
-    final found = _roundTrip(contract, sample, equals, codecs);
+    final found = _roundTrip(contract, codecs, sample, equals: equals);
     if (found.isNotEmpty) failed++;
     problems.addAll([for (final problem in found) 'sample $index ($sample): $problem']);
   }
@@ -57,7 +57,7 @@ void expectRoundTrip<T>(
   }
 }
 
-List<String> _roundTrip<T>(Contract<T> contract, T sample, bool Function(T, T)? equals, List<Codec> codecs) {
+List<String> _roundTrip<T>(Contract<T> contract, List<Codec> codecs, T sample, {required bool Function(T, T)? equals}) {
   final Object? data;
   switch (contract.encode(sample)) {
     case Fail(:final issues):

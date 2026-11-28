@@ -16,7 +16,7 @@ const _tries = 100;
 /// An input that a schema must refuse, with the one issue that the schema must give.
 final class InvalidInput {
   /// Makes an input with its expected [kind] at [pointer].
-  const InvalidInput(this.data, this.kind, this.pointer, this.change);
+  const InvalidInput(this.data, {required this.kind, required this.pointer, required this.change});
 
   /// The Data to parse.
   final Object? data;
@@ -160,7 +160,7 @@ final class _Change {
   final String what;
   final String pointer;
 
-  InvalidInput apply(Object? data) => .new(_replace(data, path, change), kind, pointer, what);
+  InvalidInput apply(Object? data) => .new(_replace(data, path, change), kind: kind, pointer: pointer, change: what);
 }
 
 /// A copy of [data] with the value at [path] changed by [change].

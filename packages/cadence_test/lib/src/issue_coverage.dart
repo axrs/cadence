@@ -91,10 +91,10 @@ final class IssueCoverage {
   /// The records, with no duplicates, in the sequence of the requests.
   List<CoverageRecord> get records => .unmodifiable(_records);
 
-  /// Records the domain issues of [handled]. [routes] are the routes of the app.
+  /// Records the domain issues of [handled]. The [routes] are the routes of the app.
   ///
   /// If the request has no endpoint, or if an interceptor gave the response, this method records nothing.
-  void record(Handled handled, List<Route<Object?, Object?>> routes) {
+  void record(List<Route<Object?, Object?>> routes, Handled handled) {
     final suite = _suite();
     final file = _start(suite);
     final trace = handled.trace;

@@ -18,8 +18,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// A request with no endpoint (the SYSTEM phase) and a response of an interceptor get only the first check. Each
 /// code in a message is the code that a client sees, in the [namespace].
 List<String> strictProblems(
-  Handled handled,
-  List<Route<Object?, Object?>> routes, {
+  List<Route<Object?, Object?>> routes,
+  Handled handled, {
   RateLimits rateLimits = const RateLimits(),
   String namespace = Problem.defaultNamespace,
 }) {

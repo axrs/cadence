@@ -25,7 +25,7 @@ void main() {
   late RefreshedFlags flags;
 
   setUp(() {
-    remote = MkFlags({'beta': true});
+    remote = MkFlags(values: {'beta': true});
     clock = MkClock(DateTime.utc(2026));
     logs = MkLogger();
     flags = RefreshedFlags(remote, every: RefreshedFlagsTest.every, clock: clock, logger: logs.logger);

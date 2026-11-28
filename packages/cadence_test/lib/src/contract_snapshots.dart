@@ -101,7 +101,7 @@ String? _check(
     return null;
   }
   String lines(Iterable<ContractChange> changes) => changes.map((change) => '  - $change\n').join();
-  if (_otherNamespace(kept, text, namespace) case final other?) {
+  if (_otherNamespace(kept, namespace, text) case final other?) {
     return 'expectContractSnapshots: the snapshot ${file.path} has the codes of the namespace `$other`, but the '
         'check uses the namespace `$namespace`. Give the namespace of the app, or use expectAppSnapshots(app), which '
         'reads it from the app. cadence check uses the namespace of the app.';
@@ -114,7 +114,7 @@ String? _check(
 
 /// Gives the namespace of the codes in the [kept] snapshot, or `null`. The [kept] snapshot must be the [text] with
 /// the codes of that namespace in place of the codes of [namespace].
-String? _otherNamespace(String kept, String text, String namespace) {
+String? _otherNamespace(String kept, String namespace, String text) {
   final prefix = '"$namespace.';
   for (final match in _codePrefix.allMatches(kept)) {
     final other = match[1]!;

@@ -15,7 +15,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// If [failing] is `true`, [read] gives a `Fail`, as a remote source that is not available.
 final class MkFlags implements FlagSource {
   /// Makes the source with the [values], by the name of the flag.
-  MkFlags([Map<String, Object?> values = const {}]) : _values = {...values};
+  MkFlags({Map<String, Object?> values = const {}}) : _values = {...values};
 
   final Map<String, Object?> _values;
 

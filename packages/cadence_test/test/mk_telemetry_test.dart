@@ -56,7 +56,7 @@ void main() {
     final app = _app(telemetry);
     await app.send(MkRequest.get('/notes/n_1'));
     await app.send(MkRequest.get('/notes/n_2'));
-    expect(telemetry.metric(StandardMetrics.versionUsed, {'endpoint': 'GetNote'}), 2);
+    expect(telemetry.metric(StandardMetrics.versionUsed, dimensions: {'endpoint': 'GetNote'}), 2);
     final durations = telemetry.metrics.where((metric) => metric.name == StandardMetrics.duration);
     expect(durations.map((metric) => metric.dimensions['route']), ['/notes/:id', '/notes/:id']);
     expect(telemetry.metric(StandardMetrics.issues), 0);

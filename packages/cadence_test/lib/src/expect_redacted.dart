@@ -106,23 +106,23 @@ Iterable<String> _samples(List<NameMatcher> matchers) => [
 ].nonNulls;
 
 /// The Data with a canary in each sensitive field of [description], or `null` if it has no sensitive field.
-Object? _sensitive(SchemaDescription? description, [String at = 'body']) {
+Object? _sensitive(SchemaDescription? description, {String at = 'body'}) {
   if (description == null) return null;
   if (description.constraints['sensitive'] == true) return '$redactionCanary$at';
   switch (description.type) {
     case 'object':
       final fields = {
-        for (final MapEntry(:key, :value) in description.children.entries) key: ?_sensitive(value, '$at.$key'),
+        for (final MapEntry(:key, :value) in description.children.entries) key: ?_sensitive(value, at: '$at.$key'),
       };
       return fields.isEmpty ? null : fields;
     case 'list':
       final item = description.children.values.firstOrNull;
-      return switch (_sensitive(item, '$at.0')) {
+      return switch (_sensitive(item, at: '$at.0')) {
         null => null,
         final found => [found],
       };
     case 'map':
-      return switch (_sensitive(description.children['value'], '$at.key')) {
+      return switch (_sensitive(description.children['value'], at: '$at.key')) {
         null => null,
         final found => {'key': found},
       };
@@ -130,7 +130,7 @@ Object? _sensitive(SchemaDescription? description, [String at = 'body']) {
       // Send the first variant with a sensitive field. A union with a discriminator also needs its value.
       final discriminator = description.constraints['discriminator'];
       for (final MapEntry(key: name, value: variant) in description.children.entries) {
-        if (_sensitive(variant, '$at.$name') case final found?) {
+        if (_sensitive(variant, at: '$at.$name') case final found?) {
           return discriminator is String && found is Map<String, Object?> ? {discriminator: name, ...found} : found;
         }
       }

@@ -1720,20 +1720,11 @@
     }
   },
   "packages/cadence_test/lib/src/arbitrary.dart": {
-    "_Parsed.new": {
-      "positional-parameters": 4
-    },
-    "_arbitrary": {
-      "positional-parameters": 4
-    },
     "_object": {
       "function-length": 32
     }
   },
   "packages/cadence_test/lib/src/arbitrary_invalid.dart": {
-    "InvalidInput.new": {
-      "positional-parameters": 4
-    },
     "_Change.new": {
       "positional-parameters": 4
     },
@@ -1798,17 +1789,13 @@
   },
   "packages/cadence_test/lib/src/contract_tests.dart": {
     "_roundTrip": {
-      "function-length": 27,
-      "positional-parameters": 4
+      "function-length": 27
     },
     "_throughCodec": {
       "function-length": 25
     }
   },
   "packages/cadence_test/lib/src/effect_matchers.dart": {
-    "RecordedEffectMatcher._": {
-      "positional-parameters": 4
-    },
     "RecordedEffectMatcher.describeMismatch": {
       "positional-parameters": 4
     },
@@ -1828,11 +1815,10 @@
   },
   "packages/cadence_test/lib/src/expect_pagination.dart": {
     "_walk": {
-      "function-length": 22,
-      "positional-parameters": 6
+      "function-length": 22
     },
     "expectPagination": {
-      "function-length": 90
+      "function-length": 85
     }
   },
   "packages/cadence_test/lib/src/expect_redacted.dart": {
@@ -1841,11 +1827,6 @@
     },
     "expectRedacted": {
       "function-length": 39
-    }
-  },
-  "packages/cadence_test/lib/src/expect_rules_agree.dart": {
-    "_roundTripProblem": {
-      "positional-parameters": 4
     }
   },
   "packages/cadence_test/lib/src/expect_secure_defaults.dart": {
@@ -1891,9 +1872,6 @@
     "FakeJob.state": {
       "mutable-field": 1
     },
-    "FakeJobStore._change": {
-      "positional-parameters": 4
-    },
     "FakeJobStore.claim": {
       "function-length": 26
     }
@@ -1918,9 +1896,6 @@
     },
     "FakeOutboxRecord._status": {
       "mutable-field": 1
-    },
-    "FakeOutboxStore._finish": {
-      "positional-parameters": 4
     },
     "FakeOutboxStore.claim": {
       "function-length": 22
@@ -1949,9 +1924,6 @@
     },
     "FakeUnitOfWork._retryableCommits": {
       "mutable-field": 1
-    },
-    "FakeWork._": {
-      "positional-parameters": 5
     },
     "FakeWork.state": {
       "mutable-field": 1
@@ -2023,9 +1995,6 @@
     }
   },
   "packages/cadence_test/lib/src/mk_app.dart": {
-    "MkApp._": {
-      "positional-parameters": 6
-    },
     "MkApp._count": {
       "mutable-field": 1
     },
@@ -2055,16 +2024,13 @@
   },
   "packages/cadence_test/lib/src/mk_events.dart": {
     "MkEvents._alb": {
-      "function-length": 25,
-      "positional-parameters": 4
+      "function-length": 25
     },
     "MkEvents._v1": {
-      "function-length": 30,
-      "positional-parameters": 7
+      "function-length": 30
     },
     "MkEvents._v2": {
-      "function-length": 43,
-      "positional-parameters": 8
+      "function-length": 43
     }
   },
   "packages/cadence_test/lib/src/mk_file.dart": {
@@ -2086,9 +2052,6 @@
     }
   },
   "packages/cadence_test/lib/src/mk_logger.dart": {
-    "LogRecord._": {
-      "positional-parameters": 5
-    },
     "_HasLog.describeMismatch": {
       "positional-parameters": 4
     }
@@ -2096,9 +2059,6 @@
   "packages/cadence_test/lib/src/mk_metrics.dart": {
     "_HasMetric.describeMismatch": {
       "positional-parameters": 4
-    },
-    "_HasMetric.new": {
-      "positional-parameters": 6
     }
   },
   "packages/cadence_test/lib/src/mk_queue.dart": {
@@ -2133,9 +2093,6 @@
     }
   },
   "packages/cadence_test/lib/src/mk_response.dart": {
-    "MkResponse._": {
-      "positional-parameters": 6
-    },
     "MkResponse.streamData": {
       "function-length": 24
     }
@@ -2181,11 +2138,6 @@
   "packages/cadence_test/lib/src/response_matchers.dart": {
     "_Feature.describeMismatch": {
       "positional-parameters": 4
-    }
-  },
-  "packages/cadence_test/lib/src/sample_request.dart": {
-    "_SampleRequest.new": {
-      "positional-parameters": 5
     }
   },
   "packages/cadence_test/lib/src/session_store_conformance.dart": {

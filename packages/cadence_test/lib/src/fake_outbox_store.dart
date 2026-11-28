@@ -143,13 +143,14 @@ final class FakeOutboxStore implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId, {int? attempt}) => _finish(effectId, attempt, 'delivered', (record) {
-    record._status = .delivered;
-  });
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      _finish(effectId, attempt: attempt, name: 'delivered', (record) {
+        record._status = .delivered;
+      });
 
   @override
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
-      _finish(effectId, attempt, 'retry_later', (record) {
+      _finish(effectId, attempt: attempt, name: 'retry_later', (record) {
         record
           .._status = .pending
           .._dueAt = at
@@ -158,7 +159,7 @@ final class FakeOutboxStore implements OutboxStore {
 
   @override
   Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
-      _finish(effectId, attempt, 'dead', (record) {
+      _finish(effectId, attempt: attempt, name: 'dead', (record) {
         record
           .._status = .dead
           .._issues = issues;
@@ -180,10 +181,10 @@ final class FakeOutboxStore implements OutboxStore {
 
   Future<Checked<void>> _finish(
     String effectId,
-    int? attempt,
-    String name,
-    void Function(FakeOutboxRecord record) change,
-  ) async {
+    void Function(FakeOutboxRecord record) change, {
+    required int? attempt,
+    required String name,
+  }) async {
     if (_failure() case final failure?) return failure;
     final record = _records[effectId];
     if (record == null) return Fail(Issues.single(NotFound('outbox entry', id: effectId)));

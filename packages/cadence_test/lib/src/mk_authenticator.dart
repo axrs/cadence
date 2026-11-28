@@ -43,7 +43,7 @@ final class MkAuthenticator<D> implements Authenticator<D> {
   /// Makes an authenticator that refuses each credential with one issue of the [kind].
   ///
   /// The default [kind] is `AuthenticationInvalid`, so the response is `401`.
-  factory MkAuthenticator.refusing([IssueKind kind = const AuthenticationInvalid('mk')]) =>
+  factory MkAuthenticator.refusing({IssueKind kind = const AuthenticationInvalid('mk')}) =>
       MkAuthenticator._(Refused(Issues.single(kind)));
 
   /// The queue of the outcomes. It records each request that the authenticator got.

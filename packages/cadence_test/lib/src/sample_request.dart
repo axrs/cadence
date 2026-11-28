@@ -62,7 +62,13 @@ Issue _under(Issue issue, String part) =>
 
 /// The sampled parts of a request, as texts where the wire has texts.
 final class _SampleRequest {
-  const _SampleRequest(this.path, this.query, this.headers, this.cookies, this.body);
+  const _SampleRequest(
+    this.path, {
+    required this.query,
+    required this.headers,
+    required this.cookies,
+    required this.body,
+  });
 
   /// Makes the parts from the sampled Data of each part of the description.
   factory _SampleRequest.of(Map<String, Object?> sampled) {
@@ -72,18 +78,18 @@ final class _SampleRequest {
     };
     return _SampleRequest(
       {for (final MapEntry(:key, :value) in part('path').entries) key: _text(value)},
-      {
+      query: {
         for (final MapEntry(:key, :value) in part('query').entries) key: ?_texts(value),
       },
-      {
+      headers: {
         for (final MapEntry(:key, :value) in part('headers').entries)
           if (value != null) key.toLowerCase(): [_text(value)],
       },
-      {
+      cookies: {
         for (final MapEntry(:key, :value) in part('cookies').entries)
           if (value != null) key: _text(value),
       },
-      sampled.containsKey('body') ? DecodedBody(sampled['body']) : null,
+      body: sampled.containsKey('body') ? DecodedBody(sampled['body']) : null,
     );
   }
 

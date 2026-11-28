@@ -13,7 +13,14 @@ import 'mk_server_event.dart';
 ///
 /// Make it with [MkResponse.read]. The body is read one time, so each getter is synchronous.
 final class MkResponse {
-  MkResponse._(this.response, this.trace, this.bytes, this._codecs, this.effects, this.namespace);
+  MkResponse._(
+    this.response, {
+    required this.trace,
+    required this.bytes,
+    required CodecRegistry codecs,
+    required this.effects,
+    required this.namespace,
+  }) : _codecs = codecs;
 
   /// Reads the body of [handled], and makes the response.
   ///
@@ -34,11 +41,11 @@ final class MkResponse {
     }
     return MkResponse._(
       handled.response,
-      handled.trace,
-      Uint8List.fromList(bytes),
-      codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec()),
-      handled.effects,
-      namespace,
+      trace: handled.trace,
+      bytes: Uint8List.fromList(bytes),
+      codecs: codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec()),
+      effects: handled.effects,
+      namespace: namespace,
     );
   }
 

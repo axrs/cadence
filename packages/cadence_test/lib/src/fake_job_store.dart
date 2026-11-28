@@ -127,8 +127,8 @@ final class FakeJobStore implements JobStore {
   @override
   Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) => _change(
     jobId,
-    attempt,
-    'finish $jobId ${state.name}',
+    attempt: attempt,
+    entry: 'finish $jobId ${state.name}',
     (job) => job
       ..state = state
       ..note = note,
@@ -141,7 +141,7 @@ final class FakeJobStore implements JobStore {
     Issues? issues,
     bool countsAttempt = true,
     int? attempt,
-  }) => _change(jobId, attempt, 'requeue $jobId${countsAttempt ? '' : ' free'}', (job) {
+  }) => _change(jobId, attempt: attempt, entry: 'requeue $jobId${countsAttempt ? '' : ' free'}', (job) {
     job
       ..state = .queued
       ..dueAt = at
@@ -152,8 +152,8 @@ final class FakeJobStore implements JobStore {
   @override
   Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) => _change(
     jobId,
-    attempt,
-    'dead $jobId',
+    attempt: attempt,
+    entry: 'dead $jobId',
     (job) => job
       ..state = .dead
       ..issues = issues,
@@ -177,7 +177,12 @@ final class FakeJobStore implements JobStore {
     });
   }
 
-  Future<Checked<void>> _change(String jobId, int? attempt, String entry, void Function(FakeJob job) change) async {
+  Future<Checked<void>> _change(
+    String jobId,
+    void Function(FakeJob job) change, {
+    required int? attempt,
+    required String entry,
+  }) async {
     if (_failure() case final failure?) return failure;
     final job = jobs[jobId];
     if (job == null) return Fail(Issues.single(NotFound('job', id: jobId)));

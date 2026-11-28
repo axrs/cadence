@@ -47,7 +47,7 @@ base class LambdaEventAdapter implements AdapterUnderTest {
   @override
   Future<RawResponse> send(RawRequest request) async {
     final app = _app!;
-    final event = jsonDecode(jsonEncode(await MkEvents.eventOf(request, kind))) as Map<String, Object?>;
+    final event = jsonDecode(jsonEncode(await MkEvents.eventOf(kind, request))) as Map<String, Object?>;
     final api = MkRuntimeApi()..enqueue(event, requestId: 'lambda_${++_count}');
     await LambdaRuntime(api).serve(init: () => Pass(app));
     return switch (api.takeResponse()) {

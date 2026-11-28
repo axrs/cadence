@@ -52,30 +52,36 @@ final class MkMetrics extends MetricExport {
 /// expect(metrics, hasTimer('http.server.request.duration', count: 1, dimensions: {'status': '2xx'}));
 /// ```
 Matcher hasTimer(String name, {Object? count, Map<String, String> dimensions = const {}}) =>
-    _HasMetric('timers', 'timer', name, dimensions, 'count', count);
+    _HasMetric('timers', 'timer', name, dimensions: dimensions, field: 'count', expected: count);
 
 /// Matches an [MkMetrics] or a [MetricRegistry] that has the meter [name]. See [hasTimer] for the arguments.
 Matcher hasMeter(String name, {Object? count, Map<String, String> dimensions = const {}}) =>
-    _HasMetric('meters', 'meter', name, dimensions, 'count', count);
+    _HasMetric('meters', 'meter', name, dimensions: dimensions, field: 'count', expected: count);
 
 /// Matches an [MkMetrics] or a [MetricRegistry] that has the counter [name]. See [hasTimer] for the arguments.
 Matcher hasCounter(String name, {Object? count, Map<String, String> dimensions = const {}}) =>
-    _HasMetric('counters', 'counter', name, dimensions, 'count', count);
+    _HasMetric('counters', 'counter', name, dimensions: dimensions, field: 'count', expected: count);
 
 /// Matches an [MkMetrics] or a [MetricRegistry] that has the histogram [name]. See [hasTimer] for the arguments.
 Matcher hasHistogram(String name, {Object? count, Map<String, String> dimensions = const {}}) =>
-    _HasMetric('histograms', 'histogram', name, dimensions, 'count', count);
+    _HasMetric('histograms', 'histogram', name, dimensions: dimensions, field: 'count', expected: count);
 
 /// Matches an [MkMetrics] or a [MetricRegistry] that has the gauge [name] with the [value].
 ///
 /// The [value] is a value or a matcher. If more than one entry of [name] has the [dimensions], the value is their
 /// sum.
 Matcher hasGauge(String name, {Object? value, Map<String, String> dimensions = const {}}) =>
-    _HasMetric('gauges', 'gauge', name, dimensions, 'value', value);
+    _HasMetric('gauges', 'gauge', name, dimensions: dimensions, field: 'value', expected: value);
 
 final class _HasMetric extends Matcher {
-  _HasMetric(this.section, this.type, this.name, this.dimensions, this.field, Object? expected)
-    : expected = expected == null ? null : wrapMatcher(expected);
+  _HasMetric(
+    this.section,
+    this.type,
+    this.name, {
+    required this.dimensions,
+    required this.field,
+    required Object? expected,
+  }) : expected = expected == null ? null : wrapMatcher(expected);
 
   final String section;
   final String type;

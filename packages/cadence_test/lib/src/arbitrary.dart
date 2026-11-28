@@ -36,7 +36,7 @@ extension ArbitrarySchema<T> on Schema<T> {
 /// The description has the name of the contract, so a `Lazy` reference to that name needs no `shapes`.
 extension ArbitraryContract<T> on Contract<T> {
   /// A generator of values that the schema of this contract accepts. See `ArbitrarySchema.arbitrary`.
-  Generator<T> get arbitrary => _arbitrary(schema, describe(), const ParseContext(), const {});
+  Generator<T> get arbitrary => _arbitrary(const {}, const ParseContext(), schema, description: describe());
 }
 
 /// A generator of values that [schema] accepts. Parse with [context]. The default is a JSON body.
@@ -49,21 +49,21 @@ Generator<T> arbitraryOf<T>(
   Map<String, Schema<Object?>> shapes = const {},
 }) {
   final description = schema.describe();
-  return _arbitrary(schema, description, context, shapes);
+  return _arbitrary(shapes, context, schema, description: description);
 }
 
 Generator<T> _arbitrary<T>(
-  Schema<T> schema,
-  SchemaDescription description,
-  ParseContext context,
   Map<String, Schema<Object?>> shapes,
-) {
+  ParseContext context,
+  Schema<T> schema, {
+  required SchemaDescription description,
+}) {
   final data = arbitraryData(description, shapes: shapes);
   return (random, size) {
     for (var i = 0; i < _tries; i++) {
       final sample = data(random, size);
       if (schema.parse(sample.value, context: context) case Pass(:final value)) {
-        return _Parsed(sample, value, schema, context);
+        return _Parsed(sample, value, schema: schema, context: context);
       }
     }
     return fail(
@@ -420,7 +420,7 @@ final class _ShrinkableObject implements Shrinkable<Object?> {
 }
 
 final class _Parsed<T> implements Shrinkable<T> {
-  _Parsed(this.data, this.value, this.schema, this.context);
+  _Parsed(this.data, this.value, {required this.schema, required this.context});
 
   final Shrinkable<Object?> data;
   final Schema<T> schema;
@@ -436,7 +436,7 @@ final class _Parsed<T> implements Shrinkable<T> {
     for (var tries = 0; waiting.isNotEmpty && tries < _tries; tries++) {
       final smaller = waiting.removeAt(0);
       if (schema.parse(smaller.value, context: context) case Pass(:final value)) {
-        yield _Parsed(smaller, value, schema, context);
+        yield _Parsed(smaller, value, schema: schema, context: context);
       } else {
         waiting.addAll(smaller.shrink().take(2));
       }

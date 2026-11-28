@@ -18,14 +18,19 @@ import 'mk_response.dart';
 /// ]);
 /// ```
 RecordedEffectMatcher<E> isRecordedEffect<E>({Object? delivery, Object? eager, Object? status}) =>
-    ._(delivery, eager, status, const []);
+    ._(delivery, eager, status, features: const []);
 
 /// Matches an `MkResponse` whose handler recorded no effect.
 const Matcher hasNoEffects = _NoEffects();
 
 /// The matcher that `isRecordedEffect` gives.
 final class RecordedEffectMatcher<E> extends Matcher {
-  const RecordedEffectMatcher._(this._delivery, this._eager, this._status, this._features);
+  const RecordedEffectMatcher._(
+    this._delivery,
+    this._eager,
+    this._status, {
+    required List<(Object? Function(E effect), String, Matcher)> features,
+  }) : _features = features;
 
   final Object? _delivery;
   final Object? _eager;
@@ -34,10 +39,7 @@ final class RecordedEffectMatcher<E> extends Matcher {
 
   /// Gives a matcher that also checks the [feature] of the effect with [matcher]. The [description] names it.
   RecordedEffectMatcher<E> having(Object? Function(E effect) feature, String description, Object? matcher) =>
-      ._(_delivery, _eager, _status, [
-        ..._features,
-        (feature, description, wrapMatcher(matcher)),
-      ]);
+      ._(_delivery, _eager, _status, features: [..._features, (feature, description, wrapMatcher(matcher))]);
 
   Iterable<(String, Object?, Matcher)> _checks(SettledEffect item) => [
     if (_delivery != null) ('delivery', item.delivery, wrapMatcher(_delivery)),
