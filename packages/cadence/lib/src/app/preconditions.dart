@@ -20,32 +20,31 @@ Issues? _versionMismatch(Endpoint<Object?> endpoint, Reply reply, ApiVersion ver
   return null;
 }
 
-/// The nodes `has_if_match` and `has_if_unmodified_since` for a resource with the [etag] and the [lastModified]
-/// time (RFC 9110, section 13.2.2).
+/// The nodes `has_if_match` and `has_if_unmodified_since` for a [resource] (RFC 9110, section 13.2.2).
 ///
 /// The method records the nodes that do not fail. If a precondition fails, it gives the node and the `412` issues.
 ///
 /// - `If-Match` uses the strong comparison. `*` matches each resource. A value that does not parse fails. The tag of
 ///   a compressed body, for example `"v1-gzip"`, also matches `"v1"`.
 /// - If there is no `If-Match`, `If-Unmodified-Since` fails if the resource changed after the date. A date that
-///   does not parse, or a resource with no [lastModified] time, makes the engine ignore the header.
-(Node, Issues)? _ifMatch(RawRequest request, String? etag, DateTime? lastModified, TraceRecorder trace) {
-  if (_has(request, 'if-match')) {
-    final value = request.headers.values('if-match').join(', ').trim();
-    final current = etag == null ? null : EntityTag.parse(etag);
-    final matches =
-        value == '*' ||
-        switch (EntityTag.parseList(value)) {
-          final tags? => current != null && tags.any(current.strongMatchAnyCoding),
-          null => false,
-        };
-    if (!matches) return (Node.hasIfMatch, _preconditionFailed('If-Match'));
-    trace
-      ..visit(.hasIfMatch, .pass)
-      ..visit(.hasIfUnmodifiedSince, .skipped);
-    return null;
+///   does not parse, or a resource with no time of the last change, makes the engine ignore the header.
+(Node, Issues)? _ifMatch(TraceRecorder trace, RawRequest request, _Version resource) {
+  if (!_has(request, 'if-match')) {
+    trace.visit(.hasIfMatch, .no);
+    return _ifUnmodifiedSince(trace, request, resource.lastModified);
   }
-  trace.visit(.hasIfMatch, .no);
+  if (!_tagMatches(request, 'if-match', resource.etag, strong: true)) {
+    return (Node.hasIfMatch, _preconditionFailed('If-Match'));
+  }
+  trace
+    ..visit(.hasIfMatch, .pass)
+    ..visit(.hasIfUnmodifiedSince, .skipped);
+  return null;
+}
+
+/// The node `has_if_unmodified_since`, if the request has no `If-Match`. It fails if the resource changed after
+/// the date.
+(Node, Issues)? _ifUnmodifiedSince(TraceRecorder trace, RawRequest request, DateTime? lastModified) {
   if (!_has(request, 'if-unmodified-since')) {
     trace.visit(.hasIfUnmodifiedSince, .no);
     return null;
@@ -62,8 +61,7 @@ Issues? _versionMismatch(Endpoint<Object?> endpoint, Reply reply, ApiVersion ver
   return null;
 }
 
-/// The nodes `has_if_none_match` and `has_if_modified_since` for a resource with the [etag] and the [lastModified]
-/// time (RFC 9110, section 13.2.2).
+/// The nodes `has_if_none_match` and `has_if_modified_since` for a [resource] (RFC 9110, section 13.2.2).
 ///
 /// The method records the nodes that let the request continue, and then gives `null`. Else it gives the node and:
 ///
@@ -71,37 +69,31 @@ Issues? _versionMismatch(Endpoint<Object?> endpoint, Reply reply, ApiVersion ver
 /// - `null` issues for a `304`.
 ///
 /// `If-None-Match` uses the weak comparison, and the tag of a compressed body also matches. `*` matches each
-/// resource. If the request has `If-None-Match`, the
-/// engine ignores `If-Modified-Since`. The engine uses `If-Modified-Since` only for `GET` and `HEAD`.
-(Node, Issues?)? _ifNoneMatch(
-  RawRequest request,
-  String? etag,
-  DateTime? lastModified,
-  TraceRecorder trace,
-) {
-  final read = request.method == HttpMethod.get || request.method == HttpMethod.head;
-  if (_has(request, 'if-none-match')) {
-    final value = request.headers.values('if-none-match').join(', ').trim();
-    final current = etag == null ? null : EntityTag.parse(etag);
-    final matches =
-        value == '*' ||
-        switch (EntityTag.parseList(value)) {
-          final tags? => current != null && tags.any(current.weakMatchAnyCoding),
-          null => false,
-        };
-    if (matches) return (Node.hasIfNoneMatch, read ? null : _preconditionFailed('If-None-Match'));
-    trace
-      ..visit(.hasIfNoneMatch, .pass)
-      ..visit(.hasIfModifiedSince, .skipped);
-    return null;
+/// resource. If the request has `If-None-Match`, the engine ignores `If-Modified-Since`. The engine uses
+/// `If-Modified-Since` only for `GET` and `HEAD`.
+(Node, Issues?)? _ifNoneMatch(TraceRecorder trace, RawRequest request, _Version resource) {
+  if (!_has(request, 'if-none-match')) {
+    trace.visit(.hasIfNoneMatch, .no);
+    return _ifModifiedSince(trace, request, resource.lastModified);
   }
-  trace.visit(.hasIfNoneMatch, .no);
+  if (_tagMatches(request, 'if-none-match', resource.etag, strong: false)) {
+    return (Node.hasIfNoneMatch, _isRead(request) ? null : _preconditionFailed('If-None-Match'));
+  }
+  trace
+    ..visit(.hasIfNoneMatch, .pass)
+    ..visit(.hasIfModifiedSince, .skipped);
+  return null;
+}
+
+/// The node `has_if_modified_since`, if the request has no `If-None-Match`. A resource that did not change after
+/// the date gives a `304`.
+(Node, Issues?)? _ifModifiedSince(TraceRecorder trace, RawRequest request, DateTime? lastModified) {
   if (!_has(request, 'if-modified-since')) {
     trace.visit(.hasIfModifiedSince, .no);
     return null;
   }
   final date = parseHttpDate(request.header('if-modified-since')!);
-  if (!read || date == null || lastModified == null) {
+  if (!_isRead(request) || date == null || lastModified == null) {
     trace.visit(.hasIfModifiedSince, .skipped);
     return null;
   }
@@ -109,6 +101,24 @@ Issues? _versionMismatch(Endpoint<Object?> endpoint, Reply reply, ApiVersion ver
   trace.visit(.hasIfModifiedSince, .pass);
   return null;
 }
+
+/// The entity tag and the time of the last change of a resource.
+typedef _Version = ({String? etag, DateTime? lastModified});
+
+/// Whether a tag in the header [name] of [request] matches the [etag] of the resource.
+///
+/// `*` matches each resource. A value that does not parse, or a resource with no tag, does not match. The tag of a
+/// compressed body, for example `"v1-gzip"`, also matches `"v1"`.
+bool _tagMatches(RawRequest request, String name, String? etag, {required bool strong}) {
+  final value = request.headers.values(name).join(', ').trim();
+  if (value == '*') return true;
+  final (current, tags) = (etag == null ? null : EntityTag.parse(etag), EntityTag.parseList(value));
+  if (current == null || tags == null) return false;
+  return tags.any(strong ? current.strongMatchAnyCoding : current.weakMatchAnyCoding);
+}
+
+/// Whether the method of [request] is `GET` or `HEAD`.
+bool _isRead(RawRequest request) => request.method == HttpMethod.get || request.method == HttpMethod.head;
 
 /// The `304` response for a node of [_ifNoneMatch]. The response has the [validators] and no body.
 ///

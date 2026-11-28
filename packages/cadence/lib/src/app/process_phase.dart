@@ -823,137 +823,198 @@ final class _Process<R, D> {
 
   /// Runs the handler, and makes the response of its reply.
   Future<Handled> _reply() async {
-    final (handler, incoming, claim) = (this.handler, content.incoming, this.claim);
-    // The paths of `?fields=`. The parse of the request already refused a path that the endpoint does not allow.
-    final chosen = _chosenFields(request, endpoint);
-    final selected = SelectedFields(chosen.included, excluded: chosen.excluded);
-    final Reply reply;
-    // The node that made the reply, and the node that decides the status of a success.
-    var replied = Node.handle;
-    var terminal = Node.toContent;
-    // The validators of a resource that the handler found. A success of `GET` or `HEAD` gets them.
-    var validators = const Headers.empty();
-    switch (handler) {
-      case ActionHandler():
-        reply = await handler.handle(incoming, ctx);
-      // The RETRIEVE phase.
-      case ResourceHandler():
-        switch (await handler.load(incoming, ctx)) {
-          case LookupFailed(:final issues):
-            return gate.halt(.missing, .fail, issues);
-          case Missing(:final kind?):
-            return gate.halt(.missing, .yes, Issues.single(kind));
-          case Missing():
-            trace.visit(.missing, .yes);
-            // `If-Match` needs a current representation, so a resource that is not there fails it (RFC 9110).
-            if (_has(request, 'if-match')) {
-              return gate.halt(.hasIfMatch, .fail, _preconditionFailed('If-Match'));
-            }
-            replied = .handleMissing;
-            reply = await handler.handleMissing(incoming, ctx);
-          case Moved(:final to, :final permanent, :final preserveMethod):
-            trace.visit(.missing, .no);
-            terminal = permanent ? .movedPermanently : .movedTemporarily;
-            replied = terminal;
-            reply = Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod);
-          case GoneLookup(:final kind):
-            trace.visit(.missing, .no);
-            return gate.halt(.gonePermanently, .yes, Issues.single(kind ?? const Gone('resource')));
-          case Found(:final value):
-            trace.visit(.missing, .no);
-            if (await _gate(() => handler.ensureAuthorizedFor(incoming, value, ctx)) case final issues?) {
-              return gate.halt(.isForbidden, .fail, issues);
-            }
-            // The PRECONDITION phase.
-            // A selection of fields is another representation, so it has another entity tag.
-            final etag = switch (handler.etag(value)) {
-              final tag? => selected.etag(tag),
-              null => null,
-            };
-            final lastModified = handler.lastModified(value);
-            validators = _validators(etag, lastModified);
-            if (_ifMatch(request, etag, lastModified, trace) case (final node, final issues)?) {
-              return gate.halt(node, .fail, issues);
-            }
-            switch (_ifNoneMatch(request, etag, lastModified, trace)) {
-              case (final node, final Issues issues)?:
-                return gate.halt(node, .fail, issues);
-              case (final node, _)?:
-                return _notModified(node, validators, trace);
-              case null:
-            }
-            replied = .handleFound;
-            reply = await handler.handleFound(incoming, value, ctx);
-        }
+    if (await _handleHalt() ?? _replyHalt() case final handled?) return handled;
+    final terminal = switch (replied.terminal) {
+      Node.toContent => _visitResponseNodes(responded, trace),
+      final node => node,
+    };
+    final encoded = _encode(responded);
+    switch (await _ranged(encoded, _withValidators(_withSelectedTag(encoded.response)))) {
+      case Fail(:final issues):
+        return gate.halt(.toContent, .fail, issues);
+      case Pass(value: final response):
+        return _sent(encoded, response, terminal: terminal);
     }
+  }
+
+  /// The paths of `?fields=`. The parse of the request already refused a path that the endpoint does not allow.
+  late final SelectedFields selected = switch (_chosenFields(request, endpoint)) {
+    final chosen => SelectedFields(chosen.included, excluded: chosen.excluded),
+  };
+
+  /// The reply of the handler, with its nodes and validators. See [_Replied].
+  late final _Replied replied;
+
+  /// The reply to send: the [replied] reply, with the signed cursors of a page.
+  late final Reply sent;
+
+  /// Runs the handler of an action, or the RETRIEVE phase of a resource.
+  Future<Handled?> _handleHalt() async {
+    switch (handler) {
+      case final ActionHandler<Object?> action:
+        replied = _repliedBy(.handle, await action.handle(content.incoming, ctx));
+        return null;
+      case final ResourceHandler<Object?, Object?> resource:
+        return _retrieveHalt(resource);
+    }
+  }
+
+  /// The RETRIEVE phase: loads the resource, and runs the handler of the result.
+  Future<Handled?> _retrieveHalt(ResourceHandler<Object?, Object?> handler) async {
+    switch (await handler.load(content.incoming, ctx)) {
+      case LookupFailed(:final issues):
+        return gate.halt(.missing, .fail, issues);
+      case Missing(:final kind?):
+        return gate.halt(.missing, .yes, Issues.single(kind));
+      case Missing():
+        return _missingHalt(handler);
+      case final Moved<Object?> moved:
+        trace.visit(.missing, .no);
+        replied = _movedReply(moved);
+        return null;
+      case GoneLookup(:final kind):
+        trace.visit(.missing, .no);
+        return gate.halt(.gonePermanently, .yes, Issues.single(kind ?? const Gone('resource')));
+      case Found(:final value):
+        trace.visit(.missing, .no);
+        return _foundHalt(handler, value);
+    }
+  }
+
+  /// Runs the handler of a resource that is not there.
+  ///
+  /// `If-Match` needs a current representation, so a resource that is not there fails it (RFC 9110).
+  Future<Handled?> _missingHalt(ResourceHandler<Object?, Object?> handler) async {
+    trace.visit(.missing, .yes);
+    if (_has(request, 'if-match')) return gate.halt(.hasIfMatch, .fail, _preconditionFailed('If-Match'));
+    replied = _repliedBy(.handleMissing, await handler.handleMissing(content.incoming, ctx));
+    return null;
+  }
+
+  /// Checks the access to the found [value] and the PRECONDITION phase, and runs the handler of the found resource.
+  ///
+  /// A selection of fields is another representation, so it has another entity tag.
+  Future<Handled?> _foundHalt(ResourceHandler<Object?, Object?> handler, Object? value) async {
+    if (await _gate(() => handler.ensureAuthorizedFor(content.incoming, value, ctx)) case final issues?) {
+      return gate.halt(.isForbidden, .fail, issues);
+    }
+    final etag = switch (handler.etag(value)) {
+      final tag? => selected.etag(tag),
+      null => null,
+    };
+    final resource = (etag: etag, lastModified: handler.lastModified(value));
+    final validators = _validators(etag, resource.lastModified);
+    if (_conditionalHalt(resource, validators) case final handled?) return handled;
+    final reply = await handler.handleFound(content.incoming, value, ctx);
+    replied = _repliedBy(.handleFound, reply, validators: validators);
+    return null;
+  }
+
+  /// The PRECONDITION phase: `If-Match`, then `If-None-Match`. A match of `If-None-Match` gives a `304`.
+  Handled? _conditionalHalt(_Version resource, Headers validators) {
+    if (_ifMatch(trace, request, resource) case (final node, final issues)?) {
+      return gate.halt(node, .fail, issues);
+    }
+    return switch (_ifNoneMatch(trace, request, resource)) {
+      (final node, final Issues issues)? => gate.halt(node, .fail, issues),
+      (final node, _)? => _notModified(node, validators, trace),
+      null => null,
+    };
+  }
+
+  /// Refuses a `Reject` of the handler, and a reply in a version that the request did not ask for.
+  Handled? _replyHalt() {
+    final (:reply, :node, terminal: _, validators: _) = replied;
     switch (reply) {
       case Reject(:final issues, :final status):
-        return gate.halt(replied, .fail, issues, status: status);
+        return gate.halt(node, .fail, issues, status: status);
       case Respond():
-        trace.visit(replied, .pass);
+        trace.visit(node, .pass);
+        responded = reply;
     }
     if (_versionMismatch(endpoint, reply, ctx.version) case final issues?) {
       return gate.halt(.toContent, .fail, issues);
     }
-    Reply sent = reply;
+    return _signHalt(reply);
+  }
+
+  /// The reply of the handler, if it is not a `Reject`.
+  late final Respond responded;
+
+  /// Signs the cursors of a page in [reply], and adds the `Link` header.
+  Handled? _signHalt(Reply reply) {
     if (reply case Respond(payload: final Paged<Object?> paged, :final headers)) {
       switch (app._signPage(paged, request, ctx)) {
         case Fail(:final issues):
           return gate.halt(.toContent, .fail, issues);
         case Pass(value: (final payload, final link)):
           sent = Reply.ok(payload, headers: link == null ? headers : headers.set('link', link));
+          return null;
       }
     }
-    if (terminal == .toContent) terminal = _visitResponseNodes(reply, trace);
-    final encoded = app._encoder.encode(
-      sent,
-      accept: accept,
-      requestId: request.meta.requestId,
-      messages: app._languageOf(request).$2,
-      streamFailed: (issues) => app._logStreamFailed(issues, request, endpoint),
-      fields: SelectedFields(selected.paths, excluded: selected.excluded, inItems: reply.payload is Paged<Object?>),
-    );
+    sent = reply;
+    return null;
+  }
 
-    var response = encoded.response;
-    // The handler can give the entity tag of the whole resource. The selected fields have their own tag.
-    if (response.isSuccess && !selected.isAll) {
-      if (response.headers.first('etag') case final etag?) {
-        response = RawResponse(
-          status: response.status,
-          headers: response.headers.set('etag', selected.etag(etag)),
-          body: response.body,
-        );
+  /// Encodes the [sent] reply. The fields of a page are in its items.
+  EncodedReply _encode(Respond reply) => app._encoder.encode(
+    sent,
+    accept: accept,
+    requestId: request.meta.requestId,
+    messages: app._languageOf(request).$2,
+    streamFailed: (issues) => app._logStreamFailed(issues, request, endpoint),
+    fields: SelectedFields(selected.paths, excluded: selected.excluded, inItems: reply.payload is Paged<Object?>),
+  );
+
+  /// Gives the selected fields their own entity tag. The handler can give the entity tag of the whole resource.
+  RawResponse _withSelectedTag(RawResponse response) {
+    if (!response.isSuccess || selected.isAll) return response;
+    final etag = response.headers.first('etag');
+    if (etag == null) return response;
+    return RawResponse(
+      status: response.status,
+      headers: response.headers.set('etag', selected.etag(etag)),
+      body: response.body,
+    );
+  }
+
+  /// Adds the validators of the loaded resource to a success of `GET` or `HEAD`.
+  ///
+  /// A success of another method, for example `PUT`, can change the resource. Then the validators of the loaded
+  /// resource are old. A handler that changes the resource sets the new ones.
+  RawResponse _withValidators(RawResponse response) {
+    final method = request.method;
+    if (!response.isSuccess || (method != HttpMethod.get && method != HttpMethod.head)) return response;
+    var result = response;
+    for (final name in ['etag', 'last-modified']) {
+      if (replied.validators.first(name) case final value? when !result.headers.contains(name)) {
+        result = RawResponse(status: result.status, headers: result.headers.add(name, value), body: result.body);
       }
     }
-    // A success of another method, for example `PUT`, can change the resource. Then the validators of the loaded
-    // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
-    if (response.isSuccess && (request.method == HttpMethod.get || request.method == HttpMethod.head)) {
-      for (final name in ['etag', 'last-modified']) {
-        if (validators.first(name) case final value? when !response.headers.contains(name)) {
-          response = RawResponse(
-            status: response.status,
-            headers: response.headers.add(name, value),
-            body: response.body,
-          );
-        }
-      }
-    }
-    // A download answers `Range` after the conditional requests. A `304` or a `412` stopped before this step.
+    return result;
+  }
+
+  /// Answers `Range` for a download. The conditional requests ran before this step, so a `304` or a `412` stopped.
+  Future<Checked<RawResponse>> _ranged(EncodedReply encoded, RawResponse response) async {
     if (sent case Respond(:final RawPayload payload) when encoded.issues == null) {
-      switch (await answerRange(request, response, payload)) {
-        case Fail(:final issues):
-          return gate.halt(.toContent, .fail, issues);
-        case Pass(value: (final ranged, final note)):
-          if (note != null) trace.note('range', note);
-          response = ranged;
-      }
+      return (await answerRange(request, response, payload)).map((value) {
+        final (ranged, note) = value;
+        if (note != null) trace.note('range', note);
+        return ranged;
+      });
     }
+    return Pass(response);
+  }
+
+  /// Logs a sent violation, stores the response of the idempotency key, and gives the `Handled` of the [response].
+  Handled _sent(EncodedReply encoded, RawResponse response, {required Node terminal}) {
     if (encoded.logged case final logged?) app._logSent(logged, request, endpoint, trace);
-    if (claim != null && encoded.issues == null) claim.response = _storable(endpoint, sent, encoded, response);
-    trace.visit(.toContent, encoded.issues == null ? .pass : .fail, issues: encoded.issues);
+    final (claim, ok) = (this.claim, encoded.issues == null);
+    if (claim != null && ok) claim.response = _storable(endpoint, sent, encoded, response);
+    trace.visit(.toContent, ok ? .pass : .fail, issues: encoded.issues);
     return Handled(
       response,
-      trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : .toContent),
+      trace.finish(status: response.status, terminalNode: ok ? terminal : .toContent),
       streamed: encoded.streamed,
     );
   }
@@ -970,5 +1031,27 @@ Handled _retryWhenInProgress(Handled rejected, Issues issues) {
       body: rejected.response.body,
     ),
     rejected.trace,
+  );
+}
+
+/// The reply of a handler, with these values:
+///
+/// - `node`: the node that made the reply.
+/// - `terminal`: the node that decides the status of a success.
+/// - `validators`: the validators of a found resource.
+typedef _Replied = ({Reply reply, Node node, Node terminal, Headers validators});
+
+/// Gives the [_Replied] of [reply], which the [node] made.
+_Replied _repliedBy(Node node, Reply reply, {Node terminal = .toContent, Headers validators = const .empty()}) =>
+    (reply: reply, node: node, terminal: terminal, validators: validators);
+
+/// Gives the [_Replied] of a resource that [moved] to another place. The redirect decides the status.
+_Replied _movedReply(Moved<Object?> moved) {
+  final Moved(:to, :permanent, :preserveMethod) = moved;
+  final node = permanent ? Node.movedPermanently : Node.movedTemporarily;
+  return _repliedBy(
+    node,
+    Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod),
+    terminal: node,
   );
 }
