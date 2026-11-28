@@ -53,50 +53,56 @@ final class MapOf<V> extends Schema<Map<String, V>> {
       return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: backstop))));
     }
 
-    final issues = <Issue>[];
-    if (maxKeys case final max? when data.length > max) {
-      issues.add(Issue(TooLarge(Bound(measure: .items, limit: max))));
-    }
+    final issues = [
+      if (maxKeys case final max? when data.length > max) Issue(TooLarge(Bound(measure: .items, limit: max))),
+    ];
+    final (values, all) = _checkEntries(context, issues, data);
+    return passOrFail(all, () => Map.unmodifiable(values));
+  }
 
+  /// Parses each key and each value of the [data], and gives the values and the [issues] with the issues of each entry.
+  ///
+  /// If the issues are more than the limit of the [context], the step stops.
+  (Map<String, V>, List<Issue>) _checkEntries(ParseContext context, List<Issue> issues, Map<String, Object?> data) {
     final values = <String, V>{};
+    final all = [...issues];
     final receivedKeys = <String, String>{};
     for (final MapEntry(key: received, value: element) in data.entries) {
-      final at = FieldKey(received);
-      String? parsedKey = received;
-      if (key?.parse(received, context: context) case final parsed?) {
-        switch (parsed) {
-          case Pass(:final value):
-            parsedKey = value;
-          case Fail(issues: final keyIssues):
-            parsedKey = null;
-            issues.addAll(keyIssues.prefixed(at).keyed());
-        }
-      }
-      if (parsedKey != null) {
-        if (receivedKeys[parsedKey] case final first?) {
-          issues.add(
-            Issue(
-              Inconsistent([first, received], uniqueKeys),
-              at: IssuePath([at]),
-              received: Recorded(received),
-              atKey: true,
-            ),
-          );
-        } else {
-          receivedKeys[parsedKey] = received;
-        }
-      }
-      switch (value.parse(element, context: context)) {
-        case Pass(:final value) when parsedKey != null:
-          values[parsedKey] = value;
-        case Pass():
-          break;
-        case Fail(issues: final valueIssues):
-          issues.addAll(valueIssues.prefixed(at));
-      }
-      if (!capIssues(context, issues)) break;
+      final (parsedKey, keyIssues) = _keyOf(context, received);
+      all.addAll([...keyIssues, ..._sameKey(receivedKeys, parsedKey, received)]);
+      final parsed = value.parse(element, context: context);
+      if (parsed case Pass(value: final item) when parsedKey != null) values[parsedKey] = item;
+      if (parsed case Fail(issues: final valueIssues)) all.addAll(valueIssues.prefixed(FieldKey(received)));
+      if (!capIssues(context, all)) break;
     }
-    return passOrFail(issues, () => Map.unmodifiable(values));
+    return (values, all);
+  }
+
+  /// Parses the [received] key with the rule [key]. Gives the key, or `null` and the issues of the key.
+  (String?, List<Issue>) _keyOf(ParseContext context, String received) =>
+      switch (key?.parse(received, context: context)) {
+        null => (received, const []),
+        Pass(:final value) => (value, const []),
+        Fail(:final issues) => (null, [...issues.prefixed(FieldKey(received)).keyed()]),
+      };
+
+  /// Gives an `Inconsistent` issue if an earlier key of the map parsed to the [parsedKey].
+  ///
+  /// Else, the step adds the [received] key to the [seen] keys.
+  static List<Issue> _sameKey(Map<String, String> seen, String? parsedKey, String received) {
+    if (parsedKey == null) return const [];
+    if (seen[parsedKey] case final first?) {
+      return [
+        Issue(
+          Inconsistent([first, received], uniqueKeys),
+          at: IssuePath([FieldKey(received)]),
+          received: Recorded(received),
+          atKey: true,
+        ),
+      ];
+    }
+    seen[parsedKey] = received;
+    return const [];
   }
 
   @override

@@ -49,28 +49,39 @@ final class FieldSelection {
   Checked<ChosenFields> select(String? query, {int maxIssues = 100}) {
     final included = _Chosen();
     final excluded = _Chosen();
-    final issues = <Issue>[];
     final unknown = <String>{};
-    late final allowed = List<String>.unmodifiable([...paths]..sort());
-    for (final part in query?.split(',') ?? const <String>[]) {
-      final text = part.trim();
-      if (text.isEmpty) continue;
+    for (final text in _partsOf(query)) {
       final exclude = text.startsWith(excludePrefix);
       final path = exclude ? text.substring(excludePrefix.length).trim() : text;
       if (paths.contains(path)) {
         (exclude ? excluded : included).add(path);
-      } else if (unknown.add(text)) {
-        if (issues.length == maxIssues) {
-          issues.add(Issue(TooManyIssues(maxIssues), at: IssuePath.query / parameter));
-          break;
-        }
-        issues.add(Issue(FieldNotSelectable(text, allowed), at: IssuePath.query / parameter));
+      } else {
+        unknown.add(text);
       }
     }
-    return switch (issues) {
+    return switch (_unknownIssues(unknown, maxIssues: maxIssues)) {
       [final first, ...final rest] => Fail(Issues.of(first, rest: rest)),
       _ => Pass(ChosenFields(included: included.list, excluded: excluded.list)),
     };
+  }
+
+  /// Gives the trimmed paths of the [query], without the empty ones.
+  static List<String> _partsOf(String? query) => [
+    for (final part in query?.split(',') ?? const <String>[])
+      if (part.trim() case final text when text.isNotEmpty) text,
+  ];
+
+  /// Gives a `FieldNotSelectable` issue for each of the first [maxIssues] [unknown] paths.
+  ///
+  /// If there are more, the step adds one `TooManyIssues`.
+  List<Issue> _unknownIssues(Set<String> unknown, {required int maxIssues}) {
+    if (unknown.isEmpty) return const [];
+    final allowed = List<String>.unmodifiable([...paths]..sort());
+    final at = IssuePath.query / parameter;
+    return [
+      for (final text in unknown.take(maxIssues)) Issue(FieldNotSelectable(text, allowed), at: at),
+      if (unknown.length > maxIssues) Issue(TooManyIssues(maxIssues), at: at),
+    ];
   }
 
   @override

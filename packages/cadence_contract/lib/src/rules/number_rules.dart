@@ -46,32 +46,39 @@ final class Integer extends Schema<int> {
   Checked<int> check(ParseContext context, Object? data) {
     // The parse of a long number takes a time that grows with the square of its length, so refuse a long text first.
     if (data is String && context.coercion == .fromText && data.length > DataDecimal.maxTextLength) {
-      return Fail(
-        Issues.of(
-          Issue(
-            const TooLarge(Bound(measure: .length, limit: DataDecimal.maxTextLength)),
-            received: Recorded(data),
-          ),
-        ),
-      );
+      return Fail(Issues.of(_tooLong(data)));
     }
-    final value = switch ((data, context.coercion)) {
-      (final int i, _) => BigInt.from(i),
-      (final BigInt i, _) => i,
-      (final double d, _) when d.isFinite && d == d.truncateToDouble() => BigInt.from(d),
-      (final String s, Coercion.fromText) when _integerText.hasMatch(s) => BigInt.parse(s),
-      _ => null,
-    };
+    final value = _integerOf(context, data);
     if (value == null) return mismatch(.integer, data);
+    return passOrFail(_limitIssues(value, received: data), value.toInt);
+  }
+
+  /// Gives the issue of a text that is longer than `DataDecimal.maxTextLength`.
+  static Issue _tooLong(String data) => Issue(
+    const TooLarge(Bound(measure: .length, limit: DataDecimal.maxTextLength)),
+    received: Recorded(data),
+  );
+
+  /// Gives the integer of the [data], or `null` if the [data] is not an integer under the coercion of the [context].
+  static BigInt? _integerOf(ParseContext context, Object? data) => switch ((data, context.coercion)) {
+    (final int i, _) => BigInt.from(i),
+    (final BigInt i, _) => i,
+    (final double d, _) when d.isFinite && d == d.truncateToDouble() => BigInt.from(d),
+    (final String s, Coercion.fromText) when _integerText.hasMatch(s) => BigInt.parse(s),
+    _ => null,
+  };
+
+  /// Gives the issues of [min], [max] and [multipleOf] for the [value]. The issues record the [received] data.
+  List<Issue> _limitIssues(BigInt value, {required Object? received}) {
     final issues = <Issue>[];
     // Compare a number out of the safe range as a double. The double is not exact, but it is out of the range too.
     final safe = value.abs() <= BigInt.from(maxSafeInteger);
     final number = safe ? value.toInt() : value.toDouble();
-    checkRange(issues, number, min: min ?? -maxSafeInteger, max: max ?? maxSafeInteger, received: data);
+    checkRange(issues, number, min: min ?? -maxSafeInteger, max: max ?? maxSafeInteger, received: received);
     if (multipleOf case final step? when safe && value.toInt() % step != 0) {
-      issues.add(Issue(NotMultipleOf(step), received: Recorded(data)));
+      issues.add(Issue(NotMultipleOf(step), received: Recorded(received)));
     }
-    return passOrFail(issues, value.toInt);
+    return issues;
   }
 
   @override
@@ -155,43 +162,38 @@ final class DecimalRule extends Schema<DataDecimal> {
   final List<String> examples;
 
   @override
-  Checked<DataDecimal> check(ParseContext context, Object? data) {
-    final parsed = switch (data) {
-      DataDecimal() => Pass(data),
-      String() => DataDecimal.parse(data),
-      int() => Pass(DataDecimal(BigInt.from(data), 0)),
-      BigInt() => Pass(DataDecimal(data, 0)),
-      _ => mismatch<DataDecimal>(.string, data),
-    };
-    if (parsed case Fail()) return parsed;
-    final value = (parsed as Pass<DataDecimal>).value;
-    final issues = <Issue>[];
-    if (maxScale case final limit? when value.scale > limit) {
-      issues.add(
-        Issue(
-          TooLarge(Bound(measure: .scale, limit: limit)),
-          received: Recorded(data),
-        ),
-      );
-    }
-    if (min case final limit? when _compare(value, _limit(limit)) < 0) {
-      issues.add(
-        Issue(
-          TooSmall(Bound(measure: .value, limit: num.parse(limit))),
-          received: Recorded(data),
-        ),
-      );
-    }
-    if (max case final limit? when _compare(value, _limit(limit)) > 0) {
-      issues.add(
-        Issue(
-          TooLarge(Bound(measure: .value, limit: num.parse(limit))),
-          received: Recorded(data),
-        ),
-      );
-    }
-    return passOrFail(issues, () => value);
-  }
+  Checked<DataDecimal> check(ParseContext context, Object? data) => switch (_decimalOf(data)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(:final value) => passOrFail(_limitIssues(value, received: data), () => value),
+  };
+
+  /// Gives the decimal of the [data], or a `Fail` if the [data] is not a decimal.
+  static Checked<DataDecimal> _decimalOf(Object? data) => switch (data) {
+    DataDecimal() => Pass(data),
+    String() => DataDecimal.parse(data),
+    int() => Pass(DataDecimal(BigInt.from(data), 0)),
+    BigInt() => Pass(DataDecimal(data, 0)),
+    _ => mismatch<DataDecimal>(.string, data),
+  };
+
+  /// Gives the issues of [maxScale], [min] and [max] for the [value]. The issues record the [received] data.
+  List<Issue> _limitIssues(DataDecimal value, {required Object? received}) => [
+    if (maxScale case final limit? when value.scale > limit)
+      Issue(
+        TooLarge(Bound(measure: .scale, limit: limit)),
+        received: Recorded(received),
+      ),
+    if (min case final limit? when _compare(value, _limit(limit)) < 0)
+      Issue(
+        TooSmall(Bound(measure: .value, limit: num.parse(limit))),
+        received: Recorded(received),
+      ),
+    if (max case final limit? when _compare(value, _limit(limit)) > 0)
+      Issue(
+        TooLarge(Bound(measure: .value, limit: num.parse(limit))),
+        received: Recorded(received),
+      ),
+  ];
 
   /// Parses a limit of the rule. If the limit is not a decimal text, this method throws, and `parse` gives an
   /// `Unexpected` issue. A bad limit is an error in the rule, not in the request.

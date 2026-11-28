@@ -151,26 +151,36 @@ final class FileUpload extends Schema<UploadedFile> {
     if (bytes.isEmpty) return Fail(Issues.single(const TooSmall(Bound(measure: .bytes, limit: 1))));
 
     final content = sniffMediaType(bytes);
-    // Excel on Windows declares a CSV file as `application/vnd.ms-excel`. If the content is text, read it as CSV.
-    final declared = switch (_essence(data.declaredType)) {
-      final type? when content == 'text/plain' => _textAliases[type] ?? type,
-      final type => type,
-    };
+    final declared = _declaredOf(content, data.declaredType);
     final sniffed = _refine(content, declared);
-    final issues = <Issue>[];
-    if (bytes.length > maxBytes) issues.add(Issue(PayloadTooLarge(maxBytes)));
-    final allowed = {for (final type in types) ?_essence(type)};
-    if (!allowed.contains(sniffed)) {
-      issues.add(Issue(FileTypeNotAllowed(sniffed, allowed.toList()..sort())));
-    }
-    if (declared != null && declared != _unknown && sniffed != _unknown && declared != sniffed) {
-      issues.add(Issue(FileTypeMismatch(declared: declared, sniffed: sniffed)));
-    }
-    if (image case final rule?) issues.addAll(_checkImage(rule, bytes));
+    final issues = [
+      if (bytes.length > maxBytes) Issue(PayloadTooLarge(maxBytes)),
+      ..._typeIssues(declared, sniffed),
+      if (image case final rule?) ..._checkImage(rule, bytes),
+    ];
     return passOrFail(
       issues,
       () => UploadedFile(bytes, sniffedType: sniffed, declaredType: data.declaredType, filename: data.filename),
     );
+  }
+
+  /// Gives the declared type of the file, with the [content] type that the bytes give.
+  ///
+  /// Excel on Windows declares a CSV file as `application/vnd.ms-excel`. If the content is text, read it as CSV.
+  static String? _declaredOf(String content, String? declaredType) => switch (_essence(declaredType)) {
+    final type? when content == 'text/plain' => _textAliases[type] ?? type,
+    final type => type,
+  };
+
+  /// Gives the issues of the [sniffed] type: a type that [types] does not allow, or a type that is not the [declared]
+  /// type.
+  List<Issue> _typeIssues(String? declared, String sniffed) {
+    final allowed = {for (final type in types) ?_essence(type)};
+    return [
+      if (!allowed.contains(sniffed)) Issue(FileTypeNotAllowed(sniffed, allowed.toList()..sort())),
+      if (declared != null && declared != _unknown && sniffed != _unknown && declared != sniffed)
+        Issue(FileTypeMismatch(declared: declared, sniffed: sniffed)),
+    ];
   }
 
   /// Gives the issues of the image in [bytes] against the [rule]: an image that is not valid, or a side that is too large.
@@ -272,34 +282,84 @@ String _refine(String sniffed, String? declared) {
 /// For other bytes, the function gives `application/octet-stream`. It does not identify SVG, HTML or scripts as
 /// such: they are text.
 String sniffMediaType(List<int> bytes) {
-  bool at(int offset, List<int> signature) {
-    if (bytes.length < offset + signature.length) return false;
-    for (var i = 0; i < signature.length; i++) {
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      if (bytes[offset + i] != signature[i]) return false;
-    }
-    return true;
+  for (final (type, parts) in _signatures) {
+    if (parts.every((part) => _hasAt(part, bytes))) return type;
   }
-
-  if (at(0, const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
-  if (at(0, const [0xff, 0xd8, 0xff])) return 'image/jpeg';
-  if (at(0, ascii.encode('GIF87a')) || at(0, ascii.encode('GIF89a'))) return 'image/gif';
-  if (at(0, ascii.encode('RIFF')) && at(8, ascii.encode('WEBP'))) return 'image/webp';
-  if (at(0, ascii.encode('RIFF')) && at(8, ascii.encode('WAVE'))) return 'audio/wav';
-  if (at(0, ascii.encode('%PDF-'))) return 'application/pdf';
-  if (at(0, const [0x50, 0x4b, 0x03, 0x04])) return 'application/zip';
-  if (at(0, const [0x1f, 0x8b])) return 'application/gzip';
-  if (at(0, const [0x49, 0x49, 0x2a, 0x00]) || at(0, const [0x4d, 0x4d, 0x00, 0x2a])) return 'image/tiff';
-  if (at(0, const [0x1a, 0x45, 0xdf, 0xa3])) return 'video/webm';
-  if (at(0, ascii.encode('OggS'))) return 'audio/ogg';
-  if (at(0, ascii.encode('ID3')) || _isFrameSync(bytes)) return 'audio/mpeg';
-  if (at(4, ascii.encode('ftyp')) && bytes.length >= 12) {
+  if (_isFrameSync(bytes)) return 'audio/mpeg';
+  if (_hasAt((4, ascii.encode('ftyp')), bytes) && bytes.length >= 12) {
     // A brand byte can be above `0x7F`. Do not throw for it: an unknown brand gives the default type.
     return _brand(ascii.decode(bytes.sublist(8, 12), allowInvalid: true));
   }
-  if (at(0, ascii.encode('BM')) && bytes.length >= 26) return 'image/bmp';
+  if (_hasAt((0, ascii.encode('BM')), bytes) && bytes.length >= 26) return 'image/bmp';
   return _isText(bytes) ? 'text/plain' : _unknown;
+}
+
+/// The signatures that [sniffMediaType] reads first, in sequence.
+///
+/// Each signature has a media type and parts. A part is an offset and the bytes at that offset. The file has the
+/// type if it has each part.
+final _signatures = <(String, List<(int, List<int>)>)>[
+  (
+    'image/png',
+    [
+      (0, const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    ],
+  ),
+  (
+    'image/jpeg',
+    [
+      (0, const [0xff, 0xd8, 0xff]),
+    ],
+  ),
+  ('image/gif', [(0, ascii.encode('GIF87a'))]),
+  ('image/gif', [(0, ascii.encode('GIF89a'))]),
+  ('image/webp', [(0, ascii.encode('RIFF')), (8, ascii.encode('WEBP'))]),
+  ('audio/wav', [(0, ascii.encode('RIFF')), (8, ascii.encode('WAVE'))]),
+  ('application/pdf', [(0, ascii.encode('%PDF-'))]),
+  (
+    'application/zip',
+    [
+      (0, const [0x50, 0x4b, 0x03, 0x04]),
+    ],
+  ),
+  (
+    'application/gzip',
+    [
+      (0, const [0x1f, 0x8b]),
+    ],
+  ),
+  (
+    'image/tiff',
+    [
+      (0, const [0x49, 0x49, 0x2a, 0x00]),
+    ],
+  ),
+  (
+    'image/tiff',
+    [
+      (0, const [0x4d, 0x4d, 0x00, 0x2a]),
+    ],
+  ),
+  (
+    'video/webm',
+    [
+      (0, const [0x1a, 0x45, 0xdf, 0xa3]),
+    ],
+  ),
+  ('audio/ogg', [(0, ascii.encode('OggS'))]),
+  ('audio/mpeg', [(0, ascii.encode('ID3'))]),
+];
+
+/// Whether the [bytes] have the bytes of the [part] at its offset.
+bool _hasAt((int, List<int>) part, List<int> bytes) {
+  final (offset, signature) = part;
+  if (bytes.length < offset + signature.length) return false;
+  for (var i = 0; i < signature.length; i++) {
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
+    if (bytes[offset + i] != signature[i]) return false;
+  }
+  return true;
 }
 
 /// Whether [bytes] start with the frame sync of MPEG audio, for example an MP3 file with no ID3 tag.
@@ -373,31 +433,38 @@ int _be32(List<int> b, int at) => _be16(b, at) << 16 | _be16(b, at + 2);
 (int, int)? _jpeg(List<int> b) {
   var at = 2;
   while (at + 3 < b.length) {
-    // The loop keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
-    if (b[at] != 0xff) return null;
-    // ignore: avoid-unsafe-collection-methods
-    final marker = b[at + 1];
-    if (marker == 0xff) {
-      at++;
-      continue;
-    }
-    if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
-      at += 2;
-      continue;
-    }
-    if (marker == 0xd9 || marker == 0xda) return null;
-    final length = _be16(b, at + 2);
-    if (length < 2) return null;
-    final frame = marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc;
-    if (frame) {
-      if (at + 9 > b.length) return null;
-      return (_be16(b, at + 7), _be16(b, at + 5));
-    }
-    at += 2 + length;
+    final (:next, :size) = _jpegMarker(at, b);
+    if (next == null) return size;
+    at = next;
   }
   return null;
 }
+
+/// The result of a JPEG marker that stops the read with no size.
+const _jpegEnd = (next: null, size: null);
+
+/// Reads the marker at [at] of the JPEG bytes [b].
+///
+/// Gives the index of the next marker. At a start of frame, gives no index and the size of the image. If the bytes
+/// are not correct, gives no index and no size.
+({int? next, (int, int)? size}) _jpegMarker(int at, List<int> b) {
+  // The loop of `_jpeg` keeps the index in the range of the list.
+  // ignore: avoid-unsafe-collection-methods
+  if (b[at] != 0xff) return _jpegEnd;
+  // ignore: avoid-unsafe-collection-methods
+  final marker = b[at + 1];
+  if (marker == 0xff) return (next: at + 1, size: null);
+  if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd8)) return (next: at + 2, size: null);
+  if (marker == 0xd9 || marker == 0xda) return _jpegEnd;
+  final length = _be16(b, at + 2);
+  if (length < 2) return _jpegEnd;
+  if (!_isStartOfFrame(marker)) return (next: at + 2 + length, size: null);
+  return (next: null, size: at + 9 > b.length ? null : (_be16(b, at + 7), _be16(b, at + 5)));
+}
+
+/// Whether the JPEG [marker] is a start of frame (`SOF`). `C4`, `C8` and `CC` are other markers.
+bool _isStartOfFrame(int marker) =>
+    marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc;
 
 /// Reads the first chunk: `VP8 ` (lossy), `VP8L` (lossless) or `VP8X` (extended).
 (int, int)? _webp(List<int> b) {

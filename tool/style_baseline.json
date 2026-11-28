@@ -1162,16 +1162,6 @@
       "function-length": 40
     }
   },
-  "packages/cadence_contract/lib/src/data_path.dart": {
-    "_remove": {
-      "function-length": 23
-    }
-  },
-  "packages/cadence_contract/lib/src/field_selection.dart": {
-    "FieldSelection.select": {
-      "function-length": 24
-    }
-  },
   "packages/cadence_contract/lib/src/issue_messages.dart": {
     "EnglishIssueMessages.message": {
       "function-length": 77
@@ -1223,55 +1213,6 @@
     },
     "_Reader._rejectUnknownQuery": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_contract/lib/src/rules/file_upload.dart": {
-    "FileUpload.check": {
-      "function-length": 25
-    },
-    "_jpeg": {
-      "function-length": 26
-    },
-    "sniffMediaType": {
-      "function-length": 28
-    }
-  },
-  "packages/cadence_contract/lib/src/rules/many.dart": {
-    "Many.check": {
-      "function-length": 53
-    }
-  },
-  "packages/cadence_contract/lib/src/rules/map_of.dart": {
-    "MapOf.check": {
-      "function-length": 53
-    }
-  },
-  "packages/cadence_contract/lib/src/rules/number_rules.dart": {
-    "DecimalRule.check": {
-      "function-length": 35
-    },
-    "Integer.check": {
-      "function-length": 28
-    }
-  },
-  "packages/cadence_contract/lib/src/rules/text_rule.dart": {
-    "TextRule.check": {
-      "function-length": 29
-    }
-  },
-  "packages/cadence_contract/lib/src/rules/union.dart": {
-    "Union.check": {
-      "function-length": 28
-    }
-  },
-  "packages/cadence_contract/lib/src/rules/value_rules.dart": {
-    "Bytes.check": {
-      "function-length": 21
-    }
-  },
-  "packages/cadence_contract/lib/src/sampler.dart": {
-    "_Run.data": {
-      "function-length": 25
     }
   },
   "packages/cadence_contract/lib/src/schema.dart": {

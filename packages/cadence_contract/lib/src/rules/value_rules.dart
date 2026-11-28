@@ -145,29 +145,27 @@ final class Bytes extends Schema<Uint8List> {
   static final _pattern = RegExp(r'^[A-Za-z0-9_-]*={0,2}$');
 
   @override
-  Checked<Uint8List> check(ParseContext context, Object? data) {
-    final Uint8List bytes;
-    switch ((data, context.coercion)) {
-      case (DataBytes(bytes: final value), _):
-        bytes = value;
-      case (final String text, _):
-        final decoded = _decode(text);
-        if (decoded == null) return _invalid(.base64url, text);
-        bytes = decoded;
-      case (final List<int> list, Coercion.store):
-        bytes = Uint8List.fromList(list).asUnmodifiableView();
-      default:
-        return mismatch(.bytes, data);
-    }
-    final issues = <Issue>[];
-    if (minLength case final min? when bytes.length < min) {
-      issues.add(Issue(TooSmall(Bound(measure: .bytes, limit: min))));
-    }
-    if (maxLength case final max? when bytes.length > max) {
-      issues.add(Issue(TooLarge(Bound(measure: .bytes, limit: max))));
-    }
-    return passOrFail(issues, () => bytes);
-  }
+  Checked<Uint8List> check(ParseContext context, Object? data) => switch (_bytesOf(context, data)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: final bytes) => passOrFail(_lengthIssues(bytes.length), () => bytes),
+  };
+
+  /// Gives the bytes of the [data], or a `Fail` if the [data] is not bytes under the coercion of the [context].
+  static Checked<Uint8List> _bytesOf(ParseContext context, Object? data) => switch ((data, context.coercion)) {
+    (DataBytes(bytes: final value), _) => Pass(value),
+    (final String text, _) => switch (_decode(text)) {
+      final decoded? => Pass(decoded),
+      null => _invalid(.base64url, text),
+    },
+    (final List<int> list, Coercion.store) => Pass(Uint8List.fromList(list).asUnmodifiableView()),
+    _ => mismatch(.bytes, data),
+  };
+
+  /// Gives the issues of [minLength] and [maxLength] for bytes with the [length].
+  List<Issue> _lengthIssues(int length) => [
+    if (minLength case final min? when length < min) Issue(TooSmall(Bound(measure: .bytes, limit: min))),
+    if (maxLength case final max? when length > max) Issue(TooLarge(Bound(measure: .bytes, limit: max))),
+  ];
 
   static Uint8List? _decode(String text) {
     if (!_pattern.hasMatch(text)) return null;

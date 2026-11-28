@@ -87,33 +87,35 @@ final class Union<T> extends Schema<T> {
   @override
   Checked<T> check(ParseContext context, Object? data) {
     if (data is! Map<String, Object?>) return mismatch(.object, data);
-    final at = IssuePath([FieldKey(discriminator)]);
-    if (!data.containsKey(discriminator)) {
-      return switch (fallback) {
-        .none => Fail(Issues.single(const Required(), at: at)),
-        .tryEach => _tryEach(context, data),
-      };
-    }
-
+    if (!data.containsKey(discriminator)) return _withoutType(context, data);
     final type = data[discriminator];
     if (type is! String) {
       return Fail(mismatch<T>(.string, type).issues.prefixed(FieldKey(discriminator)));
     }
     final variant = variants[type];
-    if (variant == null) {
-      if (unknown case final unknown?) return Pass(unknown(type, data));
-      return Fail(
-        Issues.of(
-          Issue(NotOneOf(variants.keys.toList()), at: at, received: Recorded(type)),
-        ),
-      );
-    }
-
+    if (variant == null) return _unknownType(type, data);
     final fields = {...data}..remove(discriminator);
     return switch (variant.parse(fields, context: context)) {
       Fail(:final issues) when onVariantFailure != null => Pass(onVariantFailure!.keep(type, data, issues)),
       final result => result,
     };
+  }
+
+  /// Parses the [data] that has no discriminator, as the [fallback] tells.
+  Checked<T> _withoutType(ParseContext context, Map<String, Object?> data) => switch (fallback) {
+    .none => Fail(Issues.single(const Required(), at: IssuePath([FieldKey(discriminator)]))),
+    .tryEach => _tryEach(context, data),
+  };
+
+  /// Gives the value of [unknown] for the [type] that is not a variant, or a `Fail` with `NotOneOf`.
+  Checked<T> _unknownType(String type, Map<String, Object?> data) {
+    if (unknown case final unknown?) return Pass(unknown(type, data));
+    final issue = Issue(
+      NotOneOf(variants.keys.toList()),
+      at: IssuePath([FieldKey(discriminator)]),
+      received: Recorded(type),
+    );
+    return Fail(Issues.of(issue));
   }
 
   Checked<T> _tryEach(ParseContext context, Map<String, Object?> data) {

@@ -56,26 +56,32 @@ Object? _set(Object? node, List<Object> path, Object? value) {
 
 Object? _remove(List<Object> path, Object? node) {
   final rest = path.sublist(1);
-  switch ((node, path.first)) {
-    case (final List<Object?> list, final int index) when index >= 0 && index < list.length:
-      final copy = [...list];
-      if (rest.isEmpty) {
-        copy.removeAt(index);
-      } else {
-        // The check above keeps the index in the range of the list.
-        // ignore: avoid-unsafe-collection-methods
-        copy[index] = _remove(rest, copy[index]);
-      }
-      return copy;
-    case (final Map<String, Object?> map, final step) when (step is! int || step < 0) && map.containsKey('$step'):
-      final copy = {...map};
-      if (rest.isEmpty) {
-        copy.remove('$step');
-      } else {
-        copy['$step'] = _remove(rest, copy['$step']);
-      }
-      return copy;
-    default:
-      return node;
-  }
+  return switch ((node, path.first)) {
+    (final List<Object?> list, final int index) when index >= 0 && index < list.length => _removeItem(
+      rest,
+      index,
+      list,
+    ),
+    (final Map<String, Object?> map, final step) when (step is! int || step < 0) && map.containsKey('$step') =>
+      _removeKey(rest, '$step', map),
+    _ => node,
+  };
+}
+
+/// Gives a copy of the [list] without the item at [index], or with the [rest] of the path removed in that item.
+List<Object?> _removeItem(List<Object> rest, int index, List<Object?> list) {
+  final copy = [...list];
+  if (rest.isEmpty) return copy..removeAt(index);
+  // The caller keeps the index in the range of the list.
+  // ignore: avoid-unsafe-collection-methods
+  copy[index] = _remove(rest, copy[index]);
+  return copy;
+}
+
+/// Gives a copy of the [map] without the [key], or with the [rest] of the path removed in the value of the key.
+Map<String, Object?> _removeKey(List<Object> rest, String key, Map<String, Object?> map) {
+  final copy = {...map};
+  if (rest.isEmpty) return copy..remove(key);
+  copy[key] = _remove(rest, copy[key]);
+  return copy;
 }

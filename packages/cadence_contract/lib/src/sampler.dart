@@ -146,21 +146,38 @@ final class _Run {
   Random get random => sampler.random;
 
   Object? data(int depth, IssuePath at, SchemaDescription description) {
-    final inside = _within({?description.name: description});
-    final constraints = description.constraints;
-    if (constraints['nullable'] == true && random.nextInt(10) == 0) return null;
+    if (description.constraints['nullable'] == true && random.nextInt(10) == 0) return null;
     final examples = description.examples;
     if (examples.isNotEmpty && random.nextInt(4) == 0) return examples[random.nextInt(examples.length)];
     return switch (description.type) {
-      'list' => inside._list(depth, at, description),
-      'map' => inside._map(depth, at, description),
-      'object' => inside._object(depth, at, description),
-      'union' => inside._union(depth, at, description),
+      'list' || 'map' || 'object' || 'union' || 'ref' => _within({?description.name: description})._nested(
+        depth,
+        at,
+        description,
+      ),
+      _ => _scalar(at, description),
+    };
+  }
+
+  /// Gives a sample of the list, the map, the object, the union or the reference of the [description].
+  Object? _nested(int depth, IssuePath at, SchemaDescription description) {
+    final constraints = description.constraints;
+    return switch (description.type) {
+      'list' => _list(depth, at, description),
+      'map' => _map(depth, at, description),
+      'object' => _object(depth, at, description),
+      'union' => _union(depth, at, description),
       // The first reference has the shape. A reference inside the shape finds it by the name.
-      'ref' =>
-        inside
-            ._within({constraints['name']! as String: ?description.children['shape']})
-            ._ref(depth, at, constraints['name']! as String),
+      _ => _within({
+        constraints['name']! as String: ?description.children['shape'],
+      })._ref(depth, at, constraints['name']! as String),
+    };
+  }
+
+  /// Gives a sample of the value of the [description] that has no items or fields.
+  Object? _scalar(IssuePath at, SchemaDescription description) {
+    final SchemaDescription(:constraints, :examples) = description;
+    return switch (description.type) {
       'string' => _text(constraints, examples, at),
       'integer' => _integer(constraints, at),
       'number' => _number(constraints),

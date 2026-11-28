@@ -82,34 +82,45 @@ final class TextRule extends Schema<String> {
   @override
   Checked<String> check(ParseContext context, Object? data) {
     if (data is! String) return mismatch(.string, data);
-    var text = trim ? data.trim() : data;
-    if (lowerCase) text = text.toLowerCase();
-    final issues = <Issue>[];
+    final text = _normalized(data);
+    final issues = [..._lengthIssues(data, text), ..._patternIssues(data, text), if (isUri) ..._checkUri(text)];
+    return passOrFail(issues, () => text);
+  }
+
+  /// Gives the [data] after [trim] and [lowerCase].
+  String _normalized(String data) {
+    final trimmed = trim ? data.trim() : data;
+    return lowerCase ? trimmed.toLowerCase() : trimmed;
+  }
+
+  /// Gives the issues of [minLength] and [maxLength] for the [text]. The issues record the [data].
+  List<Issue> _lengthIssues(String data, String text) {
     final length = text.runes.length;
-    if (minLength case final min? when length < min) {
-      issues.add(
+    return [
+      if (minLength case final min? when length < min)
         Issue(
           TooSmall(Bound(measure: .length, limit: min)),
           received: Recorded(data),
         ),
-      );
-    }
-    if (maxLength case final max? when length > max) {
-      issues.add(
+      if (maxLength case final max? when length > max)
         Issue(
           TooLarge(Bound(measure: .length, limit: max)),
           received: Recorded(data),
         ),
-      );
-    }
-    // Do not run the pattern on a text that is too long. The time of a regular expression can grow faster than the
-    // length of the text, so `maxLength` must stop the text first. The URI check takes linear time, so it still runs.
-    if (pattern case final source?
-        when length <= (maxLength ?? length) && !_compiled.putIfAbsent(source, () => RegExp(source)).hasMatch(text)) {
-      issues.add(Issue(InvalidFormat(Format.pattern(patternName!)), received: Recorded(data)));
-    }
-    if (isUri) issues.addAll(_checkUri(text));
-    return passOrFail(issues, () => text);
+    ];
+  }
+
+  /// Gives an `InvalidFormat` issue if the [text] does not agree with the [pattern]. The issue records the [data].
+  ///
+  /// Do not run the pattern on a text that is too long. The time of a regular expression can grow faster than the
+  /// length of the text, so `maxLength` must stop the text first.
+  List<Issue> _patternIssues(String data, String text) {
+    final length = text.runes.length;
+    return [
+      if (pattern case final source?
+          when length <= (maxLength ?? length) && !_compiled.putIfAbsent(source, () => RegExp(source)).hasMatch(text))
+        Issue(InvalidFormat(Format.pattern(patternName!)), received: Recorded(data)),
+    ];
   }
 
   /// The characters that RFC 3986 does not allow in a URI: a control character, a space, and

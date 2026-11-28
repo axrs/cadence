@@ -69,59 +69,83 @@ final class Many<T> extends Schema<List<T>> {
 
   @override
   Checked<List<T>> check(ParseContext context, Object? data) {
-    final List<Object?> elements;
-    switch (data) {
-      case final List<Object?> list when csv && context.coercion == .fromText:
-        elements = [
-          for (final item in list) ...(item is String ? _split(item) : [item]),
-        ];
-      case final List<Object?> list:
-        elements = list;
-      case final String text when context.coercion == .fromText:
-        elements = csv || text.isEmpty ? _split(text) : [text];
-      default:
-        return mismatch(.array, data);
-    }
-
+    final elements = _elementsOf(context, data);
+    if (elements == null) return mismatch(.array, data);
     final backstop = context.policy.maxItemsPerList;
     if (elements.length > backstop) {
       return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: backstop))));
     }
+    final (values, issues) = _checkItems(context, _sizeIssues(elements.length), elements);
+    return passOrFail(issues, () => List.unmodifiable(values));
+  }
 
-    final issues = <Issue>[];
-    if (minItems case final min? when elements.length < min) {
-      issues.add(Issue(TooSmall(Bound(measure: .items, limit: min))));
-    }
-    if (maxItems case final max? when elements.length > max) {
-      issues.add(Issue(TooLarge(Bound(measure: .items, limit: max))));
-    }
+  /// Gives the items of the [data], or `null` if the [data] is not a list.
+  ///
+  /// Under `Coercion.fromText`, a text is a list. With [csv], each text item is a list with a comma between the items.
+  List<Object?>? _elementsOf(ParseContext context, Object? data) => switch (data) {
+    final List<Object?> list when csv && context.coercion == .fromText => [
+      for (final item in list) ...(item is String ? _split(item) : [item]),
+    ],
+    final List<Object?> list => list,
+    final String text when context.coercion == .fromText => csv || text.isEmpty ? _split(text) : [text],
+    _ => null,
+  };
 
+  /// Gives the issues of [minItems] and [maxItems] for a list with the [length].
+  List<Issue> _sizeIssues(int length) => [
+    if (minItems case final min? when length < min) Issue(TooSmall(Bound(measure: .items, limit: min))),
+    if (maxItems case final max? when length > max) Issue(TooLarge(Bound(measure: .items, limit: max))),
+  ];
+
+  /// Parses each item of the [elements], and gives the values and the [issues] with the issues of the items.
+  ///
+  /// If the issues are more than the limit of the [context], the step stops.
+  (List<T>, List<Issue>) _checkItems(ParseContext context, List<Issue> issues, List<Object?> elements) {
     final values = <T>[];
+    final all = [...issues];
     final firstOfValue = _indexMap();
     // Each check needs its own map.
     // ignore: avoid-duplicate-initializers
     final firstOfField = _indexMap();
-    for (final (index, element) in elements.indexed) {
-      final at = ItemIndex(index);
-      switch (item.parse(element, context: context)) {
-        case Pass(:final value):
-          values.add(value);
-          final original = unique ? firstOfValue.putIfAbsent(value, () => index) : index;
-          issues.addAll([
-            ?_duplicate(original, index, at: IssuePath([at]), received: element),
-          ]);
-        case Fail(issues: final itemIssues):
-          issues.addAll(itemIssues.prefixed(at));
-      }
-      // A `null` value is not a value, as in SQL, so two items with `null` are not duplicates.
-      if (uniqueBy case final field? when element is Map<String, Object?> && element[field] != null) {
-        final original = firstOfField.putIfAbsent(element[field], () => index);
-        final at = IssuePath([ItemIndex(index), FieldKey(field)]);
-        issues.addAll([?_duplicate(original, index, at: at, received: element[field], by: field)]);
-      }
-      if (!capIssues(context, issues)) break;
+    for (final entry in elements.indexed) {
+      final parsed = item.parse(entry.$2, context: context);
+      if (parsed case Pass(:final value)) values.add(value);
+      all.addAll([..._itemIssues(firstOfValue, entry, parsed), ..._fieldIssues(firstOfField, entry)]);
+      if (!capIssues(context, all)) break;
     }
-    return passOrFail(issues, () => List.unmodifiable(values));
+    return (values, all);
+  }
+
+  /// Gives the issues of the item at the index of the [entry]: the issues of its rule, or a `DuplicateItem`.
+  ///
+  /// The [first] map gives the index of the first item with each value. The step adds the item to it.
+  List<Issue> _itemIssues(Map<Object?, int> first, (int, Object?) entry, Checked<T> parsed) {
+    final (index, element) = entry;
+    return switch (parsed) {
+      Pass(:final value) => [
+        ?_duplicate(
+          unique ? first.putIfAbsent(value, () => index) : index,
+          index,
+          at: IssuePath([ItemIndex(index)]),
+          received: element,
+        ),
+      ],
+      Fail(:final issues) => [...issues.prefixed(ItemIndex(index))],
+    };
+  }
+
+  /// Gives a `DuplicateItem` if the field [uniqueBy] of the item of the [entry] has the value of an earlier item.
+  ///
+  /// The [first] map gives the index of the first item with each value of the field. The step adds the item to it.
+  List<Issue> _fieldIssues(Map<Object?, int> first, (int, Object?) entry) {
+    final (index, element) = entry;
+    // A `null` value is not a value, as in SQL, so two items with `null` are not duplicates.
+    if (uniqueBy case final field? when element is Map<String, Object?> && element[field] != null) {
+      final original = first.putIfAbsent(element[field], () => index);
+      final at = IssuePath([ItemIndex(index), FieldKey(field)]);
+      return [?_duplicate(original, index, at: at, received: element[field], by: field)];
+    }
+    return const [];
   }
 
   /// Gives a `DuplicateItem` if the item at [index] is not the [original] item with its key, else `null`.
