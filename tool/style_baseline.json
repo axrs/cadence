@@ -111,7 +111,6 @@
       "mutable-field": 1
     },
     "_Settle._attempt": {
-      "function-length": 182,
       "positional-parameters": 6
     },
     "_Settle._commits": {
