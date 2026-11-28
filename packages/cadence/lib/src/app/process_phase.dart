@@ -1,0 +1,877 @@
+part of 'app.dart';
+
+/// Visits the nodes of the RESPONSE phase in the sequence of the diagram, and gives the node that decides the status.
+///
+/// The status of the [reply] gives the answers:
+///
+/// 1. `is_done` is `no` for a `202`, and the visits stop.
+/// 2. `see_other` is `yes` for a `303`, and the visits stop.
+/// 3. `has_multiple_choices` is `yes` for a `300`.
+///
+/// If no node stops the visits, the node is `to_content`.
+Node _visitResponseNodes(Respond reply, TraceRecorder trace) {
+  for (final (node, stops) in [
+    (Node.isDone, reply.status == 202),
+    (Node.seeOther, reply.status == 303),
+    (Node.hasMultipleChoices, reply.status == 300),
+  ]) {
+    final answer = node == .isDone ? (stops ? Answer.no : Answer.yes) : (stops ? Answer.yes : Answer.no);
+    trace.visit(node, answer);
+    if (stops) return node;
+  }
+  return .toContent;
+}
+
+/// The headers that a replay sends again, if the response has them. The endpoint can add more with
+/// `ResponseSpec.headers`.
+const _replayedHeaders = {'location', 'etag', 'last-modified', 'api-version', 'content-location'};
+
+/// The response that the store keeps for a replay, or `null` if the engine does not keep it.
+///
+/// The engine keeps only a `2xx`. It does not keep a `RawPayload` or a `Rendered` payload, because a replay cannot
+/// encode its bytes again for another `Accept`.
+StoredResponse? _storable(Endpoint<Object?> endpoint, Reply reply, EncodedReply encoded, RawResponse sent) {
+  if (sent.status < 200 || sent.status > 299) return null;
+  if (reply case Respond(payload: RawPayload() || Rendered())) return null;
+  final names = {..._replayedHeaders, ...?endpoint.responses[sent.status]?.headers.map((h) => h.toLowerCase())};
+  final headers = sent.headers.resetAll([
+    for (final MapEntry(:key) in sent.headers.entries)
+      if (!names.contains(key.toLowerCase())) key,
+  ]);
+  return StoredResponse(status: sent.status, headers: headers, data: encoded.data, contract: encoded.contract);
+}
+
+/// Gives the [first] issues, and each issue of [second] with a code and a pointer that [first] does not have.
+///
+/// A key in the body is also a field of the body contract. Thus a missing key gives one issue, not two.
+Issues _withNew(Issues first, Issues second) {
+  final known = {for (final issue in first) (issue.code, issue.at.pointer)};
+  final added = [
+    for (final issue in second)
+      if (!known.contains((issue.code, issue.at.pointer))) issue,
+  ];
+  return switch (Issues.tryOf(added)) {
+    final more? => first + more,
+    null => first,
+  };
+}
+
+/// Gives [issues] with the issues of [selection], the paths of `?fields=`.
+Issues _withSelection(Issues issues, Checked<ChosenFields> selection) => switch (selection) {
+  Fail(issues: final more) => issues + more,
+  Pass() => issues,
+};
+
+/// Gives the included and the excluded paths of `?fields=` of [request]. If [endpoint] allows no path, gives none.
+ChosenFields _chosenFields(RawRequest request, Endpoint<Object?> endpoint) {
+  if (!endpoint.fields.isAllowed) return .whole;
+  final text = decodeQuery(request.uri).valueOrNull?[FieldSelection.parameter]?.join(',');
+  return endpoint.fields.select(text).valueOrNull ?? .whole;
+}
+
+/// Whether [data] has a value deeper than [limit] levels. A value in an object or a list is one level deeper.
+///
+/// The check does not use recursion, so a very deep value cannot overflow the stack.
+bool _deeperThan(Object? data, int limit) {
+  final pending = [(data, 0)];
+  while (pending.isNotEmpty) {
+    final (value, level) = pending.removeLast();
+    final Iterable<Object?> children = switch (value) {
+      Map<Object?, Object?>() => value.values,
+      List<Object?>() => value,
+      _ => const [],
+    };
+    for (final child in children) {
+      if (level + 1 > limit) return true;
+      pending.add((child, level + 1));
+    }
+  }
+  return false;
+}
+
+/// The result of the `from_content` node: the parsed request, its idempotency key, and the parts that the node
+/// read.
+typedef _Content = ({Object? incoming, String? key, RequestParts parts});
+
+/// A key that the `check_idempotency` node claimed for a request.
+///
+/// The settle step completes the key with the [response] if the work commits. If the work commits with no
+/// [response], or rolls back, the engine releases the key.
+final class _KeyClaim {
+  _KeyClaim(this.store, this.key, this.retention);
+
+  final IdempotencyStore store;
+  final IdempotencyScopedKey key;
+  final Duration retention;
+
+  /// The `2xx` response to keep, or `null`.
+  StoredResponse? response;
+
+  /// Completes the key with the [response], or releases the key if there is no [response].
+  Future<Checked<void>> settle() => switch (response) {
+    final response? => store.complete(key, response, retention: retention),
+    null => store.release(key),
+  };
+}
+
+/// Whether the success body of [endpoint] does not use a codec: a `Rendered` or a `RawPayload`.
+///
+/// This is true if no success response has a contract, and the endpoint has a success status with no contract that
+/// is not `204`. A `204` has no body, so it does not count.
+bool _repliesWithoutCodec(Endpoint<Object?> endpoint) {
+  final success = [
+    for (final MapEntry(key: status, :value) in endpoint.responses.entries)
+      if (status >= 200 && status < 300) (status, value),
+  ];
+  final contracted = success.any((entry) => entry.$2.contract != null || entry.$2.versions.isNotEmpty);
+  return !contracted && success.any((entry) => entry.$1 != 204);
+}
+
+/// Whether the [endpoint] has a stream response, and [accept] agrees with a form of the stream.
+///
+/// The forms are the sequence of each `SequenceCodec` of [codecs], for example NDJSON, CSV and Server-Sent Events.
+/// The encoder of the response chooses the form.
+bool _acceptsStream(Endpoint<Object?> endpoint, CodecRegistry codecs, AcceptHeader accept) =>
+    endpoint.responses.values.any((spec) => spec.streams) &&
+    [
+      for (final codec in codecs.codecs)
+        if (codec case final SequenceCodec sequence when codec.canEncode) sequence.sequenceType,
+      CsvWriter.type,
+      SseWriter.type,
+    ].any((type) => accept.qualityOf(type).$1 > 0);
+
+/// The steps of the ACCEPT and PROCESS phases of [App].
+extension _ProcessPhase<R, D> on App<R, D> {
+  /// Runs the request on its [route], after the interceptors, in the unit of work of the request.
+  ///
+  /// If the app has a [work], the dependencies of the request are bound to a new work. If the work does not begin,
+  /// the response is `503`. When the response is made, the settle step commits the work or rolls it back. If the
+  /// app has no [work], the dependencies come from the `unbound` function. A route with the scope `WorkScope.none`
+  /// gets no work, and its dependencies come from the `unbound` function of [work].
+  ///
+  /// The request must complete before its deadline. The deadline is the deadline of the runtime, or the time now
+  /// plus the timeout of the endpoint, whichever comes first. If the deadline passes, the response is `504`, and
+  /// the work rolls back.
+  Future<Handled> _process(Exchange<R> received, Route<Object?, D> route, AcceptHeader accept) async {
+    final unit = work;
+    if (unit is NoUnitOfWork<R, D>) received.trace.note('work.none', unit.reason);
+    final deadline = _deadline(route.endpoint, received.request.meta.deadline);
+    final exchange = Exchange(
+      request: received.request.copyWith(meta: received.request.meta.withDeadline(deadline)),
+      endpoint: received.endpoint,
+      pathParameters: received.pathParameters,
+      root: received.root,
+      trace: received.trace,
+      version: received.version,
+    );
+    final request = exchange.request;
+    final trace = exchange.trace;
+    final noWork = _noWork(route);
+    if (noWork) trace.note('work.scope', WorkScope.none.name);
+    if (unit == null || unit is NoUnitOfWork || noWork) {
+      // `App.build` makes sure that the function exists for each request that comes here.
+      final unbound = noWork ? (unit!.unbound ?? _unbound)! : _unbound!;
+      RequestContext? ctx;
+      final processed = await _beforeDeadline(
+        deadline,
+        request,
+        () => _processWith(exchange, route, accept, unbound(exchange.root), opened: (opened) => ctx = opened),
+      );
+      final records = ctx?.effects.records ?? const <RecordedEffect>[];
+      if (processed == null) {
+        // The handler can still run. Its effects do not go out.
+        if (records.isNotEmpty) trace.note('effects.discarded', records.length);
+        return _timedOut(request, trace, accept, deadline);
+      }
+      final handled = processed;
+      if (records.isEmpty) return handled;
+      final discarded = _settled(records, committed: false);
+      // With no unit of work, the policy still decides if the effects go out.
+      if (!(_explaining[trace] ?? false) && _commits(route, handled, ctx, trace)) {
+        final issues = _settler.check(.request, records) ?? _outboxWithNoWork(records);
+        if (issues != null) {
+          trace.visit(.settle, .fail, issues: issues);
+          return _reject(request, trace, .settle, _settleFailed, accept: accept, status: 500).withEffects(discarded);
+        }
+        trace.note('effects.delivered', records.length);
+        final result = handled.trace;
+        final settled = _settled(records, committed: true);
+        return Handled(
+          handled.response,
+          trace.finish(status: result.status, terminalNode: result.terminalNode),
+          afterResponse: () => _deliver(settled, exchange.root, request, _originOf(request, route, ctx, trace)),
+          effects: settled,
+        );
+      }
+      trace.note('effects.discarded', records.length);
+      final result = handled.trace;
+      return Handled(
+        handled.response,
+        trace.finish(status: result.status, terminalNode: result.terminalNode),
+        effects: discarded,
+      );
+    }
+    final options = WorkOptions.resolve(
+      route: route.work,
+      app: workDefaults,
+      method: request.method,
+      deadline: request.meta.deadline,
+      now: DateTime.now().toUtc(),
+    );
+    trace.note('work.options', options.toData());
+    final retry = unit.retry;
+    for (var attempt = 1; ; attempt++) {
+      final (handled, again) = await _attempt(exchange, route, accept, unit, options, deadline);
+      if (!again) return handled;
+      if (attempt >= retry.attempts) {
+        // The attempts ran out. The caller can try again later.
+        final issues = Issues.single(UnitOfWork.concurrentUpdate);
+        trace.visit(.settle, .fail, issues: issues);
+        final rejected = _reject(request, trace, .settle, issues, accept: accept, status: 409);
+        final seconds = (retry.backoff.max.inMilliseconds / 1000).ceil();
+        final response = rejected.response;
+        return Handled(
+          RawResponse(
+            status: response.status,
+            headers: response.headers.set('Retry-After', seconds < 1 ? 1 : seconds),
+            body: response.body,
+          ),
+          rejected.trace,
+        );
+      }
+      trace.note('work.retry', attempt);
+      await Future<void>.delayed(retry.backoff.delay(attempt));
+    }
+  }
+
+  /// The deadline of a request to [endpoint]: the time now plus the timeout, or the deadline of the [runtime] if
+  /// it comes first.
+  DateTime _deadline(Endpoint<Object?> endpoint, DateTime? runtime) {
+    final own = DateTime.now().toUtc().add(security.limits.timeoutsOf(endpoint).request!);
+    return runtime != null && runtime.isBefore(own) ? runtime : own;
+  }
+
+  /// Gives the result of [run], or `null` if [deadline] passes first.
+  ///
+  /// The engine cannot stop [run]. If [run] throws after the deadline, the app writes the exception to the log
+  /// as an error after the response.
+  Future<Handled?> _beforeDeadline(DateTime deadline, RawRequest request, Future<Handled> Function() run) {
+    final done = Completer<Handled?>();
+    final left = deadline.difference(DateTime.now().toUtc());
+    final timer = Timer(left.isNegative ? .zero : left, () {
+      if (!done.isCompleted) done.complete(null);
+    });
+    unawaited(
+      run().then(
+        (handled) {
+          timer.cancel();
+          if (!done.isCompleted) done.complete(handled);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          timer.cancel();
+          if (done.isCompleted) {
+            _logThrown(request, error, stackTrace, afterResponse: true);
+          } else {
+            done.completeError(error, stackTrace);
+          }
+        },
+      ),
+    );
+    return done.future;
+  }
+
+  /// Gives the `504` response for a request that did not complete before its [deadline].
+  Handled _timedOut(RawRequest request, TraceRecorder trace, AcceptHeader accept, DateTime deadline) {
+    final issues = Issues.single(const DeadlineExceeded(), source: .internal);
+    trace
+      ..note('deadline.passed', deadline.toIso8601String())
+      ..visit(.handle, .fail, issues: issues);
+    return _reject(request, trace, .handle, issues, accept: accept, status: 504);
+  }
+
+  /// Runs the REQUEST, ACCEPT and PROCESS phases of the request, with the [deps] of the request.
+  Future<Handled> _processWith(
+    Exchange<R> exchange,
+    Route<Object?, D> route,
+    AcceptHeader accept,
+    D deps, {
+    void Function(RequestContext ctx)? opened,
+    void Function(_KeyClaim claim)? claimed,
+  }) async {
+    final request = exchange.request;
+    final parameters = exchange.pathParameters;
+    final trace = exchange.trace;
+    Handled halt(Node node, Answer answer, Issues issues, {int? status, List<String> challenges = const []}) {
+      trace.visit(node, answer, issues: issues);
+      return _reject(request, trace, node, issues, accept: accept, status: status, challenges: challenges);
+    }
+
+    if (_crossSite(request, route) case (final issue,)) {
+      if (issue != null) return halt(.isCrossSiteWrite, .yes, Issues.of(issue));
+      trace.visit(.isCrossSiteWrite, .no);
+    }
+    final handler = route.create(deps);
+    final Identity? identity;
+    final (authorized, challenges) = await _authorize(request, route, deps, trace);
+    switch (authorized) {
+      case Fail(:final issues):
+        return halt(.isAuthorized, .fail, issues, challenges: challenges);
+      case Pass(:final value):
+        identity = value;
+    }
+
+    final endpoint = route.endpoint;
+    final requestFlags = await _requestFlags(identity, endpoint, request, trace);
+    if (endpoint.flag case final flag?) {
+      if (!requestFlags.isOn(flag)) return halt(.isFeatureOn, .no, Issues.single(const NotFound('route')));
+      trace.visit(.isFeatureOn, .yes);
+    }
+    final limit = endpoint.maxBodyBytes ?? security.limits.bodyBytes;
+    final length = request.body.contentLength;
+    if (length != null && length > limit) {
+      return halt(.isContentTooLarge, .yes, Issues.single(PayloadTooLarge(limit)), status: 413);
+    }
+    trace.visit(.isContentTooLarge, .no);
+
+    final contentType = request.header('content-type');
+    final hasBody = length == null ? contentType != null : length > 0;
+    if (!hasBody || endpoint.incoming.body == .none) {
+      trace.visit(.isContentTypeAccepted, .skipped);
+    } else if (_unsupported(contentType, endpoint.consumes) case final unsupported?) {
+      return halt(.isContentTypeAccepted, .no, unsupported);
+    } else {
+      trace.visit(.isContentTypeAccepted, .yes);
+    }
+
+    final _Content content;
+    switch (await _fromContent(
+      request,
+      endpoint,
+      parameters,
+      limit,
+      version: '${exchange.version}',
+      subject: identity?.subject,
+    )) {
+      // The client did not send the whole body. Close the connection after the `408`, as RFC 9110 tells.
+      case Fail(:final issues) when issues.any((issue) => issue.kind is RequestTimedOut):
+        return halt(.fromContent, .fail, issues).withHeader('connection', 'close');
+      case Fail(:final issues):
+        return halt(.fromContent, .fail, issues);
+      case Pass(:final value):
+        content = value;
+        trace.visit(.fromContent, .pass);
+    }
+    _noteDeprecations(endpoint, content.parts, exchange.version, trace);
+    final incoming = content.incoming;
+    final ctx = RequestContext(
+      requestId: request.meta.requestId,
+      endpoint: endpoint,
+      identity: identity,
+      deadline: request.meta.deadline,
+      headers: request.headers,
+      version: exchange.version,
+      effects: Effects(clock: clock.now),
+      trace: trace,
+      logger: _requestLogger(request, endpoint: endpoint, version: exchange.version),
+      flags: requestFlags,
+    );
+    // A retry after a concurrent update runs this step again. Count the late limits one time for each request.
+    final counted = _lateCounted[trace] ?? false;
+    _lateCounted[trace] = true;
+    if (!counted) {
+      final lateLimits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
+      final late = rateLimitChecks(
+        lateLimits,
+        app: rateLimits,
+        endpoint: endpoint,
+        request: request,
+        parts: content.parts,
+        ctx: ctx,
+      );
+      final slots = concurrentBuckets(lateLimits, app: rateLimits, endpoint: endpoint, request: request, ctx: ctx);
+      if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty, slots: slots)
+          case (final issues, final answer)?) {
+        return halt(.isRateLimited, answer, issues);
+      }
+    }
+
+    if (endpoint.preconditions == .none) {
+      trace.visit(.isPreconditionRequired, .skipped);
+    } else if (handler is ActionHandler) {
+      // An action has no current representation, so the engine cannot compare `If-Match`. A precondition would then
+      // protect nothing. `App.build` cannot see the kind of handler that a factory makes, so the engine refuses it
+      // here.
+      final issue = Unexpected(
+        StateError('The endpoint ${endpoint.name} has preconditions, but its handler is an ActionHandler.'),
+      );
+      return halt(.isPreconditionRequired, .fail, Issues.single(issue), status: 500);
+    } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
+      return halt(.isPreconditionRequired, .yes, missing);
+    } else {
+      trace.visit(.isPreconditionRequired, .no);
+    }
+
+    opened?.call(ctx);
+    // The gates run in this sequence: a caller with no authorization does not learn the state of the
+    // payment.
+    if (await _gate(() => handler.ensureAuthorized(incoming, ctx)) case final issues?) {
+      return halt(.isForbidden, .fail, issues);
+    }
+    trace.visit(.isForbidden, .pass);
+    if (await _gate(() => handler.ensurePaid(incoming, ctx)) case final issues?) {
+      return halt(.isPaid, .fail, issues);
+    }
+    trace.visit(.isPaid, .pass);
+
+    // The ACCEPT phase. A request with no `Accept` header accepts all media types.
+    if (request.header('accept') == null) {
+      trace
+        ..visit(.hasAccept, .no)
+        ..visit(.acceptMatches, .skipped);
+    } else {
+      trace.visit(.hasAccept, .yes);
+      switch (codecs.negotiate(accept, strict: system.strictAccept)) {
+        // A stream response has its own forms. The encoder chooses one of them.
+        case Fail() when _acceptsStream(endpoint, codecs, accept):
+          trace.visit(.acceptMatches, .yes);
+        // The reply does not use a codec: a `Rendered` or a `RawPayload`. The reply encoder then makes the `406`
+        // decision with the media types of the payload.
+        case Fail() when _repliesWithoutCodec(endpoint):
+          trace
+            ..note('accept.deferred', 'the reply does not use a codec')
+            ..visit(.acceptMatches, .skipped);
+        case Fail(:final issues):
+          return halt(.acceptMatches, .no, issues);
+        case Pass(:final value) when value.matched:
+          trace.visit(.acceptMatches, .yes);
+        case Pass(:final value):
+          // No codec agrees, and the policy is not strict. The response uses the fallback codec.
+          trace
+            ..note('accept.fallback', '${value.mediaType}')
+            ..visit(.acceptMatches, .no);
+      }
+    }
+    // The language of the messages. A language that the app does not have gives the default, never a 406.
+    if (request.header('accept-language') == null) {
+      trace.visit(.hasAcceptLanguage, .no);
+    } else {
+      trace
+        ..visit(.hasAcceptLanguage, .yes)
+        ..note('language', _languageOf(request).$1);
+    }
+
+    if (_explaining[trace] ?? false) {
+      // A dry run stops here. A claim of a key writes to the store, and the handler can change data.
+      if (endpoint.idempotency.usesKeys) trace.visit(.checkIdempotency, .skipped);
+      trace.visit(.handle, .skipped);
+      return Handled(const RawResponse(status: 204), trace.finish(status: 204, terminalNode: .handle));
+    }
+
+    final _KeyClaim? claim;
+    switch (await _checkIdempotency(endpoint, content, identity, deps, trace, version: '${exchange.version}')) {
+      case (final issues?, _, _):
+        final rejected = halt(.checkIdempotency, .fail, issues);
+        if (issues.first.kind is! IdempotencyInProgress) return rejected;
+        // The first request still runs. The client can send the same request again soon.
+        return Handled(
+          RawResponse(
+            status: rejected.response.status,
+            headers: rejected.response.headers.set('Retry-After', 1),
+            body: rejected.response.body,
+          ),
+          rejected.trace,
+        );
+      case (_, final stored?, _):
+        return _replay(request, stored, accept, trace);
+      case (_, _, final fresh):
+        claim = fresh;
+        if (fresh != null) claimed?.call(fresh);
+    }
+
+    // The paths of `?fields=`. The parse of the request already refused a path that the endpoint does not allow.
+    final chosen = _chosenFields(request, endpoint);
+    final selected = SelectedFields(chosen.included, excluded: chosen.excluded);
+    final Reply reply;
+    // The node that made the reply, and the node that decides the status of a success.
+    var replied = Node.handle;
+    var terminal = Node.toContent;
+    // The validators of a resource that the handler found. A success of `GET` or `HEAD` gets them.
+    var validators = const Headers.empty();
+    switch (handler) {
+      case ActionHandler():
+        reply = await handler.handle(incoming, ctx);
+      // The RETRIEVE phase.
+      case ResourceHandler():
+        switch (await handler.load(incoming, ctx)) {
+          case LookupFailed(:final issues):
+            return halt(.missing, .fail, issues);
+          case Missing(:final kind?):
+            return halt(.missing, .yes, Issues.single(kind));
+          case Missing():
+            trace.visit(.missing, .yes);
+            // `If-Match` needs a current representation, so a resource that is not there fails it (RFC 9110).
+            if (_has(request, 'if-match')) {
+              return halt(.hasIfMatch, .fail, _preconditionFailed('If-Match'));
+            }
+            replied = .handleMissing;
+            reply = await handler.handleMissing(incoming, ctx);
+          case Moved(:final to, :final permanent, :final preserveMethod):
+            trace.visit(.missing, .no);
+            terminal = permanent ? .movedPermanently : .movedTemporarily;
+            replied = terminal;
+            reply = Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod);
+          case GoneLookup(:final kind):
+            trace.visit(.missing, .no);
+            return halt(.gonePermanently, .yes, Issues.single(kind ?? const Gone('resource')));
+          case Found(:final value):
+            trace.visit(.missing, .no);
+            if (await _gate(() => handler.ensureAuthorizedFor(incoming, value, ctx)) case final issues?) {
+              return halt(.isForbidden, .fail, issues);
+            }
+            // The PRECONDITION phase.
+            // A selection of fields is another representation, so it has another entity tag.
+            final etag = switch (handler.etag(value)) {
+              final tag? => selected.etag(tag),
+              null => null,
+            };
+            final lastModified = handler.lastModified(value);
+            validators = _validators(etag, lastModified);
+            if (_ifMatch(request, etag, lastModified, trace) case (final node, final issues)?) {
+              return halt(node, .fail, issues);
+            }
+            switch (_ifNoneMatch(request, etag, lastModified, trace)) {
+              case (final node, final Issues issues)?:
+                return halt(node, .fail, issues);
+              case (final node, _)?:
+                return _notModified(node, validators, trace);
+              case null:
+            }
+            replied = .handleFound;
+            reply = await handler.handleFound(incoming, value, ctx);
+        }
+    }
+    switch (reply) {
+      case Reject(:final issues, :final status):
+        return halt(replied, .fail, issues, status: status);
+      case Respond():
+        trace.visit(replied, .pass);
+    }
+    if (_versionMismatch(endpoint, reply, ctx.version) case final issues?) {
+      return halt(.toContent, .fail, issues);
+    }
+    Reply sent = reply;
+    if (reply case Respond(payload: final Paged<Object?> paged, :final headers)) {
+      switch (_signPage(paged, request, ctx)) {
+        case Fail(:final issues):
+          return halt(.toContent, .fail, issues);
+        case Pass(value: (final payload, final link)):
+          sent = Reply.ok(payload, headers: link == null ? headers : headers.set('link', link));
+      }
+    }
+    if (terminal == .toContent) terminal = _visitResponseNodes(reply, trace);
+    final encoded = _encoder.encode(
+      sent,
+      accept: accept,
+      requestId: request.meta.requestId,
+      messages: _languageOf(request).$2,
+      streamFailed: (issues) => _logStreamFailed(issues, request, endpoint),
+      fields: SelectedFields(selected.paths, excluded: selected.excluded, inItems: reply.payload is Paged<Object?>),
+    );
+
+    var response = encoded.response;
+    // The handler can give the entity tag of the whole resource. The selected fields have their own tag.
+    if (response.isSuccess && !selected.isAll) {
+      if (response.headers.first('etag') case final etag?) {
+        response = RawResponse(
+          status: response.status,
+          headers: response.headers.set('etag', selected.etag(etag)),
+          body: response.body,
+        );
+      }
+    }
+    // A success of another method, for example `PUT`, can change the resource. Then the validators of the loaded
+    // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
+    if (response.isSuccess && (request.method == HttpMethod.get || request.method == HttpMethod.head)) {
+      for (final name in ['etag', 'last-modified']) {
+        if (validators.first(name) case final value? when !response.headers.contains(name)) {
+          response = RawResponse(
+            status: response.status,
+            headers: response.headers.add(name, value),
+            body: response.body,
+          );
+        }
+      }
+    }
+    // A download answers `Range` after the conditional requests. A `304` or a `412` stopped before this step.
+    if (sent case Respond(:final RawPayload payload) when encoded.issues == null) {
+      switch (await answerRange(request, response, payload)) {
+        case Fail(:final issues):
+          return halt(.toContent, .fail, issues);
+        case Pass(value: (final ranged, final note)):
+          if (note != null) trace.note('range', note);
+          response = ranged;
+      }
+    }
+    if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
+    if (claim != null && encoded.issues == null) claim.response = _storable(endpoint, sent, encoded, response);
+    trace.visit(.toContent, encoded.issues == null ? .pass : .fail, issues: encoded.issues);
+    return Handled(
+      response,
+      trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : .toContent),
+      streamed: encoded.streamed,
+    );
+  }
+
+  /// Signs the cursors of [paged], and makes the value of the `Link` header.
+  ///
+  /// Each cursor is bound to the endpoint, the version, the sort and the filters of [request], and the subject of
+  /// the caller. A link is the path and the query of [request], with the new cursor and with no `offset`. The other
+  /// parameters do not change. If there is no next and no previous page, the link is `null`.
+  Checked<(Payload, String?)> _signPage(Paged<Object?> paged, RawRequest request, RequestContext ctx) {
+    final page = paged.page;
+    // The parse step decoded the same query, so this decode passes.
+    final query = decodeQuery(request.uri).valueOrNull ?? const <String, List<String>>{};
+    final cursors = Cursors(
+      paging,
+      endpoint: ctx.endpoint.name,
+      version: '${ctx.version}',
+      subject: ctx.identity?.subject,
+    );
+    final normal = normalQuery(page.request.sort, query);
+    Checked<String?> sign(List<Object?>? keys, PageDirection direction) =>
+        keys == null ? const Pass(null) : cursors.sign(query: normal, direction: direction, keys: keys);
+    final next = sign(page.next, .forward);
+    final prev = sign(page.prev, .backward);
+    final issues = [...?next.issuesOrNull, ...?prev.issuesOrNull];
+    if (Issues.tryOf(issues) case final found?) {
+      return Fail(found);
+    }
+    String link(String cursor, String rel) {
+      final uri = Uri(path: request.uri.path, queryParameters: {...query, 'cursor': cursor}..remove('offset'));
+      return '<$uri>; rel="$rel"';
+    }
+
+    final (nextCursor, prevCursor) = (next.valueOrNull, prev.valueOrNull);
+    final links = [
+      if (nextCursor != null) link(nextCursor, 'next'),
+      if (prevCursor != null) link(prevCursor, 'prev'),
+    ];
+    return Pass((paged.signed(next: nextCursor, prev: prevCursor), links.isEmpty ? null : links.join(', ')));
+  }
+
+  /// The `check_idempotency` node. Claims the idempotency key of the request in the store.
+  ///
+  /// The result has issues for a `409` or a `422`, a stored response for a replay, or neither if the request
+  /// continues. The node records its answer, except a `fail`. The caller records the `fail` with the issues. The
+  /// fingerprint has the API [version] of the exchange.
+  Future<(Issues?, StoredResponse?, _KeyClaim?)> _checkIdempotency(
+    Endpoint<Object?> endpoint,
+    _Content content,
+    Identity? identity,
+    D deps,
+    TraceRecorder trace, {
+    required String version,
+  }) async {
+    final key = content.key;
+    if (key == null) {
+      trace.visit(.checkIdempotency, .skipped);
+      return (null, null, null);
+    }
+    final store = _idempotency?.call(deps);
+    final scoped = idempotencyScopedKeyOf(endpoint, content.parts, key, identity: identity);
+    if (store == null || scoped == null) {
+      // `App.build` makes sure that a store and a subject exist. Thus this is an error of the app.
+      return (Issues.single(const Internal()), null, null);
+    }
+    // The version is a part of the request. A retry with another version is another request, so it gets `422`.
+    final fingerprint = idempotencyFingerprint(endpoint, content.parts, version: version);
+    final claim = await store.claim(scoped, fingerprint, lease: idempotencyPolicy.lease);
+    final at = endpoint.idempotency.key.at;
+    switch (claim) {
+      case Fail(:final issues):
+        return (issues, null, null);
+      case Pass(value: Fresh()):
+        trace
+          ..note('idempotency', 'fresh')
+          ..visit(.checkIdempotency, .pass);
+        return (null, null, _KeyClaim(store, scoped, endpoint.idempotency.retention));
+      case Pass(value: Replay(:final response)):
+        trace
+          ..note('idempotency', 'replay')
+          ..visit(.checkIdempotency, .yes);
+        return (null, response, null);
+      case Pass(value: InProgress()):
+        return (Issues.single(const IdempotencyInProgress(), at: at), null, null);
+      case Pass(value: KeyReused()):
+        return (Issues.single(const IdempotencyKeyReused(), at: at), null, null);
+    }
+  }
+
+  /// The response of a replay: the [stored] status, headers and Data, encoded for the `Accept` of the request.
+  ///
+  /// The response has `Idempotent-Replayed: true`. The handler does not run, so it records no effects.
+  Handled _replay(RawRequest request, StoredResponse stored, AcceptHeader accept, TraceRecorder trace) {
+    var headers = stored.headers.set('Idempotent-Replayed', 'true');
+    var body = EncodedBody.empty;
+    if (stored.data != null || stored.contract != null) {
+      final encoded = switch (codecs.negotiate(accept, strict: system.strictAccept)) {
+        Pass(value: final negotiation) => negotiation.codec.encode(stored.data),
+        Fail(:final issues) => Fail<EncodedBody>(issues),
+      };
+      switch (encoded) {
+        case Fail(:final issues):
+          trace.visit(.toContent, .fail, issues: issues);
+          return _reject(request, trace, .toContent, issues, accept: accept);
+        case Pass(:final value):
+          body = value;
+          headers = headers.reset('content-type').add('vary', 'Accept');
+      }
+    }
+    final response = RawResponse(status: stored.status, headers: headers, body: body);
+    return Handled(response, trace.finish(status: response.status, terminalNode: .checkIdempotency));
+  }
+
+  /// The `from_content` node: reads the body, decodes it, and parses the request with the incoming contract.
+  ///
+  /// The issues of all parts come back together. The steps are:
+  ///
+  /// 1. Read the body with the [limit]. A larger body gives `413`. A pause longer than `Timeouts.bodyIdle` gives
+  ///    `408`.
+  /// 2. If the contract has `BodyRule.none`, do not decode the body. The contract gives `UnknownField` for it.
+  /// 3. Decode the body with the codec of its `Content-Type`. A body that does not decode gives `400`.
+  /// 4. Parse the path [parameters], the query, the headers, the cookies and the body with the contract.
+  /// 5. If the endpoint uses idempotency keys, read the key. Its issues come back with the issues of the contract.
+  Future<Checked<_Content>> _fromContent(
+    RawRequest request,
+    Endpoint<Object?> endpoint,
+    Map<String, String> parameters,
+    int limit, {
+    required String version,
+    String? subject,
+  }) async {
+    final Uint8List bytes;
+    switch (await request.body.bytes(limit: limit, idle: security.limits.timeoutsOf(endpoint).bodyIdle)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        bytes = value;
+    }
+    DecodedBody? body;
+    if (bytes.isNotEmpty && endpoint.incoming.body == .none) {
+      body = const DecodedBody(null);
+    } else if (bytes.isNotEmpty) {
+      final contentType = request.header('content-type');
+      final Codec codec;
+      switch (codecs.forContentType(contentType)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          codec = value;
+      }
+      final parameters = MediaType.parse(contentType!)?.parameters ?? const <String, String>{};
+      switch (codec.decode(bytes, charset: parameters['charset'], parameters: parameters)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          final depth = security.limits.depth;
+          if (_deeperThan(value, depth)) return Fail(Issues.single(TooDeep(depth), source: .body));
+          body = DecodedBody(value, textOnly: codec.textOnly);
+      }
+    }
+    // `Uri.parse` keeps an escape such as `%FF` that is not UTF-8. Thus the decode can fail.
+    final Map<String, List<String>> query;
+    switch (decodeQuery(request.uri)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        query = value;
+    }
+    final count = query.values.fold(0, (sum, values) => sum + values.length);
+    if (count > security.limits.queryParameters) {
+      final bound = Bound(measure: .items, limit: security.limits.queryParameters);
+      return Fail(Issues.single(TooLarge(bound), source: .query));
+    }
+    final headers = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in request.headers.entries) {
+      (headers[key.toLowerCase()] ??= []).add(value);
+    }
+    final parts = RequestParts(
+      path: parameters,
+      // The engine reads `?fields=`, so the incoming contract does not see it.
+      query: endpoint.fields.isAllowed ? ({...query}..remove(FieldSelection.parameter)) : query,
+      headers: headers,
+      cookies: request.cookies,
+      body: body,
+    );
+    final selection = endpoint.fields.isAllowed
+        ? endpoint.fields.select(query[FieldSelection.parameter]?.join(','), maxIssues: contracts.maxIssues)
+        : const Pass(ChosenFields.whole);
+    final parsed = endpoint.incoming.parse(
+      parts,
+      policy: contracts.withCursors(Cursors(paging, endpoint: endpoint.name, version: version, subject: subject)),
+    );
+    final key = idempotencyKeyFrom(endpoint.idempotency, parts, acceptBareToken: idempotencyPolicy.acceptBareToken);
+    return switch ((parsed, key, selection)) {
+      (Fail(issues: final first), Fail(issues: final second), _) => Fail(
+        _withSelection(_withNew(first, second), selection),
+      ),
+      (Fail(:final issues), _, _) || (_, Fail(:final issues), _) => Fail(_withSelection(issues, selection)),
+      (_, _, Fail(:final issues)) => Fail(issues),
+      (Pass(value: final incoming), Pass(value: final key), Pass()) => Pass((
+        incoming: incoming,
+        key: key,
+        parts: parts,
+      )),
+    };
+  }
+
+  /// The `415` issues for the media type [contentType], or `null` if the endpoint accepts it.
+  ///
+  /// If the endpoint has [consumes], the media type must be one of them. A codec must also decode the media type.
+  Issues? _unsupported(String? contentType, Set<String>? consumes) {
+    if (consumes != null) {
+      final essence = contentType == null ? null : MediaType.parse(contentType)?.essence;
+      final accepted = {for (final type in consumes) MediaType.parse(type)?.essence ?? type.toLowerCase()};
+      if (!accepted.contains(essence)) {
+        return Issues.single(UnsupportedMediaType(contentType, [...accepted]..sort()));
+      }
+    }
+    return codecs.forContentType(contentType).issuesOrNull;
+  }
+
+  Handled _reject(
+    RawRequest request,
+    TraceRecorder trace,
+    Node node,
+    Issues issues, {
+    required AcceptHeader accept,
+    int? status,
+    List<String> challenges = const [],
+  }) {
+    final (language, messages) = _languageOf(request);
+    var response = _encoder
+        .encode(
+          Reply.reject(issues, status: status),
+          accept: accept,
+          requestId: request.meta.requestId,
+          messages: messages,
+        )
+        .response;
+    if (languages.isNotEmpty) {
+      response = RawResponse(
+        status: response.status,
+        headers: response.headers.set('content-language', language),
+        body: response.body,
+      );
+    }
+    // RFC 9110, section 11.6.1: a 401 response has a challenge for each scheme that the server accepts.
+    if (response.status == 401 && challenges.isNotEmpty) {
+      response = RawResponse(
+        status: response.status,
+        headers: challenges.fold(response.headers, (headers, value) => headers.add('www-authenticate', value)),
+        body: response.body,
+      );
+    }
+    return Handled(response, trace.finish(status: response.status, terminalNode: node));
+  }
+}

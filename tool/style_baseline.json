@@ -14,152 +14,28 @@
     "App._": {
       "positional-parameters": 34
     },
-    "App._answer": {
-      "function-length": 174
-    },
-    "App._attempt": {
-      "function-length": 182,
-      "positional-parameters": 6
-    },
-    "App._authorize": {
-      "function-length": 32,
-      "positional-parameters": 4
-    },
-    "App._beforeDeadline": {
-      "function-length": 22
-    },
-    "App._checkDeclaration": {
-      "function-length": 58,
-      "positional-parameters": 4
-    },
-    "App._checkIdempotency": {
-      "function-length": 33,
-      "positional-parameters": 5
-    },
-    "App._checkMethod": {
-      "positional-parameters": 4
-    },
-    "App._checkNamespace": {
-      "function-length": 25
-    },
-    "App._checkSecurity": {
-      "function-length": 84
-    },
-    "App._commits": {
-      "positional-parameters": 4
-    },
-    "App._deliver": {
-      "positional-parameters": 4
-    },
-    "App._deprecatedUses": {
-      "function-length": 44
-    },
-    "App._dispatch": {
-      "function-length": 62,
-      "positional-parameters": 5
-    },
-    "App._freeSlots": {
-      "function-length": 35
-    },
-    "App._fromContent": {
-      "function-length": 74,
-      "positional-parameters": 4
-    },
     "App._handle": {
       "function-length": 61
     },
-    "App._ifMatch": {
-      "function-length": 30,
-      "positional-parameters": 4
-    },
-    "App._ifNoneMatch": {
-      "function-length": 29,
-      "positional-parameters": 4
-    },
-    "App._keepTrace": {
-      "function-length": 24
-    },
-    "App._logSent": {
-      "positional-parameters": 4
-    },
-    "App._measure": {
-      "function-length": 55
-    },
-    "App._missingPrecondition": {
-      "function-length": 22
-    },
-    "App._noteDeprecations": {
-      "positional-parameters": 4
-    },
-    "App._originOf": {
-      "positional-parameters": 4
-    },
-    "App._post": {
-      "function-length": 40
-    },
-    "App._process": {
-      "function-length": 89
-    },
     "App._processInFlight": {
       "mutable-field": 1
-    },
-    "App._processWith": {
-      "else-after-return": 3,
-      "function-length": 322,
-      "positional-parameters": 4
-    },
-    "App._rateLimit": {
-      "function-length": 37
-    },
-    "App._reject": {
-      "function-length": 25,
-      "positional-parameters": 4
-    },
-    "App._replay": {
-      "positional-parameters": 4
-    },
-    "App._requestFlags": {
-      "function-length": 22,
-      "positional-parameters": 4
-    },
-    "App._safetyNet": {
-      "positional-parameters": 4
-    },
-    "App._shed": {
-      "function-length": 23
-    },
-    "App._signPage": {
-      "function-length": 29
-    },
-    "App._storable": {
-      "positional-parameters": 4
-    },
-    "App._timedOut": {
-      "positional-parameters": 4
-    },
-    "App._undeclared": {
-      "function-length": 45
     },
     "App._withTable": {
       "function-length": 35
     },
     "App.build": {
       "function-length": 290
+    }
+  },
+  "packages/cadence/lib/src/app/app_rate_limits.dart": {
+    "_AppRateLimits._freeSlots": {
+      "function-length": 35
     },
-    "SettledEffect._status": {
-      "mutable-field": 1
+    "_AppRateLimits._rateLimit": {
+      "function-length": 37
     },
-    "_Held.settled": {
-      "mutable-field": 1
-    },
-    "_Held.started": {
-      "mutable-field": 1
-    },
-    "_Held.stream": {
-      "mutable-field": 1
-    },
-    "_KeyClaim.response": {
-      "mutable-field": 1
+    "_AppRateLimits._shed": {
+      "function-length": 23
     },
     "_RateHeaders.apply": {
       "function-length": 21
@@ -169,9 +45,64 @@
     },
     "_RateHeaders.retryAfter": {
       "mutable-field": 1
+    }
+  },
+  "packages/cadence/lib/src/app/handled.dart": {
+    "SettledEffect._status": {
+      "mutable-field": 1
+    }
+  },
+  "packages/cadence/lib/src/app/preconditions.dart": {
+    "_ifMatch": {
+      "function-length": 30,
+      "positional-parameters": 4
     },
-    "_checkPathParameters": {
+    "_ifNoneMatch": {
+      "function-length": 29,
+      "positional-parameters": 4
+    },
+    "_missingPrecondition": {
       "function-length": 22
+    }
+  },
+  "packages/cadence/lib/src/app/process_phase.dart": {
+    "_KeyClaim.response": {
+      "mutable-field": 1
+    },
+    "_ProcessPhase._beforeDeadline": {
+      "function-length": 22
+    },
+    "_ProcessPhase._checkIdempotency": {
+      "function-length": 33,
+      "positional-parameters": 5
+    },
+    "_ProcessPhase._fromContent": {
+      "function-length": 74,
+      "positional-parameters": 4
+    },
+    "_ProcessPhase._process": {
+      "function-length": 89
+    },
+    "_ProcessPhase._processWith": {
+      "else-after-return": 3,
+      "function-length": 322,
+      "positional-parameters": 4
+    },
+    "_ProcessPhase._reject": {
+      "function-length": 25,
+      "positional-parameters": 4
+    },
+    "_ProcessPhase._replay": {
+      "positional-parameters": 4
+    },
+    "_ProcessPhase._signPage": {
+      "function-length": 29
+    },
+    "_ProcessPhase._timedOut": {
+      "positional-parameters": 4
+    },
+    "_storable": {
+      "positional-parameters": 4
     }
   },
   "packages/cadence/lib/src/app/route_listing.dart": {
@@ -179,9 +110,92 @@
       "function-length": 62
     }
   },
+  "packages/cadence/lib/src/app/settle.dart": {
+    "_Held.settled": {
+      "mutable-field": 1
+    },
+    "_Held.started": {
+      "mutable-field": 1
+    },
+    "_Held.stream": {
+      "mutable-field": 1
+    },
+    "_Settle._attempt": {
+      "function-length": 182,
+      "positional-parameters": 6
+    },
+    "_Settle._commits": {
+      "positional-parameters": 4
+    },
+    "_Settle._deliver": {
+      "positional-parameters": 4
+    },
+    "_Settle._dispatch": {
+      "function-length": 62,
+      "positional-parameters": 5
+    },
+    "_Settle._originOf": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence/lib/src/app/startup_checks.dart": {
+    "_checkDeclaration": {
+      "function-length": 58,
+      "positional-parameters": 4
+    },
+    "_checkMethod": {
+      "positional-parameters": 4
+    },
+    "_checkNamespace": {
+      "function-length": 25
+    },
+    "_checkPathParameters": {
+      "function-length": 22
+    },
+    "_checkSecurity": {
+      "function-length": 84
+    }
+  },
   "packages/cadence/lib/src/app/startup_issues.dart": {
     "StartupIssues._add": {
       "positional-parameters": 5
+    }
+  },
+  "packages/cadence/lib/src/app/system_phase.dart": {
+    "_SystemPhase._answer": {
+      "function-length": 174
+    },
+    "_SystemPhase._authorize": {
+      "function-length": 32,
+      "positional-parameters": 4
+    },
+    "_SystemPhase._deprecatedUses": {
+      "function-length": 44
+    },
+    "_SystemPhase._keepTrace": {
+      "function-length": 24
+    },
+    "_SystemPhase._logSent": {
+      "positional-parameters": 4
+    },
+    "_SystemPhase._measure": {
+      "function-length": 55
+    },
+    "_SystemPhase._noteDeprecations": {
+      "positional-parameters": 4
+    },
+    "_SystemPhase._post": {
+      "function-length": 40
+    },
+    "_SystemPhase._requestFlags": {
+      "function-length": 22,
+      "positional-parameters": 4
+    },
+    "_SystemPhase._safetyNet": {
+      "positional-parameters": 4
+    },
+    "_SystemPhase._undeclared": {
+      "function-length": 45
     }
   },
   "packages/cadence/lib/src/codec/json_codec.dart": {

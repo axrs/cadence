@@ -44,8 +44,14 @@
   "examples/tutorial/step_08/lib/service/product_store.dart": {
     "avoid-unsafe-collection-methods": 2
   },
-  "packages/cadence/lib/src/app/app.dart": {
-    "avoid-unsafe-collection-methods": 4
+  "packages/cadence/lib/src/app/app_rate_limits.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence/lib/src/app/process_phase.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence/lib/src/app/system_phase.dart": {
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence/lib/src/app/route_listing.dart": {
     "avoid-unsafe-collection-methods": 1
