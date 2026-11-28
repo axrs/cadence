@@ -105,7 +105,7 @@ abstract final class StandardMetrics {
           'policy': '${valuesOf('settle.policy').lastOrNull ?? 'none'}',
         }),
         if (valuesOf('work.retry').length case final retried when retried > 0)
-          _count(retries, {'endpoint': endpoint}, retried),
+          _count(retries, {'endpoint': endpoint}, value: retried),
         for (final outcome in valuesOf('idempotency'))
           _count(idempotency, {'endpoint': endpoint, 'outcome': '${outcome ?? 'null'}'}),
         for (final policy in valuesOf('rate_limit.policy'))
@@ -169,6 +169,6 @@ abstract final class StandardMetrics {
   /// Returns the measurement of the requests in flight of the process: [serverInFlight], with the [count].
   static Metric serverInFlightOf(int count) => .new(serverInFlight, .gauge, count, dimensions: const {});
 
-  static Metric _count(String name, Map<String, String> dimensions, [int value = 1]) =>
+  static Metric _count(String name, Map<String, String> dimensions, {int value = 1}) =>
       .new(name, .counter, value, dimensions: dimensions);
 }

@@ -48,31 +48,37 @@ Map<String, Object?> openApiDocument(
   Map<String, Object?> versioning = const {},
 }) {
   final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/', extension: 'x-$namespace');
+  final _OpenApiContext ctx = (writer: writer, mediaTypes: mediaTypes, routes: routes, schemes: securitySchemes.keys);
   final paths = <String, Map<String, Object?>>{};
   final names = [...snapshot.keys.where((name) => !name.startsWith('@'))]..sort();
   for (final name in names) {
     final endpoint = snapshot[name]! as Map<String, Object?>;
-    final (path, operation) = _operation(name, endpoint, writer, mediaTypes, routes[name], securitySchemes.keys);
+    final (path, operation) = _operation(ctx, name, endpoint);
     (paths[path] ??= {})[(endpoint['method']! as String).toLowerCase()] = _versioned(operation, versioning);
   }
-  final prefix = switch (versioning['pathPrefix']) {
-    final String prefix => prefix,
-    _ => '',
-  };
   return {
     'openapi': '3.1.0',
     'info': {'title': title, 'version': version},
     'jsonSchemaDialect': jsonSchemaDialect,
-    'servers': [
-      for (final url in servers)
-        {'url': prefix.isEmpty ? url : '${url.endsWith('/') ? url.substring(0, url.length - 1) : url}$prefix'},
-    ],
+    'servers': _serversOf(versioning, servers),
     'paths': paths,
     'components': {
       'schemas': {...writer.definitions, ..._problemSchemas},
       if (routes.isNotEmpty && securitySchemes.isNotEmpty) 'securitySchemes': securitySchemes,
     },
   };
+}
+
+/// Gives the server objects of the [servers]. A path prefix of the [versioning] goes at the end of each URL.
+List<Object?> _serversOf(Map<String, Object?> versioning, List<String> servers) {
+  final prefix = switch (versioning['pathPrefix']) {
+    final String prefix => prefix,
+    _ => '',
+  };
+  return [
+    for (final url in servers)
+      {'url': prefix.isEmpty ? url : '${url.endsWith('/') ? url.substring(0, url.length - 1) : url}$prefix'},
+  ];
 }
 
 /// Gives the data of the [version] of the [policy] for the `versioning` of [openApiDocument].
@@ -176,14 +182,10 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
   'explode': false,
 };
 
-(String, Map<String, Object?>) _operation(
-  String name,
-  Map<String, Object?> endpoint,
-  JsonSchemaWriter writer,
-  List<String> mediaTypes,
-  Map<String, Object?>? route,
-  Iterable<String> schemes,
-) {
+/// Gives the path and the operation of the endpoint [name], from its entry [endpoint] of the snapshot.
+(String, Map<String, Object?>) _operation(_OpenApiContext ctx, String name, Map<String, Object?> endpoint) {
+  final _OpenApiContext(:writer, :schemes) = ctx;
+  final route = ctx.routes[name];
   final incoming = descriptionOf(endpoint['incoming']);
   final parameters = [
     for (final source in ['path', 'query'])
@@ -208,12 +210,7 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
     if (scopes.isNotEmpty) 403,
     if (incoming.children.containsKey('body')) 415,
   };
-  final problem = {
-    for (final type in mediaTypes)
-      _problemType(type): {
-        'schema': {r'$ref': '#/components/schemas/Problem'},
-      },
-  };
+  final problem = _problemContent(ctx.mediaTypes);
   final operation = {
     'operationId': name,
     'summary': _words(name),
@@ -228,12 +225,12 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
       'requestBody': {
         'required': incoming.constraints['body'] == 'required',
         'content': {
-          for (final type in _consumes(endpoint) ?? mediaTypes) type: {'schema': writer.schema(body)},
+          for (final type in _consumes(endpoint) ?? ctx.mediaTypes) type: {'schema': writer.schema(body)},
         },
       },
     'responses': {
       for (final MapEntry(:key, :value) in responses.entries)
-        key: _response(int.parse(key), value! as Map<String, Object?>, writer, mediaTypes),
+        key: _response(ctx, int.parse(key), value! as Map<String, Object?>),
       for (final status in engine)
         if (!responses.containsKey('$status')) '$status': {'description': _reason(status), 'content': problem},
       'default': {'description': 'A problem of the request or of the server', 'content': problem},
@@ -244,12 +241,9 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
   return (path, operation);
 }
 
-Map<String, Object?> _response(
-  int status,
-  Map<String, Object?> response,
-  JsonSchemaWriter writer,
-  List<String> mediaTypes,
-) {
+/// Gives the OpenAPI response for the [status], from the entry [response] of the snapshot.
+Map<String, Object?> _response(_OpenApiContext ctx, int status, Map<String, Object?> response) {
+  final _OpenApiContext(:writer, :mediaTypes) = ctx;
   final codes = [for (final code in response['problem'] as List<Object?>? ?? const []) '$code'];
   final body = response['body'];
   final headers = [for (final header in response['headers'] as List<Object?>? ?? const []) '$header'];
@@ -264,12 +258,7 @@ Map<String, Object?> _response(
           },
       },
     if (problem)
-      'content': {
-        for (final type in mediaTypes)
-          _problemType(type): {
-            'schema': {r'$ref': '#/components/schemas/Problem'},
-          },
-      }
+      'content': _problemContent(mediaTypes)
     else if (body != null)
       'content': {
         for (final type in mediaTypes) type: {'schema': writer.schema(descriptionOf(body))},
@@ -277,6 +266,14 @@ Map<String, Object?> _response(
     if (codes.isNotEmpty) 'x-${writer.extension.substring(2)}-issues': codes,
   };
 }
+
+/// Gives the content of a problem body for each media type of [mediaTypes].
+Map<String, Object?> _problemContent(List<String> mediaTypes) => {
+  for (final type in mediaTypes)
+    _problemType(type): {
+      'schema': {r'$ref': '#/components/schemas/Problem'},
+    },
+};
 
 /// Gives the `SchemaDescription` of [data], the form that `SchemaDescription.toData` gives.
 SchemaDescription descriptionOf(Object? data) {
@@ -387,3 +384,16 @@ const _problemSchemas = <String, Object?>{
 
 /// A segment of a path that is a parameter, for example `:id` in `/books/:id`.
 final _parameter = RegExp(r'(?<=/):(\w+)(?=/|$)');
+
+/// The values of a document that each step of the document reads.
+///
+/// - `writer`: the writer of the JSON Schemas.
+/// - `mediaTypes`: the media types of the bodies of the app.
+/// - `routes`: the entries of `RouteListing.toData`, by the name of the endpoint.
+/// - `schemes`: the names of the security schemes of the app.
+typedef _OpenApiContext = ({
+  JsonSchemaWriter writer,
+  List<String> mediaTypes,
+  Map<String, Map<String, Object?>> routes,
+  Iterable<String> schemes,
+});

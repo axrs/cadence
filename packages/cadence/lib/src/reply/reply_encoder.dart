@@ -123,11 +123,17 @@ final class ReplyEncoder {
     void Function(Issues issues)? streamFailed,
     SelectedFields fields = .all,
   }) {
-    final using = messages ?? this.messages;
+    final _EncodeContext ctx = (
+      accept: accept,
+      requestId: requestId,
+      messages: messages ?? this.messages,
+      streamFailed: streamFailed,
+      fields: fields,
+    );
     try {
       return switch (reply) {
-        Respond() => _respond(reply, accept, requestId, using, streamFailed, fields),
-        Reject(:final issues, :final status) => _problem(issues, status, accept, requestId, using),
+        Respond() => _respond(ctx, reply),
+        Reject(:final issues, :final status) => _problem(ctx, issues, status: status),
       };
     } on Object catch (error, stackTrace) {
       return EncodedReply(
@@ -137,44 +143,37 @@ final class ReplyEncoder {
     }
   }
 
-  EncodedReply _respond(
-    Respond reply,
-    AcceptHeader accept,
-    String? requestId,
-    IssueMessages messages,
-    void Function(Issues issues)? streamFailed,
-    SelectedFields fields,
-  ) {
-    final headers = reply.headers.reset('content-type').reset('content-encoding');
+  EncodedReply _respond(_EncodeContext ctx, Respond reply) {
+    final headers = _headersOf(reply);
     switch (reply.payload) {
       case EmptyPayload():
         return EncodedReply(RawResponse(status: reply.status, headers: headers));
       case RawPayload(:final body):
         return EncodedReply(RawResponse(status: reply.status, headers: headers, body: body));
-      case Rendered(:final renderers):
-        return _render(reply.status, headers, renderers, accept, requestId, messages);
+      case final Rendered payload:
+        return _render(ctx, reply, payload);
       case final StreamedPayload<Object?> payload:
-        return _stream(reply.status, headers, payload, accept, requestId, messages, streamFailed);
+        return _stream(ctx, reply, payload);
       case Paged():
         // The engine signs the cursors of a page before it calls the encoder.
         final issue = Issues.single(const Internal(), hint: const Because('The cursors of the page are not signed.'));
-        return _problem(issue, null, accept, requestId, messages);
+        return _problem(ctx, issue);
       case final Contracted<Object?> payload:
         final Negotiation negotiation;
-        switch (codecs.negotiate(accept, strict: strictAccept)) {
+        switch (codecs.negotiate(ctx.accept, strict: strictAccept)) {
           case Pass(:final value):
             negotiation = value;
           case Fail(:final issues):
-            return _problem(issues, null, accept, requestId, messages);
+            return _problem(ctx, issues);
         }
         Issues? logged;
         Object? data;
         final encoded = switch (payload.contract.encode(payload.value)) {
-          Pass(:final value) => negotiation.codec.encode(data = fields.keep(value)),
+          Pass(:final value) => negotiation.codec.encode(data = ctx.fields.keep(value)),
           Fail(:final issues) when outgoing == .logAndSend && _mismatch(issues) => () {
             logged = issues;
             // The Data did not parse, but `toData` gave Data. Thus this second call gives Data again.
-            return negotiation.codec.encode(data = fields.keep(payload.toData()));
+            return negotiation.codec.encode(data = ctx.fields.keep(payload.toData()));
           }(),
           Fail(:final issues) => Fail<EncodedBody>(issues),
         };
@@ -186,38 +185,34 @@ final class ReplyEncoder {
             data: data,
             contract: payload.contract.name,
           ),
-          Fail(:final issues) => _problem(issues, null, accept, requestId, messages),
+          Fail(:final issues) => _problem(ctx, issues),
         };
     }
   }
 
-  /// Chooses the renderer for [accept], and sends its body.
+  /// Returns the headers of [reply] without `content-type` and `content-encoding`. The body sets them.
+  static Headers _headersOf(Respond reply) => reply.headers.reset('content-type').reset('content-encoding');
+
+  /// Chooses the renderer for the header `Accept`, and sends its body.
   ///
   /// The steps of the choice are the same as for the codecs. The first step is the highest quality. Then the most
   /// specific range, then the order of the renderers.
-  EncodedReply _render(
-    int status,
-    Headers headers,
-    Map<MediaType, Checked<EncodedBody> Function()> renderers,
-    AcceptHeader accept,
-    String? requestId,
-    IssueMessages messages,
-  ) {
+  EncodedReply _render(_EncodeContext ctx, Respond reply, Rendered payload) {
+    final renderers = payload.renderers;
     if (renderers.isEmpty) {
-      final issues = Issues.single(const Required(), at: IssuePath.root / 'renderers');
-      return _problem(issues, 500, accept, requestId, messages);
+      return _problem(ctx, Issues.single(const Required(), at: IssuePath.root / 'renderers'), status: 500);
     }
-    final best = _choose(renderers.keys, accept);
+    final best = _choose(renderers.keys, ctx.accept);
     if (best == null && strictAccept) {
       final available = [for (final type in renderers.keys) type.essence];
-      return _problem(Issues.single(NotAcceptable(accept.text, available)), null, accept, requestId, messages);
+      return _problem(ctx, Issues.single(NotAcceptable(ctx.accept.text, available)));
     }
     final type = best ?? renderers.keys.first;
     return switch (renderers[type]!()) {
       Pass(value: final body) => EncodedReply(
         RawResponse(
-          status: status,
-          headers: headers.add('vary', 'Accept'),
+          status: reply.status,
+          headers: _headersOf(reply).add('vary', 'Accept'),
           body: body.contentType == null
               ? switch (body) {
                   EncodedBody(:final bytes?) => EncodedBody.bytes(
@@ -236,7 +231,7 @@ final class ReplyEncoder {
               : body,
         ),
       ),
-      Fail(:final issues) => _problem(issues, null, accept, requestId, messages),
+      Fail(:final issues) => _problem(ctx, issues),
     };
   }
 
@@ -255,20 +250,12 @@ final class ReplyEncoder {
     return best;
   }
 
-  /// Chooses the form of the stream for [accept], and sends the items of [payload] as a stream body.
+  /// Chooses the form of the stream for the header `Accept`, and sends the items of [payload] as a stream body.
   ///
   /// The forms are the sequence of each `SequenceCodec`, in the order of the codecs, then CSV, then Server-Sent
   /// Events. If `Accept`
   /// agrees with no form, the first form is used. With [strictAccept], the response is a 406.
-  EncodedReply _stream(
-    int status,
-    Headers headers,
-    StreamedPayload<Object?> payload,
-    AcceptHeader accept,
-    String? requestId,
-    IssueMessages messages,
-    void Function(Issues issues)? streamFailed,
-  ) {
+  EncodedReply _stream(_EncodeContext ctx, Respond reply, StreamedPayload<Object?> payload) {
     final writers = <MediaType, ItemWriter Function()>{
       for (final codec in codecs.codecs)
         if (codec case final SequenceCodec sequence when codec.canEncode)
@@ -276,10 +263,10 @@ final class ReplyEncoder {
       CsvWriter.type: CsvWriter.new,
       SseWriter.type: SseWriter.new,
     };
-    final best = _choose(writers.keys, accept);
+    final best = _choose(writers.keys, ctx.accept);
     if (best == null && strictAccept) {
       final available = [for (final type in writers.keys) type.essence];
-      return _problem(Issues.single(NotAcceptable(accept.text, available)), null, accept, requestId, messages);
+      return _problem(ctx, Issues.single(NotAcceptable(ctx.accept.text, available)));
     }
     final writer = writers[best ?? writers.keys.first]!();
     final body = streamBody(
@@ -288,13 +275,13 @@ final class ReplyEncoder {
       problem: (issues) => Problem.toData(
         issues,
         status: issues.status,
-        requestId: requestId,
-        messages: messages,
+        requestId: ctx.requestId,
+        messages: ctx.messages,
         showInternal: problems == .internal,
         namespace: namespace,
       ),
-      requestId: requestId,
-      failed: streamFailed,
+      requestId: ctx.requestId,
+      failed: ctx.streamFailed,
     );
     // A comment line of Server-Sent Events keeps the connection open through a proxy.
     final beats = writer is SseWriter && payload.heartbeat > .zero
@@ -302,8 +289,8 @@ final class ReplyEncoder {
         : body;
     return EncodedReply(
       RawResponse(
-        status: status,
-        headers: headers.add('vary', 'Accept'),
+        status: reply.status,
+        headers: _headersOf(reply).add('vary', 'Accept'),
         body: EncodedBody.stream(beats, contentType: '${writer.mediaType}', fixesMediaType: true),
       ),
       streamed: true,
@@ -317,17 +304,17 @@ final class ReplyEncoder {
   static bool _mismatch(Issues issues) =>
       issues.length == 1 && issues.first.kind is ContractViolation && issues.first.causes != null;
 
-  EncodedReply _problem(Issues issues, int? status, AcceptHeader accept, String? requestId, IssueMessages messages) {
+  EncodedReply _problem(_EncodeContext ctx, Issues issues, {int? status}) {
     final resolved = status ?? issues.status;
     final data = Problem.toData(
       issues,
       status: resolved,
-      requestId: requestId,
-      messages: messages,
+      requestId: ctx.requestId,
+      messages: ctx.messages,
       showInternal: problems == .internal,
       namespace: namespace,
     );
-    final negotiation = codecs.negotiate(accept, problem: true).valueOrNull!;
+    final negotiation = codecs.negotiate(ctx.accept, problem: true).valueOrNull!;
     var headers = const Headers.empty().add('vary', 'Accept');
     // RFC 9110, section 10.2.3: a 503 response can tell the client when to try again.
     final retryAfter = [
@@ -361,3 +348,18 @@ final class ReplyEncoder {
     };
   }
 }
+
+/// The values of a request that each step of the encoder reads.
+///
+/// - `accept`: the header `Accept` of the request.
+/// - `requestId`: the id of the request. It goes into a problem.
+/// - `messages`: the messages and the titles of the problems.
+/// - `streamFailed`: the function to call if a stream fails.
+/// - `fields`: the fields of the Data that the encoder keeps.
+typedef _EncodeContext = ({
+  AcceptHeader accept,
+  String? requestId,
+  IssueMessages messages,
+  void Function(Issues issues)? streamFailed,
+  SelectedFields fields,
+});

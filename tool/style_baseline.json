@@ -311,17 +311,13 @@
       "function-length": 29
     },
     "JobRunner._attemptIn": {
-      "function-length": 147,
-      "positional-parameters": 5
+      "function-length": 138
     },
     "JobRunner._finishOperation": {
       "positional-parameters": 4
     },
     "JobRunner._inWorkWith": {
       "function-length": 31
-    },
-    "JobRunner._run": {
-      "positional-parameters": 6
     },
     "JobRunner.attempt": {
       "function-length": 22
@@ -369,18 +365,13 @@
   },
   "packages/cadence/lib/src/openapi/openapi.dart": {
     "_operation": {
-      "function-length": 58,
-      "positional-parameters": 6
+      "function-length": 55
     },
     "_response": {
-      "function-length": 26,
-      "positional-parameters": 4
+      "function-length": 22
     },
     "_versioned": {
       "function-length": 25
-    },
-    "openApiDocument": {
-      "function-length": 26
     },
     "openApiVersioning": {
       "function-length": 25
@@ -455,20 +446,16 @@
   },
   "packages/cadence/lib/src/reply/reply_encoder.dart": {
     "ReplyEncoder._problem": {
-      "function-length": 41,
-      "positional-parameters": 5
+      "function-length": 41
     },
     "ReplyEncoder._render": {
-      "function-length": 35,
-      "positional-parameters": 6
+      "function-length": 35
     },
     "ReplyEncoder._respond": {
-      "function-length": 44,
-      "positional-parameters": 6
+      "function-length": 44
     },
     "ReplyEncoder._stream": {
-      "function-length": 39,
-      "positional-parameters": 7
+      "function-length": 39
     }
   },
   "packages/cadence/lib/src/reply/stream_body.dart": {

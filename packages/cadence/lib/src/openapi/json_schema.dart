@@ -94,7 +94,7 @@ final class JsonSchemaWriter {
     final c = Map<String, Object?>.of(d.constraints);
     final extra = <String, Object?>{};
     // Moves the constraint [from] into the schema as [to], if it is there.
-    Map<String, Object?> take(Map<String, Object?> schema, String from, [String? to]) {
+    Map<String, Object?> take(Map<String, Object?> schema, String from, {String? to}) {
       if (c.remove(from) case final value?) schema[to ?? from] = _json(value);
       return schema;
     }
@@ -139,7 +139,7 @@ final class JsonSchemaWriter {
         schema['type'] = 'object';
         if (d.children['value'] case final value?) schema['additionalProperties'] = this.schema(value);
         if (d.children['key'] case final key?) schema['propertyNames'] = this.schema(key);
-        take(schema, 'maxKeys', 'maxProperties');
+        take(schema, 'maxKeys', to: 'maxProperties');
       case 'object' || 'request':
         schema['type'] = 'object';
         if (d.children.isNotEmpty) {

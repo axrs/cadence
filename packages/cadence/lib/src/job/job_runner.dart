@@ -588,7 +588,7 @@ final class JobRunner<R, D> {
   }) async {
     final span = SpanContext.of(null);
     final started = clock.now();
-    final result = await _attemptIn(job, attempt, record, span, operation);
+    final result = await _attemptIn((job: job, attempt: attempt, span: span, operation: operation, record: record));
     final link = SpanContext.parse(job.traceparent);
     try {
       spans.record(
@@ -617,16 +617,11 @@ final class JobRunner<R, D> {
     return result;
   }
 
-  /// Runs one attempt in the span [span]. The effects of the attempt link to [span].
-  Future<JobAttempt> _attemptIn(
-    QueuedJob job,
-    int attempt,
-    Future<Checked<void>> Function(D deps, JobOutcome outcome)? record,
-    SpanContext span,
-    _Operation? operation,
-  ) async {
+  /// Runs one attempt of [at] in the span of [at]. The effects of the attempt link to that span.
+  Future<JobAttempt> _attemptIn(_AttemptContext<D> at) async {
+    final (:job, :attempt, :span, :operation, :record) = at;
     final notes = <String, Object?>{};
-    JobAttempt failed(Issues issues, [List<RecordedEffect> effects = const []]) =>
+    JobAttempt failed(Issues issues, {List<RecordedEffect> effects = const []}) =>
         .new(job: job, attempt: attempt, issues: issues, effects: effects, notes: notes);
 
     final definition = jobs.named(job.name);
@@ -693,16 +688,16 @@ final class JobRunner<R, D> {
     );
     var committed = false;
     try {
-      final result = await _run(definition, deps, input, ctx, begun, definition.timeout);
+      final result = await _run((job: definition, deps: deps, work: begun), ctx, input);
       final records = recorded.records;
       final JobOutcome outcome;
       switch (result) {
         case Fail(:final issues):
-          return failed(issues, records);
+          return failed(issues, effects: records);
         case Pass(:final value):
           outcome = value;
       }
-      if (_settler.check(.job, records) case final issues?) return failed(issues, records);
+      if (_settler.check(.job, records) case final issues?) return failed(issues, effects: records);
       final origin = EffectOrigin.job(
         id: job.jobId,
         endpoint: job.name,
@@ -714,28 +709,18 @@ final class JobRunner<R, D> {
       final List<EffectEnvelope> envelopes;
       switch (_settler.envelopes(origin, records)) {
         case Fail(:final issues):
-          return failed(issues, records);
+          return failed(issues, effects: records);
         case Pass(:final value):
           envelopes = value;
       }
       if (envelopes.isNotEmpty) {
         final store = outbox;
         if (begun == null || store == null) {
-          return failed(
-            Issues.single(
-              Unexpected(
-                StateError(
-                  'The job ${job.name} has no unit of work or outbox, so it cannot add an outbox '
-                  'effect. Give it the scope attempt.',
-                ),
-              ),
-            ),
-            records,
-          );
+          return failed(Issues.single(Unexpected(_noOutbox(job))), effects: records);
         }
         final work = begun;
         if (await Work.runIn(work, () => store(work.deps).append(envelopes)) case Fail(:final issues)) {
-          return failed(issues, records);
+          return failed(issues, effects: records);
         }
       }
       if (record != null) {
@@ -743,11 +728,11 @@ final class JobRunner<R, D> {
         final recorded = work == null
             ? await record(deps, outcome)
             : await Work.runIn(work, () => record(deps, outcome));
-        if (recorded case Fail(:final issues)) return failed(issues, records);
+        if (recorded case Fail(:final issues)) return failed(issues, effects: records);
       }
       if (begun != null) {
         committed = true;
-        if (await begun.commit() case Fail(:final issues)) return failed(issues, records);
+        if (await begun.commit() case Fail(:final issues)) return failed(issues, effects: records);
       }
       if (unbound case final make?) {
         await _settler.deliver(
@@ -762,7 +747,7 @@ final class JobRunner<R, D> {
       }
       return JobAttempt(job: job, attempt: attempt, outcome: outcome, effects: records, notes: notes);
     } on Object catch (error, stackTrace) {
-      return failed(Issues.single(Unexpected(error, stackTrace)), recorded.records);
+      return failed(Issues.single(Unexpected(error, stackTrace)), effects: recorded.records);
     } finally {
       if (begun != null && !committed) {
         try {
@@ -774,20 +759,19 @@ final class JobRunner<R, D> {
     }
   }
 
-  /// Runs the handler in the zone of the work, before [timeout]. A throw becomes `Unexpected`, and a timeout
-  /// becomes `DeadlineExceeded`.
-  Future<Checked<JobOutcome>> _run(
-    Job<Object?, D> job,
-    D deps,
-    Object? input,
-    JobContext ctx,
-    Work<D>? work,
-    Duration timeout,
-  ) async {
+  /// Gives the error for the [job] that adds an outbox effect with no unit of work or no outbox.
+  static StateError _noOutbox(QueuedJob job) => StateError(
+    'The job ${job.name} has no unit of work or outbox, so it cannot add an outbox effect. Give it the scope attempt.',
+  );
+
+  /// Runs the handler of [running] with [input], in the zone of its work, before the timeout of the job. A throw
+  /// becomes `Unexpected`, and a timeout becomes `DeadlineExceeded`.
+  Future<Checked<JobOutcome>> _run(_Running<D> running, JobContext ctx, Object? input) async {
+    final (:job, :deps, :work) = running;
     Future<Checked<JobOutcome>> body() => .sync(() => job.create(deps).run(input, ctx));
     try {
-      final running = work == null ? body() : Work.runIn(work, body);
-      return await running.timeout(timeout, onTimeout: () => Fail(Issues.single(const DeadlineExceeded())));
+      final future = work == null ? body() : Work.runIn(work, body);
+      return await future.timeout(job.timeout, onTimeout: () => Fail(Issues.single(const DeadlineExceeded())));
     } on Object catch (error, stackTrace) {
       return Fail(Issues.single(Unexpected(error, stackTrace)));
     }
@@ -951,3 +935,21 @@ final class _Operation {
   @override
   String toString() => '_Operation($status)';
 }
+
+/// The values of one attempt that the steps of the attempt read.
+///
+/// - `job`: the queued job.
+/// - `attempt`: the number of the attempt, from 1.
+/// - `span`: the span of the attempt. The effects link to it.
+/// - `operation`: the operation of the job, or `null`.
+/// - `record`: if not `null`, the runner calls it after a passed handler, in the work and before the commit.
+typedef _AttemptContext<D> = ({
+  QueuedJob job,
+  int attempt,
+  SpanContext span,
+  _Operation? operation,
+  Future<Checked<void>> Function(D deps, JobOutcome outcome)? record,
+});
+
+/// The handler of an attempt: the definition of the job, the dependencies, and the work, or `null`.
+typedef _Running<D> = ({Job<Object?, D> job, D deps, Work<D>? work});
