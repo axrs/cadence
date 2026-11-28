@@ -242,265 +242,44 @@ final class App<R, D> {
     FlagSource? flags,
     OperationStore Function(D deps)? operations,
   }) {
-    final startup = StartupIssues();
-    // Read each function through a method of its group. A direct read throws if Dart inferred `D` wider than the
-    // type of the function, for example `Object?` (B2-2).
-    final (outbox, outboxRelay) = (effects.outboxOf<D>(), effects.relay);
-    final (jobStore, idempotencyPolicy, idempotencyStore) = (
-      jobs.storeOf<D>(),
-      idempotency.policy,
-      idempotency.storeOf<D>(),
+    final b = _Build<R, D>(
+      routes: routes,
+      root: root,
+      work: work,
+      workDefaults: workDefaults,
+      unbound: unbound,
+      effects: effects,
+      jobs: jobs,
+      authenticator: authenticator,
+      codecs: codecs,
+      versions: versions,
+      methods: methods,
+      paging: paging,
+      rateLimits: rateLimits,
+      idempotency: idempotency,
+      security: security,
+      namespace: namespace,
     );
-    final (messages, defaultLanguage) = (languages.messages, languages.defaultLanguage);
-    var jobRegistry = jobs.registry;
-    final table = RouteTable.build(routes);
-    startup.addAll([..._checkNamespace(namespace, routes), ...?table.issuesOrNull]);
-    final allEffects = jobRegistry.jobs.isEmpty || jobStore == null
-        ? effects.registry
-        : EffectRegistry<D>([...effects.registry.routes, enqueueJobRoute(jobRegistry, jobStore)]);
-    for (final route in allEffects.routes) {
-      final described = route.describeAnalytics();
-      if (described == null) continue;
-      for (final path in AnalyticsPolicy.sensitivePaths(described)) {
-        startup.setting(
-          'effects',
-          Inconsistent([route.name, path], 'analyticsWithoutSensitive'),
-          'the analytics event ${route.name} has the sensitive field $path. An analytics event must not have a '
-              'sensitive field. Remove the field from the event, or mark it PersonalField.',
-        );
-      }
-    }
-    if (outboxRelay != null &&
-        jobRegistry.jobs.isNotEmpty &&
-        jobStore != null &&
-        outbox != null &&
-        work != null &&
-        work is! NoUnitOfWork) {
-      final relay = outboxRelayJob<R, D>(
-        root: root,
-        work: work,
-        outbox: outbox,
-        effects: allEffects,
-        options: outboxRelay,
-      );
-      jobRegistry = JobRegistry<D>(
-        [...jobRegistry.jobs, relay],
-        queues: {RelayJobOptions.queue: const QueueOptions(), ...jobRegistry.queues},
-      );
-    }
-    if (jobRegistry.jobs.isNotEmpty && jobStore == null) {
-      startup.setting(
-        'jobs.store',
-        const Required(),
-        'the app has jobs, but no job store. Give Jobs a store function.',
-      );
-    }
-    for (final (_, problem) in paging.problems()) {
-      startup.setting(
-        'paging',
-        const TooSmall(Bound(measure: .bytes, limit: PagingPolicy.minKeyBytes)),
-        problem,
-      );
-    }
-    for (final problem in versions.problems()) {
-      startup.setting('versions', const InvalidFormat(.apiVersion), problem);
-    }
-    for (final route in routes) {
-      startup.addAll(_checkIncoming(route.endpoint));
-      // An action has no current representation, so the engine cannot compare `If-Match` for it.
-      if (route.isFunction && route.endpoint.preconditions != .none) {
-        startup.route(
-          route.endpoint.name,
-          const Inconsistent(['preconditions', 'handler'], 'preconditions_on_action'),
-          'the endpoint has preconditions, but Route.handle makes an action. Use a ResourceHandler with Route.of.',
-        );
-      }
-      final Versions(:from, :until) = route.endpoint.versions;
-      if ([?from, ?until].any((version) => version.scheme != versions.scheme)) {
-        startup.route(
-          route.endpoint.name,
-          const InvalidFormat(.apiVersion),
-          'the versions ${route.endpoint.versions} are not in the scheme ${versions.scheme.name} of the app.',
-        );
-      }
-    }
-    final appAuthenticator = authenticator ?? NoAuthenticator<D>();
-    final D Function(R root)? deps = switch ((unbound, root)) {
-      (final function?, _) => function,
-      (null, D _) => (root) => root as D,
-      (null, _) => null,
-    };
-    if (work == null) {
-      startup.setting(
-        'work',
-        const Required(),
-        'no unit of work is set, so requests run with no transaction. Give App.build a work, or give '
-            'UnitOfWork.none(reason:) if the app does not need one.',
-        severity: .warning,
-      );
-    }
-    if (deps == null && (work == null || work is NoUnitOfWork)) {
-      startup.setting(
-        'unbound',
-        const Required(),
-        'the root is a ${root.runtimeType}, not a $D. Give App.build an unbound function that makes a $D.',
-      );
-    }
-    final effectDeps = deps ?? work?.unbound;
-    if (allEffects.routes.isNotEmpty && effectDeps == null) {
-      startup.setting(
-        'unbound',
-        const Required(),
-        'the effect handlers need a $D outside the unit of work, and the root is a ${root.runtimeType}. Give '
-            'App.build an unbound function, or give the work one.',
-      );
-    }
-    if (jobRegistry.jobs.isNotEmpty && effectDeps == null) {
-      startup.setting(
-        'unbound',
-        const Required(),
-        'the job handlers need a $D outside the unit of work, and the root is a ${root.runtimeType}. Give '
-            'App.build an unbound function, or give the work one.',
-      );
-    }
-    for (final (kind, reason) in jobRegistry.problems()) {
-      startup.setting('jobs', kind, reason);
-    }
-    if (workDefaults.scope == .attempt) {
-      startup.setting('workDefaults', const NotOneOf(_routeScopes), _attemptOnRoute);
-    }
-    if (effects.maxEffects < 1) {
-      startup.setting(
-        'effects.maxEffects',
-        const TooSmall(Bound(measure: .items, limit: 1)),
-        'the limit of the effects of a request or a job attempt is ${effects.maxEffects}. Give 1 or more.',
-      );
-    }
-    final hasWork = work != null && work is! NoUnitOfWork;
-    if (allEffects.routes.any((route) => route.delivery == .outbox)) {
-      if (!hasWork) {
-        startup.setting(
-          'work',
-          const Inconsistent(['work', 'effects'], 'outbox_needs_work'),
-          'an outbox route adds its effects in the unit of work of the request, but the app has none. Give '
-              'App.build a work.',
-        );
-      }
-      if (outbox == null) {
-        startup.setting(
-          'effects.outbox',
-          const Required(),
-          'the effects have an outbox route, but the app has no outbox store. Give EffectHandling an outbox function.',
-        );
-      }
-    }
-    for (final route in routes) {
-      final name = route.endpoint.name;
-      if (route.work?.scope == .attempt) {
-        startup.route(name, const NotOneOf(_routeScopes), _attemptOnRoute);
-      }
-      if (hasWork && _scopeOf(route, workDefaults) == .none) {
-        if (work.unbound == null && deps == null) {
-          startup.route(
-            name,
-            const Required(),
-            'the route has the scope none, but the unit of work has no unbound function, and the root is a '
-            '${root.runtimeType}, not a $D. Give the work an unbound function.',
-          );
-        }
-        switch (route.endpoint.idempotency.mode) {
-          case .required || .optional:
-            startup.route(
-              name,
-              const Inconsistent(['work.scope', 'idempotency'], 'idempotency_needs_work'),
-              'the route declares idempotency, which needs a unit of work, but its scope is none.',
-            );
-          case .none || .notApplicable:
-            break;
-        }
-      }
-      startup.addAll(_checkMethod(route, methods, workDefaults, hasWork: hasWork));
-      startup.addAll(_checkStream(route, workDefaults));
-      startup.addAll(checkPaging(route.endpoint, paging));
-      startup.addAll(
-        _checkDeclaration(
-          route.endpoint,
-          idempotencyPolicy,
-          security,
-          hasStore: idempotencyStore != null,
-          hasWork: hasWork,
-        ),
-      );
-      if (route.endpoint.cache.scope == .public && route.endpoint.authentication == .required) {
-        startup.route(
-          route.endpoint.name,
-          const Inconsistent(['cache', 'authentication'], 'public_cache_with_authentication'),
-          'the route requires authentication, so its responses are personal, but CachePolicy.public lets a shared '
-          'cache keep them. Use CachePolicy.private.',
-        );
-      }
-      final access = route.endpoint.access;
-      if (route.endpoint.authentication != .required &&
-          (access.scopes.isNotEmpty || access.credentials.isNotEmpty || access.freshAuth != null)) {
-        startup.route(
-          route.endpoint.name,
-          const Inconsistent(['access', 'authentication'], 'access_without_authentication'),
-          'the access of the route needs scopes, credential kinds or a fresh authentication, but an anonymous caller '
-          'skips these checks. Give the route authentication: .required.',
-        );
-      }
-      if (route.endpoint.authentication == .required && (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
-        startup.route(
-          route.endpoint.name,
-          const AuthenticationRequired(),
-          'the route requires authentication, but its authenticator is NoAuthenticator. Give App.build an '
-          'authenticator, or give the route one.',
-        );
-      }
-    }
-    startup.addAll([...checkRateLimits(rateLimits, routes), ..._checkSecurity(security, routes)]);
-    if (security.environment.resolve() == .production) {
-      for (final route in routes) {
-        if (!route.devOnly) continue;
-        startup.route(
-          route.endpoint.name,
-          const Inconsistent(['devOnly', 'environment'], 'dev_route_in_production'),
-          'the route is dev-only, and the environment is production. Remove the dev routes, or give '
-          'Environment.local.',
-        );
-      }
-    }
-    final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
-    for (final route in routes) {
-      for (final type in route.endpoint.consumes ?? const <String>{}) {
-        if (registry.forContentType(type) case Fail()) {
-          startup.route(
-            route.endpoint.name,
-            UnsupportedMediaType(type, registry.supported),
-            'the route consumes $type, but no codec of the app decodes it.',
-          );
-        }
-      }
-    }
+    final startup = StartupIssues()..addAll(b.issues());
     return startup.finish(
       () => App._(
         root,
         work,
         workDefaults,
         commitWhen ?? Commit.statusBelow(400),
-        deps,
-        allEffects,
-        jobRegistry,
-        jobStore,
-        effectDeps,
-        table.valueOrNull!,
-        appAuthenticator,
-        registry,
+        b.deps,
+        b.allEffects,
+        b.jobRegistry,
+        b.jobStore,
+        b.effectDeps,
+        b.table.valueOrNull!,
+        b.appAuthenticator,
+        b.registry,
         system,
         versions,
-        idempotencyPolicy,
-        idempotencyStore,
-        outbox,
+        idempotency.policy,
+        b.idempotencyStore,
+        b.outbox,
         security,
         ContractPolicy(
           maxKeysPerObject: security.limits.keysPerObject,
@@ -510,18 +289,18 @@ final class App<R, D> {
         ),
         startup.warnings,
         ReplyEncoder(
-          registry,
+          b.registry,
           strictAccept: system.strictAccept,
           outgoing: outgoing,
-          messages: messages,
+          messages: languages.messages,
           problems: security.problems,
           namespace: namespace,
         ),
         observability.withNamespace(namespace),
         List.unmodifiable(interceptors),
-        messages,
+        languages.messages,
         Map.unmodifiable(languages.others),
-        defaultLanguage,
+        languages.defaultLanguage,
         paging,
         rateLimits,
         rateLimits.store ?? InMemoryRateLimitStore(),

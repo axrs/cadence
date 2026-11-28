@@ -24,7 +24,7 @@
       "function-length": 35
     },
     "App.build": {
-      "function-length": 290
+      "function-length": 69
     }
   },
   "packages/cadence/lib/src/app/app_rate_limits.dart": {
