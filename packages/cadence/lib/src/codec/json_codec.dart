@@ -155,42 +155,28 @@ final class JsonCodec implements SequenceCodec {
   ///
   /// The set of the keys of each object uses `SeededHash`, because the client chooses the keys.
   _ScanProblem? _scan(Uint8List bytes) {
-    var nodes = 1;
     // For each open array or object: the keys of an object, or `null` for an array.
     final open = <Set<String>?>[];
-    var inString = false;
+    var nodes = 1;
     var expectKey = false;
-    int? keyStart;
     for (var i = 0; i < bytes.length; i++) {
       final byte = bytes[i];
-      if (inString) {
-        if (byte == 0x5C) {
-          i++;
-        } else if (byte == 0x22) {
-          inString = false;
-          if (keyStart case final start?) {
-            keyStart = null;
-            if (_addKey(open.lastOrNull, _key(bytes, start, i), start) case final problem?) return problem;
-          }
+      if (byte == _quote) {
+        final end = _stringEnd(bytes, i);
+        if (expectKey && end < bytes.length) {
+          if (_addKey(open.lastOrNull, _key(bytes, i, end), i) case final problem?) return problem;
         }
-      } else if (byte == 0x22) {
-        inString = true;
-        if (expectKey) keyStart = i;
-        expectKey = false;
-      } else if (byte == 0x5B || byte == 0x7B) {
-        open.add(byte == 0x7B ? SeededHash.textSet() : null);
-        if (open.length > maxDepth) return _BadAt(i);
-        if (++nodes > maxNodes) return const _TooManyNodes();
-        expectKey = byte == 0x7B;
-      } else if ((byte == 0x5D || byte == 0x7D) && open.isNotEmpty) {
-        open.removeLast();
-        expectKey = false;
-      } else if (byte == 0x2C) {
-        expectKey = open.isNotEmpty && open.last != null;
-        if (++nodes > maxNodes) return const _TooManyNodes();
-      } else if (byte == 0x3A) {
-        if (++nodes > maxNodes) return const _TooManyNodes();
+        (i, expectKey) = (end, false);
+        continue;
       }
+      if (byte == _openArray || byte == _openObject) {
+        open.add(byte == _openObject ? SeededHash.textSet() : null);
+        if (open.length > maxDepth) return _BadAt(i);
+      } else if ((byte == _closeArray || byte == _closeObject) && open.isNotEmpty) {
+        open.removeLast();
+      }
+      expectKey = _expectsKey(byte, open, expectKey: expectKey);
+      if (_isNode(byte) && ++nodes > maxNodes) return const _TooManyNodes();
     }
     return null;
   }
@@ -217,6 +203,41 @@ final class JsonCodec implements SequenceCodec {
 sealed class _ScanProblem {
   const _ScanProblem();
 }
+
+const _quote = 0x22;
+const _backslash = 0x5C;
+const _openArray = 0x5B;
+const _closeArray = 0x5D;
+const _openObject = 0x7B;
+const _closeObject = 0x7D;
+const _comma = 0x2C;
+const _colon = 0x3A;
+
+/// Gives the offset of the quote that ends the string that starts at [start]. If the string does not end, gives the
+/// length of [bytes].
+int _stringEnd(Uint8List bytes, int start) {
+  for (var i = start + 1; i < bytes.length; i++) {
+    if (bytes[i] == _backslash) {
+      i++;
+    } else if (bytes[i] == _quote) {
+      return i;
+    }
+  }
+  return bytes.length;
+}
+
+/// Whether the next string after [byte] is a key. Only an object has keys: after `{`, and after a `,` in an object.
+///
+/// If the scan has no open array or object, the next string is never a key.
+bool _expectsKey(int byte, List<Set<String>?> open, {required bool expectKey}) => switch (byte) {
+  _openObject => true,
+  _openArray || _closeArray || _closeObject => false,
+  _comma => open.lastOrNull != null,
+  _ => expectKey,
+};
+
+/// Whether [byte] adds a node: an array, an object, an item or a member.
+bool _isNode(int byte) => byte == _openArray || byte == _openObject || byte == _comma || byte == _colon;
 
 /// The body is not correct JSON at the [offset].
 final class _BadAt extends _ScanProblem {

@@ -182,15 +182,7 @@
   },
   "packages/cadence/lib/src/codec/json_codec.dart": {
     "JsonCodec._scan": {
-      "function-length": 38
-    }
-  },
-  "packages/cadence/lib/src/codec/multipart_codec.dart": {
-    "MultipartCodec._value": {
-      "function-length": 23
-    },
-    "MultipartCodec.decode": {
-      "function-length": 58
+      "function-length": 24
     }
   },
   "packages/cadence/lib/src/effect/analytics.dart": {
@@ -254,9 +246,6 @@
     }
   },
   "packages/cadence/lib/src/http/request_body.dart": {
-    "_StreamBody._collect": {
-      "function-length": 40
-    },
     "_StreamBody._result": {
       "mutable-field": 1
     }

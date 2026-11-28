@@ -70,75 +70,76 @@ final class MultipartCodec implements Codec {
     final boundary = parameters['boundary'];
     if (boundary == null || !_boundary.hasMatch(boundary)) return _malformed(0);
     final delimiter = ascii.encode('--$boundary');
-    final next = ascii.encode('\r\n--$boundary');
-
-    var at = _indexOf(bytes, delimiter, 0);
+    final at = _indexOf(bytes, delimiter, 0);
     if (at < 0) return _malformed(0);
-    at += delimiter.length;
+    return _readParts(bytes, at + delimiter.length, ascii.encode('\r\n--$boundary')).map(_fieldsOf);
+  }
+
+  /// Reads the parts of [bytes] from the offset [start], after the first boundary. Each part ends at [next].
+  ///
+  /// Gives the entries of the parts, in sequence. The last boundary ends with `--`.
+  Checked<List<(String, Object?)>> _readParts(Uint8List bytes, int start, Uint8List next) {
     final entries = <(String, Object?)>[];
-    var parts = 0;
-    while (true) {
-      if (_startsWith(bytes, at, const [0x2d, 0x2d])) break;
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      while (at < bytes.length && (bytes[at] == 0x20 || bytes[at] == 0x09)) {
-        at++;
-      }
-      if (!_startsWith(bytes, at, _crlf)) return _malformed(at);
-      at += 2;
-      if (++parts > maxParts) {
-        return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxParts))));
-      }
-      final int headerEnd;
-      final int contentStart;
-      if (_startsWith(bytes, at, _crlf)) {
-        headerEnd = at;
-        contentStart = at + 2;
-      } else {
-        headerEnd = _indexOf(bytes, _blankLine, at);
-        if (headerEnd < 0) return _malformed(at);
-        contentStart = headerEnd + 4;
-      }
-      if (headerEnd - at > maxHeaderBytes) return _malformed(at);
-      final contentEnd = _indexOf(bytes, next, contentStart);
-      if (contentEnd < 0) return _malformed(contentStart);
-      final headers = _headers(_headerText(bytes.sublist(at, headerEnd)));
-      final disposition = _disposition(headers['content-disposition']);
-      if (disposition == null) return _malformed(at);
-      final content = Uint8List.sublistView(bytes, contentStart, contentEnd);
-      if (disposition case (_, '') when content.isEmpty) {
-        at = contentEnd + next.length;
-        continue;
-      }
-      switch (_value(disposition, headers['content-type'], content)) {
+    var (at, parts) = (start, 0);
+    while (!_startsWith(bytes, at, const [0x2d, 0x2d])) {
+      final lineEnd = _skipBlanks(bytes, at);
+      if (!_startsWith(bytes, lineEnd, _crlf)) return _malformed<List<(String, Object?)>>(lineEnd);
+      if (++parts > maxParts) return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxParts))));
+      switch (_part(bytes, lineEnd + 2, next)) {
         case Fail(:final issues):
           return Fail(issues);
-        case Pass(:final value):
-          final (name, _) = disposition;
-          if (name == 'json' && value is Map<String, Object?>) {
-            entries.addAll([for (final MapEntry(:key, :value) in value.entries) (key, value)]);
-          } else {
-            entries.add((name, value));
-          }
+        case Pass(value: (final found, final end)):
+          entries.addAll(found);
+          at = end;
       }
-      at = contentEnd + next.length;
     }
-    return Pass(_fieldsOf(entries));
+    return Pass(entries);
+  }
+
+  /// Reads the part with its headers at [at]. Gives the entries of the part, and the offset after its boundary.
+  ///
+  /// A file field with no file and no content gives no entry.
+  Checked<(List<(String, Object?)>, int)> _part(Uint8List bytes, int at, Uint8List next) {
+    final headerEnd = _startsWith(bytes, at, _crlf) ? at : _indexOf(bytes, _blankLine, at);
+    if (headerEnd < 0 || headerEnd - at > maxHeaderBytes) return _malformed(at);
+    final contentStart = headerEnd == at ? at + 2 : headerEnd + 4;
+    final contentEnd = _indexOf(bytes, next, contentStart);
+    if (contentEnd < 0) return _malformed(contentStart);
+    final headers = _headers(_headerText(bytes.sublist(at, headerEnd)));
+    final disposition = _disposition(headers['content-disposition']);
+    if (disposition == null) return _malformed(at);
+    final content = Uint8List.sublistView(bytes, contentStart, contentEnd);
+    final end = contentEnd + next.length;
+    if (disposition case (_, '') when content.isEmpty) return Pass((const [], end));
+    return _value(
+      disposition,
+      headers['content-type'],
+      content,
+    ).map((value) => (_entriesOf(disposition.$1, value), end));
+  }
+
+  /// Gives the entries of a part with the [name]. The fields of a `json` part with an object are entries of their own.
+  static List<(String, Object?)> _entriesOf(String name, Object? value) =>
+      name == 'json' && value is Map<String, Object?>
+      ? [for (final MapEntry(:key, :value) in value.entries) (key, value)]
+      : [(name, value)];
+
+  /// Gives the offset after the spaces and the tabs at [at].
+  static int _skipBlanks(Uint8List bytes, int at) {
+    var end = at;
+    // The check of the length keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
+    while (end < bytes.length && (bytes[end] == 0x20 || bytes[end] == 0x09)) {
+      end++;
+    }
+    return end;
   }
 
   /// Gives the value of one part: a `DataFile`, a decoded JSON object, or a text.
   static Checked<Object?> _value((String, String?) disposition, String? type, Uint8List content) {
     final (name, filename) = disposition;
     final declared = type == null ? null : MediaType.parse(type);
-    if (filename != null) {
-      return Pass(
-        DataFile.bytes(
-          Uint8List.fromList(content),
-          filename: filename,
-          declaredType: declared == null ? 'application/octet-stream' : '${declared.type}/${declared.subtype}',
-        ),
-      );
-    }
+    if (filename != null) return Pass(_file(filename, declared, content));
     if (name == 'json' && declared != null && declared.type == 'application' && declared.subtype == 'json') {
       // The JSON codec refuses arrays and objects deeper than `JsonCodec.maxDepth`, as for a body of JSON.
       return switch (const JsonCodec().decode(Uint8List.fromList(content))) {
@@ -152,6 +153,13 @@ final class MultipartCodec implements Codec {
       return Fail(Issues.single(Malformed(name == 'json' ? 'json' : 'multipart')));
     }
   }
+
+  /// Gives the file of a part with the [filename]. A part with no media type is `application/octet-stream`.
+  static DataFile _file(String filename, MediaType? declared, Uint8List content) => DataFile.bytes(
+    Uint8List.fromList(content),
+    filename: filename,
+    declaredType: declared == null ? 'application/octet-stream' : '${declared.type}/${declared.subtype}',
+  );
 
   /// Gives the fields of the [entries], in the order of the first entry of each name. A name with two values or more
   /// has a list of its values.
@@ -217,7 +225,7 @@ final class MultipartCodec implements Codec {
   static const _crlf = [0x0d, 0x0a];
   static const _blankLine = [0x0d, 0x0a, 0x0d, 0x0a];
 
-  static Fail<Object?> _malformed(int offset) => .new(Issues.single(Malformed('multipart', offset: offset)));
+  static Fail<T> _malformed<T>(int offset) => .new(Issues.single(Malformed('multipart', offset: offset)));
 
   static bool _startsWith(Uint8List bytes, int at, List<int> prefix) {
     if (at + prefix.length > bytes.length) return false;

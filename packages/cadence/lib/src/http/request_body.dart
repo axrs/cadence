@@ -75,46 +75,74 @@ final class _StreamBody implements RequestBody {
   Future<Checked<Uint8List>> _collect(int limit, Duration? idle) async {
     final declared = contentLength;
     if (declared != null && declared > limit) return _tooLarge(limit);
-    final builder = BytesBuilder(copy: false);
-    final done = Completer<Checked<Uint8List>>();
-    late final StreamSubscription<List<int>> subscription;
-    Timer? timer;
-    void finish(Checked<Uint8List> result) {
-      timer?.cancel();
-      if (!done.isCompleted) done.complete(result);
-    }
-
-    // Start the time again at each chunk. If the time passes, stop the read.
-    void wait() {
-      timer?.cancel();
-      if (idle == null) return;
-      timer = Timer(idle, () {
-        unawaited(subscription.cancel());
-        finish(Fail(Issues.single(RequestTimedOut(idle))));
-      });
-    }
-
-    subscription = _stream.listen(
-      (chunk) {
-        builder.add(chunk);
-        if (builder.length > limit) {
-          unawaited(subscription.cancel());
-          finish(_tooLarge(limit));
-        } else {
-          wait();
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        unawaited(subscription.cancel());
-        finish(Fail(Issues.single(Unexpected(error, stackTrace))));
-      },
-      onDone: () => finish(Pass(builder.takeBytes().asUnmodifiableView())),
-      cancelOnError: true,
-    );
-    wait();
-    return done.future;
+    return _Collector(limit, idle).read(_stream);
   }
 
   @override
   Stream<List<int>> read() => _stream;
+}
+
+/// Reads the chunks of a stream into one list of bytes, with a limit of the size and of the idle time.
+final class _Collector {
+  _Collector(this.limit, this.idle);
+
+  /// The largest number of bytes that the read accepts.
+  final int limit;
+
+  /// The longest time between two chunks, or `null` for no limit.
+  final Duration? idle;
+
+  final BytesBuilder _builder = BytesBuilder(copy: false);
+  final Completer<Checked<Uint8List>> _done = Completer();
+  late final StreamSubscription<List<int>> _subscription;
+
+  /// The timer of the idle time. A new chunk replaces it.
+  final List<Timer> _timers = [];
+
+  /// Reads the [stream]. Gives the bytes, or a `Fail` if the body is too large, the time passes, or the stream fails.
+  Future<Checked<Uint8List>> read(Stream<List<int>> stream) {
+    _subscription = stream.listen(
+      _add,
+      onError: (Object error, StackTrace stackTrace) => _stop(Fail(Issues.single(Unexpected(error, stackTrace)))),
+      onDone: () => _finish(Pass(_builder.takeBytes().asUnmodifiableView())),
+      cancelOnError: true,
+    );
+    _wait();
+    return _done.future;
+  }
+
+  /// Adds a [chunk]. If the body becomes larger than [limit], stops the read.
+  void _add(List<int> chunk) {
+    _builder.add(chunk);
+    if (_builder.length > limit) return _stop(_tooLarge(limit));
+    _wait();
+  }
+
+  /// Starts the time again at each chunk. If the time passes, stops the read.
+  void _wait() {
+    _cancelTimer();
+    final idle = this.idle;
+    if (idle == null) return;
+    _timers.add(Timer(idle, () => _stop(Fail(Issues.single(RequestTimedOut(idle))))));
+  }
+
+  /// Cancels the timer of the idle time, if there is one.
+  void _cancelTimer() {
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    _timers.clear();
+  }
+
+  /// Cancels the subscription, and gives the [result].
+  void _stop(Checked<Uint8List> result) {
+    unawaited(_subscription.cancel());
+    _finish(result);
+  }
+
+  /// Gives the [result], if the read has no result.
+  void _finish(Checked<Uint8List> result) {
+    _cancelTimer();
+    if (!_done.isCompleted) _done.complete(result);
+  }
 }
