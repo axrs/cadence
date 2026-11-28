@@ -69,6 +69,9 @@
     "_KeyClaim.response": {
       "mutable-field": 1
     },
+    "_Process._reply": {
+      "function-length": 133
+    },
     "_ProcessPhase._beforeDeadline": {
       "function-length": 22
     },
@@ -84,8 +87,6 @@
       "function-length": 89
     },
     "_ProcessPhase._processWith": {
-      "else-after-return": 3,
-      "function-length": 322,
       "positional-parameters": 4
     },
     "_ProcessPhase._reject": {

@@ -297,330 +297,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
     D deps, {
     void Function(RequestContext ctx)? opened,
     void Function(_KeyClaim claim)? claimed,
-  }) async {
-    final request = exchange.request;
-    final parameters = exchange.pathParameters;
-    final trace = exchange.trace;
-    Handled halt(Node node, Answer answer, Issues issues, {int? status, List<String> challenges = const []}) {
-      trace.visit(node, answer, issues: issues);
-      return _reject(request, trace, node, issues, accept: accept, status: status, challenges: challenges);
-    }
-
-    if (_crossSite(request, route) case (final issue,)) {
-      if (issue != null) return halt(.isCrossSiteWrite, .yes, Issues.of(issue));
-      trace.visit(.isCrossSiteWrite, .no);
-    }
-    final handler = route.create(deps);
-    final Identity? identity;
-    final (authorized, challenges) = await _authorize(request, route, deps, trace);
-    switch (authorized) {
-      case Fail(:final issues):
-        return halt(.isAuthorized, .fail, issues, challenges: challenges);
-      case Pass(:final value):
-        identity = value;
-    }
-
-    final endpoint = route.endpoint;
-    final requestFlags = await _requestFlags(identity, endpoint, request, trace);
-    if (endpoint.flag case final flag?) {
-      if (!requestFlags.isOn(flag)) return halt(.isFeatureOn, .no, Issues.single(const NotFound('route')));
-      trace.visit(.isFeatureOn, .yes);
-    }
-    final limit = endpoint.maxBodyBytes ?? security.limits.bodyBytes;
-    final length = request.body.contentLength;
-    if (length != null && length > limit) {
-      return halt(.isContentTooLarge, .yes, Issues.single(PayloadTooLarge(limit)), status: 413);
-    }
-    trace.visit(.isContentTooLarge, .no);
-
-    final contentType = request.header('content-type');
-    final hasBody = length == null ? contentType != null : length > 0;
-    if (!hasBody || endpoint.incoming.body == .none) {
-      trace.visit(.isContentTypeAccepted, .skipped);
-    } else if (_unsupported(contentType, endpoint.consumes) case final unsupported?) {
-      return halt(.isContentTypeAccepted, .no, unsupported);
-    } else {
-      trace.visit(.isContentTypeAccepted, .yes);
-    }
-
-    final _Content content;
-    switch (await _fromContent(
-      request,
-      endpoint,
-      parameters,
-      limit,
-      version: '${exchange.version}',
-      subject: identity?.subject,
-    )) {
-      // The client did not send the whole body. Close the connection after the `408`, as RFC 9110 tells.
-      case Fail(:final issues) when issues.any((issue) => issue.kind is RequestTimedOut):
-        return halt(.fromContent, .fail, issues).withHeader('connection', 'close');
-      case Fail(:final issues):
-        return halt(.fromContent, .fail, issues);
-      case Pass(:final value):
-        content = value;
-        trace.visit(.fromContent, .pass);
-    }
-    _noteDeprecations(endpoint, content.parts, exchange.version, trace);
-    final incoming = content.incoming;
-    final ctx = RequestContext(
-      requestId: request.meta.requestId,
-      endpoint: endpoint,
-      identity: identity,
-      deadline: request.meta.deadline,
-      headers: request.headers,
-      version: exchange.version,
-      effects: Effects(clock: clock.now),
-      trace: trace,
-      logger: _requestLogger(request, endpoint: endpoint, version: exchange.version),
-      flags: requestFlags,
-    );
-    // A retry after a concurrent update runs this step again. Count the late limits one time for each request.
-    final counted = _lateCounted[trace] ?? false;
-    _lateCounted[trace] = true;
-    if (!counted) {
-      final lateLimits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
-      final late = rateLimitChecks(
-        lateLimits,
-        app: rateLimits,
-        endpoint: endpoint,
-        request: request,
-        parts: content.parts,
-        ctx: ctx,
-      );
-      final slots = concurrentBuckets(lateLimits, app: rateLimits, endpoint: endpoint, request: request, ctx: ctx);
-      if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty, slots: slots)
-          case (final issues, final answer)?) {
-        return halt(.isRateLimited, answer, issues);
-      }
-    }
-
-    if (endpoint.preconditions == .none) {
-      trace.visit(.isPreconditionRequired, .skipped);
-    } else if (handler is ActionHandler) {
-      // An action has no current representation, so the engine cannot compare `If-Match`. A precondition would then
-      // protect nothing. `App.build` cannot see the kind of handler that a factory makes, so the engine refuses it
-      // here.
-      final issue = Unexpected(
-        StateError('The endpoint ${endpoint.name} has preconditions, but its handler is an ActionHandler.'),
-      );
-      return halt(.isPreconditionRequired, .fail, Issues.single(issue), status: 500);
-    } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
-      return halt(.isPreconditionRequired, .yes, missing);
-    } else {
-      trace.visit(.isPreconditionRequired, .no);
-    }
-
-    opened?.call(ctx);
-    // The gates run in this sequence: a caller with no authorization does not learn the state of the
-    // payment.
-    if (await _gate(() => handler.ensureAuthorized(incoming, ctx)) case final issues?) {
-      return halt(.isForbidden, .fail, issues);
-    }
-    trace.visit(.isForbidden, .pass);
-    if (await _gate(() => handler.ensurePaid(incoming, ctx)) case final issues?) {
-      return halt(.isPaid, .fail, issues);
-    }
-    trace.visit(.isPaid, .pass);
-
-    // The ACCEPT phase. A request with no `Accept` header accepts all media types.
-    if (request.header('accept') == null) {
-      trace
-        ..visit(.hasAccept, .no)
-        ..visit(.acceptMatches, .skipped);
-    } else {
-      trace.visit(.hasAccept, .yes);
-      switch (codecs.negotiate(accept, strict: system.strictAccept)) {
-        // A stream response has its own forms. The encoder chooses one of them.
-        case Fail() when _acceptsStream(endpoint, codecs, accept):
-          trace.visit(.acceptMatches, .yes);
-        // The reply does not use a codec: a `Rendered` or a `RawPayload`. The reply encoder then makes the `406`
-        // decision with the media types of the payload.
-        case Fail() when _repliesWithoutCodec(endpoint):
-          trace
-            ..note('accept.deferred', 'the reply does not use a codec')
-            ..visit(.acceptMatches, .skipped);
-        case Fail(:final issues):
-          return halt(.acceptMatches, .no, issues);
-        case Pass(:final value) when value.matched:
-          trace.visit(.acceptMatches, .yes);
-        case Pass(:final value):
-          // No codec agrees, and the policy is not strict. The response uses the fallback codec.
-          trace
-            ..note('accept.fallback', '${value.mediaType}')
-            ..visit(.acceptMatches, .no);
-      }
-    }
-    // The language of the messages. A language that the app does not have gives the default, never a 406.
-    if (request.header('accept-language') == null) {
-      trace.visit(.hasAcceptLanguage, .no);
-    } else {
-      trace
-        ..visit(.hasAcceptLanguage, .yes)
-        ..note('language', _languageOf(request).$1);
-    }
-
-    if (_explaining[trace] ?? false) {
-      // A dry run stops here. A claim of a key writes to the store, and the handler can change data.
-      if (endpoint.idempotency.usesKeys) trace.visit(.checkIdempotency, .skipped);
-      trace.visit(.handle, .skipped);
-      return Handled(const RawResponse(status: 204), trace.finish(status: 204, terminalNode: .handle));
-    }
-
-    final _KeyClaim? claim;
-    switch (await _checkIdempotency(endpoint, content, identity, deps, trace, version: '${exchange.version}')) {
-      case (final issues?, _, _):
-        final rejected = halt(.checkIdempotency, .fail, issues);
-        if (issues.first.kind is! IdempotencyInProgress) return rejected;
-        // The first request still runs. The client can send the same request again soon.
-        return Handled(
-          RawResponse(
-            status: rejected.response.status,
-            headers: rejected.response.headers.set('Retry-After', 1),
-            body: rejected.response.body,
-          ),
-          rejected.trace,
-        );
-      case (_, final stored?, _):
-        return _replay(request, stored, accept, trace);
-      case (_, _, final fresh):
-        claim = fresh;
-        if (fresh != null) claimed?.call(fresh);
-    }
-
-    // The paths of `?fields=`. The parse of the request already refused a path that the endpoint does not allow.
-    final chosen = _chosenFields(request, endpoint);
-    final selected = SelectedFields(chosen.included, excluded: chosen.excluded);
-    final Reply reply;
-    // The node that made the reply, and the node that decides the status of a success.
-    var replied = Node.handle;
-    var terminal = Node.toContent;
-    // The validators of a resource that the handler found. A success of `GET` or `HEAD` gets them.
-    var validators = const Headers.empty();
-    switch (handler) {
-      case ActionHandler():
-        reply = await handler.handle(incoming, ctx);
-      // The RETRIEVE phase.
-      case ResourceHandler():
-        switch (await handler.load(incoming, ctx)) {
-          case LookupFailed(:final issues):
-            return halt(.missing, .fail, issues);
-          case Missing(:final kind?):
-            return halt(.missing, .yes, Issues.single(kind));
-          case Missing():
-            trace.visit(.missing, .yes);
-            // `If-Match` needs a current representation, so a resource that is not there fails it (RFC 9110).
-            if (_has(request, 'if-match')) {
-              return halt(.hasIfMatch, .fail, _preconditionFailed('If-Match'));
-            }
-            replied = .handleMissing;
-            reply = await handler.handleMissing(incoming, ctx);
-          case Moved(:final to, :final permanent, :final preserveMethod):
-            trace.visit(.missing, .no);
-            terminal = permanent ? .movedPermanently : .movedTemporarily;
-            replied = terminal;
-            reply = Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod);
-          case GoneLookup(:final kind):
-            trace.visit(.missing, .no);
-            return halt(.gonePermanently, .yes, Issues.single(kind ?? const Gone('resource')));
-          case Found(:final value):
-            trace.visit(.missing, .no);
-            if (await _gate(() => handler.ensureAuthorizedFor(incoming, value, ctx)) case final issues?) {
-              return halt(.isForbidden, .fail, issues);
-            }
-            // The PRECONDITION phase.
-            // A selection of fields is another representation, so it has another entity tag.
-            final etag = switch (handler.etag(value)) {
-              final tag? => selected.etag(tag),
-              null => null,
-            };
-            final lastModified = handler.lastModified(value);
-            validators = _validators(etag, lastModified);
-            if (_ifMatch(request, etag, lastModified, trace) case (final node, final issues)?) {
-              return halt(node, .fail, issues);
-            }
-            switch (_ifNoneMatch(request, etag, lastModified, trace)) {
-              case (final node, final Issues issues)?:
-                return halt(node, .fail, issues);
-              case (final node, _)?:
-                return _notModified(node, validators, trace);
-              case null:
-            }
-            replied = .handleFound;
-            reply = await handler.handleFound(incoming, value, ctx);
-        }
-    }
-    switch (reply) {
-      case Reject(:final issues, :final status):
-        return halt(replied, .fail, issues, status: status);
-      case Respond():
-        trace.visit(replied, .pass);
-    }
-    if (_versionMismatch(endpoint, reply, ctx.version) case final issues?) {
-      return halt(.toContent, .fail, issues);
-    }
-    Reply sent = reply;
-    if (reply case Respond(payload: final Paged<Object?> paged, :final headers)) {
-      switch (_signPage(paged, request, ctx)) {
-        case Fail(:final issues):
-          return halt(.toContent, .fail, issues);
-        case Pass(value: (final payload, final link)):
-          sent = Reply.ok(payload, headers: link == null ? headers : headers.set('link', link));
-      }
-    }
-    if (terminal == .toContent) terminal = _visitResponseNodes(reply, trace);
-    final encoded = _encoder.encode(
-      sent,
-      accept: accept,
-      requestId: request.meta.requestId,
-      messages: _languageOf(request).$2,
-      streamFailed: (issues) => _logStreamFailed(issues, request, endpoint),
-      fields: SelectedFields(selected.paths, excluded: selected.excluded, inItems: reply.payload is Paged<Object?>),
-    );
-
-    var response = encoded.response;
-    // The handler can give the entity tag of the whole resource. The selected fields have their own tag.
-    if (response.isSuccess && !selected.isAll) {
-      if (response.headers.first('etag') case final etag?) {
-        response = RawResponse(
-          status: response.status,
-          headers: response.headers.set('etag', selected.etag(etag)),
-          body: response.body,
-        );
-      }
-    }
-    // A success of another method, for example `PUT`, can change the resource. Then the validators of the loaded
-    // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
-    if (response.isSuccess && (request.method == HttpMethod.get || request.method == HttpMethod.head)) {
-      for (final name in ['etag', 'last-modified']) {
-        if (validators.first(name) case final value? when !response.headers.contains(name)) {
-          response = RawResponse(
-            status: response.status,
-            headers: response.headers.add(name, value),
-            body: response.body,
-          );
-        }
-      }
-    }
-    // A download answers `Range` after the conditional requests. A `304` or a `412` stopped before this step.
-    if (sent case Respond(:final RawPayload payload) when encoded.issues == null) {
-      switch (await answerRange(request, response, payload)) {
-        case Fail(:final issues):
-          return halt(.toContent, .fail, issues);
-        case Pass(value: (final ranged, final note)):
-          if (note != null) trace.note('range', note);
-          response = ranged;
-      }
-    }
-    if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
-    if (claim != null && encoded.issues == null) claim.response = _storable(endpoint, sent, encoded, response);
-    trace.visit(.toContent, encoded.issues == null ? .pass : .fail, issues: encoded.issues);
-    return Handled(
-      response,
-      trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : .toContent),
-      streamed: encoded.streamed,
-    );
-  }
+  }) => _Process<R, D>(this, exchange, route, accept: accept, deps: deps, opened: opened, claimed: claimed).run();
 
   /// Signs the cursors of [paged], and makes the value of the `Link` header.
   ///
@@ -874,4 +551,424 @@ extension _ProcessPhase<R, D> on App<R, D> {
     }
     return Handled(response, trace.finish(status: response.status, terminalNode: node));
   }
+}
+
+/// Runs the REQUEST, ACCEPT and PROCESS phases of one request, with the dependencies of the request.
+///
+/// Each phase sets the values that the next phases read, one time: [handler], [identity], [flags], [content] and
+/// [claim]. A step that stops the request gives its `Handled`.
+final class _Process<R, D> {
+  _Process(
+    this.app,
+    this.exchange,
+    this.route, {
+    required this.accept,
+    required this.deps,
+    this.opened,
+    this.claimed,
+  }) : gate = _Gate(app, exchange.request, exchange.trace, accept: accept, dotted: false);
+
+  final App<R, D> app;
+  final Exchange<R> exchange;
+  final Route<Object?, D> route;
+  final AcceptHeader accept;
+  final D deps;
+  final void Function(RequestContext ctx)? opened;
+  final void Function(_KeyClaim claim)? claimed;
+  final _Gate<R, D> gate;
+
+  late final ApiHandler<Object?> handler;
+  late final Identity? identity;
+  late final RequestFlags flags;
+  late final _Content content;
+  late final _KeyClaim? claim;
+
+  RawRequest get request => exchange.request;
+  TraceRecorder get trace => exchange.trace;
+  Endpoint<Object?> get endpoint => route.endpoint;
+
+  /// The limit of the body: the limit of the endpoint, or of the app.
+  late final int bodyLimit = endpoint.maxBodyBytes ?? app.security.limits.bodyBytes;
+
+  /// The context of the handler. The engine makes it after it reads the content.
+  late final RequestContext ctx = RequestContext(
+    requestId: request.meta.requestId,
+    endpoint: endpoint,
+    identity: identity,
+    deadline: request.meta.deadline,
+    headers: request.headers,
+    version: exchange.version,
+    effects: Effects(clock: app.clock.now),
+    trace: trace,
+    logger: app._requestLogger(request, endpoint: endpoint, version: exchange.version),
+    flags: flags,
+  );
+
+  /// Runs the phases in sequence, and stops at the first step that gives a `Handled`.
+  Future<Handled> run() async {
+    if (_crossSiteHalt() case final handled?) return handled;
+    handler = route.create(deps);
+    if (await _authorizeHalt() case final handled?) return handled;
+    if (await _bodyHalt() case final handled?) return handled;
+    if (await _contentHalt() case final handled?) return handled;
+    if (await _lateRateHalt() case final handled?) return handled;
+    if (_preconditionHalt() case final handled?) return handled;
+    opened?.call(ctx);
+    if (await _gatesHalt() case final handled?) return handled;
+    if (_acceptHalt() ?? _dryRun() case final handled?) return handled;
+    if (await _claimHalt() case final handled?) return handled;
+    return _reply();
+  }
+
+  /// Refuses a write from another site.
+  Handled? _crossSiteHalt() {
+    if (app._crossSite(request, route) case (final issue,)) {
+      if (issue != null) return gate.halt(.isCrossSiteWrite, .yes, Issues.of(issue));
+      trace.visit(.isCrossSiteWrite, .no);
+    }
+    return null;
+  }
+
+  /// Finds the caller. If the caller has no authorization, gives the `Handled` with the challenges.
+  Future<Handled?> _authorizeHalt() async {
+    final (authorized, challenges) = await app._authorize(request, route, deps, trace);
+    switch (authorized) {
+      case Fail(:final issues):
+        return gate.halt(.isAuthorized, .fail, issues, challenges: challenges);
+      case Pass(:final value):
+        identity = value;
+        return null;
+    }
+  }
+
+  /// Reads the flags of the request. Refuses a route with a flag that is off, and a body that is too large.
+  Future<Handled?> _bodyHalt() async {
+    flags = await app._requestFlags(identity, endpoint, request, trace);
+    if (endpoint.flag case final flag?) {
+      if (!flags.isOn(flag)) return gate.halt(.isFeatureOn, .no, Issues.single(const NotFound('route')));
+      trace.visit(.isFeatureOn, .yes);
+    }
+    final length = request.body.contentLength;
+    if (length != null && length > bodyLimit) {
+      return gate.halt(.isContentTooLarge, .yes, Issues.single(PayloadTooLarge(bodyLimit)), status: 413);
+    }
+    trace.visit(.isContentTooLarge, .no);
+    return _contentTypeHalt(length);
+  }
+
+  /// Refuses a body with a media type that the endpoint does not consume.
+  Handled? _contentTypeHalt(int? length) {
+    final contentType = request.header('content-type');
+    final hasBody = length == null ? contentType != null : length > 0;
+    if (!hasBody || endpoint.incoming.body == .none) {
+      trace.visit(.isContentTypeAccepted, .skipped);
+      return null;
+    }
+    if (app._unsupported(contentType, endpoint.consumes) case final unsupported?) {
+      return gate.halt(.isContentTypeAccepted, .no, unsupported);
+    }
+    trace.visit(.isContentTypeAccepted, .yes);
+    return null;
+  }
+
+  /// Reads the content of the request with the incoming contract, and notes the deprecated parts.
+  Future<Handled?> _contentHalt() async {
+    final version = exchange.version;
+    final parameters = exchange.pathParameters;
+    final subject = identity?.subject;
+    switch (await app._fromContent(request, endpoint, parameters, bodyLimit, version: '$version', subject: subject)) {
+      // The client did not send the whole body. Close the connection after the `408`, as RFC 9110 tells.
+      case Fail(:final issues) when issues.any((issue) => issue.kind is RequestTimedOut):
+        return gate.halt(.fromContent, .fail, issues).withHeader('connection', 'close');
+      case Fail(:final issues):
+        return gate.halt(.fromContent, .fail, issues);
+      case Pass(:final value):
+        content = value;
+        trace.visit(.fromContent, .pass);
+        app._noteDeprecations(endpoint, value.parts, version, trace);
+        return null;
+    }
+  }
+
+  /// Applies the rate limits that need the content or the identity.
+  ///
+  /// A retry after a concurrent update runs this step again. The engine counts the late limits one time for each
+  /// request.
+  Future<Handled?> _lateRateHalt() async {
+    final counted = app._lateCounted[trace] ?? false;
+    app._lateCounted[trace] = true;
+    if (counted) return null;
+    final (rateLimits, parts) = (app.rateLimits, content.parts);
+    final limits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
+    final checks = rateLimitChecks(
+      limits,
+      app: rateLimits,
+      endpoint: endpoint,
+      request: request,
+      parts: parts,
+      ctx: ctx,
+    );
+    final slots = concurrentBuckets(limits, app: rateLimits, endpoint: endpoint, request: request, ctx: ctx);
+    return switch (await app._rateLimit(checks, request, trace, declared: limits.isNotEmpty, slots: slots)) {
+      (final issues, final answer) => gate.halt(.isRateLimited, answer, issues),
+      null => null,
+    };
+  }
+
+  /// Refuses a request with no precondition, if the endpoint requires one.
+  Handled? _preconditionHalt() {
+    if (endpoint.preconditions == .none) {
+      trace.visit(.isPreconditionRequired, .skipped);
+      return null;
+    }
+    // An action has no current representation, so the engine cannot compare `If-Match`. A precondition would then
+    // protect nothing. `App.build` cannot see the kind of handler that a factory makes, so the engine refuses it here.
+    if (handler is ActionHandler) {
+      final error = StateError('The endpoint ${endpoint.name} has preconditions, but its handler is an ActionHandler.');
+      return gate.halt(.isPreconditionRequired, .fail, Issues.single(Unexpected(error)), status: 500);
+    }
+    if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
+      return gate.halt(.isPreconditionRequired, .yes, missing);
+    }
+    trace.visit(.isPreconditionRequired, .no);
+    return null;
+  }
+
+  /// Runs the gates of the handler. The gates run in this sequence: a caller with no authorization does not
+  /// learn the state of the payment.
+  Future<Handled?> _gatesHalt() async {
+    if (await _gate(() => handler.ensureAuthorized(content.incoming, ctx)) case final issues?) {
+      return gate.halt(.isForbidden, .fail, issues);
+    }
+    trace.visit(.isForbidden, .pass);
+    if (await _gate(() => handler.ensurePaid(content.incoming, ctx)) case final issues?) {
+      return gate.halt(.isPaid, .fail, issues);
+    }
+    trace.visit(.isPaid, .pass);
+    return null;
+  }
+
+  /// The ACCEPT phase. A request with no `Accept` header accepts all media types.
+  Handled? _acceptHalt() {
+    if (request.header('accept') == null) {
+      trace
+        ..visit(.hasAccept, .no)
+        ..visit(.acceptMatches, .skipped);
+    } else if (_negotiate() case final handled?) {
+      return handled;
+    }
+    _noteLanguage();
+    return null;
+  }
+
+  /// Chooses the codec of the response from the `Accept` header.
+  ///
+  /// If no codec agrees, and the policy is not strict, the response uses the fallback codec.
+  Handled? _negotiate() {
+    trace.visit(.hasAccept, .yes);
+    switch (app.codecs.negotiate(accept, strict: app.system.strictAccept)) {
+      // A stream response has its own forms. The encoder chooses one of them.
+      case Fail() when _acceptsStream(endpoint, app.codecs, accept):
+        trace.visit(.acceptMatches, .yes);
+      // The reply does not use a codec: a `Rendered` or a `RawPayload`. The reply encoder makes the `406` decision.
+      case Fail() when _repliesWithoutCodec(endpoint):
+        trace
+          ..note('accept.deferred', 'the reply does not use a codec')
+          ..visit(.acceptMatches, .skipped);
+      case Fail(:final issues):
+        return gate.halt(.acceptMatches, .no, issues);
+      case Pass(:final value) when value.matched:
+        trace.visit(.acceptMatches, .yes);
+      case Pass(:final value):
+        trace
+          ..note('accept.fallback', '${value.mediaType}')
+          ..visit(.acceptMatches, .no);
+    }
+    return null;
+  }
+
+  /// Notes the language of the messages. A language that the app does not have gives the default, never a `406`.
+  void _noteLanguage() {
+    if (request.header('accept-language') == null) {
+      trace.visit(.hasAcceptLanguage, .no);
+      return;
+    }
+    trace
+      ..visit(.hasAcceptLanguage, .yes)
+      ..note('language', app._languageOf(request).$1);
+  }
+
+  /// Stops a dry run here. A claim of a key writes to the store, and the handler can change data.
+  Handled? _dryRun() {
+    if (!(app._explaining[trace] ?? false)) return null;
+    if (endpoint.idempotency.usesKeys) trace.visit(.checkIdempotency, .skipped);
+    trace.visit(.handle, .skipped);
+    return Handled(const RawResponse(status: 204), trace.finish(status: 204, terminalNode: .handle));
+  }
+
+  /// Claims the idempotency key of the request. Gives the stored response of a key that the store already has.
+  Future<Handled?> _claimHalt() async {
+    final version = '${exchange.version}';
+    switch (await app._checkIdempotency(endpoint, content, identity, deps, trace, version: version)) {
+      case (final issues?, _, _):
+        return _retryWhenInProgress(gate.halt(.checkIdempotency, .fail, issues), issues);
+      case (_, final stored?, _):
+        return app._replay(request, stored, accept, trace);
+      case (_, _, final fresh):
+        claim = fresh;
+        if (fresh != null) claimed?.call(fresh);
+        return null;
+    }
+  }
+
+  /// Runs the handler, and makes the response of its reply.
+  Future<Handled> _reply() async {
+    final (handler, incoming, claim) = (this.handler, content.incoming, this.claim);
+    // The paths of `?fields=`. The parse of the request already refused a path that the endpoint does not allow.
+    final chosen = _chosenFields(request, endpoint);
+    final selected = SelectedFields(chosen.included, excluded: chosen.excluded);
+    final Reply reply;
+    // The node that made the reply, and the node that decides the status of a success.
+    var replied = Node.handle;
+    var terminal = Node.toContent;
+    // The validators of a resource that the handler found. A success of `GET` or `HEAD` gets them.
+    var validators = const Headers.empty();
+    switch (handler) {
+      case ActionHandler():
+        reply = await handler.handle(incoming, ctx);
+      // The RETRIEVE phase.
+      case ResourceHandler():
+        switch (await handler.load(incoming, ctx)) {
+          case LookupFailed(:final issues):
+            return gate.halt(.missing, .fail, issues);
+          case Missing(:final kind?):
+            return gate.halt(.missing, .yes, Issues.single(kind));
+          case Missing():
+            trace.visit(.missing, .yes);
+            // `If-Match` needs a current representation, so a resource that is not there fails it (RFC 9110).
+            if (_has(request, 'if-match')) {
+              return gate.halt(.hasIfMatch, .fail, _preconditionFailed('If-Match'));
+            }
+            replied = .handleMissing;
+            reply = await handler.handleMissing(incoming, ctx);
+          case Moved(:final to, :final permanent, :final preserveMethod):
+            trace.visit(.missing, .no);
+            terminal = permanent ? .movedPermanently : .movedTemporarily;
+            replied = terminal;
+            reply = Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod);
+          case GoneLookup(:final kind):
+            trace.visit(.missing, .no);
+            return gate.halt(.gonePermanently, .yes, Issues.single(kind ?? const Gone('resource')));
+          case Found(:final value):
+            trace.visit(.missing, .no);
+            if (await _gate(() => handler.ensureAuthorizedFor(incoming, value, ctx)) case final issues?) {
+              return gate.halt(.isForbidden, .fail, issues);
+            }
+            // The PRECONDITION phase.
+            // A selection of fields is another representation, so it has another entity tag.
+            final etag = switch (handler.etag(value)) {
+              final tag? => selected.etag(tag),
+              null => null,
+            };
+            final lastModified = handler.lastModified(value);
+            validators = _validators(etag, lastModified);
+            if (_ifMatch(request, etag, lastModified, trace) case (final node, final issues)?) {
+              return gate.halt(node, .fail, issues);
+            }
+            switch (_ifNoneMatch(request, etag, lastModified, trace)) {
+              case (final node, final Issues issues)?:
+                return gate.halt(node, .fail, issues);
+              case (final node, _)?:
+                return _notModified(node, validators, trace);
+              case null:
+            }
+            replied = .handleFound;
+            reply = await handler.handleFound(incoming, value, ctx);
+        }
+    }
+    switch (reply) {
+      case Reject(:final issues, :final status):
+        return gate.halt(replied, .fail, issues, status: status);
+      case Respond():
+        trace.visit(replied, .pass);
+    }
+    if (_versionMismatch(endpoint, reply, ctx.version) case final issues?) {
+      return gate.halt(.toContent, .fail, issues);
+    }
+    Reply sent = reply;
+    if (reply case Respond(payload: final Paged<Object?> paged, :final headers)) {
+      switch (app._signPage(paged, request, ctx)) {
+        case Fail(:final issues):
+          return gate.halt(.toContent, .fail, issues);
+        case Pass(value: (final payload, final link)):
+          sent = Reply.ok(payload, headers: link == null ? headers : headers.set('link', link));
+      }
+    }
+    if (terminal == .toContent) terminal = _visitResponseNodes(reply, trace);
+    final encoded = app._encoder.encode(
+      sent,
+      accept: accept,
+      requestId: request.meta.requestId,
+      messages: app._languageOf(request).$2,
+      streamFailed: (issues) => app._logStreamFailed(issues, request, endpoint),
+      fields: SelectedFields(selected.paths, excluded: selected.excluded, inItems: reply.payload is Paged<Object?>),
+    );
+
+    var response = encoded.response;
+    // The handler can give the entity tag of the whole resource. The selected fields have their own tag.
+    if (response.isSuccess && !selected.isAll) {
+      if (response.headers.first('etag') case final etag?) {
+        response = RawResponse(
+          status: response.status,
+          headers: response.headers.set('etag', selected.etag(etag)),
+          body: response.body,
+        );
+      }
+    }
+    // A success of another method, for example `PUT`, can change the resource. Then the validators of the loaded
+    // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
+    if (response.isSuccess && (request.method == HttpMethod.get || request.method == HttpMethod.head)) {
+      for (final name in ['etag', 'last-modified']) {
+        if (validators.first(name) case final value? when !response.headers.contains(name)) {
+          response = RawResponse(
+            status: response.status,
+            headers: response.headers.add(name, value),
+            body: response.body,
+          );
+        }
+      }
+    }
+    // A download answers `Range` after the conditional requests. A `304` or a `412` stopped before this step.
+    if (sent case Respond(:final RawPayload payload) when encoded.issues == null) {
+      switch (await answerRange(request, response, payload)) {
+        case Fail(:final issues):
+          return gate.halt(.toContent, .fail, issues);
+        case Pass(value: (final ranged, final note)):
+          if (note != null) trace.note('range', note);
+          response = ranged;
+      }
+    }
+    if (encoded.logged case final logged?) app._logSent(logged, request, endpoint, trace);
+    if (claim != null && encoded.issues == null) claim.response = _storable(endpoint, sent, encoded, response);
+    trace.visit(.toContent, encoded.issues == null ? .pass : .fail, issues: encoded.issues);
+    return Handled(
+      response,
+      trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : .toContent),
+      streamed: encoded.streamed,
+    );
+  }
+}
+
+/// Adds `Retry-After: 1` to [rejected] if the first request with the key still runs. The client can then send the
+/// same request again soon.
+Handled _retryWhenInProgress(Handled rejected, Issues issues) {
+  if (issues.first.kind is! IdempotencyInProgress) return rejected;
+  return Handled(
+    RawResponse(
+      status: rejected.response.status,
+      headers: rejected.response.headers.set('Retry-After', 1),
+      body: rejected.response.body,
+    ),
+    rejected.trace,
+  );
 }

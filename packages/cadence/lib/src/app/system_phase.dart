@@ -790,9 +790,9 @@ final class _Gate<R, D> {
   final bool dotted;
 
   /// Notes [node] and [answer] in the trace, and gives the problem response of [issues].
-  Handled halt(Node node, Answer answer, Issues issues, {int? status}) {
+  Handled halt(Node node, Answer answer, Issues issues, {int? status, List<String> challenges = const []}) {
     trace.visit(node, answer, issues: issues);
-    return app._reject(request, trace, node, issues, accept: accept, status: status);
+    return app._reject(request, trace, node, issues, accept: accept, status: status, challenges: challenges);
   }
 
   /// Refuses a path with a dot segment.
