@@ -191,7 +191,7 @@ test('a shipped order goes to each subscription of order.shipped, signed', () as
     subscriptions: (deps) => deps.store,
     deliveries: (deps) => deps.store,
     // The fake endpoint keeps each request, and answers 204.
-    post: (url, headers, body, timeout) async {
+    post: (url, headers, body, {required timeout}) async {
       sent.add((url, headers, body));
       return const Pass(204);
     },

@@ -71,13 +71,13 @@ final class BasicAuthenticator<D> implements RecognisingAuthenticator<D> {
 
   @override
   bool recognises(RawRequest request) =>
-      request.headers.values('authorization').any((value) => credentialOf(value, 'basic') != null);
+      request.headers.values('authorization').any((value) => credentialOf('basic', value) != null);
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     final values = request.headers.values('authorization');
     final basic = [
-      for (final value in values) ?credentialOf(value, 'basic'),
+      for (final value in values) ?credentialOf('basic', value),
     ];
     if (basic.isEmpty) return Anonymous(challenges: challenges);
     final credentials = values.length == 1 ? _decode(basic.single) : null;

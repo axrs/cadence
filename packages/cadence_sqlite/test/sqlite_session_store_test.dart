@@ -80,7 +80,7 @@ void main() {
       const day = 24 * 60 * 60 * 1000;
       const idle = 30 * 60 * 1000;
       final row = ['h1', 'usr_1', '{"cart":1}', ms, idle, ms + day, ms + idle];
-      await db.writer.execute('INSERT INTO cadence_sessions VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)', row);
+      await db.writer.execute('INSERT INTO cadence_sessions VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)', parameters: row);
       await db.writer.script(File('lib/sql/sqlite/cadence_sessions_microseconds.sql').readAsStringSync());
       final now = DateTime.utc(2026, 12, 13, 9, 10);
       final found = (await SqliteSessionStore(db).find('h1', now: now)).valueOrNull!;

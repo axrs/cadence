@@ -105,7 +105,7 @@ RETURNING $_columns''';
 
   @override
   Future<Checked<Product?>> findById(ProductId id) => _run(
-    (open) async => (await open.execute(_findById, [id.value])).andThen(
+    (open) async => (await open.execute(_findById, parameters: [id.value])).andThen(
       (result) => switch (result.rows.firstOrNull) {
         final row? => _read(row),
         null => const Pass(null),
@@ -115,7 +115,7 @@ RETURNING $_columns''';
 
   @override
   Future<Checked<ProductId?>> findIdBySku(Sku sku) => _run(
-    (open) async => (await open.execute(_findIdBySku, [sku.value])).map(
+    (open) async => (await open.execute(_findIdBySku, parameters: [sku.value])).map(
       (result) => switch (result.rows.firstOrNull?['product_id']) {
         final String id => ProductId(id),
         _ => null,
@@ -149,7 +149,7 @@ RETURNING $_columns''';
       createdAt: now,
       updatedAt: now,
     );
-    return (await open.execute(insert, valuesOf(created))).andThen(
+    return (await open.execute(insert, parameters: valuesOf(created))).andThen(
       (result) => result.rows.isEmpty ? Fail(Issues.single(SkuTaken(product.sku.value))) : Pass(created),
     );
   });
@@ -162,7 +162,7 @@ RETURNING $_columns''';
     final values = valuesOf(product);
     // The parameter ?12 is the time of the change.
     values[11] = _nowBuilder().toUtc().microsecondsSinceEpoch;
-    switch (await open.execute(_update, values)) {
+    switch (await open.execute(_update, parameters: values)) {
       case Fail(:final issues):
         return _skuTaken(issues, product.sku) ?? Fail(issues);
       case Pass(:final value):
@@ -176,7 +176,7 @@ RETURNING $_columns''';
   /// Deletes the row if its version is still the version of [product], in one statement.
   @override
   Future<Checked<void>> delete(Product product) => _run(write: true, (open) async {
-    final deleted = await open.execute(_delete, [product.id.value, product.version]);
+    final deleted = await open.execute(_delete, parameters: [product.id.value, product.version]);
     return switch (deleted) {
       Fail(:final issues) => Fail(issues),
       Pass(:final value) when value.updatedRows > 0 => Checked.ok,
@@ -204,13 +204,16 @@ WHERE status = 'published'
     OR instr(lower(coalesce(description, '')), lower(?4)) > 0)
 ORDER BY $order
 LIMIT ?5''';
-    final found = await open.execute(query, [
-      search.currency,
-      search.minPrice?.minor,
-      search.maxPrice?.minor,
-      search.text,
-      search.limit,
-    ]);
+    final found = await open.execute(
+      query,
+      parameters: [
+        search.currency,
+        search.minPrice?.minor,
+        search.maxPrice?.minor,
+        search.text,
+        search.limit,
+      ],
+    );
     return found.andThen(_readAll);
   });
 
@@ -229,7 +232,7 @@ LIMIT ?5''';
       final found = await open.execute(
         "SELECT $_columns FROM products WHERE status = 'published' AND ${where.sql} AND ${keyset.boundary} "
         'ORDER BY ${keyset.orderBy} LIMIT ${keyset.fetch}',
-        [...where.params, ...keyset.params],
+        parameters: [...where.params, ...keyset.params],
       );
       return found.andThen(_readAll).map(keyset.page);
     });
@@ -270,7 +273,7 @@ LIMIT ?5''';
 
   /// After an update or a delete that changed no row: the version changed, or the product is not there.
   Future<Checked<Never>> _changedOrMissing(SqliteTx open, ProductId id) async =>
-      switch (await open.execute(_exists, [id.value])) {
+      switch (await open.execute(_exists, parameters: [id.value])) {
         Fail(:final issues) => Fail(issues),
         Pass(:final value) when value.rows.isEmpty => _missing(id),
         Pass() => Fail(Issues.single(const PreconditionFailed('If-Match'))),

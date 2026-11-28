@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of sql, sqlite, auth, webhooks, uploads and treble
 - feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in the test kit and the extensions
 - feature: warn about a text pattern with no maximum length

@@ -692,9 +692,6 @@
     }
   },
   "packages/cadence_auth/lib/src/passwords.dart": {
-    "PasswordHasher._derive": {
-      "positional-parameters": 6
-    },
     "PasswordHasher.verify": {
       "function-length": 22
     }
@@ -1575,9 +1572,6 @@
     }
   },
   "packages/cadence_sql/lib/src/pg_filter.dart": {
-    "PgFilter._arrayTerm": {
-      "positional-parameters": 4
-    },
     "PgFilter.of": {
       "function-length": 31
     }
@@ -1629,9 +1623,6 @@
     }
   },
   "packages/cadence_sqlite/lib/src/sqlite_connection.dart": {
-    "SqliteConnection._": {
-      "positional-parameters": 4
-    },
     "SqliteConnection._closed": {
       "mutable-field": 1
     },
@@ -1647,12 +1638,8 @@
     "_Inbox.target": {
       "mutable-field": 1
     },
-    "_Statement.new": {
-      "positional-parameters": 4
-    },
     "_run": {
-      "function-length": 21,
-      "positional-parameters": 4
+      "function-length": 21
     },
     "_serve": {
       "function-length": 22
@@ -1666,21 +1653,6 @@
   "packages/cadence_sqlite/lib/src/sqlite_filter.dart": {
     "SqliteFilter.of": {
       "function-length": 30
-    }
-  },
-  "packages/cadence_sqlite/lib/src/sqlite_idempotency_store.dart": {
-    "SqliteIdempotencyStore.complete": {
-      "function-length": 21
-    }
-  },
-  "packages/cadence_sqlite/lib/src/sqlite_job_store.dart": {
-    "SqliteJobStore.enqueue": {
-      "function-length": 28
-    }
-  },
-  "packages/cadence_sqlite/lib/src/sqlite_outbox_store.dart": {
-    "SqliteOutboxStore.append": {
-      "function-length": 21
     }
   },
   "packages/cadence_sqlite/lib/src/sqlite_tx.dart": {
@@ -2194,9 +2166,6 @@
     }
   },
   "packages/cadence_uploads/lib/src/local_disk_upload_store.dart": {
-    "LocalDiskUploadStore._": {
-      "positional-parameters": 4
-    },
     "LocalDiskUploadStore.ticketOf": {
       "function-length": 23
     }
@@ -2207,9 +2176,6 @@
     }
   },
   "packages/cadence_uploads/lib/src/uploads.dart": {
-    "Uploads._owned": {
-      "positional-parameters": 4
-    },
     "Uploads.claim": {
       "function-length": 24
     },
@@ -2226,9 +2192,6 @@
     },
     "_Deliver.run": {
       "function-length": 50
-    },
-    "httpWebhookPost": {
-      "positional-parameters": 4
     }
   },
   "packages/cadence_webhooks/lib/src/standard_webhooks.dart": {

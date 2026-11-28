@@ -170,7 +170,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
       final signedAt = signature.signedAt;
       if (signedAt == null || clock.now().difference(signedAt).abs() > tolerance) return _invalid('timestamp');
     }
-    if (!_verifies(signature, keys)) return _invalid('signature');
+    if (!_verifies(keys, signature)) return _invalid('signature');
     if (replay case final window?) {
       final key = '$provider:${_digest(signature.payload)}';
       final first = await window._first(key, clock.now(), signedAt: signature.signedAt, tolerance: tolerance);
@@ -191,7 +191,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
   }
 
   /// Gives `true` if the HMAC of one key agrees with one signature. Each comparison takes the same time.
-  bool _verifies(WebhookSignature signature, List<List<int>> keys) {
+  bool _verifies(List<List<int>> keys, WebhookSignature signature) {
     var found = false;
     for (final key in keys) {
       final mac = Hmac(sha256, key).convert(signature.payload).bytes;

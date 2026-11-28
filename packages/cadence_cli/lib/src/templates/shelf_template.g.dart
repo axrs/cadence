@@ -1909,8 +1909,8 @@ final class SqliteNoteStore implements NoteStore {
   Future<Checked<Note?>> findById(String id) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final found = switch ((tx, _database)) {
-      (final tx?, _) => await tx.execute(_findById, [id]),
-      (_, final database?) => await database.read(_findById, [id]),
+      (final tx?, _) => await tx.execute(_findById, parameters: [id]),
+      (_, final database?) => await database.read(_findById, parameters: [id]),
       _ => Fail<SqliteResult>(Issues.single(Unexpected(StateError('SqliteNoteStore has no database.')))),
     };
     return found.map(

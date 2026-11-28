@@ -81,13 +81,13 @@ void main() {
     final seed = (await localIssuerSeed(dir)).valueOrNull!;
     final issuer = localIssuer(seed);
     final keys = JwkSet.parse(issuer.jwks).valueOrNull!;
-    final jwt = JwtVerifier(issuer.rules).verify(first, keys).valueOrNull!;
+    final jwt = JwtVerifier(issuer.rules).verify(keys, first).valueOrNull!;
     expect(jwt.subject, 'usr_publisher');
     expect(jwt.claims, containsPair('scope', 'products:write'));
     expect(jwt.claims, containsPair('tenant', 't_1'));
     expect(jwt.claims, containsPair('iss', localIssuerUrl));
     expect(jwt.claims, containsPair('aud', localAudience));
-    expect(JwtVerifier(issuer.rules).verify(second, keys).valueOrNull!.subject, 'usr_viewer');
+    expect(JwtVerifier(issuer.rules).verify(keys, second).valueOrNull!.subject, 'usr_viewer');
     final seedFile = File('${dir.path}/.dart_tool/cadence/local_issuer.json');
     final file = jsonDecode(await seedFile.readAsString());
     expect(base64Url.decode((file as Map<String, Object?>)['seed']! as String), seed);

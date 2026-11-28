@@ -113,11 +113,14 @@ final class SqliteKeysetUnderTest implements KeysetUnderTest {
     final db = (await SqliteDatabase.open('${dir.path}/app.db')).valueOrNull!;
     await db.writer.execute('CREATE TABLE items (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, price INTEGER)');
     for (final i in keysetItems) {
-      await db.writer.execute('INSERT INTO items VALUES (?, ?, ?)', [
-        i.id,
-        i.createdAt.microsecondsSinceEpoch,
-        i.price,
-      ]);
+      await db.writer.execute(
+        'INSERT INTO items VALUES (?, ?, ?)',
+        parameters: [
+          i.id,
+          i.createdAt.microsecondsSinceEpoch,
+          i.price,
+        ],
+      );
     }
     return SqliteKeysetUnderTest._(dir, db);
   }
@@ -128,7 +131,7 @@ final class SqliteKeysetUnderTest implements KeysetUnderTest {
     final result = await _db.read(
       'SELECT id, created_at, price FROM items WHERE ${parts.boundary} '
       'ORDER BY ${parts.orderBy} LIMIT ${parts.fetch}',
-      parts.params,
+      parameters: parts.params,
     );
     return result.map(
       (rows) => parts.page([

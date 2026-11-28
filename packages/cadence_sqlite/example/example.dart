@@ -20,7 +20,7 @@ Future<void> main() async {
       // A work that writes waits for the write connection, and holds it until the commit.
       final tx = await SqliteTx.begin(db, const WorkOptions(readOnly: false), queueTimeout: const Duration(seconds: 5));
       if (tx case Pass(value: final write)) {
-        await write.execute('INSERT INTO notes (text) VALUES (?)', ['Buy milk']);
+        await write.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['Buy milk']);
         await write.commit();
       }
       final rows = await db.read('SELECT id, text FROM notes');

@@ -12,12 +12,12 @@ import 'issue_catalog.dart';
 ///
 /// If [data] is not a problem with at least one issue, gives `null`. The [catalog] gives the kind of each issue.
 /// Each issue keeps its source, pointer and severity.
-Issues? issuesOfProblem(Object? data, int status, {IssueCatalog catalog = const IssueCatalog.empty()}) {
+Issues? issuesOfProblem(int status, Object? data, {IssueCatalog catalog = const IssueCatalog.empty()}) {
   if (data case {'issues': final List<Object?> items} when items.isNotEmpty) {
     final issues = <Issue>[];
     for (final item in items) {
       if (item case {'code': final String code} && final Map<String, Object?> map) {
-        issues.add(issueOfData(map, code, status, catalog: catalog));
+        issues.add(issueOfData(status, code, map, catalog: catalog));
       }
     }
     return Issues.tryOf(issues);
@@ -27,9 +27,9 @@ Issues? issuesOfProblem(Object? data, int status, {IssueCatalog catalog = const 
 
 /// Makes the issue of one item of a problem, with the [code], for a response with the [status].
 Issue issueOfData(
-  Map<String, Object?> item,
+  int status,
   String code,
-  int status, {
+  Map<String, Object?> item, {
   IssueCatalog catalog = const IssueCatalog.empty(),
 }) {
   final params = switch (item['params']) {

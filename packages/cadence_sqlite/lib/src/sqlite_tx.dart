@@ -63,9 +63,11 @@ final class SqliteTx {
   ///
   /// If the statement fails, the result is a `Fail`, and the transaction can only roll back. This method does not
   /// throw.
-  Future<Checked<SqliteResult>> execute(String sql, [List<Object?> parameters = const []]) async {
+  Future<Checked<SqliteResult>> execute(String sql, {List<Object?> parameters = const []}) async {
     if (_closed) return _closedFail();
-    final result = writes ? await _database.writer.execute(sql, parameters) : await _database.read(sql, parameters);
+    final result = writes
+        ? await _database.writer.execute(sql, parameters: parameters)
+        : await _database.read(sql, parameters: parameters);
     if (result is Fail) _failed = true;
     return result;
   }

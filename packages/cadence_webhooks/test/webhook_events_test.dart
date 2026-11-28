@@ -67,7 +67,7 @@ void main() {
     final webhooks = OutgoingWebhooks<_Deps>(
       subscriptions: (d) => d.store,
       deliveries: (d) => d.store,
-      post: (url, headers, body, timeout) async {
+      post: (url, headers, body, {required timeout}) async {
         sent.add(utf8.decode(body));
         return const Pass(204);
       },

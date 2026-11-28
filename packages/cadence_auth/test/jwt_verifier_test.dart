@@ -45,7 +45,7 @@ void main() {
 
   test('a token of each algorithm passes, and gives its claims', () {
     for (final key in [rs256, ps256, es256, edDsa]) {
-      final checked = verifier().verify(key.token(claims()), key.set);
+      final checked = verifier().verify(key.set, key.token(claims()));
       expect(reasonOf(checked), isNull, reason: key.algorithm.id);
       final jwt = checked.valueOrNull!;
       expect((jwt.algorithm, jwt.subject, jwt.header['kid']), (key.algorithm, 'stf_1', key.jwk['kid']));
@@ -54,7 +54,7 @@ void main() {
   });
 
   test('a failure is a 401 authentication_invalid, and the reason is not in the params', () {
-    final issue = verifier().verify('not-a-token', rs256.set).issuesOrNull!.single;
+    final issue = verifier().verify(rs256.set, 'not-a-token').issuesOrNull!.single;
     expect((issue.code, issue.kind.descriptor.status), ('cadence.authentication_invalid', 401));
     expect(issue.kind.params, isEmpty);
     expect((issue.kind as AuthenticationInvalid).reason, 'malformed');
@@ -82,7 +82,7 @@ void main() {
     ];
     for (final token in tokens) {
       expect(
-        reasonOf(verifier().verify(token, rs256.set)),
+        reasonOf(verifier().verify(rs256.set, token)),
         'malformed',
         reason: token.substring(0, min(20, token.length)),
       );
@@ -92,49 +92,49 @@ void main() {
   test('alg none, HS256 with the public key and an algorithm outside the rules are refused', () {
     final body = part(claims());
     final none = '${part({'alg': 'none', 'kid': 'rsa'})}.$body.';
-    expect(reasonOf(verifier().verify('${none}AA', rs256.set)), 'algorithm');
+    expect(reasonOf(verifier().verify(rs256.set, '${none}AA')), 'algorithm');
 
     // The classic attack: sign with HMAC, and use the public key as the secret.
     final input = '${part({'alg': 'HS256', 'kid': 'rsa'})}.$body';
     final mac = Hmac(sha256, utf8.encode(jsonEncode(rs256.jwk))).convert(ascii.encode(input)).bytes;
     final hs256 = '$input.${base64Url.encode(mac).replaceAll('=', '')}';
-    expect(reasonOf(verifier().verify(hs256, rs256.set)), 'algorithm');
+    expect(reasonOf(verifier().verify(rs256.set, hs256)), 'algorithm');
 
     const onlyEd = JwtRules(issuer: 'https://id.example', audience: 'shop-api', algorithms: {.edDsa});
-    expect(reasonOf(verifier(onlyEd).verify(rs256.token(claims()), rs256.set)), 'algorithm');
+    expect(reasonOf(verifier(onlyEd).verify(rs256.set, rs256.token(claims()))), 'algorithm');
   });
 
   test('a token with no key for its kid or its algorithm is unknown_key', () {
-    expect(reasonOf(verifier().verify(rs256.token(claims(), header: {'kid': 'other'}), rs256.set)), 'unknown_key');
-    expect(reasonOf(verifier().verify(es256.token(claims()), rs256.set)), 'unknown_key');
+    expect(reasonOf(verifier().verify(rs256.set, rs256.token(claims(), header: {'kid': 'other'}))), 'unknown_key');
+    expect(reasonOf(verifier().verify(rs256.set, es256.token(claims()))), 'unknown_key');
     // An EC token with the kid of an RSA key does not use the RSA key.
-    expect(reasonOf(verifier().verify(es256.token(claims(), header: {'kid': 'rsa'}), rs256.set)), 'unknown_key');
+    expect(reasonOf(verifier().verify(rs256.set, es256.token(claims(), header: {'kid': 'rsa'}))), 'unknown_key');
     final pinned = JwkSet.parse({
       'keys': [
         {...rs256.jwk, 'alg': 'PS256'},
       ],
     }).valueOrNull!;
-    expect(reasonOf(verifier().verify(rs256.token(claims()), pinned)), 'unknown_key');
+    expect(reasonOf(verifier().verify(pinned, rs256.token(claims()))), 'unknown_key');
   });
 
   test('a token without a kid uses each key that supports its algorithm', () {
     final keys = JwkSet([...es256.set.keys, ...rs256.set.keys]);
-    expect(reasonOf(verifier().verify(rs256.token(claims(), header: {'kid': null}), keys)), isNull);
+    expect(reasonOf(verifier().verify(keys, rs256.token(claims(), header: {'kid': null}))), isNull);
   });
 
   test('an edited payload or a signature of an other key is refused', () {
     final [header, _, signature] = rs256.token(claims()).split('.');
     final edited = '$header.${part(claims({'sub': 'stf_2'}))}.$signature';
-    expect(reasonOf(verifier().verify(edited, rs256.set)), 'signature');
+    expect(reasonOf(verifier().verify(rs256.set, edited)), 'signature');
 
     final other = TestKey.ed25519();
-    expect(reasonOf(verifier().verify(other.token(claims()), edDsa.set)), 'signature');
+    expect(reasonOf(verifier().verify(edDsa.set, other.token(claims()))), 'signature');
     final es = es256.token(claims()).split('.');
-    expect(reasonOf(verifier().verify('${es[0]}.${es[1]}.AAAA', es256.set)), 'signature');
+    expect(reasonOf(verifier().verify(es256.set, '${es[0]}.${es[1]}.AAAA')), 'signature');
   });
 
   test('the issuer must be equal, and the audience must contain the audience of the rules', () {
-    String? check(Map<String, Object?> changes) => reasonOf(verifier().verify(edDsa.token(claims(changes)), edDsa.set));
+    String? check(Map<String, Object?> changes) => reasonOf(verifier().verify(edDsa.set, edDsa.token(claims(changes))));
     expect(check({'iss': 'https://id.example/'}), 'issuer');
     expect(check({'iss': null}), 'issuer');
     expect(check({'aud': 'other-api'}), 'audience');
@@ -148,7 +148,7 @@ void main() {
   });
 
   test('exp, nbf and iat are checked with a clock skew of 60 seconds', () {
-    String? check(Map<String, Object?> changes) => reasonOf(verifier().verify(edDsa.token(claims(changes)), edDsa.set));
+    String? check(Map<String, Object?> changes) => reasonOf(verifier().verify(edDsa.set, edDsa.token(claims(changes))));
     expect(check({'exp': seconds - 61}), 'expired');
     expect(check({'exp': seconds - 59}), isNull);
     expect(check({'exp': null}), 'expired');
@@ -162,24 +162,24 @@ void main() {
 
   test('the token type is in the typ header or in a claim', () {
     const header = JwtRules(issuer: 'https://id.example', audience: 'shop-api', type: JwtType.header('at+jwt'));
-    expect(reasonOf(verifier(header).verify(edDsa.token(claims(), header: {'typ': 'at+jwt'}), edDsa.set)), isNull);
+    expect(reasonOf(verifier(header).verify(edDsa.set, edDsa.token(claims(), header: {'typ': 'at+jwt'}))), isNull);
     final long = edDsa.token(claims(), header: {'typ': 'Application/AT+JWT'});
-    expect(reasonOf(verifier(header).verify(long, edDsa.set)), isNull);
-    expect(reasonOf(verifier(header).verify(edDsa.token(claims(), header: {'typ': 'JWT'}), edDsa.set)), 'token_type');
+    expect(reasonOf(verifier(header).verify(edDsa.set, long)), isNull);
+    expect(reasonOf(verifier(header).verify(edDsa.set, edDsa.token(claims(), header: {'typ': 'JWT'}))), 'token_type');
 
     const claim = JwtRules(
       issuer: 'https://id.example',
       audience: 'shop-api',
       type: JwtType.claim('token_use', 'access'),
     );
-    expect(reasonOf(verifier(claim).verify(edDsa.token(claims({'token_use': 'access'})), edDsa.set)), isNull);
-    expect(reasonOf(verifier(claim).verify(edDsa.token(claims({'token_use': 'id'})), edDsa.set)), 'token_type');
+    expect(reasonOf(verifier(claim).verify(edDsa.set, edDsa.token(claims({'token_use': 'access'})))), isNull);
+    expect(reasonOf(verifier(claim).verify(edDsa.set, edDsa.token(claims({'token_use': 'id'})))), 'token_type');
   });
 
   test('with a maximum age, an old token or a token without iat is too_old', () {
     const aged = JwtRules(issuer: 'https://id.example', audience: 'shop-api', maxTokenAge: Duration(minutes: 5));
     String? check(Map<String, Object?> changes) =>
-        reasonOf(verifier(aged).verify(edDsa.token(claims(changes)), edDsa.set));
+        reasonOf(verifier(aged).verify(edDsa.set, edDsa.token(claims(changes))));
     expect(check({'iat': seconds - 300}), isNull);
     expect(check({'iat': seconds - 361}), 'too_old');
     expect(check({'iat': null}), 'too_old');

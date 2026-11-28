@@ -7,6 +7,14 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
+/// The cost of one Argon2id hash. The fields are:
+///
+/// - `memory`: the memory in KiB.
+/// - `passes`: the number of passes.
+/// - `lanes`: the number of lanes.
+/// - `length`: the length of the hash in bytes.
+typedef _Argon2Cost = ({int memory, int passes, int lanes, int length});
+
 /// Makes and verifies Argon2id password hashes (RFC 9106).
 ///
 /// A hash is a PHC string, for example `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>`. The string contains the
@@ -37,7 +45,7 @@ final class PasswordHasher {
   String hash(String password, {Random? random}) {
     final source = random ?? Random.secure();
     final salt = Uint8List.fromList(List.generate(16, (_) => source.nextInt(256)));
-    final digest = _derive(password, salt, memoryKiB, iterations, parallelism, 32);
+    final digest = _derive((memory: memoryKiB, passes: iterations, lanes: parallelism, length: 32), salt, password);
     return '\$argon2id\$v=19\$m=$memoryKiB,t=$iterations,p=$parallelism\$${_encode(salt)}\$${_encode(digest)}';
   }
 
@@ -55,7 +63,7 @@ final class PasswordHasher {
     if (memory > maxMemoryKiB || memory < 8 * lanes || passes < 1 || lanes < 1) return false;
     if (salt == null || expected == null || salt.length < 8 || expected.length < 16) return false;
     try {
-      final actual = _derive(password, salt, memory, passes, lanes, expected.length);
+      final actual = _derive((memory: memory, passes: passes, lanes: lanes, length: expected.length), salt, password);
       var difference = 0;
       for (var i = 0; i < actual.length; i++) {
         // The lists have the same length, so the index is always in the range.
@@ -69,16 +77,16 @@ final class PasswordHasher {
     }
   }
 
-  static Uint8List _derive(String password, Uint8List salt, int memory, int passes, int lanes, int length) {
+  static Uint8List _derive(_Argon2Cost cost, Uint8List salt, String password) {
     final generator = Argon2BytesGenerator()
       ..init(
         Argon2Parameters(
           Argon2Parameters.ARGON2_id,
           salt,
-          desiredKeyLength: length,
-          iterations: passes,
-          memory: memory,
-          lanes: lanes,
+          desiredKeyLength: cost.length,
+          iterations: cost.passes,
+          memory: cost.memory,
+          lanes: cost.lanes,
         ),
       );
     return generator.process(Uint8List.fromList(utf8.encode(password)));

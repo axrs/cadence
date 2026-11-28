@@ -86,20 +86,9 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
       envelopes,
       (envelope) async => switch (StoredData.toText(envelope.data)) {
         Fail(:final issues) => Fail(issues),
-        Pass(value: final data) => (await tx.execute(_append, [
-          envelope.effectId,
-          envelope.type,
-          data,
-          if (envelope.eager) 1 else 0,
-          envelope.requestId,
-          envelope.endpoint,
-          _us(envelope.recordedAt),
-          envelope.orderingKey,
-          envelope.traceId,
-          envelope.traceparent,
-          envelope.subject,
-          envelope.version,
-        ])).map((result) => result.rows.isNotEmpty),
+        Pass(value: final data) => (await tx.execute(_append, parameters: _rowOf(data, envelope))).map(
+          (result) => result.rows.isNotEmpty,
+        ),
       },
     );
   }
@@ -116,7 +105,10 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final now = _clock.now().toUtc();
-    final claimed = await tx.execute(_claim, [_us(now), _us(now.subtract(eagerGrace)), limit, _us(now.add(lease))]);
+    final claimed = await tx.execute(
+      _claim,
+      parameters: [_us(now), _us(now.subtract(eagerGrace)), limit, _us(now.add(lease))],
+    );
     return claimed.map((result) {
       final entries = [for (final row in result.rows) _entryOf(row)];
       // `RETURNING` does not keep the sequence of the claim.
@@ -145,7 +137,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
   /// the change had an [attempt], else with `NotFound`.
   Future<Checked<void>> _finish(String statement, String effectId, List<Object?> parameters, {int? attempt}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final finished = await tx.execute(statement, [effectId, ...parameters]);
+    final finished = await tx.execute(statement, parameters: [effectId, ...parameters]);
     return finished.andThen(
       (result) => result.rows.isNotEmpty
           ? Checked.ok
@@ -158,6 +150,22 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
   }
 
   static String? _issuesText(Issues issues) => StoredData.toText(StoredIssue.toJson(issues)).valueOrNull;
+
+  /// Gives the parameters of the statement `_append` for the [envelope], with its [data] as JSON text.
+  static List<Object?> _rowOf(String data, EffectEnvelope envelope) => [
+    envelope.effectId,
+    envelope.type,
+    data,
+    if (envelope.eager) 1 else 0,
+    envelope.requestId,
+    envelope.endpoint,
+    _us(envelope.recordedAt),
+    envelope.orderingKey,
+    envelope.traceId,
+    envelope.traceparent,
+    envelope.subject,
+    envelope.version,
+  ];
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 

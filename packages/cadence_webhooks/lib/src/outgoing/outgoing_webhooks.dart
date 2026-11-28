@@ -16,7 +16,7 @@ import 'webhook_store.dart';
 ///
 /// The function must not follow a redirect. If the endpoint does not answer in the [timeout], give a `Fail`.
 typedef WebhookPost =
-    Future<Checked<int>> Function(Uri url, Map<String, String> headers, List<int> body, Duration timeout);
+    Future<Checked<int>> Function(Uri url, Map<String, String> headers, List<int> body, {required Duration timeout});
 
 /// Gives the addresses of the [host].
 typedef ResolveHost = Future<Checked<List<InternetAddress>>> Function(String host);
@@ -376,7 +376,12 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
   /// Gives the status, or the reason that the request was not sent or not answered.
   Future<(int?, String?)> _send(Uri url, Map<String, String> headers, List<int> body) async {
     if (await webhooks.refusal(url) case final reason?) return (null, reason);
-    return switch (await webhooks.post(url, {...headers, 'content-type': 'application/json'}, body, webhooks.timeout)) {
+    return switch (await webhooks.post(
+      url,
+      {...headers, 'content-type': 'application/json'},
+      body,
+      timeout: webhooks.timeout,
+    )) {
       Pass(:final value) => (value, null),
       // An `Issues` always has one issue or more.
       // ignore: avoid-unsafe-collection-methods
@@ -430,7 +435,12 @@ Future<Checked<List<InternetAddress>>> lookUpHost(String host) async {
 }
 
 /// Sends a webhook with an `HttpClient` that does not follow a redirect. This function does not throw.
-Future<Checked<int>> httpWebhookPost(Uri url, Map<String, String> headers, List<int> body, Duration timeout) async {
+Future<Checked<int>> httpWebhookPost(
+  Uri url,
+  Map<String, String> headers,
+  List<int> body, {
+  required Duration timeout,
+}) async {
   final client = HttpClient()..connectionTimeout = timeout;
   try {
     final request = await client.postUrl(url).timeout(timeout);

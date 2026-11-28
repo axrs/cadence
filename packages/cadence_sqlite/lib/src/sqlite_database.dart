@@ -89,12 +89,12 @@ final class SqliteDatabase {
   ///
   /// The statement does not wait for a write. It sees the data of the last commit before it started. If the
   /// statement tries to write, or fails, the result is a `Fail`.
-  Future<Checked<SqliteResult>> read(String sql, [List<Object?> parameters = const []]) {
+  Future<Checked<SqliteResult>> read(String sql, {List<Object?> parameters = const []}) {
     SqliteConnection? best;
     for (final reader in readers) {
       if (best == null || reader.pending < best.pending) best = reader;
     }
-    return best?.execute(sql, parameters) ?? writer.execute(sql, parameters);
+    return best?.execute(sql, parameters: parameters) ?? writer.execute(sql, parameters: parameters);
   }
 
   /// Closes each connection. Do not use the database after this call.

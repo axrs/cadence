@@ -67,7 +67,7 @@ final class StandardWebhookSigner {
   }
 
   /// Gives a new secret: `whsec_` and the base64 text of 24 random bytes from a secure source.
-  static String newSecret([Random? random]) {
+  static String newSecret({Random? random}) {
     final source = random ?? Random.secure();
     return '$_prefix${base64.encode([for (var i = 0; i < 24; i++) source.nextInt(256)])}';
   }

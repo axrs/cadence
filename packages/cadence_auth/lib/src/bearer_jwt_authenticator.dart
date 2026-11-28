@@ -82,7 +82,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   /// with a dot between them.
   @override
   bool recognises(RawRequest request) => switch (request.headers.values('authorization')) {
-    [final value] => credentialOf(value, 'bearer')?.split('.').length == 3,
+    [final value] => credentialOf('bearer', value)?.split('.').length == 3,
     _ => false,
   };
 
@@ -95,13 +95,13 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     final values = request.headers.values('authorization');
     final bearer = [
-      for (final value in values) ?credentialOf(value, 'bearer'),
+      for (final value in values) ?credentialOf('bearer', value),
     ];
     if (bearer.isEmpty) return Anonymous(challenges: challenges);
     if (values.length > 1 || !_token68.hasMatch(bearer.single)) return _refuse(JwtFailure.malformed.issues);
 
     final Jwt jwt;
-    switch (await _verifier.verifyFrom(bearer.single, jwks)) {
+    switch (await _verifier.verifyFrom(jwks, bearer.single)) {
       case Fail(:final issues):
         // The engine adds the challenge only to a `401`. A failure of the key fetch is not a `401`.
         return _refuse(issues);

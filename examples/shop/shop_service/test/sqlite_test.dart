@@ -34,7 +34,7 @@ final class SqliteShopUnderTest implements ShopUnderTest {
 
   /// Gives the rows of the query [sql] on a read connection.
   Future<List<Map<String, Object?>>> rows(String sql, [List<Object?> params = const []]) async =>
-      (await root.sqlite!.read(sql, params)).valueOrNull?.rows ?? const [];
+      (await root.sqlite!.read(sql, parameters: params)).valueOrNull?.rows ?? const [];
 
   @override
   Future<List<(String, String)>> outbox() async => [

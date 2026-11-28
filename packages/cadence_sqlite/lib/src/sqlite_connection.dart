@@ -13,7 +13,14 @@ import 'package:sqlite3/sqlite3.dart';
 /// The statements run one after the other, in the order of the calls. Make the connections with
 /// `SqliteDatabase.open`. A method of this class does not throw.
 final class SqliteConnection {
-  SqliteConnection._(this.name, this._commands, this._replies, this._isolate);
+  SqliteConnection._({
+    required this.name,
+    required SendPort commands,
+    required RawReceivePort replies,
+    required Isolate isolate,
+  }) : _commands = commands,
+       _replies = replies,
+       _isolate = isolate;
 
   /// The name of the connection in the logs and in the errors, for example `writer` or `reader 1`.
   final String name;
@@ -58,7 +65,7 @@ final class SqliteConnection {
     }
     switch (await inbox.first.future) {
       case final SendPort commands:
-        final opened = SqliteConnection._(name, commands, replies, isolate);
+        final opened = SqliteConnection._(name: name, commands: commands, replies: replies, isolate: isolate);
         inbox.target = opened;
         return Pass(opened);
       case final SqliteError error:
@@ -74,7 +81,7 @@ final class SqliteConnection {
   ///
   /// A parameter is `null`, an `int`, a `double`, a `String`, a `bool` or a `Uint8List`. If the statement fails,
   /// the result is a `Fail` with `Unexpected` and a [SqliteError].
-  Future<Checked<SqliteResult>> execute(String sql, [List<Object?> parameters = const []]) async =>
+  Future<Checked<SqliteResult>> execute(String sql, {List<Object?> parameters = const []}) async =>
       switch (await _send(.select, sql, parameters)) {
         Fail(:final issues) => Fail(issues),
         Pass(:final value) => Pass(value! as SqliteResult),
@@ -111,7 +118,7 @@ final class SqliteConnection {
     final id = _next++;
     final reply = Completer<Object?>();
     _waiting[id] = reply;
-    _commands.send(_Statement(id, command, sql, parameters));
+    _commands.send(_Statement(id: id, command: command, sql: sql, parameters: parameters));
     return reply.future.then(
       (value) => switch (value) {
         final SqliteError error => Fail(Issues.single(Unexpected(error))),
@@ -216,7 +223,7 @@ final class _Start {
 }
 
 final class _Statement {
-  const _Statement(this.id, this.command, this.sql, this.parameters);
+  const _Statement({required this.id, required this.command, required this.sql, required this.parameters});
 
   final int id;
   final _Command command;
@@ -244,8 +251,8 @@ void _serve(_Start start) {
   final commands = RawReceivePort();
   commands.handler = (Object? message) {
     switch (message) {
-      case _Statement(:final id, :final command, :final sql, :final parameters):
-        start.replies.send(_Reply(id, _run(db, command, sql, parameters)));
+      case final _Statement statement:
+        start.replies.send(_Reply(statement.id, _run(db, statement)));
       case _Close():
         db.close();
         commands.close();
@@ -254,14 +261,14 @@ void _serve(_Start start) {
   start.replies.send(commands.sendPort);
 }
 
-Object _run(Database db, _Command command, String sql, List<Object?> parameters) {
+Object _run(Database db, _Statement statement) {
   try {
-    switch (command) {
+    switch (statement.command) {
       case .script:
-        db.execute(sql);
+        db.execute(statement.sql);
         return const SqliteResult();
       case .select:
-        final rows = db.select(sql, parameters);
+        final rows = db.select(statement.sql, statement.parameters);
         return SqliteResult(
           rows: [
             for (final row in rows)
@@ -272,16 +279,16 @@ Object _run(Database db, _Command command, String sql, List<Object?> parameters)
         );
     }
   } on SqliteException catch (error) {
-    return _error(error, sql);
+    return _error(error, sql: statement.sql);
   } on Object catch (error) {
-    return SqliteError('$error', sql: sql);
+    return SqliteError('$error', sql: statement.sql);
   }
 }
 
 /// Changes a value of SQLite into a value that another isolate can get.
 Object? _value(Object? value) => value is List<int> && value is! Uint8List ? Uint8List.fromList(value) : value;
 
-SqliteError _error(SqliteException error, [String? sql]) => .new(
+SqliteError _error(SqliteException error, {String? sql}) => .new(
   error.message,
   code: error.resultCode,
   extendedCode: error.extendedResultCode,

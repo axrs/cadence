@@ -88,7 +88,7 @@ Future<Checked<Page<Product>>> listProducts(
       final rows = await tx.execute(
         'SELECT product_id, name, created_at FROM products WHERE ${filter.sql} AND ${page.boundary} '
         'ORDER BY ${page.orderBy} LIMIT ${page.fetch}',
-        [...filter.params, ...page.params],
+        parameters: [...filter.params, ...page.params],
       );
       return rows.map((result) => page.page([for (final row in result.rows) _productOf(row)]));
     case (Fail(:final issues), _) || (_, Fail(:final issues)):

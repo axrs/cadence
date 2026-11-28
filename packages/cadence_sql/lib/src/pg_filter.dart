@@ -98,7 +98,7 @@ final class PgFilter {
           continue;
         }
         final term = column.array
-            ? _arrayTerm(column.name, column.elementType ?? 'text', condition, values)
+            ? _arrayTerm(column.name, condition, values, elementType: column.elementType ?? 'text')
             : _term(column.name, condition, values);
         if (term == null) {
           problems.add('the array column of $field cannot use ${condition.op.wire}');
@@ -139,15 +139,19 @@ final class PgFilter {
   /// `double precision` or `public.mood`.
   static final _sqlType = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*( [A-Za-z_][A-Za-z0-9_]*)*(\.[A-Za-z_][A-Za-z0-9_]*)?$');
 
-  static String? _arrayTerm(String column, String elementType, Condition<Object?> condition, List<Object?> values) =>
-      switch (condition.op) {
-        .eq => '? = ANY($column)',
-        // Remove the `NULL` items first. Else `? = ANY(a)` is `NULL` for a row with a `NULL` item, and the row is lost.
-        .ne => 'NOT (? = ANY(array_remove($column, NULL)))',
-        .in_ => '$column && ARRAY[${_marks(values.length)}]::$elementType[]',
-        .exists => _exists(column, condition),
-        .gt || .gte || .lt || .lte || .prefix => null,
-      };
+  static String? _arrayTerm(
+    String column,
+    Condition<Object?> condition,
+    List<Object?> values, {
+    required String elementType,
+  }) => switch (condition.op) {
+    .eq => '? = ANY($column)',
+    // Remove the `NULL` items first. Else `? = ANY(a)` is `NULL` for a row with a `NULL` item, and the row is lost.
+    .ne => 'NOT (? = ANY(array_remove($column, NULL)))',
+    .in_ => '$column && ARRAY[${_marks(values.length)}]::$elementType[]',
+    .exists => _exists(column, condition),
+    .gt || .gte || .lt || .lte || .prefix => null,
+  };
 
   static String _exists(String column, Condition<Object?> condition) =>
       (condition.exists ?? true) ? '$column IS NOT NULL' : '$column IS NULL';

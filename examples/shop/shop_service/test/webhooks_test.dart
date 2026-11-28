@@ -36,7 +36,7 @@ void main() {
       jobs: jobs,
       subscriptions: store,
       deliveries: store,
-      post: (url, headers, body, timeout) async {
+      post: (url, headers, body, {required timeout}) async {
         sent.add((url: url, headers: headers, body: utf8.decode(body)));
         return Pass(statuses[url.host] ?? 204);
       },

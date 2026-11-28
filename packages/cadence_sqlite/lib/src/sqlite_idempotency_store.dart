@@ -71,7 +71,7 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final now = _clock.now().toUtc();
-    final claimed = await tx.execute(_claim, [..._keyOf(key), fingerprint, _us(now.add(lease)), _us(now)]);
+    final claimed = await tx.execute(_claim, parameters: [..._keyOf(key), fingerprint, _us(now.add(lease)), _us(now)]);
     switch (claimed) {
       case Fail(:final issues):
         return Fail(issues);
@@ -80,7 +80,10 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
       case Pass():
     }
     // The key has a live row. The row is a claim or a completed request.
-    return (await tx.execute(_find, _keyOf(key))).map((result) => _claimOf(fingerprint, result.rows.firstOrNull));
+    return (await tx.execute(
+      _find,
+      parameters: _keyOf(key),
+    )).map((result) => _claimOf(fingerprint, result.rows.firstOrNull));
   }
 
   /// Writes the [response] in the row of the claim. If the [key] has no live claim, gives `Fail` with `NotFound`.
@@ -102,15 +105,10 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
         data = value;
     }
     final now = _clock.now().toUtc();
-    final completed = await tx.execute(_complete, [
-      ..._keyOf(key),
-      _us(now.add(retention)),
-      response.status,
-      StoredData.toText(StoredResponse.headersToJson(response.headers)).valueOrNull,
-      data,
-      response.contract,
-      _us(now),
-    ]);
+    final completed = await tx.execute(
+      _complete,
+      parameters: [..._keyOf(key), _us(now.add(retention)), ..._responseRow(data, response), _us(now)],
+    );
     return completed.andThen(
       (result) => result.rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', id: key.key))) : Checked.ok,
     );
@@ -123,7 +121,7 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   @override
   Future<Checked<void>> release(IdempotencyScopedKey key) async {
     if (tx.closed) return Checked.ok;
-    return switch (await tx.execute(_release, _keyOf(key))) {
+    return switch (await tx.execute(_release, parameters: _keyOf(key))) {
       Fail(:final issues) => Fail(issues),
       Pass() => Checked.ok,
     };
@@ -135,13 +133,21 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   /// while it gives [limit]. Thus each transaction stays short, and the other writes do not wait long.
   Future<Checked<int>> purge({required DateTime now, int limit = 1000}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final deleted = await tx.execute(_purge, [_us(now), limit]);
+    final deleted = await tx.execute(_purge, parameters: [_us(now), limit]);
     return deleted.map((result) => result.updatedRows);
   }
 
   static List<Object?> _keyOf(IdempotencyScopedKey key) => [key.subject, key.endpoint, key.key];
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
+
+  /// Gives the parameters of the statement `_complete` for the [response], with its [data] as JSON text.
+  static List<Object?> _responseRow(String data, StoredResponse response) => [
+    response.status,
+    StoredData.toText(StoredResponse.headersToJson(response.headers)).valueOrNull,
+    data,
+    response.contract,
+  ];
 
   /// Gives the claim on a key from its live [row].
   static IdempotencyClaim _claimOf(String fingerprint, Map<String, Object?>? row) => IdempotencyClaim.ofStored(

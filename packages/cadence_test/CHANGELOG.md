@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of sql, sqlite, auth, webhooks, uploads and treble
 - feature: put the data last in the arguments of aws and lambda
 - feature: put the data last in the arguments of the test kit
 - feature: name the optional arguments of the public functions of the core

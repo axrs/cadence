@@ -173,7 +173,7 @@ final class JwkSet {
           );
           continue;
         }
-        switch (_parseKey(entry, at)) {
+        switch (_parseKey(at, entry)) {
           case Pass(:final value?):
             keys.add(value);
           case Pass():
@@ -192,7 +192,7 @@ final class JwkSet {
 }
 
 /// Reads one key. A `Pass(null)` is a key that the verifier cannot use.
-Checked<Jwk?> _parseKey(Map<String, Object?> data, IssuePath at) {
+Checked<Jwk?> _parseKey(IssuePath at, Map<String, Object?> data) {
   final use = data['use'];
   if (use != null && use != 'sig') return const Pass(null);
   final algorithm = JwsAlgorithm.parse(data['alg']);

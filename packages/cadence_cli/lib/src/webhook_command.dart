@@ -185,7 +185,7 @@ Future<int> webhookSend(
     return null;
   }
   final body = utf8.encode(jsonEncode(event));
-  return (id, body, {'stripe-signature': StripeWebhookAuthenticator.signatureHeader(secret, body, at)});
+  return (id, body, {'stripe-signature': StripeWebhookAuthenticator.signatureHeader(secret, at, body)});
 }
 
 /// Gives the id, the body and the headers of a Standard Webhooks event, or `null` after a message to [err].

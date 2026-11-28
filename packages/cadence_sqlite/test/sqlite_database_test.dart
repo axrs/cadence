@@ -45,7 +45,7 @@ void main() {
   });
 
   test('a reader sees the commits of the writer, and gives the rows with their column names', () async {
-    final insert = await db.writer.execute('INSERT INTO notes (text) VALUES (?), (?)', ['a', 'b']);
+    final insert = await db.writer.execute('INSERT INTO notes (text) VALUES (?), (?)', parameters: ['a', 'b']);
     expect((insert.valueOrNull?.updatedRows, insert.valueOrNull?.lastInsertRowId), (2, 2));
     final rows = (await db.read('SELECT id, text FROM notes ORDER BY id')).valueOrNull?.rows;
     expect(rows, [
@@ -55,7 +55,7 @@ void main() {
   });
 
   test('a read does not wait for an open write transaction, and sees the last commit', () async {
-    await db.writer.execute('INSERT INTO notes (text) VALUES (?)', ['before']);
+    await db.writer.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['before']);
     await db.writer.script("BEGIN IMMEDIATE; INSERT INTO notes (text) VALUES ('during');");
     final watch = Stopwatch()..start();
     final rows = (await db.read('SELECT text FROM notes')).valueOrNull?.rows;
@@ -83,9 +83,9 @@ void main() {
   });
 
   test('a failed statement gives a Fail with the codes of SQLite, and the connection continues', () async {
-    await db.writer.execute('INSERT INTO notes (text) VALUES (?)', ['a']);
-    final duplicate = await db.writer.execute('INSERT INTO notes (text) VALUES (?)', ['a']);
-    final readOnly = await db.read('INSERT INTO notes (text) VALUES (?)', ['b']);
+    await db.writer.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['a']);
+    final duplicate = await db.writer.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['a']);
+    final readOnly = await db.read('INSERT INTO notes (text) VALUES (?)', parameters: ['b']);
     final wrong = await db.writer.script('SELEC 1');
     expect(
       [

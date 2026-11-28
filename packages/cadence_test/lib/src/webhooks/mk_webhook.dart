@@ -86,7 +86,7 @@ final class _MkStripeWebhook extends MkWebhook {
 
   @override
   Map<String, String> signatureHeaders(List<int> body, {required String secret, required DateTime at}) => {
-    'stripe-signature': StripeWebhookAuthenticator.signatureHeader(secret, body, at),
+    'stripe-signature': StripeWebhookAuthenticator.signatureHeader(secret, at, body),
   };
 
   @override

@@ -157,9 +157,9 @@ void main() {
         document([a, b]),
       ]);
       final cache = cacheOf(fetch);
-      expect((await verifier().verifyFrom(a.token(claims), cache)).isPass, isTrue);
+      expect((await verifier().verifyFrom(cache, a.token(claims))).isPass, isTrue);
       clock.advance(const Duration(minutes: 1));
-      expect((await verifier().verifyFrom(b.token(claims), cache)).valueOrNull?.header['kid'], 'b');
+      expect((await verifier().verifyFrom(cache, b.token(claims))).valueOrNull?.header['kid'], 'b');
       expect(fetch.calls, 2);
     });
 
@@ -171,14 +171,14 @@ void main() {
       await cache.keys();
       clock.advance(const Duration(minutes: 1));
       for (var i = 0; i < 10; i++) {
-        final checked = await verifier().verifyFrom(a.token(claims, header: {'kid': 'forged-$i'}), cache);
+        final checked = await verifier().verifyFrom(cache, a.token(claims, header: {'kid': 'forged-$i'}));
         expect((checked.issuesOrNull!.single.kind as AuthenticationInvalid).reason, 'unknown_key');
       }
       expect(fetch.calls, 2);
     });
 
     test('with no keys, the result is the Fail of the fetch', () async {
-      final checked = await verifier().verifyFrom(a.token(claims), cacheOf(FakeFetch([failed])));
+      final checked = await verifier().verifyFrom(cacheOf(FakeFetch([failed])), a.token(claims));
       expect(checked.issuesOrNull!.single.code, 'cadence.upstream_failed');
     });
   });

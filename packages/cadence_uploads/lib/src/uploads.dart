@@ -96,7 +96,7 @@ final class Uploads<D> {
   }) async {
     final uploads = store(deps);
     final Upload upload;
-    switch (await _owned(uploads, uploadId, subject, at)) {
+    switch (await _owned(uploads, at, uploadId, subject: subject)) {
       case Pass(:final value):
         upload = value;
       case Fail(:final issues):
@@ -123,7 +123,7 @@ final class Uploads<D> {
   /// Gives the upload [uploadId] of the [subject] that did not expire.
   ///
   /// If the store fails, gives its issues. Then the reply is not `404`: see `_rejectOwned`.
-  Future<Checked<Upload>> _owned(UploadStore uploads, String uploadId, String subject, IssuePath at) async =>
+  Future<Checked<Upload>> _owned(UploadStore uploads, IssuePath at, String uploadId, {required String subject}) async =>
       switch (await uploads.find(uploadId)) {
         Pass(value: final upload?) when upload.subject == subject && clock().isBefore(upload.expiresAt) => Pass(upload),
         Pass() => Fail(Issues.single(UploadNotFound(uploadId), at: at)),
@@ -214,7 +214,7 @@ final class _GetHandler<D> extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String uploadId, RequestContext ctx) async =>
-      switch (await _uploads._owned(_store, uploadId, ctx.identity!.subject, IssuePath.path / 'uploadId')) {
+      switch (await _uploads._owned(_store, IssuePath.path / 'uploadId', uploadId, subject: ctx.identity!.subject)) {
         Pass(value: final upload) => Reply.ok(outgoingUpload.of(upload)),
         Fail(:final issues) => _rejectOwned(issues),
       };
@@ -236,7 +236,7 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
   Future<Reply> handle(String uploadId, RequestContext ctx) async {
     final at = IssuePath.path / 'uploadId';
     final Upload upload;
-    switch (await _uploads._owned(_store, uploadId, ctx.identity!.subject, at)) {
+    switch (await _uploads._owned(_store, at, uploadId, subject: ctx.identity!.subject)) {
       case Pass(:final value):
         upload = value;
       case Fail(:final issues):

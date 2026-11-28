@@ -166,7 +166,7 @@ extension EndpointClient<I> on Endpoint<I> {
     final meta = ResponseMeta.of(response, uri, problem: status >= 400 && data is Map<String, Object?> ? data : null);
     if (meta.isDeprecated) client.onDeprecation?.call(name, meta);
     if (status >= 400) {
-      final issues = issuesOfProblem(data, status, catalog: client.issues);
+      final issues = issuesOfProblem(status, data, catalog: client.issues);
       return treble.Ok(
         ProblemResponse(
           status,

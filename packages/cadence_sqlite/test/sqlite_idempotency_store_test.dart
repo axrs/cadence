@@ -86,7 +86,7 @@ void main() {
     await setUp.execute('DELETE FROM cadence_idempotency');
     await setUp.execute(
       'INSERT INTO cadence_idempotency (subject, endpoint, key, fingerprint, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)',
-      [kKey.subject, kKey.endpoint, kKey.key, 'f1', at.add(kLease).millisecondsSinceEpoch],
+      parameters: [kKey.subject, kKey.endpoint, kKey.key, 'f1', at.add(kLease).millisecondsSinceEpoch],
     );
     await setUp.commit();
     await db.writer.script(File('lib/sql/sqlite/cadence_idempotency_microseconds.sql').readAsStringSync());

@@ -145,7 +145,10 @@ void main() {
       queueTimeout: const Duration(seconds: 5),
     )).valueOrNull!;
     expect(
-      (await tx.execute('UPDATE cadence_outbox SET issues = ?1 WHERE effect_id = ?2', [storedForm, 'eff_1'])).isPass,
+      (await tx.execute(
+        'UPDATE cadence_outbox SET issues = ?1 WHERE effect_id = ?2',
+        parameters: [storedForm, 'eff_1'],
+      )).isPass,
       isTrue,
     );
     expect((await tx.commit()).isPass, isTrue);

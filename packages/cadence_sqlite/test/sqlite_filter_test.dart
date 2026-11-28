@@ -99,7 +99,7 @@ void main() {
 
     Future<List<Object?>> ids(String table, Map<String, Filter<Object?>?> filters) async {
       final parts = filter(filters);
-      final result = await db.read('SELECT id FROM $table WHERE ${parts.sql} ORDER BY id', parts.params);
+      final result = await db.read('SELECT id FROM $table WHERE ${parts.sql} ORDER BY id', parameters: parts.params);
       return [for (final row in result.valueOrNull!.rows) row['id']];
     }
 
@@ -149,14 +149,17 @@ final class SqliteFilterUnderTest implements FilterUnderTest {
       'name TEXT NOT NULL, note TEXT, tags TEXT NOT NULL)',
     );
     for (final row in filterRows) {
-      await db.writer.execute('INSERT INTO items VALUES (?, ?, ?, ?, ?, ?)', [
-        row.id,
-        row.status,
-        row.priceMinor,
-        row.name,
-        row.note,
-        jsonEncode(row.tags),
-      ]);
+      await db.writer.execute(
+        'INSERT INTO items VALUES (?, ?, ?, ?, ?, ?)',
+        parameters: [
+          row.id,
+          row.status,
+          row.priceMinor,
+          row.name,
+          row.note,
+          jsonEncode(row.tags),
+        ],
+      );
     }
     return SqliteFilterUnderTest._(dir, db);
   }
@@ -164,7 +167,7 @@ final class SqliteFilterUnderTest implements FilterUnderTest {
   @override
   Future<Checked<List<String>>> idsOf(Map<String, Filter<Object?>?> filters) async {
     final parts = filter(filters);
-    final result = await _db.read('SELECT id FROM items WHERE ${parts.sql} ORDER BY id', parts.params);
+    final result = await _db.read('SELECT id FROM items WHERE ${parts.sql} ORDER BY id', parameters: parts.params);
     return result.map((rows) => [for (final row in rows.rows) '${row['id'] ?? ''}']);
   }
 

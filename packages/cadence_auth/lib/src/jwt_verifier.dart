@@ -188,7 +188,7 @@ final class JwtVerifier {
   /// 5. The claims: issuer, audience, times, type and age.
   ///
   /// A failure is a `Fail` with `AuthenticationInvalid`, and the reason of a [JwtFailure]. This method does not throw.
-  Checked<Jwt> verify(String token, JwkSet keys) {
+  Checked<Jwt> verify(JwkSet keys, String token) {
     final parts = token.length > maxLength ? const <String>[] : token.split('.');
     if (parts.length != 3) return Fail(JwtFailure.malformed.issues);
     // The check above keeps the index in the range of the list.
@@ -229,13 +229,13 @@ final class JwtVerifier {
   /// If the cache does not know the key of the token, the cache fetches the keys again, and the verifier tries one more
   /// time. The cache limits these fetches. If the cache has no keys, the result is the `Fail` of the fetch, for example
   /// `UpstreamFailed`. This method does not throw.
-  Future<Checked<Jwt>> verifyFrom(String token, JwksCache cache) async {
+  Future<Checked<Jwt>> verifyFrom(JwksCache cache, String token) async {
     final keys = await cache.keys();
     if (keys case Fail(:final issues)) return Fail(issues);
-    final first = verify(token, keys.valueOrNull!);
+    final first = verify(keys.valueOrNull!, token);
     if (!_isUnknownKey(first)) return first;
     return switch (await cache.refresh()) {
-      Pass(value: final fresh) when !identical(fresh, keys.valueOrNull) => verify(token, fresh),
+      Pass(value: final fresh) when !identical(fresh, keys.valueOrNull) => verify(fresh, token),
       Pass() || Fail() => first,
     };
   }

@@ -7,7 +7,7 @@ library;
 /// The [scheme] is in lowercase, for example `bearer`. The name of the scheme in [value] ignores the case (RFC 9110,
 /// section 11.1). If [value] has the scheme and no credential, gives an empty text. The work is linear in the length
 /// of [value], so a long value with many spaces does not block the isolate.
-String? credentialOf(String value, String scheme) {
+String? credentialOf(String scheme, String value) {
   final text = value.trim();
   if (text.length < scheme.length || text.substring(0, scheme.length).toLowerCase() != scheme) return null;
   final rest = text.substring(scheme.length);

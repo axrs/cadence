@@ -48,10 +48,10 @@ void main() {
   test('a write commits, and a rollback discards its changes', () async {
     final first = await begin(kWrite);
     expect(first.writes, isTrue);
-    expect((await first.execute('INSERT INTO notes (text) VALUES (?)', ['kept'])).isPass, isTrue);
+    expect((await first.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['kept'])).isPass, isTrue);
     expect((await first.commit()).isPass, isTrue);
     final second = (await SqliteTx.begin(db, kWrite, queueTimeout: .zero)).valueOrNull!;
-    await second.execute('INSERT INTO notes (text) VALUES (?)', ['gone']);
+    await second.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['gone']);
     expect((await second.rollback()).isPass, isTrue);
     expect((await db.read('SELECT text FROM notes')).valueOrNull?.rows, [
       {'text': 'kept'},
@@ -61,14 +61,14 @@ void main() {
 
   test('a read-only work does not wait for an open write, and sees the last commit', () async {
     final writing = await begin(kWrite);
-    await writing.execute('INSERT INTO notes (text) VALUES (?)', ['not yet']);
+    await writing.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['not yet']);
     final clock = Stopwatch()..start();
     final reading = await begin(kRead);
     expect(reading.writes, isFalse);
     final rows = await reading.execute('SELECT count(*) AS n FROM notes');
     expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
     expect(rows.valueOrNull?.rows.singleOrNull, {'n': 0});
-    expect((await reading.execute('INSERT INTO notes (text) VALUES (?)', ['x'])).isPass, isFalse);
+    expect((await reading.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['x'])).isPass, isFalse);
     expect((await reading.commit()).isPass, isTrue);
     await writing.commit();
     expect(await count(), 1);
@@ -83,7 +83,7 @@ void main() {
     });
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect((secondBegun, db.writeQueue.waiting), (false, 1));
-    await first.execute('INSERT INTO notes (text) VALUES (?)', ['first']);
+    await first.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['first']);
     await first.commit();
     final next = await second;
     expect(secondBegun, isTrue);
@@ -118,8 +118,8 @@ void main() {
 
   test('a failed statement makes the commit roll back, and frees the write connection', () async {
     final tx = await begin(kWrite);
-    await tx.execute('INSERT INTO notes (text) VALUES (?)', ['same']);
-    expect((await tx.execute('INSERT INTO notes (text) VALUES (?)', ['same'])).isPass, isFalse);
+    await tx.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['same']);
+    expect((await tx.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['same'])).isPass, isFalse);
     expect((await tx.commit()).issuesOrNull?.singleOrNull?.kind, isA<Unexpected>());
     expect(await count(), 0);
     expect(db.writeQueue.held, isFalse);
@@ -134,7 +134,7 @@ void main() {
     );
     expect(unit.retry.attempts, 1);
     final work = (await unit.begin(db, requestId: 'req_1', options: kWrite)).valueOrNull!;
-    await work.deps.tx.execute('INSERT INTO notes (text) VALUES (?)', ['from a request']);
+    await work.deps.tx.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['from a request']);
     expect((await work.commit()).isPass, isTrue);
     expect(await count(), 1);
     final read = (await unit.begin(db, requestId: 'req_2', options: kRead)).valueOrNull!;

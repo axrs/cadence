@@ -50,7 +50,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''';
   @override
   Future<Checked<Order?>> findInShop(String shopId, String orderId) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final found = await tx.execute(_find, [orderId, shopId]);
+    final found = await tx.execute(_find, parameters: [orderId, shopId]);
     return found.map(
       (result) => switch (result.rows.firstOrNull) {
         final row? => orderOf({
@@ -68,12 +68,15 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''';
   Future<Checked<Refund>> recordRefund(RefundDraft draft) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final next = orderRow(refundedOrder(draft));
-    final updated = await tx.execute(_update, [
-      draft.order.id,
-      draft.order.version,
-      next['refunded_minor'],
-      jsonEncode(next['lines']),
-    ]);
+    final updated = await tx.execute(
+      _update,
+      parameters: [
+        draft.order.id,
+        draft.order.version,
+        next['refunded_minor'],
+        jsonEncode(next['lines']),
+      ],
+    );
     switch (updated) {
       case Fail(:final issues):
         return Fail(issues);
@@ -89,22 +92,25 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''';
         id = 'rfd_${value.rows.firstOrNull?['n'] ?? 0}';
     }
     final refund = draft.toRefund(id);
-    final inserted = await tx.execute(_insertRefund, [
-      id,
-      refund.orderId,
-      refund.total.minor,
-      refund.total.currency,
-      jsonEncode([
-        for (final (lineId, quantity, amount) in refund.lines)
-          {'line_id': lineId, 'quantity': quantity, 'amount_minor': amount.minor},
-      ]),
-      refund.reason.name,
-      refund.note,
-      if (refund.restock) 1 else 0,
-      refund.requestedBy,
-      jsonEncode([for (final reason in refund.approvalReasons) reason.name]),
-      refund.createdAt.toUtc().microsecondsSinceEpoch,
-    ]);
+    final inserted = await tx.execute(
+      _insertRefund,
+      parameters: [
+        id,
+        refund.orderId,
+        refund.total.minor,
+        refund.total.currency,
+        jsonEncode([
+          for (final (lineId, quantity, amount) in refund.lines)
+            {'line_id': lineId, 'quantity': quantity, 'amount_minor': amount.minor},
+        ]),
+        refund.reason.name,
+        refund.note,
+        if (refund.restock) 1 else 0,
+        refund.requestedBy,
+        jsonEncode([for (final reason in refund.approvalReasons) reason.name]),
+        refund.createdAt.toUtc().microsecondsSinceEpoch,
+      ],
+    );
     return inserted.map((_) => refund);
   }
 

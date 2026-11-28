@@ -60,7 +60,7 @@ void main() {
     final webhooks = OutgoingWebhooks<_Deps>(
       subscriptions: (d) => d.store,
       deliveries: (d) => d.store,
-      post: (url, headers, body, timeout) async {
+      post: (url, headers, body, {required timeout}) async {
         sent.add((url: url, headers: headers, body: utf8.decode(body)));
         return Pass(statuses[url.host] ?? 204);
       },
@@ -188,8 +188,11 @@ void main() {
       await request.response.close();
     });
     Uri at(String path) => Uri.parse('http://127.0.0.1:${server.port}$path');
-    expect((await httpWebhookPost(at('/moved'), const {}, const [], const Duration(seconds: 5))).valueOrNull, 302);
-    final slow = await httpWebhookPost(at('/slow'), const {}, const [], const Duration(milliseconds: 200));
+    expect(
+      (await httpWebhookPost(at('/moved'), const {}, const [], timeout: const Duration(seconds: 5))).valueOrNull,
+      302,
+    );
+    final slow = await httpWebhookPost(at('/slow'), const {}, const [], timeout: const Duration(milliseconds: 200));
     expect(slow.issuesOrNull?.first.code, 'cadence.upstream_timeout');
   });
 }

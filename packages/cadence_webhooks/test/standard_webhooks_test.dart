@@ -81,7 +81,7 @@ void main() {
   });
 
   test('during a rotation, the signer signs with each secret, and a receiver with one of them accepts', () async {
-    final next = StandardWebhookSigner.newSecret(Random(1));
+    final next = StandardWebhookSigner.newSecret(random: Random(1));
     final headers = _headers([next, _secret]);
     expect(headers['webhook-signature']!.split(' '), hasLength(2));
     expect(await _authenticator().authenticate(_request(headers), const [_secret]), isA<Authenticated>());
@@ -117,7 +117,7 @@ void main() {
 
   test('the whole convention, with the rotated secret', () async {
     final clock = MkClock(DateTime.utc(2026, 12, 13, 12));
-    final next = StandardWebhookSigner.newSecret(Random(2));
+    final next = StandardWebhookSigner.newSecret(random: Random(2));
     final signer = MkWebhook.standard(provider: 'acme', clock: clock);
     final app = MkApp<List<String>>(
       routes: [

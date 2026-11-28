@@ -41,7 +41,7 @@ final class StripeWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
   /// Gives the value of the header `Stripe-Signature` for the [body], signed with the [secret] at the time [at].
   ///
   /// Stripe signs in the same way. Use it to send a test delivery, for example with `cadence webhook send`.
-  static String signatureHeader(String secret, List<int> body, DateTime at) {
+  static String signatureHeader(String secret, DateTime at, List<int> body) {
     final t = at.millisecondsSinceEpoch ~/ 1000;
     final v1 = Hmac(sha256, utf8.encode(secret)).convert([...utf8.encode('$t.'), ...body]);
     return 't=$t,v1=$v1';

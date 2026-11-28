@@ -83,7 +83,7 @@ RETURNING $_columns''';
 
   @override
   Future<Checked<Session?>> find(String hash, {required DateTime now}) async =>
-      (await database.read(_find, [hash, _us(now)])).map(_sessionOf);
+      (await database.read(_find, parameters: [hash, _us(now)])).map(_sessionOf);
 
   @override
   Future<Checked<bool>> touch(String hash, {required DateTime now}) async =>
@@ -124,7 +124,7 @@ RETURNING $_columns''';
       case Pass(:final value):
         tx = value;
     }
-    final result = await tx.execute(sql, parameters);
+    final result = await tx.execute(sql, parameters: parameters);
     return switch (await tx.commit()) {
       Fail(:final issues) => Fail(issues),
       Pass() => result,

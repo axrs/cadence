@@ -49,7 +49,13 @@ Checked<String> _readId(RequestReader r) {
 /// The URL of a ticket has an HMAC-SHA256 signature of the id and the expiry time, made with the `secret`. Add
 /// [route] to the routes of the app, and [interceptor] to its interceptors. Use this store for development only.
 final class LocalDiskUploadStore implements UploadStore {
-  LocalDiskUploadStore._(this.directory, this._secret, this.baseUri, this._clock);
+  LocalDiskUploadStore._({
+    required this.directory,
+    required List<int> secret,
+    required this.baseUri,
+    required DateTime Function() clock,
+  }) : _secret = secret,
+       _clock = clock;
 
   /// Opens the store in the [directory], and makes its directories if they do not exist.
   ///
@@ -83,7 +89,7 @@ final class LocalDiskUploadStore implements UploadStore {
       if (await ownerOnlyDirectory(child) case Fail(:final issues)) return Fail(issues);
     }
     final now = clock ?? () => DateTime.now().toUtc();
-    return Pass(LocalDiskUploadStore._(root, List.unmodifiable(secret), base, now));
+    return Pass(LocalDiskUploadStore._(directory: root, secret: List.unmodifiable(secret), baseUri: base, clock: now));
   }
 
   /// The directory that the operator chose.

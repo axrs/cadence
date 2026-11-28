@@ -94,22 +94,7 @@ LIMIT 1''';
       case Pass(:final value):
         input = value;
     }
-    final added = await tx.execute(_enqueue, [
-      job.jobId,
-      job.name,
-      input,
-      job.queue,
-      job.dedupeKey,
-      job.requestId,
-      job.traceId,
-      job.traceparent,
-      switch (job.scheduledFor) {
-        final DateTime slot => _us(slot),
-        null => null,
-      },
-      _us(job.enqueuedAt),
-      _us(job.dueAt),
-    ]);
+    final added = await tx.execute(_enqueue, parameters: _rowOf(input, job));
     return switch (added) {
       Fail(:final issues) => Fail(issues),
       Pass() => Checked.ok,
@@ -124,7 +109,7 @@ LIMIT 1''';
   Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final now = _clock.now().toUtc();
-    final claimed = await tx.execute(_claim, [queue, _us(now), limit, _us(now.add(lease))]);
+    final claimed = await tx.execute(_claim, parameters: [queue, _us(now), limit, _us(now.add(lease))]);
     return claimed.map((result) {
       final rows = [...result.rows]..sort(_bySequence);
       // `RETURNING` does not keep the sequence of the claim.
@@ -167,7 +152,7 @@ LIMIT 1''';
   @override
   Future<Checked<ScheduledRun?>> lastScheduled(String name) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final found = await tx.execute(_lastScheduled, [name]);
+    final found = await tx.execute(_lastScheduled, parameters: [name]);
     return found.map(
       (result) => switch (result.rows.firstOrNull) {
         {'scheduled_for': final int slot, 'state': final String state, 'open_slot': final int? openSlot} =>
@@ -185,7 +170,7 @@ LIMIT 1''';
   /// change had an [attempt], else with `NotFound`.
   Future<Checked<void>> _change(String statement, String jobId, List<Object?> parameters, {int? attempt}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final changed = await tx.execute(statement, [jobId, ...parameters]);
+    final changed = await tx.execute(statement, parameters: [jobId, ...parameters]);
     return changed.andThen(
       (result) => result.rows.isNotEmpty
           ? Checked.ok
@@ -194,6 +179,24 @@ LIMIT 1''';
   }
 
   static String? _issuesText(Issues issues) => StoredData.toText(StoredIssue.toJson(issues)).valueOrNull;
+
+  /// Gives the parameters of the statement `_enqueue` for the [job], with its [input] as JSON text.
+  static List<Object?> _rowOf(String input, QueuedJob job) => [
+    job.jobId,
+    job.name,
+    input,
+    job.queue,
+    job.dedupeKey,
+    job.requestId,
+    job.traceId,
+    job.traceparent,
+    switch (job.scheduledFor) {
+      final DateTime slot => _us(slot),
+      null => null,
+    },
+    _us(job.enqueuedAt),
+    _us(job.dueAt),
+  ];
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 
