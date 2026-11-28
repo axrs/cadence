@@ -21,7 +21,7 @@ final class SensitiveField<T> extends Schema<T> {
   final Schema<T> schema;
 
   @override
-  Checked<T> check(Object? data, ParseContext context) =>
+  Checked<T> check(ParseContext context, Object? data) =>
       schema.parse(data, context: context).mapIssues((issues) => issues.redacted());
 
   /// Returns the description of [schema] with the constraint `sensitive: true`.

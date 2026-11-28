@@ -21,7 +21,7 @@ final class PersonalField<T> extends Schema<T> {
   final Schema<T> schema;
 
   @override
-  Checked<T> check(Object? data, ParseContext context) => schema.parse(data, context: context);
+  Checked<T> check(ParseContext context, Object? data) => schema.parse(data, context: context);
 
   /// Returns the description of [schema] with the constraint `personal: true`.
   @override

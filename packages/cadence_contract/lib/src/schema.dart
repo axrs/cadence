@@ -256,7 +256,7 @@ abstract base class Schema<T> {
       );
     }
     try {
-      return check(data, context);
+      return check(context, data);
     } on Object catch (error, stackTrace) {
       return Fail(Issues.single(Unexpected(error, stackTrace)));
     }
@@ -266,7 +266,7 @@ abstract base class Schema<T> {
   ///
   /// Collect every issue. To parse a part of [data], call [parse] on the schema of the part. Then add the key or the
   /// index of the part to the paths of its issues with `Issues.prefixed`.
-  Checked<T> check(Object? data, ParseContext context);
+  Checked<T> check(ParseContext context, Object? data);
 
   /// Returns the structural description of this schema.
   SchemaDescription describe();

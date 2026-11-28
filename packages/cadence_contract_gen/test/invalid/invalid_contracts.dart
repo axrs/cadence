@@ -67,7 +67,7 @@ final class _DurationRule extends Schema<Duration> {
   const _DurationRule();
 
   @override
-  Checked<Duration> check(Object? data, ParseContext context) => const Pass(Duration.zero);
+  Checked<Duration> check(ParseContext context, Object? data) => const Pass(Duration.zero);
 
   @override
   SchemaDescription describe() => const TextRule().describe();

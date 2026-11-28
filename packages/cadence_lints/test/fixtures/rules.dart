@@ -12,7 +12,7 @@ final class EvenRule extends Schema<int> {
   factory EvenRule.of() => const EvenRule();
 
   @override
-  Checked<int> check(Object? data, ParseContext context) => const Integer().check(data, context);
+  Checked<int> check(ParseContext context, Object? data) => const Integer().check(context, data);
 
   @override
   SchemaDescription describe() => const Integer().describe();
@@ -21,7 +21,7 @@ final class EvenRule extends Schema<int> {
 // expect_lint: rules_must_be_const
 final class NoConstructorRule extends Schema<int> {
   @override
-  Checked<int> check(Object? data, ParseContext context) => const Integer().check(data, context);
+  Checked<int> check(ParseContext context, Object? data) => const Integer().check(context, data);
 
   @override
   SchemaDescription describe() => const Integer().describe();

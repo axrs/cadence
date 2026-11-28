@@ -42,7 +42,7 @@ final class Choice<E extends Enum> extends Schema<E> {
   List<String> get names => [for (final value in values) nameOf(value)];
 
   @override
-  Checked<E> check(Object? data, ParseContext context) {
+  Checked<E> check(ParseContext context, Object? data) {
     final lookup = _lookup;
     if (data is E && context.coercion == .store && lookup.values.contains(data)) return Pass(data);
     if (data is! String) return mismatch(.string, data);

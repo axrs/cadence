@@ -29,7 +29,7 @@ final class Flag extends Schema<bool> {
   final String? description;
 
   @override
-  Checked<bool> check(Object? data, ParseContext context) => switch ((data, context.coercion)) {
+  Checked<bool> check(ParseContext context, Object? data) => switch ((data, context.coercion)) {
     (final bool b, _) => Pass(b),
     ('true', Coercion.fromText) => const Pass(true),
     ('false', Coercion.fromText) => const Pass(false),
@@ -63,7 +63,7 @@ final class Timestamp extends Schema<DateTime> {
   );
 
   @override
-  Checked<DateTime> check(Object? data, ParseContext context) => switch ((data, context.coercion)) {
+  Checked<DateTime> check(ParseContext context, Object? data) => switch ((data, context.coercion)) {
     (DataTimestamp(:final value), _) => Pass(value),
     (final DateTime value, Coercion.store) => Pass(value.toUtc()),
     (final String text, _) => _parse(text),
@@ -113,7 +113,7 @@ final class DateOnly extends Schema<Date> {
   final List<String> examples;
 
   @override
-  Checked<Date> check(Object? data, ParseContext context) => switch ((data, context.coercion)) {
+  Checked<Date> check(ParseContext context, Object? data) => switch ((data, context.coercion)) {
     (final String text, _) => Date.parse(text),
     (final Date date, Coercion.store) => Pass(date),
     (final DateTime value, Coercion.store) => Pass(Date.of(value)),
@@ -145,7 +145,7 @@ final class Bytes extends Schema<Uint8List> {
   static final _pattern = RegExp(r'^[A-Za-z0-9_-]*={0,2}$');
 
   @override
-  Checked<Uint8List> check(Object? data, ParseContext context) {
+  Checked<Uint8List> check(ParseContext context, Object? data) {
     final Uint8List bytes;
     switch ((data, context.coercion)) {
       case (DataBytes(bytes: final value), _):
@@ -206,7 +206,7 @@ final class Uuid extends Schema<String> {
   static final _pattern = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
   @override
-  Checked<String> check(Object? data, ParseContext context) => switch (data) {
+  Checked<String> check(ParseContext context, Object? data) => switch (data) {
     final String text when _pattern.hasMatch(text) => Pass(text.toLowerCase()),
     final String text => _invalid(.uuid, text),
     _ => mismatch(.string, data),
@@ -235,7 +235,7 @@ final class Email extends Schema<String> {
   static final _pattern = RegExp(r'^[^\s@\x00-\x1f\x7f]+@[^\s@.\x00-\x1f\x7f]+(\.[^\s@.\x00-\x1f\x7f]+)+$');
 
   @override
-  Checked<String> check(Object? data, ParseContext context) => switch (data) {
+  Checked<String> check(ParseContext context, Object? data) => switch (data) {
     final String text when text.length <= 254 && _pattern.hasMatch(text) => Pass(text),
     final String text => _invalid(.email, text),
     _ => mismatch(.string, data),

@@ -178,7 +178,7 @@ final class _Raw extends Schema<Object?> {
   const _Raw();
 
   @override
-  Checked<Object?> check(Object? data, ParseContext context) => Pass(data);
+  Checked<Object?> check(ParseContext context, Object? data) => Pass(data);
 
   @override
   SchemaDescription describe() => const SchemaDescription('any');

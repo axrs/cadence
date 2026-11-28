@@ -68,7 +68,7 @@ final class Many<T> extends Schema<List<T>> {
   final String? description;
 
   @override
-  Checked<List<T>> check(Object? data, ParseContext context) {
+  Checked<List<T>> check(ParseContext context, Object? data) {
     final List<Object?> elements;
     switch (data) {
       case final List<Object?> list when csv && context.coercion == .fromText:

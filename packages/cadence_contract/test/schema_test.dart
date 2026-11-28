@@ -6,7 +6,7 @@ final class EvenInt extends Schema<int> {
   const EvenInt();
 
   @override
-  Checked<int> check(Object? data, ParseContext context) {
+  Checked<int> check(ParseContext context, Object? data) {
     final value = switch ((data, context.coercion)) {
       (final int i, _) => i,
       (final String s, Coercion.fromText) => int.tryParse(s),
@@ -37,7 +37,7 @@ final class ListOf<T> extends Schema<List<T>> {
   final Schema<T> item;
 
   @override
-  Checked<List<T>> check(Object? data, ParseContext context) {
+  Checked<List<T>> check(ParseContext context, Object? data) {
     if (data is! List<Object?>) {
       return Fail(Issues.single(const TypeMismatch(expected: .array, received: .object)));
     }
@@ -55,7 +55,7 @@ final class Throws extends Schema<int> {
   const Throws();
 
   @override
-  Checked<int> check(Object? data, ParseContext context) => throw StateError('bug');
+  Checked<int> check(ParseContext context, Object? data) => throw StateError('bug');
 
   @override
   SchemaDescription describe() => const SchemaDescription('integer');

@@ -30,7 +30,7 @@ final class DeprecatedField<T> extends Schema<T> {
   final String? sunset;
 
   @override
-  Checked<T> check(Object? data, ParseContext context) => schema.parse(data, context: context);
+  Checked<T> check(ParseContext context, Object? data) => schema.parse(data, context: context);
 
   /// Returns the description of [schema] with the constraint `deprecated: true`, and the [since] and [sunset]
   /// dates that are not `null`.

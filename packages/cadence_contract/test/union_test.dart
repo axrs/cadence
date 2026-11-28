@@ -207,7 +207,7 @@ final class _Strict extends Schema<Payment> {
   final Payment Function(Map<String, Object?> fields) build;
 
   @override
-  Checked<Payment> check(Object? data, ParseContext context) {
+  Checked<Payment> check(ParseContext context, Object? data) {
     if (data is! Map<String, Object?>) return Fail(Issues.single(const Required()));
     final issues = <Issue>[];
     final values = <String, Object?>{};

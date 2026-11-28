@@ -80,7 +80,7 @@ final class TextRule extends Schema<String> {
   static final _compiled = <String, RegExp>{};
 
   @override
-  Checked<String> check(Object? data, ParseContext context) {
+  Checked<String> check(ParseContext context, Object? data) {
     if (data is! String) return mismatch(.string, data);
     var text = trim ? data.trim() : data;
     if (lowerCase) text = text.toLowerCase();

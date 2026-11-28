@@ -85,7 +85,7 @@ final class Union<T> extends Schema<T> {
   final String? description;
 
   @override
-  Checked<T> check(Object? data, ParseContext context) {
+  Checked<T> check(ParseContext context, Object? data) {
     if (data is! Map<String, Object?>) return mismatch(.object, data);
     final at = IssuePath([FieldKey(discriminator)]);
     if (!data.containsKey(discriminator)) {

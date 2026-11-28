@@ -97,7 +97,7 @@ final class SecretField<T> extends Schema<Secret<T>> {
   final Schema<T> schema;
 
   @override
-  Checked<Secret<T>> check(Object? data, ParseContext context) =>
+  Checked<Secret<T>> check(ParseContext context, Object? data) =>
       SensitiveField(schema).parse(data, context: context).map(Secret.new);
 
   @override

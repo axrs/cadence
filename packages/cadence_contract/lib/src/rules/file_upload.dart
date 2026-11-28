@@ -145,7 +145,7 @@ final class FileUpload extends Schema<UploadedFile> {
   final String? description;
 
   @override
-  Checked<UploadedFile> check(Object? data, ParseContext context) {
+  Checked<UploadedFile> check(ParseContext context, Object? data) {
     if (data is! DataFile || data.bytes == null) return mismatch(.bytes, data);
     final bytes = data.bytes!;
     if (bytes.isEmpty) return Fail(Issues.single(const TooSmall(Bound(measure: .bytes, limit: 1))));

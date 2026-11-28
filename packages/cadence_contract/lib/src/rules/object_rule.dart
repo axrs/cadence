@@ -106,9 +106,9 @@ final class ObjectRule<T> extends Schema<T> {
   final String? description;
 
   @override
-  Checked<T> check(Object? data, ParseContext context) {
+  Checked<T> check(ParseContext context, Object? data) {
     // Under `Coercion.fromText`, an empty text is an empty object. XML gives an empty element `<x/>` as an empty text.
-    if (data == '' && context.coercion == .fromText) return check(const <String, Object?>{}, context);
+    if (data == '' && context.coercion == .fromText) return check(context, const <String, Object?>{});
     if (data is! Map<String, Object?>) return mismatch(.object, data);
     final backstop = context.policy.maxKeysPerObject;
     if (data.length > backstop) {

@@ -100,7 +100,7 @@ final class _Lax extends Schema<Object?> {
   const _Lax();
 
   @override
-  Checked<Object?> check(Object? data, ParseContext context) => Pass(data);
+  Checked<Object?> check(ParseContext context, Object? data) => Pass(data);
 
   @override
   SchemaDescription describe() => const TextRule().describe();

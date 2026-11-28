@@ -114,7 +114,7 @@ final class _NamedSku extends Schema<String> {
   const _NamedSku();
 
   @override
-  Checked<String> check(Object? data, ParseContext context) => const TextRule().parse(data, context: context);
+  Checked<String> check(ParseContext context, Object? data) => const TextRule().parse(data, context: context);
 
   @override
   SchemaDescription describe() => const SchemaDescription('string', examples: ['SKU-1'], name: 'Sku');

@@ -20,7 +20,7 @@ final class Nullable<T> extends Schema<T?> {
   final Schema<T> schema;
 
   @override
-  Checked<T?> check(Object? data, ParseContext context) =>
+  Checked<T?> check(ParseContext context, Object? data) =>
       data == null ? const Pass(null) : schema.parse(data, context: context);
 
   /// Returns the description of [schema] with the constraint `nullable: true`.
@@ -59,7 +59,7 @@ final class Mapped<A, B> extends Schema<B> {
   final B Function(A value) convert;
 
   @override
-  Checked<B> check(Object? data, ParseContext context) => schema.parse(data, context: context).map(convert);
+  Checked<B> check(ParseContext context, Object? data) => schema.parse(data, context: context).map(convert);
 
   @override
   SchemaDescription describe() => schema.describe();
@@ -90,7 +90,7 @@ final class Refined<T> extends Schema<T> {
   final IssueKind Function(T value) issue;
 
   @override
-  Checked<T> check(Object? data, ParseContext context) => schema
+  Checked<T> check(ParseContext context, Object? data) => schema
       .parse(data, context: context)
       .andThen(
         (value) => test(value) ? Pass(value) : Fail(Issues.of(Issue(issue(value), received: Recorded(data)))),
@@ -127,7 +127,7 @@ final class Lazy<T> extends Schema<T> {
   final int maxDepth;
 
   @override
-  Checked<T> check(Object? data, ParseContext context) => context.depth >= maxDepth
+  Checked<T> check(ParseContext context, Object? data) => context.depth >= maxDepth
       ? Fail(Issues.single(TooDeep(maxDepth)))
       : schema().parse(data, context: context.deeper());
 

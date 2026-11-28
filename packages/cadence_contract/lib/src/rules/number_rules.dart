@@ -43,7 +43,7 @@ final class Integer extends Schema<int> {
   final List<int> examples;
 
   @override
-  Checked<int> check(Object? data, ParseContext context) {
+  Checked<int> check(ParseContext context, Object? data) {
     // The parse of a long number takes a time that grows with the square of its length, so refuse a long text first.
     if (data is String && context.coercion == .fromText && data.length > DataDecimal.maxTextLength) {
       return Fail(
@@ -105,7 +105,7 @@ final class Number extends Schema<double> {
   final List<double> examples;
 
   @override
-  Checked<double> check(Object? data, ParseContext context) {
+  Checked<double> check(ParseContext context, Object? data) {
     final value = switch ((data, context.coercion)) {
       (final num n, _) => n.toDouble(),
       (final BigInt i, _) => i.toDouble(),
@@ -155,7 +155,7 @@ final class DecimalRule extends Schema<DataDecimal> {
   final List<String> examples;
 
   @override
-  Checked<DataDecimal> check(Object? data, ParseContext context) {
+  Checked<DataDecimal> check(ParseContext context, Object? data) {
     final parsed = switch (data) {
       DataDecimal() => Pass(data),
       String() => DataDecimal.parse(data),
