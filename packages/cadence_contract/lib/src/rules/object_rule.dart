@@ -269,7 +269,7 @@ final class _Reader implements ObjectReader {
   Field<T> _fail<T>(String key, Iterable<Issue> issues) {
     _failed.add(key);
     _issues.addAll(issues);
-    capIssues(_issues, _context);
+    capIssues(_context, _issues);
     return _Field<T>.failed(key);
   }
 
@@ -292,7 +292,7 @@ final class _Reader implements ObjectReader {
     };
     if (odd == null) return;
     _issues.add(_issue(Inconsistent([...keys], 'together'), odd));
-    capIssues(_issues, _context);
+    capIssues(_context, _issues);
   }
 
   @override
@@ -301,7 +301,7 @@ final class _Reader implements ObjectReader {
     if (!ready) return;
     if (rule() case Fail(:final issues)) {
       _issues.addAll(issues);
-      capIssues(_issues, _context);
+      capIssues(_context, _issues);
     }
   }
 
@@ -309,11 +309,11 @@ final class _Reader implements ObjectReader {
   Checked<T> build<T>(T Function() construct) {
     if (strict) {
       for (final key in _data.keys.where((key) => !_known.contains(key))) {
-        final near = nearestKey(key, _known);
+        final near = nearestKey(_known, key);
         _issues.add(
           Issue(UnknownField(key), at: IssuePath([FieldKey(key)]), hint: near == null ? null : DidYouMean(near)),
         );
-        if (!capIssues(_issues, _context)) break;
+        if (!capIssues(_context, _issues)) break;
       }
     }
     return switch (Issues.tryOf(_issues)) {

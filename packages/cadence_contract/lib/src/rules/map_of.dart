@@ -94,7 +94,7 @@ final class MapOf<V> extends Schema<Map<String, V>> {
         case Fail(issues: final valueIssues):
           issues.addAll(valueIssues.prefixed(at));
       }
-      if (!capIssues(issues, context)) break;
+      if (!capIssues(context, issues)) break;
     }
     return passOrFail(issues, () => Map.unmodifiable(values));
   }

@@ -30,7 +30,7 @@ extension DataPath on Map<String, Object?> {
   /// An [int] step removes the item from its list, and the items after it move down. If the path does not exist,
   /// the copy is equal to this map.
   Map<String, Object?> withoutPath(List<Object> path) =>
-      path.isEmpty ? this : _remove(this, path)! as Map<String, Object?>;
+      path.isEmpty ? this : _remove(path, this)! as Map<String, Object?>;
 }
 
 Object? _set(Object? node, List<Object> path, Object? value) {
@@ -54,7 +54,7 @@ Object? _set(Object? node, List<Object> path, Object? value) {
   }
 }
 
-Object? _remove(Object? node, List<Object> path) {
+Object? _remove(List<Object> path, Object? node) {
   final rest = path.sublist(1);
   switch ((node, path.first)) {
     case (final List<Object?> list, final int index) when index >= 0 && index < list.length:
@@ -64,7 +64,7 @@ Object? _remove(Object? node, List<Object> path) {
       } else {
         // The check above keeps the index in the range of the list.
         // ignore: avoid-unsafe-collection-methods
-        copy[index] = _remove(copy[index], rest);
+        copy[index] = _remove(rest, copy[index]);
       }
       return copy;
     case (final Map<String, Object?> map, final step) when (step is! int || step < 0) && map.containsKey('$step'):
@@ -72,7 +72,7 @@ Object? _remove(Object? node, List<Object> path) {
       if (rest.isEmpty) {
         copy.remove('$step');
       } else {
-        copy['$step'] = _remove(copy['$step'], rest);
+        copy['$step'] = _remove(rest, copy['$step']);
       }
       return copy;
     default:

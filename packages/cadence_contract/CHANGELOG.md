@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the data last in the arguments of the contract package
 - feature: name the optional arguments of the issue kinds
 - fix: look up the choices, the sorts and the fields in a map
 - fix: refuse an object with too many keys, and seed the hash of the sets of a client

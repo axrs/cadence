@@ -215,7 +215,7 @@ extension EndpointClient<I> on Endpoint<I> {
 
   static Contract<Object?>? _contractByVersion(ResponseSpec spec, String? version) {
     final scheme = spec.versions.firstOrNull?.$1.scheme;
-    final parsed = version == null || scheme == null ? null : ApiVersion.parse(version, scheme).valueOrNull;
+    final parsed = version == null || scheme == null ? null : ApiVersion.parse(scheme, version).valueOrNull;
     if (parsed != null) {
       if (spec.contractFor(parsed) case final contract?) return contract;
     }

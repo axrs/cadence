@@ -67,7 +67,7 @@ extension VersionResolution on VersionPolicy {
     for (final source in sources) {
       final raw = accept == null ? source.read(request) : readVersion(source, accept, request);
       if (raw == null) continue;
-      switch (ApiVersion.parse(raw, scheme)) {
+      switch (ApiVersion.parse(scheme, raw)) {
         case Pass(:final value):
           given.add((source, raw, value));
         case Fail():

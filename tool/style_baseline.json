@@ -1278,12 +1278,6 @@
     }
   },
   "packages/cadence_contract/lib/src/request/paging.dart": {
-    "_FilterReader._condition": {
-      "positional-parameters": 4
-    },
-    "_readOffset": {
-      "positional-parameters": 5
-    },
     "readPage": {
       "function-length": 38
     }
@@ -1304,12 +1298,6 @@
     "_Describer.strictQuery": {
       "mutable-field": 1
     },
-    "_Reader._optional": {
-      "positional-parameters": 4
-    },
-    "_Reader._parse": {
-      "positional-parameters": 4
-    },
     "_Reader._rejectUnknownQuery": {
       "mutable-field": 1
     }
@@ -1326,11 +1314,8 @@
     }
   },
   "packages/cadence_contract/lib/src/rules/many.dart": {
-    "Many._checkDuplicate": {
-      "positional-parameters": 6
-    },
     "Many.check": {
-      "function-length": 56
+      "function-length": 53
     }
   },
   "packages/cadence_contract/lib/src/rules/map_of.dart": {
@@ -1362,27 +1347,8 @@
     }
   },
   "packages/cadence_contract/lib/src/sampler.dart": {
-    "_Run._list": {
-      "positional-parameters": 4
-    },
-    "_Run._map": {
-      "positional-parameters": 4
-    },
-    "_Run._object": {
-      "positional-parameters": 5
-    },
-    "_Run._ref": {
-      "positional-parameters": 4
-    },
-    "_Run._union": {
-      "positional-parameters": 4
-    },
     "_Run.data": {
-      "function-length": 25,
-      "positional-parameters": 4
-    },
-    "_samples": {
-      "positional-parameters": 5
+      "function-length": 25
     }
   },
   "packages/cadence_contract/lib/src/schema.dart": {

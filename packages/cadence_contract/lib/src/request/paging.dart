@@ -326,8 +326,8 @@ bool isFilterKey(String name) => name == 'filter' || name.startsWith('filter[');
 /// The verifier of the policy in [context] verifies the cursor. With no verifier, the cursor is `InvalidCursor`.
 Checked<PageRequest<S>> readPage<S extends Enum>(
   Paging<S> paging,
-  Map<String, List<String>> query,
   ParseContext context,
+  Map<String, List<String>> query,
 ) {
   final issues = <Issue>[];
   var limit = paging.limit;
@@ -362,39 +362,46 @@ Checked<PageRequest<S>> readPage<S extends Enum>(
   }
   final maxOffset = paging.maxOffset;
   if (maxOffset == null) return passOrFail(issues, () => PageRequest(limit: limit, sort: sort, cursor: cursor));
-  final offset = _readOffset(maxOffset, query, cursor, context, issues);
+  final (offset, offsetIssues) = _readOffset(maxOffset, context, query, cursor: cursor);
   return passOrFail(
-    issues,
+    [...issues, ...offsetIssues],
     () => PageRequest(limit: limit, sort: sort, cursor: cursor, offset: offset, maxOffset: maxOffset),
   );
 }
 
-/// Reads the offset of offset paging from `offset` or from the [cursor]. Adds each problem to [issues].
+/// Reads the offset of offset paging from `offset` or from the [cursor]. Gives the offset and its issues.
 ///
-/// A query with a cursor and `offset` is `Inconsistent`. The cursor of offset paging has one key: the offset.
-int _readOffset(
+/// A query with a cursor and `offset` is `Inconsistent`. The cursor of offset paging has one key: the offset. If
+/// the result has issues, the offset is 0.
+(int, List<Issue>) _readOffset(
   int maxOffset,
-  Map<String, List<String>> query,
-  Cursor? cursor,
   ParseContext context,
-  List<Issue> issues,
-) {
+  Map<String, List<String>> query, {
+  required Cursor? cursor,
+}) {
   final text = query['offset']?.firstOrNull;
-  if (cursor != null) {
-    const at = IssuePath([FieldKey('offset')]);
-    if (text != null) issues.add(Issue(const Inconsistent(['cursor', 'offset'], 'cursor_with_offset'), at: at));
-    if (cursor.keys case [final int offset] when offset >= 0 && offset <= maxOffset) return offset;
-    issues.add(Issue(const InvalidCursor(), at: const IssuePath([FieldKey('cursor')])));
-    return 0;
-  }
-  if (text == null) return 0;
-  switch (Integer(min: 0, max: maxOffset).parse(text, context: context)) {
-    case Pass(:final value):
-      return value;
-    case Fail(issues: final found):
-      issues.addAll(found.prefixed(const FieldKey('offset')));
-      return 0;
-  }
+  if (cursor != null) return _offsetOfCursor(maxOffset, cursor, withOffset: text != null);
+  if (text == null) return (0, const []);
+  return switch (Integer(min: 0, max: maxOffset).parse(text, context: context)) {
+    Pass(:final value) => (value, const []),
+    Fail(:final issues) => (0, [...issues.prefixed(const FieldKey('offset'))]),
+  };
+}
+
+/// Reads the offset from the one key of the [cursor] of offset paging. A query [withOffset] is `Inconsistent`.
+(int, List<Issue>) _offsetOfCursor(int maxOffset, Cursor cursor, {required bool withOffset}) {
+  final issues = [
+    if (withOffset)
+      Issue(const Inconsistent(['cursor', 'offset'], 'cursor_with_offset'), at: const IssuePath([FieldKey('offset')])),
+  ];
+  if (cursor.keys case [final int offset] when offset >= 0 && offset <= maxOffset) return (offset, issues);
+  return (
+    0,
+    [
+      ...issues,
+      Issue(const InvalidCursor(), at: const IssuePath([FieldKey('cursor')])),
+    ],
+  );
 }
 
 /// Reads the keys of the sort of [paging] from [text], the text of `sort=`. Adds each problem to [issues].
@@ -424,7 +431,7 @@ List<SortKey<S>> _readSort<S extends Enum>(
       firstOf[field] = index;
       keys.add(SortKey(field, descending: descending));
     }
-    if (sink != null && !capIssues(sink, context)) break;
+    if (sink != null && !capIssues(context, sink)) break;
   }
   return List.unmodifiable(keys);
 }
@@ -436,7 +443,7 @@ List<String> _wires(Set<FilterOp> ops) => [
 ];
 
 /// Reads the filters of [set] from [query]. Each issue has a path relative to the query.
-Checked<T> readFilters<T>(FilterSet<T> set, Map<String, List<String>> query, ParseContext context) {
+Checked<T> readFilters<T>(FilterSet<T> set, ParseContext context, Map<String, List<String>> query) {
   final issues = <Issue>[];
   final groups = <String, List<(String, String)>>{};
   for (final MapEntry(:key, value: texts) in query.entries) {
@@ -478,17 +485,17 @@ final class _FilterReader implements FilterReader {
       final op = FilterOp.byWire(wire);
       if (op == null || !ops.contains(op)) {
         _issues.add(Issue(NotOneOf(_wires(ops)), at: at, received: Recorded(wire)));
-      } else if (_condition(op, schema, text, at) case final condition?) {
+      } else if (_condition(schema, op, text, at: at) case final condition?) {
         conditions.add(condition);
       }
-      if (!capIssues(_issues, _context)) return _FilterField.failed(name);
+      if (!capIssues(_context, _issues)) return _FilterField.failed(name);
     }
     return _issues.length == before
         ? _FilterField.passed(Filter(List.unmodifiable(conditions)))
         : _FilterField.failed(name);
   }
 
-  Condition<V>? _condition<V>(FilterOp op, Schema<V> schema, String text, IssuePath at) {
+  Condition<V>? _condition<V>(Schema<V> schema, FilterOp op, String text, {required IssuePath at}) {
     if (op == .exists) {
       return switch (const Flag().parse(text, context: _context)) {
         Pass(:final value) => Condition(op, const [], exists: value),
@@ -505,7 +512,7 @@ final class _FilterReader implements FilterReader {
         case Fail(:final issues):
           _failed<V>(issues, op == .in_ ? at.append(ItemIndex(index)) : at);
       }
-      if (!capIssues(_issues, _context)) return null;
+      if (!capIssues(_context, _issues)) return null;
     }
     return values.length == texts.length ? Condition(op, List.unmodifiable(values)) : null;
   }
@@ -522,7 +529,7 @@ final class _FilterReader implements FilterReader {
   @override
   Checked<T> build<T>(T Function() construct) {
     for (final name in _groups.keys.where((name) => !_known.contains(name))) {
-      final near = nearestKey(name, _known);
+      final near = nearestKey(_known, name);
       _issues.add(
         Issue(
           UnknownField(name),
@@ -531,7 +538,7 @@ final class _FilterReader implements FilterReader {
         ),
       );
     }
-    capIssues(_issues, _context);
+    capIssues(_context, _issues);
     return switch (Issues.tryOf(_issues)) {
       final found? => Fail(found),
       null => Pass(construct()),

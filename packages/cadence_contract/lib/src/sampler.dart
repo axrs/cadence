@@ -70,8 +70,8 @@ final class Sampler {
   /// If the sampler does not know a rule, the result is a `Fail` with one `NoSample` at the path of each such rule.
   /// This method does not throw.
   Checked<Object?> data(SchemaDescription description, {int size = 10}) {
-    final run = _Run(this, size);
-    final sample = run.data(description, .root, _shapes);
+    final run = _Run(this, size, named: _shapes, problems: []);
+    final sample = run.data(0, .root, description);
     return switch (run.problems) {
       [final first, ...final rest] => Fail(Issues.of(first, rest: rest)),
       _ => Pass(sample),
@@ -93,7 +93,13 @@ extension SampleSchema<T> on Schema<T> {
     int seed = 0,
     ParseContext context = const ParseContext(),
     Map<String, Schema<Object?>> shapes = const {},
-  }) => _samples(this, describe(), count, Sampler(Random(seed), shapes: shapes), context);
+  }) => _samples(
+    Sampler(Random(seed), shapes: shapes),
+    context,
+    this,
+    count: count,
+    description: describe(),
+  );
 }
 
 /// Gives `contract.samples`, a list of values that the schema of a contract accepts.
@@ -102,16 +108,16 @@ extension SampleContract<T> on Contract<T> {
   ///
   /// The description has the name of the contract, so a `Lazy` reference to that name needs no `shapes`.
   Checked<List<T>> samples({int count = 10, int seed = 0, ParseContext context = const ParseContext()}) =>
-      _samples(schema, describe(), count, Sampler(Random(seed)), context);
+      _samples(Sampler(Random(seed)), context, schema, count: count, description: describe());
 }
 
 Checked<List<T>> _samples<T>(
-  Schema<T> schema,
-  SchemaDescription description,
-  int count,
   Sampler sampler,
   ParseContext context,
-) {
+  Schema<T> schema, {
+  required int count,
+  required SchemaDescription description,
+}) {
   final values = <T>[];
   for (var i = 0; i < count; i++) {
     switch (sampler.value(schema, description, context: context)) {
@@ -126,30 +132,35 @@ Checked<List<T>> _samples<T>(
 
 /// One sample. It collects a `NoSample` issue for each rule that it does not know.
 final class _Run {
-  _Run(this.sampler, this.size);
+  _Run(this.sampler, this.size, {required this.named, required this.problems});
 
   final Sampler sampler;
   final int size;
-  final problems = <Issue>[];
+
+  /// The shapes that a `ref` can name in this scope: the shapes of the sampler and each named rule around it.
+  final Map<String, SchemaDescription> named;
+
+  /// The problems of the sample. Each scope of the sample adds to the same list.
+  final List<Issue> problems;
 
   Random get random => sampler.random;
 
-  Object? data(SchemaDescription description, IssuePath at, Map<String, SchemaDescription> named, [int depth = 0]) {
-    final inside = description.name == null ? named : {...named, description.name!: description};
+  Object? data(int depth, IssuePath at, SchemaDescription description) {
+    final inside = _within({?description.name: description});
     final constraints = description.constraints;
     if (constraints['nullable'] == true && random.nextInt(10) == 0) return null;
     final examples = description.examples;
     if (examples.isNotEmpty && random.nextInt(4) == 0) return examples[random.nextInt(examples.length)];
     return switch (description.type) {
-      'list' => _list(description, at, inside, depth),
-      'map' => _map(description, at, inside, depth),
-      'object' => _object(description.children, constraints, at, inside, depth),
-      'union' => _union(description, at, inside, depth),
-      'ref' => _ref(constraints['name']! as String, at, {
-        ...inside,
-        // The first reference has the shape. A reference inside the shape finds it by the name.
-        constraints['name']! as String: ?description.children['shape'],
-      }, depth),
+      'list' => inside._list(depth, at, description),
+      'map' => inside._map(depth, at, description),
+      'object' => inside._object(depth, at, description),
+      'union' => inside._union(depth, at, description),
+      // The first reference has the shape. A reference inside the shape finds it by the name.
+      'ref' =>
+        inside
+            ._within({constraints['name']! as String: ?description.children['shape']})
+            ._ref(depth, at, constraints['name']! as String),
       'string' => _text(constraints, examples, at),
       'integer' => _integer(constraints, at),
       'number' => _number(constraints),
@@ -162,6 +173,10 @@ final class _Run {
     };
   }
 
+  /// Gives the scope of this sample with the [shapes] added. If [shapes] is empty, gives this scope.
+  _Run _within(Map<String, SchemaDescription> shapes) =>
+      shapes.isEmpty ? this : _Run(sampler, size, named: {...named, ...shapes}, problems: problems);
+
   /// The length of a list, a map or a text, from [min] to [max]. A larger depth gives a shorter length.
   /// Gives the largest length of a text or bytes: [maxLength], but not more than [size] after [minLength].
   int _upTo(int minLength, int? maxLength) => min(maxLength ?? (minLength + size), minLength + size);
@@ -172,7 +187,7 @@ final class _Run {
     return min + random.nextInt(room + 1);
   }
 
-  List<Object?> _list(SchemaDescription description, IssuePath at, Map<String, SchemaDescription> named, int depth) {
+  List<Object?> _list(int depth, IssuePath at, SchemaDescription description) {
     final constraints = description.constraints;
     final item = description.children['item']!;
     final length = _length(constraints['minItems'] as int? ?? 0, constraints['maxItems'] as int?, depth);
@@ -184,62 +199,51 @@ final class _Run {
     // come from a client, so the map does not need a seeded hash.
     final keys = LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
     for (var tries = 0; items.length < length && tries < length * 10; tries++) {
-      final next = data(item, at / items.length, named, depth + 1);
+      final next = data(depth + 1, at / items.length, item);
       if (unique && keys.putIfAbsent(keyOf(next), () => items.length) != items.length) continue;
       items.add(next);
     }
     return items;
   }
 
-  Map<String, Object?> _map(
-    SchemaDescription description,
-    IssuePath at,
-    Map<String, SchemaDescription> named,
-    int depth,
-  ) {
+  Map<String, Object?> _map(int depth, IssuePath at, SchemaDescription description) {
     final key = description.children['key'];
     final value = description.children['value']!;
     final length = _length(0, description.constraints['maxKeys'] as int?, depth);
     final entries = <String, Object?>{};
     for (var tries = 0; entries.length < length && tries < length * 10; tries++) {
-      final name = key == null ? _letters(1, 12, _alphabet) : data(key, at, named, depth + 1);
+      final name = key == null ? _letters(1, 12, _alphabet) : data(depth + 1, at, key);
       if (name is String && !entries.containsKey(name)) {
-        entries[name] = data(value, at / name, named, depth + 1);
+        entries[name] = data(depth + 1, at / name, value);
       }
     }
     return entries;
   }
 
-  Map<String, Object?> _object(
-    Map<String, SchemaDescription> children,
-    Map<String, Object?> constraints,
-    IssuePath at,
-    Map<String, SchemaDescription> named,
-    int depth,
-  ) {
-    final required = {...?(constraints['required'] as List<Object?>?)?.cast<String>()};
+  Map<String, Object?> _object(int depth, IssuePath at, SchemaDescription description) {
+    final required = {...?(description.constraints['required'] as List<Object?>?)?.cast<String>()};
     return {
-      for (final MapEntry(:key, :value) in children.entries)
-        if (required.contains(key) || random.nextBool()) key: data(value, at / key, named, depth + 1),
+      for (final MapEntry(:key, :value) in description.children.entries)
+        if (required.contains(key) || random.nextBool()) key: data(depth + 1, at / key, value),
     };
   }
 
-  Object _union(SchemaDescription description, IssuePath at, Map<String, SchemaDescription> named, int depth) {
+  Object _union(int depth, IssuePath at, SchemaDescription description) {
     final discriminator = description.constraints['discriminator']! as String;
     final names = description.children.keys.toList();
     if (names.isEmpty) return _none(description.type, 'the union has no variant', at);
     final name = names[random.nextInt(names.length)];
     final variant = description.children[name]!;
     return {
-      ..._object(variant.children, variant.constraints, at, named, depth),
+      ..._object(depth, at, variant),
       discriminator: name,
     };
   }
 
   /// The shape [name] that contains this reference. Each level of the recursion halves the size, so the recursion
   /// stops.
-  Object? _ref(String name, IssuePath at, Map<String, SchemaDescription> named, int depth) => switch (named[name]) {
-    final shape? => data(shape, at, named, depth + 1),
+  Object? _ref(int depth, IssuePath at, String name) => switch (named[name]) {
+    final shape? => data(depth + 1, at, shape),
     null => _none(name, 'no shape has the name $name. Give the rule in shapes', at),
   };
 

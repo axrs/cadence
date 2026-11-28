@@ -32,7 +32,7 @@ sealed class ApiVersion implements Comparable<ApiVersion> {
   ///
   /// A major version is a positive number with no leading zero, for example `2`. A dated version is a date in the form
   /// `YYYY-MM-DD`. If the text is not a version, gives `Fail` with `InvalidFormat(Format.apiVersion)`.
-  static Checked<ApiVersion> parse(String raw, VersionScheme scheme) {
+  static Checked<ApiVersion> parse(VersionScheme scheme, String raw) {
     switch (scheme) {
       case .major:
         if (_major.hasMatch(raw)) {

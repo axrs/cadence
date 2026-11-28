@@ -91,7 +91,7 @@ final class Union<T> extends Schema<T> {
     if (!data.containsKey(discriminator)) {
       return switch (fallback) {
         .none => Fail(Issues.single(const Required(), at: at)),
-        .tryEach => _tryEach(data, context),
+        .tryEach => _tryEach(context, data),
       };
     }
 
@@ -116,7 +116,7 @@ final class Union<T> extends Schema<T> {
     };
   }
 
-  Checked<T> _tryEach(Map<String, Object?> data, ParseContext context) {
+  Checked<T> _tryEach(ParseContext context, Map<String, Object?> data) {
     // Each variant parses the same nested objects again. In a recursive union, this makes the time exponential. Thus
     // the outer union keeps each result for the time of its parse, and a nested union uses the kept result.
     if (Zone.current[_tried] case final Map<Record, Object> tried) {
@@ -127,13 +127,13 @@ final class Union<T> extends Schema<T> {
         final Checked<T> kept => kept,
         // The map keeps the records of each union. The key is one of these records.
         // ignore: avoid-collection-methods-with-unrelated-types
-        _ => tried[key] = _tryEachVariant(data, context),
+        _ => tried[key] = _tryEachVariant(context, data),
       };
     }
-    return runZoned(() => _tryEach(data, context), zoneValues: {_tried: <Record, Object>{}});
+    return runZoned(() => _tryEach(context, data), zoneValues: {_tried: <Record, Object>{}});
   }
 
-  Checked<T> _tryEachVariant(Map<String, Object?> data, ParseContext context) {
+  Checked<T> _tryEachVariant(ParseContext context, Map<String, Object?> data) {
     final causes = <Issue>[];
     for (final variant in variants.values) {
       switch (variant.parse(data, context: context)) {

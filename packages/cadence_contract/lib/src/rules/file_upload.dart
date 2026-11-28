@@ -166,30 +166,26 @@ final class FileUpload extends Schema<UploadedFile> {
     if (declared != null && declared != _unknown && sniffed != _unknown && declared != sniffed) {
       issues.add(Issue(FileTypeMismatch(declared: declared, sniffed: sniffed)));
     }
-    if (image case final rule?) _checkImage(rule, bytes, issues);
+    if (image case final rule?) issues.addAll(_checkImage(rule, bytes));
     return passOrFail(
       issues,
       () => UploadedFile(bytes, sniffedType: sniffed, declaredType: data.declaredType, filename: data.filename),
     );
   }
 
-  static void _checkImage(ImageRule rule, Uint8List bytes, List<Issue> issues) {
+  /// Gives the issues of the image in [bytes] against the [rule]: an image that is not valid, or a side that is too large.
+  static List<Issue> _checkImage(ImageRule rule, Uint8List bytes) {
     final size = imageSize(bytes);
-    if (size == null) {
-      issues.add(Issue(const InvalidImage()));
-      return;
-    }
+    if (size == null) return [Issue(const InvalidImage())];
     final (width, height) = size;
-    for (final (value, limit) in [(width, rule.maxWidth), (height, rule.maxHeight)]) {
-      if (limit != null && value > limit) {
-        issues.add(
+    return [
+      for (final (value, limit) in [(width, rule.maxWidth), (height, rule.maxHeight)])
+        if (limit != null && value > limit)
           Issue(
             TooLarge(Bound(measure: .pixels, limit: limit)),
             received: Recorded(value),
           ),
-        );
-      }
-    }
+    ];
   }
 
   @override

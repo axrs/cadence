@@ -393,13 +393,13 @@ final class _Reader implements RequestReader {
   @override
   Field<T> path<T>(String name, Schema<T> schema) => switch (_parts.path[name]) {
     null => _fail(name, Issues.single(const Required()), .path),
-    final value => _parse(name, schema, value, .path),
+    final value => _parse(schema, .path, value, name: name),
   };
 
   @override
   Field<T?> query<T>(String name, Schema<T> schema) {
     _readQuery.add(name);
-    return _optional(name, schema, _parts.query[name], .query);
+    return _optional(schema, .query, _parts.query[name], name: name);
   }
 
   @override
@@ -407,24 +407,22 @@ final class _Reader implements RequestReader {
     _readQuery.add(name);
     return switch (_texts(_parts.query[name])) {
       null => _Field.passed(fallback),
-      final value => _parse(name, schema, value, .query),
+      final value => _parse(schema, .query, value, name: name),
     };
   }
 
   @override
   Field<T?> header<T>(String name, Schema<T> schema) =>
-      _optional(name.toLowerCase(), schema, _parts.headers[name.toLowerCase()], .header);
+      _optional(schema, .header, _parts.headers[name.toLowerCase()], name: name.toLowerCase());
 
   @override
-  Field<T?> cookie<T>(String name, Schema<T> schema) => _optional(
-    name,
-    schema,
-    switch (_parts.cookies[name]) {
-      null => null,
-      final value => [value],
-    },
-    .cookie,
-  );
+  Field<T?> cookie<T>(String name, Schema<T> schema) => _optional(schema, .cookie, _cookieOf(name), name: name);
+
+  /// Gives the value of the cookie [name] as a list, or `null` if the request has no such cookie.
+  List<String>? _cookieOf(String name) => switch (_parts.cookies[name]) {
+    null => null,
+    final value => [value],
+  };
 
   @override
   Field<T> body<T>(Schema<T> schema) => switch (_parts.body) {
@@ -452,13 +450,13 @@ final class _Reader implements RequestReader {
   @override
   Field<PageRequest<S>> page<S extends Enum>(Paging<S> paging) {
     _readQuery.addAll(['limit', 'sort', 'cursor', if (paging.maxOffset != null) 'offset']);
-    return _checked('page', readPage(paging, _parts.query, _context));
+    return _checked('page', readPage(paging, _context, _parts.query));
   }
 
   @override
   Field<T> filters<T>(FilterSet<T> filters) {
     _readQuery.addAll(_parts.query.keys.where(isFilterKey));
-    return _checked('filter', readFilters(filters, _parts.query, _context));
+    return _checked('filter', readFilters(filters, _context, _parts.query));
   }
 
   Field<T> _checked<T>(String name, Checked<T> result) => switch (result) {
@@ -473,7 +471,7 @@ final class _Reader implements RequestReader {
   Checked<T> build<T>(T Function() construct) {
     if (_rejectUnknownQuery) {
       for (final name in _parts.query.keys.where((name) => !_readQuery.contains(name))) {
-        final near = nearestKey(name, _readQuery);
+        final near = nearestKey(_readQuery, name);
         _issues.add(
           Issue(
             UnknownField(name),
@@ -481,7 +479,7 @@ final class _Reader implements RequestReader {
             hint: near == null ? null : DidYouMean(near),
           ).under(.query),
         );
-        if (!capIssues(_issues, _context)) break;
+        if (!capIssues(_context, _issues)) break;
       }
     }
     return switch (Issues.tryOf(_issues)) {
@@ -490,10 +488,10 @@ final class _Reader implements RequestReader {
     };
   }
 
-  Field<T?> _optional<T>(String name, Schema<T> schema, List<String>? values, IssueSource source) =>
+  Field<T?> _optional<T>(Schema<T> schema, IssueSource source, List<String>? values, {required String name}) =>
       switch (_texts(values)) {
         null => _Field<T?>.passed(null),
-        final value => _parse(name, schema, value, source),
+        final value => _parse(schema, source, value, name: name),
       };
 
   /// Gives one text for one value, a list for more than one value, and `null` for no value.
@@ -503,7 +501,7 @@ final class _Reader implements RequestReader {
     final values => values,
   };
 
-  Field<T> _parse<T>(String name, Schema<T> schema, Object value, IssueSource source) {
+  Field<T> _parse<T>(Schema<T> schema, IssueSource source, Object value, {required String name}) {
     // At the cap, the issues of the value are not kept. Thus do not parse it.
     if (isCapped(_issues, _context)) return _Field<T>.failed(name);
     return switch (schema.parse(value, context: _context)) {
@@ -514,7 +512,7 @@ final class _Reader implements RequestReader {
 
   Field<T> _fail<T>(String name, Issues issues, IssueSource source, {bool prefix = true}) {
     _issues.addAll((prefix ? issues.prefixed(FieldKey(name)) : issues).under(source));
-    capIssues(_issues, _context);
+    capIssues(_context, _issues);
     return _Field<T>.failed(name);
   }
 }

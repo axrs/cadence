@@ -106,51 +106,35 @@ final class Many<T> extends Schema<List<T>> {
       switch (item.parse(element, context: context)) {
         case Pass(:final value):
           values.add(value);
-          if (unique) _checkDuplicate(issues, firstOfValue, value, index, IssuePath([at]), element);
+          final original = unique ? firstOfValue.putIfAbsent(value, () => index) : index;
+          issues.addAll([
+            ?_duplicate(original, index, at: IssuePath([at]), received: element),
+          ]);
         case Fail(issues: final itemIssues):
           issues.addAll(itemIssues.prefixed(at));
       }
       // A `null` value is not a value, as in SQL, so two items with `null` are not duplicates.
       if (uniqueBy case final field? when element is Map<String, Object?> && element[field] != null) {
-        _checkDuplicate(
-          issues,
-          firstOfField,
-          element[field],
-          index,
-          IssuePath([at, FieldKey(field)]),
-          element[field],
-          by: field,
-        );
+        final original = firstOfField.putIfAbsent(element[field], () => index);
+        final at = IssuePath([ItemIndex(index), FieldKey(field)]);
+        issues.addAll([?_duplicate(original, index, at: at, received: element[field], by: field)]);
       }
-      if (!capIssues(issues, context)) break;
+      if (!capIssues(context, issues)) break;
     }
     return passOrFail(issues, () => List.unmodifiable(values));
   }
 
-  /// Adds a `DuplicateItem` to [issues] if [key] is in [first]. Otherwise, puts [key] in [first] with [index].
+  /// Gives a `DuplicateItem` if the item at [index] is not the [original] item with its key, else `null`.
   ///
   /// If the rule compares one field, [by] is the name of the field.
-  void _checkDuplicate(
-    List<Issue> issues,
-    Map<Object?, int> first,
-    Object? key,
-    int index,
-    IssuePath at,
-    Object? received, {
-    String? by,
-  }) {
-    if (first[key] case final original?) {
-      issues.add(
-        Issue(
+  static Issue? _duplicate(int original, int index, {required IssuePath at, required Object? received, String? by}) =>
+      original == index
+      ? null
+      : Issue(
           DuplicateItem(original, by: by),
           at: at,
           received: Recorded(received),
-        ),
-      );
-    } else {
-      first[key] = index;
-    }
-  }
+        );
 
   // A list header of HTTP puts a space after each comma (RFC 9110 `#element`). Thus trim each item, as the sort does.
   static List<Object?> _split(String text) =>

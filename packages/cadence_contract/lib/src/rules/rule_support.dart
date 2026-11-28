@@ -71,7 +71,7 @@ Map<String, Object?> withoutNulls(Map<String, Object?> constraints) => {
 ///
 /// If there are too many issues, the function keeps the first issues and adds one `TooManyIssues` at the end. A
 /// composite rule must stop the parse when the function gives `false`.
-bool capIssues(List<Issue> issues, ParseContext context) {
+bool capIssues(ParseContext context, List<Issue> issues) {
   final max = context.policy.maxIssues;
   if (issues.length <= max) return true;
   final kept = issues.where((issue) => issue.kind is! TooManyIssues).take(max).toList();
@@ -91,7 +91,7 @@ bool isCapped(List<Issue> issues, ParseContext context) => issues.length > conte
 /// Gives the key in [known] that is nearest to [key], if its edit distance is 2 or less. Otherwise gives `null`.
 ///
 /// If two keys have the same distance, the function gives the first key.
-String? nearestKey(String key, Iterable<String> known) {
+String? nearestKey(Iterable<String> known, String key) {
   String? best;
   var bestDistance = 3;
   for (final candidate in known) {
