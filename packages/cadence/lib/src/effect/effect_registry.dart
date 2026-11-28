@@ -115,11 +115,11 @@ enum EffectDelivery {
 
 /// The registration of one type of effect: its delivery mode and its handler.
 final class EffectRoute<D> {
-  const EffectRoute._(
-    this.name,
-    this.delivery,
-    this._accepts,
-    this._handle, {
+  const EffectRoute._({
+    required this.name,
+    required this.delivery,
+    required bool Function(Object effect) accepts,
+    required EffectHandler<Object, D> handle,
     this.eager = false,
     this.retry,
     Checked<Object?> Function(Object effect)? encode,
@@ -128,7 +128,9 @@ final class EffectRoute<D> {
     String? Function(Object effect)? orderingKey,
     SchemaDescription Function()? analytics,
     this.topic,
-  }) : _encode = encode,
+  }) : _accepts = accepts,
+       _handle = handle,
+       _encode = encode,
        _decode = decode,
        _describe = describe,
        _orderingKey = orderingKey,
@@ -139,10 +141,10 @@ final class EffectRoute<D> {
   /// Use it only if a lost effect costs nothing important, for example a purge of a cache. The default [name] is
   /// the name of [E].
   static EffectRoute<D> afterCommit<E extends Object, D>({required EffectHandler<E, D> handle, String? name}) => ._(
-    name ?? '$E',
-    .afterCommit,
-    (effect) => effect is E,
-    (effect, ctx, deps) => handle(effect as E, ctx, deps),
+    name: name ?? '$E',
+    delivery: .afterCommit,
+    accepts: (effect) => effect is E,
+    handle: (effect, ctx, deps) => handle(effect as E, ctx, deps),
   );
 
   /// Registers the effects of the type [E] for delivery through the outbox, with [handle].
@@ -165,10 +167,10 @@ final class EffectRoute<D> {
     RetryPolicy? retry,
     String? name,
   }) => ._(
-    name ?? contract.name,
-    .outbox,
-    (effect) => effect is E,
-    (effect, ctx, deps) => handle(effect as E, ctx, deps),
+    name: name ?? contract.name,
+    delivery: .outbox,
+    accepts: (effect) => effect is E,
+    handle: (effect, ctx, deps) => handle(effect as E, ctx, deps),
     eager: eager,
     retry: retry,
     encode: (effect) => contract.encode(effect as E),
@@ -225,10 +227,10 @@ final class EffectRoute<D> {
       name: name,
     );
     return ._(
-      route.name,
-      .outbox,
-      route._accepts,
-      route._handle,
+      name: route.name,
+      delivery: .outbox,
+      accepts: route._accepts,
+      handle: route._handle,
       eager: eager,
       retry: retry,
       encode: route._encode,
@@ -253,10 +255,10 @@ final class EffectRoute<D> {
     bool eager = false,
     RetryPolicy? retry,
   }) => ._(
-    name,
-    .outbox,
-    (effect) => effect is E,
-    (effect, ctx, deps) => handle(effect as E, ctx, deps),
+    name: name,
+    delivery: .outbox,
+    accepts: (effect) => effect is E,
+    handle: (effect, ctx, deps) => handle(effect as E, ctx, deps),
     eager: eager,
     retry: retry,
     encode: (effect) => encode(effect as E),
@@ -307,10 +309,10 @@ final class EffectRoute<D> {
 
     final outbox = delivery == .outbox;
     return EffectRoute._(
-      name ?? contract.name,
-      delivery,
-      (effect) => effect is Analytics && effect.event is E,
-      handle,
+      name: name ?? contract.name,
+      delivery: delivery,
+      accepts: (effect) => effect is Analytics && effect.event is E,
+      handle: handle,
       retry: outbox ? retry : null,
       encode: outbox ? (effect) => contract.encode((effect as Analytics).event as E) : null,
       decode: outbox

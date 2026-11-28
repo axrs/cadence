@@ -118,27 +118,33 @@ final class OutboxRelayHandler<R, D> extends JobHandler<DateTime> {
     );
     final start = ctx.clock.now();
     final stopAt = start.add(ctx.deadline.difference(start) ~/ 2);
-    var (batches, delivered, failed, dead) = (0, 0, 0, 0);
+    var totals = (batches: 0, delivered: 0, failed: 0, dead: 0);
     while (true) {
       final RelayReport report;
       switch (await relay.runOnce()) {
         case Fail(:final issues):
           // If no batch passed, the run failed. Else keep the result of the batches that passed.
-          if (batches == 0) return Fail(issues);
-          return Pass(_done(ctx, batches, delivered, failed, dead));
+          if (totals.batches == 0) return Fail(issues);
+          return Pass(_done(ctx, totals));
         case Pass(:final value):
           report = value;
       }
-      batches++;
-      delivered += report.delivered;
-      failed += report.failed;
-      dead += report.dead.length;
+      totals = _add(totals, report);
       if (report.claimed == 0 || !ctx.clock.now().isBefore(stopAt)) break;
     }
-    return Pass(_done(ctx, batches, delivered, failed, dead));
+    return Pass(_done(ctx, totals));
   }
 
-  static JobOutcome _done(JobContext ctx, int batches, int delivered, int failed, int dead) {
+  /// Gives the [totals] with the counts of the [report] of one more batch.
+  static _Totals _add(_Totals totals, RelayReport report) => (
+    batches: totals.batches + 1,
+    delivered: totals.delivered + report.delivered,
+    failed: totals.failed + report.failed,
+    dead: totals.dead + report.dead.length,
+  );
+
+  static JobOutcome _done(JobContext ctx, _Totals totals) {
+    final (:batches, :delivered, :failed, :dead) = totals;
     ctx
       ..note('batches', batches)
       ..note('delivered', delivered)
@@ -150,3 +156,6 @@ final class OutboxRelayHandler<R, D> extends JobHandler<DateTime> {
   @override
   String toString() => 'OutboxRelayHandler(${options.every})';
 }
+
+/// The totals of the batches of one run of the relay.
+typedef _Totals = ({int batches, int delivered, int failed, int dead});

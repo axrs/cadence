@@ -75,8 +75,7 @@ final class MultipartCodec implements Codec {
     var at = _indexOf(bytes, delimiter, 0);
     if (at < 0) return _malformed(0);
     at += delimiter.length;
-    final fields = <String, Object?>{};
-    final repeated = <String>{};
+    final entries = <(String, Object?)>[];
     var parts = 0;
     while (true) {
       if (_startsWith(bytes, at, const [0x2d, 0x2d])) break;
@@ -117,14 +116,14 @@ final class MultipartCodec implements Codec {
         case Pass(:final value):
           final (name, _) = disposition;
           if (name == 'json' && value is Map<String, Object?>) {
-            value.forEach((key, item) => _add(fields, repeated, key, item));
+            entries.addAll([for (final MapEntry(:key, :value) in value.entries) (key, value)]);
           } else {
-            _add(fields, repeated, name, value);
+            entries.add((name, value));
           }
       }
       at = contentEnd + next.length;
     }
-    return Pass(fields);
+    return Pass(_fieldsOf(entries));
   }
 
   /// Gives the value of one part: a `DataFile`, a decoded JSON object, or a text.
@@ -154,15 +153,20 @@ final class MultipartCodec implements Codec {
     }
   }
 
-  /// Adds the [value] of [name]. The second value of a name makes a list. The [repeated] names have a list.
-  static void _add(Map<String, Object?> fields, Set<String> repeated, String name, Object? value) {
-    if (!fields.containsKey(name)) {
-      fields[name] = value;
-    } else if (repeated.add(name)) {
-      fields[name] = <Object?>[fields[name], value];
-    } else {
-      (fields[name]! as List<Object?>).add(value);
+  /// Gives the fields of the [entries], in the order of the first entry of each name. A name with two values or more
+  /// has a list of its values.
+  static Map<String, Object?> _fieldsOf(List<(String, Object?)> entries) {
+    final grouped = <String, List<Object?>>{};
+    for (final (name, value) in entries) {
+      (grouped[name] ??= []).add(value);
     }
+    return {
+      for (final MapEntry(:key, :value) in grouped.entries)
+        key: switch (value) {
+          [final one] => one,
+          final many => many,
+        },
+    };
   }
 
   /// Gives the text of the header block of a part.

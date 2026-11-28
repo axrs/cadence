@@ -319,7 +319,7 @@ final class JobRunner<R, D> {
       // The caller cancelled the operation before the job ran. Then the job does not run.
       const reason = 'the operation is cancelled';
       const decision = JobDecision(.cancelled, note: reason);
-      final recorded = await _inWork(job.jobId, (jobStore) => _record(jobStore, job.jobId, claimed.attempt, decision));
+      final recorded = await _inWork(job.jobId, (jobStore) => _record(jobStore, claimed, decision));
       final skipped = JobAttempt(
         job: job,
         attempt: claimed.attempt,
@@ -332,7 +332,7 @@ final class JobRunner<R, D> {
       claimed.attempt,
       (deps, outcome) async {
         final decision = decide(JobAttempt(job: job, attempt: claimed.attempt, outcome: outcome));
-        final recorded = await _record(make(deps), job.jobId, claimed.attempt, decision);
+        final recorded = await _record(make(deps), claimed, decision);
         if (recorded is Fail<void>) return recorded;
         return _finishOperation(deps, operation, decision, outcome);
       },
@@ -343,7 +343,7 @@ final class JobRunner<R, D> {
     final decision = decide(attempt);
     if (attempt.passed) return JobResult(attempt, decision, recorded: .ok);
     final recorded = await _inWorkWith(job.jobId, (deps) async {
-      final stored = await _record(make(deps), job.jobId, claimed.attempt, decision);
+      final stored = await _record(make(deps), claimed, decision);
       if (stored is Fail<void>) return stored;
       return _finishOperation(deps, operation, decision, null);
     });
@@ -490,16 +490,18 @@ final class JobRunner<R, D> {
     },
   );
 
-  /// Records the [decision] for the job [jobId] of the claim with the [attempt]. If another worker claimed the job
+  /// Records the [decision] for the job and the attempt of the [claimed] job. If another worker claimed the job
   /// after the lease ended, the store gives `Fail`, and the work of the attempt rolls back.
-  static Future<Checked<void>> _record(JobStore store, String jobId, int attempt, JobDecision decision) =>
-      switch (decision.next) {
-        .done => store.finish(jobId, state: .done, note: decision.note, attempt: attempt),
-        .cancelled => store.finish(jobId, state: .cancelled, note: decision.note, attempt: attempt),
-        .requeued => store.requeue(jobId, at: decision.at!, countsAttempt: false, attempt: attempt),
-        .retried => store.requeue(jobId, at: decision.at!, issues: decision.issues, attempt: attempt),
-        .dead => store.dead(jobId, issues: decision.issues!, attempt: attempt),
-      };
+  static Future<Checked<void>> _record(JobStore store, ClaimedJob claimed, JobDecision decision) {
+    final (jobId, attempt) = (claimed.job.jobId, claimed.attempt);
+    return switch (decision.next) {
+      .done => store.finish(jobId, state: .done, note: decision.note, attempt: attempt),
+      .cancelled => store.finish(jobId, state: .cancelled, note: decision.note, attempt: attempt),
+      .requeued => store.requeue(jobId, at: decision.at!, countsAttempt: false, attempt: attempt),
+      .retried => store.requeue(jobId, at: decision.at!, issues: decision.issues, attempt: attempt),
+      .dead => store.dead(jobId, issues: decision.issues!, attempt: attempt),
+    };
+  }
 
   /// Runs [body] with the job store, in a new work if the app has one. Commits after `Pass`, and rolls back after
   /// `Fail`. This method does not throw.

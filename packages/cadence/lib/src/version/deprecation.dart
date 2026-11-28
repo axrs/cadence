@@ -63,7 +63,6 @@ bool hasDeprecatedField(SchemaDescription description) =>
 /// The search goes into objects, lists and maps. It does not go into a union, because the description does not
 /// tell which variant the value is. A header name is in lower case.
 List<DeprecatedUse> deprecatedFields(SchemaDescription description, RequestParts parts) {
-  final found = <DeprecatedUse>[];
   final values = {
     'path': parts.path,
     'query': parts.query,
@@ -71,45 +70,44 @@ List<DeprecatedUse> deprecatedFields(SchemaDescription description, RequestParts
     'cookies': parts.cookies,
     'body': parts.body?.data,
   };
-  for (final MapEntry(key: source, value: start) in _sources.entries) {
-    final child = description.children[source];
-    final value = values[source];
-    if (child == null || value == null) continue;
-    _walk(child, value, start, start, found);
-  }
-  return found;
+  return [
+    for (final MapEntry(key: source, value: start) in _sources.entries)
+      if ((description.children[source], values[source]) case (final child?, final value?))
+        ..._walk((at: start, pattern: start), child, value),
+  ];
 }
 
-/// Adds each deprecated field of [data] to [found]. The [at] path has the indexes and the keys of [data]. The
-/// [pattern] path has `*` in place of each of them.
-void _walk(SchemaDescription description, Object? data, IssuePath at, IssuePath pattern, List<DeprecatedUse> found) {
+/// The place of a value: the `at` path has the indexes and the keys of the data. The `pattern` path has `*` in place
+/// of each of them.
+typedef _Where = ({IssuePath at, IssuePath pattern});
+
+/// Gives each deprecated field of [data] at the place [where].
+Iterable<DeprecatedUse> _walk(_Where where, SchemaDescription description, Object? data) sync* {
   final constraints = description.constraints;
   if (constraints['deprecated'] == true) {
-    found.add(
-      DeprecatedUse(
-        field: at.pointer,
-        fieldPattern: pattern.pointer,
-        since: parseIsoDate(constraints['deprecatedSince']),
-        sunset: parseIsoDate(constraints['sunset']),
-      ),
+    yield DeprecatedUse(
+      field: where.at.pointer,
+      fieldPattern: where.pattern.pointer,
+      since: parseIsoDate(constraints['deprecatedSince']),
+      sunset: parseIsoDate(constraints['sunset']),
     );
   }
   switch ((description.type, data)) {
     case ('object', final Map<Object?, Object?> map):
       for (final MapEntry(:key, value: child) in description.children.entries) {
         final name = map.containsKey(key) ? key : key.toLowerCase();
-        if (map.containsKey(name)) _walk(child, map[name], at / key, pattern / key, found);
+        if (map.containsKey(name)) yield* _walk((at: where.at / key, pattern: where.pattern / key), child, map[name]);
       }
     case ('list', final List<Object?> list):
       if (description.children['item'] case final item?) {
         for (final (index, value) in list.indexed) {
-          _walk(item, value, at / index, pattern / '*', found);
+          yield* _walk((at: where.at / index, pattern: where.pattern / '*'), item, value);
         }
       }
     case ('map', final Map<Object?, Object?> map):
       if (description.children['value'] case final value?) {
         for (final MapEntry(:key, value: child) in map.entries) {
-          _walk(value, child, at / '${key ?? 'null'}', pattern / '*', found);
+          yield* _walk((at: where.at / '${key ?? 'null'}', pattern: where.pattern / '*'), value, child);
         }
       }
     default:

@@ -38,8 +38,8 @@ final class SelectedFields {
     final kept = _tree(paths);
     final removed = _tree(excluded);
     Object? apply(Object? value) {
-      final selected = paths.isEmpty ? value : _keep(value, kept);
-      return excluded.isEmpty ? selected : _remove(selected, removed);
+      final selected = paths.isEmpty ? value : _keep(kept, value);
+      return excluded.isEmpty ? selected : _remove(removed, selected);
     }
 
     if (!inItems) return apply(data);
@@ -84,25 +84,25 @@ final class SelectedFields {
     return tree;
   }
 
-  static Object? _keep(Object? data, Map<String, Object?> tree) => switch (data) {
+  static Object? _keep(Map<String, Object?> tree, Object? data) => switch (data) {
     final Map<String, Object?> object => {
       for (final MapEntry(:key, value: inner) in tree.entries)
-        if (object.containsKey(key)) key: inner is Map<String, Object?> ? _keep(object[key], inner) : object[key],
+        if (object.containsKey(key)) key: inner is Map<String, Object?> ? _keep(inner, object[key]) : object[key],
     },
-    final List<Object?> items => [for (final item in items) _keep(item, tree)],
+    final List<Object?> items => [for (final item in items) _keep(tree, item)],
     _ => data,
   };
 
   /// Gives a copy of [data] with no path of the [tree]. A `null` value of the tree removes the whole key.
-  static Object? _remove(Object? data, Map<String, Object?> tree) => switch (data) {
+  static Object? _remove(Map<String, Object?> tree, Object? data) => switch (data) {
     final Map<String, Object?> object => {
       for (final MapEntry(:key, value: inner) in object.entries)
         if (!tree.containsKey(key))
           key: inner
         else if (tree[key] case final Map<String, Object?> deeper)
-          key: _remove(inner, deeper),
+          key: _remove(deeper, inner),
     },
-    final List<Object?> items => [for (final item in items) _remove(item, tree)],
+    final List<Object?> items => [for (final item in items) _remove(tree, item)],
     _ => data,
   };
 

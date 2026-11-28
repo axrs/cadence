@@ -228,7 +228,7 @@ Checked<Object?> _readName(RequestReader r) {
 
 /// A request that the explain route runs as a dry run.
 final class _Explained {
-  const _Explained(this.method, this.target, this.headers, this.body);
+  const _Explained({required this.method, required this.target, required this.headers, required this.body});
 
   final String method;
   final String target;
@@ -251,7 +251,9 @@ Checked<_Explained> _readExplained(ObjectReader f) {
     const <(String, String)>[],
   );
   final body = f.optional('body', const TextRule(maxLength: 1000000));
-  return f.build(() => _Explained(method.value, target.value, headers.value, body.value));
+  return f.build(
+    () => _Explained(method: method.value, target: target.value, headers: headers.value, body: body.value),
+  );
 }
 
 Checked<Object?> _readExplain(RequestReader r) {

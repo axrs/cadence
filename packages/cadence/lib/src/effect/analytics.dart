@@ -146,12 +146,12 @@ final class AnalyticsPolicy {
   final String? _key;
 
   /// Returns the [data] of an event with each personal field of its [description] removed or changed.
-  Object? apply(Object? data, SchemaDescription description) => switch (_apply(data, description)) {
+  Object? apply(Object? data, SchemaDescription description) => switch (_apply(description, data)) {
     _Dropped() => null,
     final value => value,
   };
 
-  Object? _apply(Object? data, SchemaDescription? description) {
+  Object? _apply(SchemaDescription? description, Object? data) {
     if (description == null || data == null) return data;
     if (description.constraints['personal'] == true) {
       final key = _key;
@@ -164,18 +164,18 @@ final class AnalyticsPolicy {
       case ('object', final Map<Object?, Object?> map):
         return {
           for (final MapEntry(:key, :value) in map.entries)
-            if (_apply(value, children['${key ?? 'null'}']) case final changed when changed is! _Dropped) key: changed,
+            if (_apply(children['${key ?? 'null'}'], value) case final changed when changed is! _Dropped) key: changed,
         };
       case ('list', final List<Object?> list):
         return [
           for (final item in list)
-            if (_apply(item, children['item']) case final changed when changed is! _Dropped) changed,
+            if (_apply(children['item'], item) case final changed when changed is! _Dropped) changed,
         ];
       case ('map', final Map<Object?, Object?> map):
         // A personal key also changes. Under `drop`, the entry is not in the result.
         return {
           for (final MapEntry(:key, :value) in map.entries)
-            if ((_apply(key, children['key']), _apply(value, children['value'])) case (
+            if ((_apply(children['key'], key), _apply(children['value'], value)) case (
               final newKey,
               final changed,
             ) when newKey is! _Dropped && changed is! _Dropped)
@@ -184,11 +184,11 @@ final class AnalyticsPolicy {
       case ('union', final Map<Object?, Object?> map):
         final discriminator = description.constraints['discriminator'];
         final variant = discriminator is String ? children['${map[discriminator] ?? 'null'}'] : null;
-        if (variant != null) return _apply(map, variant);
+        if (variant != null) return _apply(variant, map);
         // With no discriminator, apply each variant. A field that is personal in a variant is then not in the result.
         Object? result = map;
         for (final variant in children.values) {
-          result = _apply(result, variant);
+          result = _apply(variant, result);
         }
         return result;
       default:

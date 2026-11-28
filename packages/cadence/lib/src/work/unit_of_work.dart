@@ -215,7 +215,7 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: final transaction):
-        final work = _TransactionWork<D, T>(requestId, transaction, _commit, _rollback);
+        final work = _TransactionWork<D, T>(requestId, transaction, commit: _commit, rollback: _rollback);
         try {
           work.deps = _bind(root, transaction, work);
         } on Object catch (error, stackTrace) {
@@ -233,7 +233,14 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
 }
 
 final class _TransactionWork<D, T> implements Work<D> {
-  _TransactionWork(this.id, this._transaction, this._commit, this._rollback);
+  _TransactionWork(
+    this.id,
+    T transaction, {
+    required Future<Checked<void>> Function(T transaction) commit,
+    required Future<Checked<void>> Function(T transaction) rollback,
+  }) : _transaction = transaction,
+       _commit = commit,
+       _rollback = rollback;
 
   @override
   final String id;

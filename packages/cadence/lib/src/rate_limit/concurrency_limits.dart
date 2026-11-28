@@ -86,13 +86,13 @@ final class ConcurrencyLimits {
   /// [SlotEntry.refused]. This method does not throw.
   Future<SlotEntry> enter(ConcurrencyLease lease, RateLimit limit, String bucket, {required String endpoint}) {
     if (lease.isClosed) return Future.value(SlotEntry.refused);
-    final gate = _gates[bucket] ??= _Gate(this, bucket, limit.limit!, limit.queue!);
+    final gate = _gates[bucket] ??= _Gate(this, bucket: bucket, limit: limit.limit!, queue: limit.queue!);
     if (gate.active < gate.limit) {
       gate.take(lease, endpoint, limit.name!);
       return Future.value(SlotEntry.now);
     }
     if (gate.waiters.length >= gate.queue) return Future.value(SlotEntry.refused);
-    final waiter = _Waiter(gate, lease, endpoint, limit.name!);
+    final waiter = _Waiter(gate, lease, endpoint: endpoint, policy: limit.name!);
     gate.waiters.add(waiter);
     lease._waiting.add(waiter);
     waiter.timer = Timer(limit.wait!, () => waiter.give(granted: false));
@@ -117,7 +117,7 @@ final class ConcurrencyLimits {
 
 /// The slots and the queue of one counter.
 final class _Gate {
-  _Gate(this.owner, this.bucket, this.limit, this.queue);
+  _Gate(this.owner, {required this.bucket, required this.limit, required this.queue});
 
   final ConcurrencyLimits owner;
   final String bucket;
@@ -152,7 +152,7 @@ final class _Slot {
 
 /// One request in the queue of a counter.
 final class _Waiter {
-  _Waiter(this.gate, this.lease, this.endpoint, this.policy);
+  _Waiter(this.gate, this.lease, {required this.endpoint, required this.policy});
 
   final _Gate gate;
   final ConcurrencyLease lease;

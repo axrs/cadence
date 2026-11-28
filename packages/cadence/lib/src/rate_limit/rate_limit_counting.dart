@@ -68,30 +68,30 @@ abstract final class RateLimitCounting {
 
   static RateLimitStep _sliding(RateLimitCheck check, DateTime now, RateLimitCounter? counter) {
     final (start, end) = _windowOf(check, now);
-    final length = check.per!.inMicroseconds;
     final (previous, current) = switch (counter) {
       WindowCounter(start: final at, :final current, :final previous) when at == start => (previous, current),
       WindowCounter(start: final at, :final current) when at == start.subtract(check.per!) => (current, 0),
       WindowCounter() || BucketCounter() || null => (0, 0),
     };
-    final left = end.difference(now).inMicroseconds;
+    final (left, length) = (end.difference(now).inMicroseconds, check.per!.inMicroseconds);
     final estimate = previous * left / length + current;
     final allowed = estimate + check.cost <= check.limit;
     final used = allowed ? current + check.cost : current;
     // The count is full again when the current window has no weight, one window after its end.
     final resetIn = used > 0 ? left + length : (previous > 0 ? left : 0);
+    final wait = _slidingWait(check, previous, current, left: left, length: length);
     return RateLimitStep(
       allowed: allowed,
       next: WindowCounter(start, used, previous, expiresAt: end.add(check.per!)),
       remaining: (check.limit - previous * left / length - used).floor(),
       resetIn: Duration(microseconds: resetIn),
-      retryAfter: Duration(microseconds: _slidingWait(check, previous, current, left, length)),
+      retryAfter: Duration(microseconds: wait),
       window: check.per!,
     );
   }
 
   /// The microseconds until `previous * weight + current + cost` is not more than the limit.
-  static int _slidingWait(RateLimitCheck check, int previous, int current, int left, int length) {
+  static int _slidingWait(RateLimitCheck check, int previous, int current, {required int left, required int length}) {
     final (limit, cost) = (check.limit, check.cost);
     // In the current window, only the weight of the previous window goes down.
     if (current + cost <= limit && previous > 0) {

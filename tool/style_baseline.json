@@ -179,11 +179,6 @@
       "function-length": 62
     }
   },
-  "packages/cadence/lib/src/app/security_policy.dart": {
-    "SecurityPolicy._": {
-      "positional-parameters": 7
-    }
-  },
   "packages/cadence/lib/src/app/startup_issues.dart": {
     "StartupIssues._add": {
       "positional-parameters": 5
@@ -195,14 +190,11 @@
     }
   },
   "packages/cadence/lib/src/codec/multipart_codec.dart": {
-    "MultipartCodec._add": {
-      "positional-parameters": 4
-    },
     "MultipartCodec._value": {
       "function-length": 23
     },
     "MultipartCodec.decode": {
-      "function-length": 59
+      "function-length": 58
     }
   },
   "packages/cadence/lib/src/effect/analytics.dart": {
@@ -211,9 +203,6 @@
     }
   },
   "packages/cadence/lib/src/effect/effect_registry.dart": {
-    "EffectRoute._": {
-      "positional-parameters": 4
-    },
     "EffectRoute.analytics": {
       "function-length": 38
     },
@@ -268,11 +257,6 @@
       "function-length": 27
     }
   },
-  "packages/cadence/lib/src/http/http_date.dart": {
-    "_date": {
-      "positional-parameters": 6
-    }
-  },
   "packages/cadence/lib/src/http/request_body.dart": {
     "_StreamBody._collect": {
       "function-length": 40
@@ -313,11 +297,8 @@
     }
   },
   "packages/cadence/lib/src/job/enqueue_job.dart": {
-    "EnqueueJob._": {
-      "positional-parameters": 4
-    },
     "enqueueJobRoute": {
-      "function-length": 46
+      "function-length": 32
     }
   },
   "packages/cadence/lib/src/job/job.dart": {
@@ -338,9 +319,6 @@
     },
     "JobRunner._inWorkWith": {
       "function-length": 31
-    },
-    "JobRunner._record": {
-      "positional-parameters": 4
     },
     "JobRunner._run": {
       "positional-parameters": 6
@@ -371,11 +349,8 @@
     }
   },
   "packages/cadence/lib/src/job/outbox_relay_job.dart": {
-    "OutboxRelayHandler._done": {
-      "positional-parameters": 5
-    },
     "OutboxRelayHandler.run": {
-      "function-length": 31
+      "function-length": 28
     }
   },
   "packages/cadence/lib/src/job/schedule.dart": {
@@ -439,12 +414,6 @@
     "_Gate.active": {
       "mutable-field": 1
     },
-    "_Gate.new": {
-      "positional-parameters": 4
-    },
-    "_Waiter.new": {
-      "positional-parameters": 4
-    },
     "_Waiter.timer": {
       "mutable-field": 1
     }
@@ -455,9 +424,6 @@
     },
     "RateLimitCounting._sliding": {
       "function-length": 21
-    },
-    "RateLimitCounting._slidingWait": {
-      "positional-parameters": 5
     }
   },
   "packages/cadence/lib/src/rate_limit/rate_limits.dart": {
@@ -661,9 +627,6 @@
     }
   },
   "packages/cadence/lib/src/trace/dev_tool_routes.dart": {
-    "_Explained.new": {
-      "positional-parameters": 4
-    },
     "devToolRoutes": {
       "function-length": 111
     }
@@ -673,15 +636,9 @@
       "function-length": 36
     }
   },
-  "packages/cadence/lib/src/trace/trace_store.dart": {
-    "StoredTrace._": {
-      "positional-parameters": 4
-    }
-  },
   "packages/cadence/lib/src/version/deprecation.dart": {
     "_walk": {
-      "function-length": 32,
-      "positional-parameters": 5
+      "function-length": 30
     }
   },
   "packages/cadence/lib/src/version/version_resolution.dart": {
@@ -690,9 +647,6 @@
     }
   },
   "packages/cadence/lib/src/work/unit_of_work.dart": {
-    "_TransactionWork.new": {
-      "positional-parameters": 4
-    },
     "_TransactionWork.state": {
       "mutable-field": 1
     }

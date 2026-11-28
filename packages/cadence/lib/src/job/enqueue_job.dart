@@ -14,7 +14,7 @@ import 'job_store.dart';
 /// back, the job does not exist. The outbox keeps the effect with the data of the request, and the relay gives the
 /// job to the `JobStore` of the app. The id of the effect becomes the `jobId`.
 final class EnqueueJob {
-  EnqueueJob._(this.job, this.input, this.delay, this.dedupeKey, {this.operation = false});
+  EnqueueJob._(this.job, this.input, {required this.delay, required this.dedupeKey, this.operation = false});
 
   /// Makes the effect for [job] with the [input].
   ///
@@ -31,8 +31,8 @@ final class EnqueueJob {
   }) => ._(
     job.name,
     job.incoming.encode(input, direction: .effect),
-    delay.isNegative ? .zero : delay,
-    dedupeKey,
+    delay: delay.isNegative ? .zero : delay,
+    dedupeKey: dedupeKey,
     operation: operation,
   );
 
@@ -92,19 +92,11 @@ extension EnqueueJobs on Effects {
 /// the engine did not give.
 EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D deps) store) {
   final names = [for (final job in jobs.jobs) job.name];
-
-  Fail<T> violation<T>(Issues? causes) => .new(
-    Issues.of(Issue(const ContractViolation('EnqueueJob', direction: .effect), causes: causes)),
-  );
-
-  Fail<T> unknown<T>(Object? name) =>
-      violation(Issues.of(Issue(NotOneOf(names), at: IssuePath.root / 'job', received: Recorded(name))));
-
   return EffectRoute.outboxEncoded<EnqueueJob, D>(
     name: EnqueueJob.routeName,
     eager: true,
     encode: (effect) {
-      if (!names.contains(effect.job)) return unknown(effect.job);
+      if (!names.contains(effect.job)) return _unknown(names, effect.job);
       return switch (effect.input) {
         Fail(:final issues) => Fail(issues),
         Pass(value: final input) => Pass({
@@ -115,13 +107,7 @@ EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D deps)
         }),
       };
     },
-    decode: (data) {
-      if (data is! Map<String, Object?>) return violation(null);
-      final (name, delay, key) = (data['job'], data['delayMs'] ?? 0, data['dedupeKey']);
-      if (delay is! int || delay < 0 || (key != null && key is! String)) return violation(null);
-      if (name is! String || !names.contains(name)) return unknown(name);
-      return Pass(EnqueueJob._(name, Pass(data['input']), Duration(milliseconds: delay), key as String?));
-    },
+    decode: (data) => _decode(names, data),
     handle: (effect, ctx, deps) => store(deps).enqueue(
       QueuedJob(
         jobId: ctx.effectId,
@@ -138,3 +124,26 @@ EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D deps)
     ),
   );
 }
+
+/// Reads the stored [data] of an `EnqueueJob` effect. The job must be one of the [names].
+Checked<EnqueueJob> _decode(List<String> names, Object? data) {
+  if (data is! Map<String, Object?>) return _violation(null);
+  final (name, delay, key) = (data['job'], data['delayMs'] ?? 0, data['dedupeKey']);
+  if (delay is! int || delay < 0 || (key != null && key is! String)) return _violation(null);
+  if (name is! String || !names.contains(name)) return _unknown(names, name);
+  final effect = EnqueueJob._(
+    name,
+    Pass(data['input']),
+    delay: Duration(milliseconds: delay),
+    dedupeKey: key as String?,
+  );
+  return Pass(effect);
+}
+
+/// Gives a `ContractViolation` of an `EnqueueJob` effect, with the [causes].
+Fail<T> _violation<T>(Issues? causes) =>
+    .new(Issues.of(Issue(const ContractViolation('EnqueueJob', direction: .effect), causes: causes)));
+
+/// Gives a `ContractViolation` for the job [name] that is not one of the [names].
+Fail<T> _unknown<T>(List<String> names, Object? name) =>
+    _violation(Issues.of(Issue(NotOneOf(names), at: IssuePath.root / 'job', received: Recorded(name))));

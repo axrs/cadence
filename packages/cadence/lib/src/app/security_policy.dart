@@ -256,15 +256,15 @@ final class SecurityPolicy {
        problems = ProblemExposure.internal,
        relaxed = true;
 
-  const SecurityPolicy._(
-    this.headers,
-    this.limits,
-    this.problems,
-    this.environment,
-    this.relaxed,
-    this.cors,
-    this.crossSite,
-  );
+  const SecurityPolicy._({
+    required this.headers,
+    required this.limits,
+    required this.problems,
+    required this.environment,
+    required this.relaxed,
+    required this.cors,
+    required this.crossSite,
+  });
 
   /// The security headers of each response.
   final SecureHeaders headers;
@@ -296,13 +296,13 @@ final class SecurityPolicy {
     Cors? cors,
     CrossSiteWrites? crossSite,
   }) => ._(
-    headers ?? this.headers,
-    limits ?? this.limits,
-    problems ?? this.problems,
-    environment ?? this.environment,
-    relaxed,
-    cors ?? this.cors,
-    crossSite ?? this.crossSite,
+    headers: headers ?? this.headers,
+    limits: limits ?? this.limits,
+    problems: problems ?? this.problems,
+    environment: environment ?? this.environment,
+    relaxed: relaxed,
+    cors: cors ?? this.cors,
+    crossSite: crossSite ?? this.crossSite,
   );
 
   @override

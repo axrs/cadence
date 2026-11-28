@@ -14,7 +14,7 @@ import 'decision_trace.dart';
 /// The [data] has only JSON values, so each store can write it as it is. The explorer and `cadence trace` read the
 /// panels from the [data].
 final class StoredTrace {
-  StoredTrace._(this.data, this.requestId, this.status, this.startedAt);
+  StoredTrace._({required this.data, required this.requestId, required this.status, required this.startedAt});
 
   /// Makes the stored form of the [trace]. The [redaction] applies before the store gets a value.
   ///
@@ -33,10 +33,10 @@ final class StoredTrace {
       .parse(data)
       .map(
         (fields) => StoredTrace._(
-          Map.unmodifiable(data! as Map<String, Object?>),
-          fields.requestId,
-          fields.status,
-          fields.startedAt.toUtc(),
+          data: Map.unmodifiable(data! as Map<String, Object?>),
+          requestId: fields.requestId,
+          status: fields.status,
+          startedAt: fields.startedAt.toUtc(),
         ),
       );
 

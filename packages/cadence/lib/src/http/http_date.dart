@@ -30,15 +30,15 @@ String formatHttpDate(DateTime time) {
 /// The name of the day is not checked. The result is in UTC.
 DateTime? parseHttpDate(String text, {DateTime? now}) {
   final value = text.trim();
-  if (_imf.firstMatch(value) case final m?) return _date(m[3]!, m[2]!, m[1]!, m[4]!, m[5]!, m[6]!);
+  if (_imf.firstMatch(value) case final m?) return _date(year: m[3]!, month: m[2]!, day: m[1]!, time: _time(m, 4));
   if (_rfc850.firstMatch(value) case final m?) {
     final year = int.parse(m[3]!);
     final thisYear = (now ?? DateTime.now()).toUtc().year;
     var full = thisYear - thisYear % 100 + year;
     if (full > thisYear + 50) full -= 100;
-    return _date('$full', m[2]!, m[1]!, m[4]!, m[5]!, m[6]!);
+    return _date(year: '$full', month: m[2]!, day: m[1]!, time: _time(m, 4));
   }
-  if (_asctime.firstMatch(value) case final m?) return _date(m[6]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!);
+  if (_asctime.firstMatch(value) case final m?) return _date(year: m[6]!, month: m[1]!, day: m[2]!, time: _time(m, 3));
   return null;
 }
 
@@ -46,7 +46,18 @@ final _imf = RegExp(r'^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}):(\
 final _rfc850 = RegExp(r'^[A-Z][a-z]+, (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$');
 final _asctime = RegExp(r'^[A-Z][a-z]{2} ([A-Z][a-z]{2}) ([ \d]\d) (\d{2}):(\d{2}):(\d{2}) (\d{4})$');
 
-DateTime? _date(String year, String month, String day, String hour, String minute, String second) {
+/// Gives the hour, the minute and the second of the match [m], from the group [first].
+(String, String, String) _time(RegExpMatch m, int first) => (m[first]!, m[first + 1]!, m[first + 2]!);
+
+/// Gives the date of the texts of a match, or `null` if the date is not valid. The [time] has the hour, the minute
+/// and the second.
+DateTime? _date({
+  required String year,
+  required String month,
+  required String day,
+  required (String, String, String) time,
+}) {
+  final (hour, minute, second) = time;
   final m = _months.indexOf(month) + 1;
   final values = [
     for (final part in [year, day.trim(), hour, minute, second]) int.parse(part),
