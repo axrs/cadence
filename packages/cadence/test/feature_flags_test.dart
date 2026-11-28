@@ -62,36 +62,36 @@ void main() {
 
     test('a fixed source gives its values, and a flag that it does not know has its fallback', () async {
       final snapshot = (await const FlagSource.fixed({'new-greeting': true, 'tone': 'warm'}).read()).valueOrNull!;
-      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isTrue);
-      expect(snapshot.variant(FeatureFlagsTest.tone, context), 'warm');
-      expect(snapshot.variant(FeatureFlagsTest.limit, context), 10);
+      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context: context), isTrue);
+      expect(snapshot.variant(FeatureFlagsTest.tone, context: context), 'warm');
+      expect(snapshot.variant(FeatureFlagsTest.limit, context: context), 10);
     });
 
     test('a whole number is a value of a double flag', () async {
       const ratio = FeatureFlag<double>('ratio', 0.5);
       final snapshot = (await const FlagSource.fixed({'ratio': 1}).read()).valueOrNull!;
-      expect(snapshot.variant(ratio, context), 1.0);
+      expect(snapshot.variant(ratio, context: context), 1.0);
     });
 
     test('a value of another type has the fallback', () async {
       final snapshot = (await const FlagSource.fixed({'new-greeting': 3, 'limit': true}).read()).valueOrNull!;
-      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isFalse);
-      expect(snapshot.variant(FeatureFlagsTest.limit, context), 10);
+      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context: context), isFalse);
+      expect(snapshot.variant(FeatureFlagsTest.limit, context: context), 10);
     });
 
     test('the environment gives texts, and each text becomes the type of the fallback', () async {
       final source = FlagSource.environment({'FLAG_NEW_GREETING': 'on', 'FLAG_TONE': 'warm', 'FLAG_LIMIT': '25'});
       final snapshot = (await source.read()).valueOrNull!;
-      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isTrue);
-      expect(snapshot.variant(FeatureFlagsTest.tone, context), 'warm');
-      expect(snapshot.variant(FeatureFlagsTest.limit, context), 25);
+      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context: context), isTrue);
+      expect(snapshot.variant(FeatureFlagsTest.tone, context: context), 'warm');
+      expect(snapshot.variant(FeatureFlagsTest.limit, context: context), 25);
       final wrong = (await FlagSource.environment({'FLAG_LIMIT': 'many'}).read()).valueOrNull!;
-      expect(wrong.variant(FeatureFlagsTest.limit, context), 10);
+      expect(wrong.variant(FeatureFlagsTest.limit, context: context), 10);
     });
 
     test('the environment can have another prefix', () async {
       final source = FlagSource.environment({'SHOP_NEW_GREETING': 'true'}, prefix: 'SHOP_');
-      expect((await source.read()).valueOrNull!.isOn(FeatureFlagsTest.newGreeting, context), isTrue);
+      expect((await source.read()).valueOrNull!.isOn(FeatureFlagsTest.newGreeting, context: context), isTrue);
     });
   });
 

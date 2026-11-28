@@ -15,8 +15,8 @@ final class NoteHandler extends ResourceHandler<String, String> {
   @override
   Future<Lookup<String>> load(String incoming, RequestContext ctx) async => switch (incoming) {
     'p1' || 'secret' || 'conflict' || 'renamed' => Lookup.found('note $incoming'),
-    'draft' => Lookup.missing(NotFound('note', id: incoming)),
-    'old' => Lookup.gone(Gone('note', id: incoming)),
+    'draft' => Lookup.missing(kind: NotFound('note', id: incoming)),
+    'old' => Lookup.gone(kind: Gone('note', id: incoming)),
     'old-default' => const Lookup.gone(),
     'moved' => Lookup.moved(Uri.parse('/notes/p1'), permanent: true),
     'moved-308' => Lookup.moved(Uri.parse('/notes/p1'), permanent: true, preserveMethod: true),

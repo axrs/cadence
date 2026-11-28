@@ -61,13 +61,13 @@ abstract base class FlagSnapshot {
   Object? lookup(String name, FlagContext context);
 
   /// Whether the `bool` [flag] is on for the [context].
-  bool isOn(FeatureFlag<bool> flag, [FlagContext context = const FlagContext()]) => variant(flag, context);
+  bool isOn(FeatureFlag<bool> flag, {FlagContext context = const FlagContext()}) => variant(flag, context: context);
 
   /// Gives the value of the [flag] for the [context].
   ///
   /// A text from the source becomes the type of the fallback: `true`, `on` and `1` are on for a `bool`. If the
   /// value has another type, or the snapshot does not know the flag, the value is the fallback.
-  T variant<T extends Object>(FeatureFlag<T> flag, [FlagContext context = const FlagContext()]) =>
+  T variant<T extends Object>(FeatureFlag<T> flag, {FlagContext context = const FlagContext()}) =>
       read(flag, context) ?? flag.fallback;
 
   /// Gives the value of the [flag] for the [context], or `null` if the snapshot gives no value of its type.

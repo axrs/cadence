@@ -118,11 +118,7 @@ Future<Checked<Map<String, Object?>>> answerSchedulerEvent<R, D>(
       return Fail(decision.issues!);
     case .dead:
       final issues = decision.issues!;
-      runner.logger.log(.error, 'A scheduled job is dead.', {
-        'jobId': job.jobId,
-        'job': job.name,
-        'issues': [for (final issue in issues) issue.code],
-      });
+      _logDead(runner.logger, job, issues);
       if (deadLetter == null) return Fail(issues);
       try {
         return switch (await deadLetter(job, issues)) {
@@ -134,3 +130,13 @@ Future<Checked<Map<String, Object?>>> answerSchedulerEvent<R, D>(
       }
   }
 }
+
+/// Writes an error for the scheduled [job] that is dead with the [issues].
+void _logDead(Logger logger, QueuedJob job, Issues issues) => logger.error(
+  'A scheduled job is dead.',
+  fields: {
+    'jobId': job.jobId,
+    'job': job.name,
+    'issues': [for (final issue in issues) issue.code],
+  },
+);

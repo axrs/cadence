@@ -79,7 +79,7 @@ void main() {
   group('HealthCheck', () {
     test('a check that throws, or that is late, is unhealthy', () async {
       final results = await HealthCheck.runAll([
-        HealthCheck('fine', () async => const Health.healthy('ok')),
+        HealthCheck('fine', () async => const Health.healthy(message: 'ok')),
         HealthCheck('throws', () async => throw StateError('down')),
         HealthCheck('late', () => Completer<Health>().future, timeout: const Duration(milliseconds: 10)),
       ]);

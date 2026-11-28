@@ -24,7 +24,7 @@ void main() {
   group('Logger', () {
     test('writes one JSON object on one line, with the keys in a fixed sequence', () {
       final (logger, lines) = capture(context: {'requestId': 'req_1'});
-      logger.info('hello', {'count': 2});
+      logger.info('hello', fields: {'count': 2});
       expect(
         lines.single,
         '{"time":"2026-12-07T09:30:00.000Z","level":"info","message":"hello","requestId":"req_1","count":2}',
@@ -46,7 +46,7 @@ void main() {
 
     test('a child replaces a context value, and a field cannot replace one: it goes in as fields.<name>', () {
       final (logger, lines) = capture(context: {'requestId': 'req_1', 'endpoint': 'A'});
-      logger.child({'traceId': 'trace_1', 'endpoint': 'B'}).info('x', {'endpoint': 'C', 'level': 'z', 'n': 1});
+      logger.child({'traceId': 'trace_1', 'endpoint': 'B'}).info('x', fields: {'endpoint': 'C', 'level': 'z', 'n': 1});
       expect(decode(lines.single), {
         'time': '2026-12-07T09:30:00.000Z',
         'level': 'info',
@@ -71,17 +71,20 @@ void main() {
 
     test('writes the Data wrappers as JSON values', () {
       final (logger, lines) = capture();
-      logger.info('x', {
-        'at': DataTimestamp(_time),
-        'bytes': DataBytes([1, 2, 3]),
-        'amount': DataDecimal.parse('19.90').valueOrNull,
-        'small': BigInt.from(42),
-        'big': BigInt.two.pow(64),
-        'nan': double.nan,
-        'nested': [
-          {'at': DataTimestamp(_time)},
-        ],
-      });
+      logger.info(
+        'x',
+        fields: {
+          'at': DataTimestamp(_time),
+          'bytes': DataBytes([1, 2, 3]),
+          'amount': DataDecimal.parse('19.90').valueOrNull,
+          'small': BigInt.from(42),
+          'big': BigInt.two.pow(64),
+          'nan': double.nan,
+          'nested': [
+            {'at': DataTimestamp(_time)},
+          ],
+        },
+      );
       expect(decode(lines.single), containsPair('at', '2026-12-07T09:30:00.000Z'));
       expect(decode(lines.single), containsPair('bytes', 'AQID'));
       expect(decode(lines.single), containsPair('amount', '19.90'));
@@ -95,7 +98,7 @@ void main() {
 
     test('a value that is not Data shows as its debug form and does not throw', () {
       final (logger, lines) = capture();
-      logger.info('x', {'error': StateError('bad')});
+      logger.info('x', fields: {'error': StateError('bad')});
       expect(decode(lines.single)['error'], '<not data: StateError>');
     });
   });
@@ -164,7 +167,7 @@ void main() {
 
     test('the same record in each format', () {
       final (logger, lines) = formats();
-      logger.info('product.read', {'productId': 'prd_1'});
+      logger.info('product.read', fields: {'productId': 'prd_1'});
       expect(
         lines[LogFormat.jsonl]!.single,
         '{"time":"2026-12-08T10:15:00.123Z","level":"info","message":"product.read","requestId":"req_7",'
@@ -183,14 +186,17 @@ void main() {
 
     test('text and logfmt put a value with a space, =, a quote or a backslash in quotes, and a list in JSON', () {
       final (logger, lines) = formats();
-      logger.warn('a b', {
-        'q': 'x=1',
-        'quote': 'say "hi"',
-        'empty': '',
-        'list': [1, 'two'],
-        'none': null,
-        'ok': true,
-      });
+      logger.warn(
+        'a b',
+        fields: {
+          'q': 'x=1',
+          'quote': 'say "hi"',
+          'empty': '',
+          'list': [1, 'two'],
+          'none': null,
+          'ok': true,
+        },
+      );
       const pairs = r'q="x=1" quote="say \"hi\"" empty="" list="[1,\"two\"]" none=null ok=true';
       expect(lines[LogFormat.text]!.single, '2026-12-08T10:15:00.123Z WARN  req_7 GET /products/prd_1 a b $pairs');
       expect(
@@ -220,7 +226,7 @@ void main() {
 
     test('the redaction applies before each output gets the record: each text is bounded', () {
       final (logger, lines) = formats();
-      logger.info('long', {'note': 'a' * 300});
+      logger.info('long', fields: {'note': 'a' * 300});
       for (final format in LogFormat.values) {
         expect(lines[format]!.single, contains('(300 characters)'), reason: format.name);
         expect(lines[format]!.single, isNot(contains('a' * 257)), reason: format.name);

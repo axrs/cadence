@@ -42,7 +42,7 @@ final class CreateTaskHandler extends ActionHandler<IncomingCreateTask> {
 /// Gives the lookup of the task of a command: `404` if the write model has no task [id].
 Future<Lookup<Task>> loadTask(TaskStore tasks, String id) async => switch (await tasks.find(id)) {
   Fail(:final issues) => Lookup.failed(issues),
-  Pass(value: null) => Lookup.missing(NotFound('task', id: id)),
+  Pass(value: null) => Lookup.missing(kind: NotFound('task', id: id)),
   Pass(value: final Task task) => Lookup.found(task),
 };
 
@@ -138,7 +138,7 @@ Reply accepted(Task task, TaskChange change, RequestContext ctx) {
       done: deleted ? null : task.done,
     ),
   );
-  ctx.logger.info('task.changed', {'taskId': task.id, 'change': change.name, 'taskVersion': task.version});
+  ctx.logger.info('task.changed', fields: {'taskId': task.id, 'change': change.name, 'taskVersion': task.version});
   return Reply.accepted(
     payload: OutgoingChange.contract.of(OutgoingChange(taskId: task.id, version: task.version)),
     monitor: Uri.parse('/tasks/${task.id}'),

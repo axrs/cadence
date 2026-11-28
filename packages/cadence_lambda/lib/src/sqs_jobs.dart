@@ -124,10 +124,7 @@ Future<Map<String, Object?>> answerSqsBatch<R, D>(
       case Pass(:final value):
         job = value;
       case Fail(:final issues):
-        runner.logger.log(.error, 'An SQS message is not a job. SQS delivers it again.', {
-          'messageId': messageId,
-          'issues': [for (final issue in issues) issue.code],
-        });
+        _logUnreadable(runner.logger, messageId, issues);
         failed.add(messageId);
         continue;
     }
@@ -141,12 +138,7 @@ Future<Map<String, Object?>> answerSqsBatch<R, D>(
         failed.add(messageId);
       case .dead:
         final issues = decision.issues!;
-        runner.logger.log(.error, 'A job is dead.', {
-          'jobId': job.jobId,
-          'job': job.name,
-          'attempt': attempt.attempt,
-          'issues': [for (final issue in issues) issue.code],
-        });
+        _logDead(runner.logger, attempt, issues);
         final kept = deadLetter == null ? null : await _keep(deadLetter, job, issues);
         if (kept is! Pass<void>) failed.add(messageId);
     }
@@ -222,3 +214,23 @@ extension ServeJobs on LambdaRuntime {
     handle: (runner, invocation) => answerJobs(runner, invocation, deadLetter: deadLetter),
   );
 }
+
+/// Writes an error for the SQS message [messageId] that is not a job, with the [issues].
+void _logUnreadable(Logger logger, String messageId, Issues issues) => logger.error(
+  'An SQS message is not a job. SQS delivers it again.',
+  fields: {
+    'messageId': messageId,
+    'issues': [for (final issue in issues) issue.code],
+  },
+);
+
+/// Writes an error for the job of the [attempt] that is dead with the [issues].
+void _logDead(Logger logger, JobAttempt attempt, Issues issues) => logger.error(
+  'A job is dead.',
+  fields: {
+    'jobId': attempt.job.jobId,
+    'job': attempt.job.name,
+    'attempt': attempt.attempt,
+    'issues': [for (final issue in issues) issue.code],
+  },
+);

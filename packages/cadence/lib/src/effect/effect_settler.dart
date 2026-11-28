@@ -214,12 +214,11 @@ final class EffectSettler<D> {
         failure = '$error';
       }
       settled?.call(record, delivered: false);
-      origin.logger.log(.error, 'An effect handler failed after the commit. The engine dropped the effect.', {
-        ...origin._fields,
-        'effectId': record.effectId,
-        'type': route.name,
-        'failure': failure,
-      });
+      origin.logger.log(
+        .error,
+        'An effect handler failed after the commit. The engine dropped the effect.',
+        fields: {...origin._fields, 'effectId': record.effectId, 'type': route.name, 'failure': failure},
+      );
     }
   }
 }

@@ -100,7 +100,7 @@ void main() {
 
   test('a static route can be its own template', () async {
     final telemetry = MkTelemetry();
-    telemetry.logs.logger.info('x', {'path': '/health', 'routeTemplate': '/health'});
+    telemetry.logs.logger.info('x', fields: {'path': '/health', 'routeTemplate': '/health'});
     telemetry.export.record(const Metric('checks', .counter, 1, dimensions: {'route': '/health'}));
     expectBoundedCardinality(telemetry);
   });

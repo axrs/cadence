@@ -115,7 +115,7 @@ final class Sessions {
       if (await store.delete(old) case Fail(:final issues)) return Fail(issues);
     }
     final now = clock.now();
-    final id = Session.newId(_random);
+    final id = Session.newId(random: _random);
     final session = Session(
       hash: Session.hashOf(id),
       subject: subject,
@@ -140,7 +140,7 @@ final class Sessions {
     final hash = identity.sessionHash;
     if (hash == null) return Fail(Issues.single(const AuthenticationRequired()));
     final now = clock.now();
-    final id = Session.newId(_random);
+    final id = Session.newId(random: _random);
     return switch (await store.rotate(hash, Session.hashOf(id), now: now, data: data)) {
       Fail(:final issues) => Fail(issues),
       Pass(value: null) => Fail(Issues.single(const AuthenticationRequired())),

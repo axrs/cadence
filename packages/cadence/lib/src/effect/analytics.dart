@@ -199,10 +199,10 @@ final class AnalyticsPolicy {
   /// Returns the path of each sensitive field (`SensitiveField`) in the [description], for example `card.token`.
   ///
   /// An analytics event must not have a sensitive field. `App.build` fails for an analytics route with one.
-  static List<String> sensitivePaths(SchemaDescription description, [String at = '']) => [
+  static List<String> sensitivePaths(SchemaDescription description, {String at = ''}) => [
     if (description.constraints['sensitive'] == true) at.isEmpty ? '(the event)' : at,
     for (final MapEntry(:key, :value) in description.children.entries)
-      ...sensitivePaths(value, at.isEmpty ? key : '$at.$key'),
+      ...sensitivePaths(value, at: at.isEmpty ? key : '$at.$key'),
   ];
 }
 

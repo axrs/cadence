@@ -50,7 +50,7 @@ final class GetTaskHandler extends ResourceHandler<IncomingGetTask, TaskView> {
         ),
       );
     }
-    if (view == null || view.deleted) return Lookup.missing(NotFound('task', id: incoming.taskId));
+    if (view == null || view.deleted) return Lookup.missing(kind: NotFound('task', id: incoming.taskId));
     return Lookup.found(view);
   }
 

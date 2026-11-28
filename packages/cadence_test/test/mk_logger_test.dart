@@ -23,8 +23,8 @@ final class _Reads extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     ctx.logger
-      ..info('note.read', {'noteId': incoming})
-      ..debug('note.cache', {'hit': false});
+      ..info('note.read', fields: {'noteId': incoming})
+      ..debug('note.cache', fields: {'hit': false});
     return const Reply.noContent();
   }
 }
@@ -49,7 +49,7 @@ void main() {
 
   test('hasLog fails for another level, another message or a field with another value or no value', () {
     final logs = MkLogger(clock: () => DateTime.utc(2026, 12, 8));
-    logs.logger.warn('note.slow', {'ms': 900});
+    logs.logger.warn('note.slow', fields: {'ms': 900});
     final record = logs.records.single;
     expect(record, hasLog(level: LogLevel.warn, message: 'note.slow', fields: {'ms': greaterThan(500)}));
     expect(record, isNot(hasLog(level: LogLevel.info)));

@@ -21,7 +21,7 @@ final class LoggedNoteHandler extends ActionHandler<String> {
     final note = notes.notes[incoming];
     if (note == null) return Reply.fail(NotFound('note', id: incoming));
     // A short event name as the message, and each value in a field.
-    ctx.logger.info('note.read', {'noteId': incoming, 'length': note.text.length});
+    ctx.logger.info('note.read', fields: {'noteId': incoming, 'length': note.text.length});
     return Reply.ok(Note.contract.of(note));
   }
 }

@@ -1545,11 +1545,10 @@ final class App<R, D> {
     if (codes.isEmpty) return handled;
     for (final code in codes) {
       if (!_undeclaredWarned.add('$name $code')) continue;
-      _logger.log(.warn, 'An endpoint gave an issue that it does not declare. Add the kind to its issues.', {
-        'requestId': request.meta.requestId,
-        'endpoint': name,
-        'code': code,
-      });
+      _logger.warn(
+        'An endpoint gave an issue that it does not declare. Add the kind to its issues.',
+        fields: {'requestId': request.meta.requestId, 'endpoint': name, 'code': code},
+      );
     }
     return Handled(
       handled.response,
@@ -1603,14 +1602,17 @@ final class App<R, D> {
 
   /// Writes an exception to the log as an error. The redaction pass of the logger applies to the message.
   void _logThrown(RawRequest request, Object error, StackTrace stackTrace, {bool afterResponse = false}) {
-    _requestLogger(request).log(.error, 'The code threw an exception. Return failures as values.', {
-      'handler.threw': true,
-      if (afterResponse) 'afterResponse': true,
-      'errorType': error.runtimeType.toString(),
-      'error': _text(error),
-      'stackHash': SafetyNet.hashOf(stackTrace),
-      'stackTrace': _text(stackTrace),
-    });
+    _requestLogger(request).error(
+      'The code threw an exception. Return failures as values.',
+      fields: {
+        'handler.threw': true,
+        if (afterResponse) 'afterResponse': true,
+        'errorType': error.runtimeType.toString(),
+        'error': _text(error),
+        'stackHash': SafetyNet.hashOf(stackTrace),
+        'stackTrace': _text(stackTrace),
+      },
+    );
   }
 
   /// The logger of [request]. Each record has the fields of the request.
@@ -2227,11 +2229,14 @@ final class App<R, D> {
     final work = held.work;
     final settled = commit ? await work.commit() : await work.rollback();
     if (settled case Fail(:final issues)) {
-      _logger.log(.error, 'The work of a stream did not settle.', {
-        'requestId': held.request.meta.requestId,
-        'workId': work.id,
-        'issues': _logger.redaction.codes(issues),
-      });
+      _logger.error(
+        'The work of a stream did not settle.',
+        fields: {
+          'requestId': held.request.meta.requestId,
+          'workId': work.id,
+          'issues': _logger.redaction.codes(issues),
+        },
+      );
     }
   }
 
@@ -2307,6 +2312,21 @@ final class App<R, D> {
         deadline: request.meta.deadline,
       );
 
+  /// Marks each of the [left] effects as failed, because the deadline of the [request] passed. The relay delivers
+  /// them.
+  void _skipLate(RawRequest request, List<SettledEffect> left) {
+    for (final skipped in left) {
+      skipped._status = .failed;
+    }
+    _logger.warn(
+      'The deadline passed before the eager effects were delivered. The relay delivers them.',
+      fields: {
+        'requestId': request.meta.requestId,
+        'effectIds': [for (final skipped in left) skipped.record.effectId],
+      },
+    );
+  }
+
   /// Delivers each eager outbox effect in [settled], one at a time. Each effect gets its own work from [unit].
   ///
   /// This is the after-response work of the request. For each effect, this method does these steps:
@@ -2320,6 +2340,7 @@ final class App<R, D> {
   ///
   /// If the deadline of the request passed, this method does not start the next effect. The remaining entries stay
   /// pending for the relay. For example, a Lambda runtime stops to wait before the deadline, and the work can then
+
   /// continue in a later invocation. This method does not throw.
   Future<void> _dispatch(
     List<SettledEffect> settled,
@@ -2330,18 +2351,7 @@ final class App<R, D> {
   ) async {
     for (final (index, effect) in settled.indexed) {
       if (request.meta.deadline case final deadline? when !DateTime.now().toUtc().isBefore(deadline)) {
-        final left = settled.skip(index).toList();
-        for (final skipped in left) {
-          skipped._status = .failed;
-        }
-        _logger.log(
-          .warn,
-          'The deadline passed before the eager effects were delivered. The relay delivers them.',
-          {
-            'requestId': request.meta.requestId,
-            'effectIds': [for (final skipped in left) skipped.record.effectId],
-          },
-        );
+        _skipLate(request, settled.skip(index).toList());
         return;
       }
       final record = effect.record;
@@ -2391,12 +2401,15 @@ final class App<R, D> {
       }
       effect._status = failure == null ? .delivered : .failed;
       if (failure == null) continue;
-      _logger.log(.warn, 'An eager effect was not delivered after the response. The relay delivers it.', {
-        'requestId': request.meta.requestId,
-        'effectId': record.effectId,
-        'type': route.name,
-        'failure': failure,
-      });
+      _logger.warn(
+        'An eager effect was not delivered after the response. The relay delivers it.',
+        fields: {
+          'requestId': request.meta.requestId,
+          'effectId': record.effectId,
+          'type': route.name,
+          'failure': failure,
+        },
+      );
     }
   }
 
@@ -2427,11 +2440,10 @@ final class App<R, D> {
   ///
   /// The [request] is the request of the zone of the call. For `WorkMismatch`, it is not the request of the work.
   void _logRefused(RawRequest request, Work<Object?> work, IssueKind refusal) {
-    _logger.log(.error, 'A store used a unit of work that is closed or that is not of its request.', {
-      'requestId': request.meta.requestId,
-      'workId': work.id,
-      'issue': refusal.code,
-    });
+    _logger.error(
+      'A store used a unit of work that is closed or that is not of its request.',
+      fields: {'requestId': request.meta.requestId, 'workId': work.id, 'issue': refusal.code},
+    );
   }
 
   /// Rolls back the work [begun], and records the step in the [trace].
@@ -2441,11 +2453,10 @@ final class App<R, D> {
     final rolledBack = await begun.rollback();
     trace.work(.rollback, workId: begun.id, issues: rolledBack.issuesOrNull);
     if (rolledBack case Fail(:final issues)) {
-      _logger.log(.error, 'The unit of work did not roll back. The response does not change.', {
-        'requestId': request.meta.requestId,
-        'workId': begun.id,
-        'issues': _logger.redaction.codes(issues),
-      });
+      _logger.error(
+        'The unit of work did not roll back. The response does not change.',
+        fields: {'requestId': request.meta.requestId, 'workId': begun.id, 'issues': _logger.redaction.codes(issues)},
+      );
     }
   }
 
@@ -3050,10 +3061,10 @@ final class App<R, D> {
     if (decided case Fail(:final issues)) {
       final modes = {for (final (limit, _) in checks) limit.onStoreFailure ?? rateLimits.onStoreFailure};
       trace.note('rate_limit.store_failed', _logger.redaction.codes(issues).first);
-      _logger.log(.warn, 'The rate limit store failed.', {
-        'requestId': request.meta.requestId,
-        'issues': _logger.redaction.codes(issues),
-      });
+      _logger.warn(
+        'The rate limit store failed.',
+        fields: {'requestId': request.meta.requestId, 'issues': _logger.redaction.codes(issues)},
+      );
       if (modes.contains(RateLimitFailure.deny)) {
         // The client can try again after the shortest window.
         final wait = list.map((check) => check.windowAt(now)).reduce((a, b) => a < b ? a : b);
@@ -3256,9 +3267,12 @@ final class App<R, D> {
   ///
   /// The status of the response is sent already, so the log is the only record of the failure.
   void _logStreamFailed(Issues issues, RawRequest request, Endpoint<Object?> endpoint) {
-    _requestLogger(request, endpoint: endpoint).log(.error, 'The stream ended with a problem item.', {
-      'issues': [for (final issue in issues) '$issue'],
-    });
+    _requestLogger(request, endpoint: endpoint).error(
+      'The stream ended with a problem item.',
+      fields: {
+        'issues': [for (final issue in issues) '$issue'],
+      },
+    );
   }
 
   void _logSent(Issues logged, RawRequest request, Endpoint<Object?> endpoint, TraceRecorder trace) {
@@ -3268,10 +3282,13 @@ final class App<R, D> {
     _requestLogger(
       request,
       endpoint: endpoint,
-    ).log(.error, 'The response does not agree with its contract. The app sent it.', {
-      'contract': contract,
-      'causes': [for (final cause in violation.causes ?? const <Issue>[]) '$cause'],
-    });
+    ).error(
+      'The response does not agree with its contract. The app sent it.',
+      fields: {
+        'contract': contract,
+        'causes': [for (final cause in violation.causes ?? const <Issue>[]) '$cause'],
+      },
+    );
   }
 
   /// The nodes `has_if_match` and `has_if_unmodified_since` for a resource with the [etag] and the [lastModified]
@@ -3442,7 +3459,7 @@ final class App<R, D> {
     final snapshot = switch (read) {
       Pass(:final value) => value,
       Fail(:final issues) => () {
-        _logger.warn('flags.read_failed', {'requestId': request.meta.requestId, 'issues': issues.toString()});
+        _logger.warn('flags.read_failed', fields: {'requestId': request.meta.requestId, 'issues': issues.toString()});
         return FlagSnapshot.empty;
       }(),
     };

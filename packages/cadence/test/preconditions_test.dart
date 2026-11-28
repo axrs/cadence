@@ -16,7 +16,7 @@ final class PutNoteHandler extends ResourceHandler<String, String> {
   @override
   Future<Lookup<String>> load(String incoming, RequestContext ctx) async => switch (incoming) {
     'p1' || 'weak' || 'plain' => Lookup.found(incoming),
-    'draft' => Lookup.missing(NotFound('note', id: incoming)),
+    'draft' => Lookup.missing(kind: NotFound('note', id: incoming)),
     _ => const Lookup.missing(),
   };
 

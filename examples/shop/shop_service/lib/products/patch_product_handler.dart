@@ -39,13 +39,15 @@ final class PatchProductHandler extends ResourceHandler<IncomingPatchProduct, Pr
   static PatchProductHandler _create(ShopDeps deps) => .new(deps.products, deps.webhooks);
 
   @override
-  Future<Lookup<Product>> load(IncomingPatchProduct incoming, RequestContext ctx) async => switch (await _products
-      .findById(ProductId(incoming.productId))) {
-    Fail(:final issues) => Lookup.failed(issues),
-    Pass(value: null) => Lookup.missing(NotFound('product', id: incoming.productId)),
-    Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', id: incoming.productId)),
-    Pass(value: final Product product) => Lookup.found(product),
-  };
+  Future<Lookup<Product>> load(IncomingPatchProduct incoming, RequestContext ctx) async =>
+      switch (await _products.findById(ProductId(incoming.productId))) {
+        Fail(:final issues) => Lookup.failed(issues),
+        Pass(value: null) => Lookup.missing(kind: NotFound('product', id: incoming.productId)),
+        Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(
+          kind: Gone('product', id: incoming.productId),
+        ),
+        Pass(value: final Product product) => Lookup.found(product),
+      };
 
   @override
   Checked<void> ensureAuthorizedFor(IncomingPatchProduct incoming, Product resource, RequestContext ctx) =>

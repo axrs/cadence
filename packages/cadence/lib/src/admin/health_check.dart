@@ -11,7 +11,7 @@ import '../work/unit_of_work.dart';
 /// The result of one health check: healthy or unhealthy, with a message.
 final class Health {
   /// A healthy result, with an optional [message].
-  const Health.healthy([this.message]) : isHealthy = true;
+  const Health.healthy({this.message}) : isHealthy = true;
 
   /// An unhealthy result. The [message] tells the operator the cause.
   const Health.unhealthy(String this.message) : isHealthy = false;
@@ -70,7 +70,7 @@ final class HealthCheck {
     return switch (await count()) {
       Fail(:final issues) => Health.unhealthy('the count failed: ${_codes(issues)}'),
       Pass(:final value) when value > max => Health.unhealthy('$value is more than $max'),
-      Pass(:final value) => Health.healthy('$value'),
+      Pass(:final value) => Health.healthy(message: '$value'),
     };
   }, timeout: timeout);
 
@@ -81,9 +81,9 @@ final class HealthCheck {
   /// gauge of the breaker, to see an open breaker.
   static HealthCheck breaker(CircuitBreaker breaker) => .new('breaker.${breaker.name}', () async {
     return switch (breaker.state) {
-      .closed => const Health.healthy('closed'),
-      .halfOpen => const Health.healthy('half open'),
-      .open => Health.healthy('open for ${breaker.retryAfter?.inSeconds ?? 0} more seconds'),
+      .closed => const Health.healthy(message: 'closed'),
+      .halfOpen => const Health.healthy(message: 'half open'),
+      .open => Health.healthy(message: 'open for ${breaker.retryAfter?.inSeconds ?? 0} more seconds'),
     };
   });
 

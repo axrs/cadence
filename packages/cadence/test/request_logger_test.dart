@@ -23,8 +23,8 @@ final class _Logs extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
-    ctx.logger.info('product.read', {'productId': incoming});
-    ctx.logger.warn('product.odd', {'path': '/other'});
+    ctx.logger.info('product.read', fields: {'productId': incoming});
+    ctx.logger.warn('product.odd', fields: {'path': '/other'});
     return const Reply.noContent();
   }
 }

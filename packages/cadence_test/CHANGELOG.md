@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the public functions of the core
 - feature: put the data last in Schema.check
 - feature: name the optional arguments of the issue kinds
 - feature: name the dependencies of the app deps in the test kit and the extensions

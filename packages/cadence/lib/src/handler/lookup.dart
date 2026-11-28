@@ -23,7 +23,7 @@ sealed class Lookup<R> {
   /// If you give [kind], the engine answers with an issue of the [kind] and does not call `handleMissing`. For
   /// example, give `NotFound('product', id: id)`. If you do not give a kind, the engine calls `handleMissing`. Override
   /// `handleMissing` to make the resource, for example for a `PUT` that creates.
-  const factory Lookup.missing([IssueKind? kind]) = Missing<R>;
+  const factory Lookup.missing({IssueKind? kind}) = Missing<R>;
 
   /// The resource is at [to] now.
   ///
@@ -34,7 +34,7 @@ sealed class Lookup<R> {
   /// The resource was there, and it will not come back.
   ///
   /// The issue has the [kind]. The default is `Gone('resource')`.
-  const factory Lookup.gone([IssueKind? kind]) = GoneLookup<R>;
+  const factory Lookup.gone({IssueKind? kind}) = GoneLookup<R>;
 
   /// The handler could not know if the resource is there, for example because a store failed.
   ///
@@ -54,7 +54,7 @@ final class Found<R> extends Lookup<R> {
 /// The resource is not there. See [Lookup.missing].
 final class Missing<R> extends Lookup<R> {
   /// Makes the result with an optional [kind].
-  const Missing([this.kind]);
+  const Missing({this.kind});
 
   /// The kind of the issue, or `null` if `handleMissing` decides the reply.
   final IssueKind? kind;
@@ -78,7 +78,7 @@ final class Moved<R> extends Lookup<R> {
 /// The resource is gone. See [Lookup.gone].
 final class GoneLookup<R> extends Lookup<R> {
   /// Makes the result with an optional [kind].
-  const GoneLookup([this.kind]);
+  const GoneLookup({this.kind});
 
   /// The kind of the issue, or `null` for `Gone('resource')`.
   final IssueKind? kind;

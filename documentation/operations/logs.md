@@ -7,7 +7,7 @@ to more than one place, and keep secrets out of them. This page describes cadenc
 
 | You want | Use |
 |---|---|
-| A line about an event in a handler | `ctx.logger.info('note.read', {...})` |
+| A line about an event in a handler | `ctx.logger.info('note.read', fields: {...})` |
 | One line for each request, with its status and duration | The summary line. It is on by default |
 | JSON for a collector and text for a person | Two `LogOutput` values in a `LogPolicy` |
 | No secrets in the logs | The `Redaction` of `Observability`. Do not log a secret yourself |
@@ -32,7 +32,7 @@ final class LoggedNoteHandler extends ActionHandler<String> {
     final note = notes.notes[incoming];
     if (note == null) return Reply.fail(NotFound('note', id: incoming));
     // A short event name as the message, and each value in a field.
-    ctx.logger.info('note.read', {'noteId': incoming, 'length': note.text.length});
+    ctx.logger.info('note.read', fields: {'noteId': incoming, 'length': note.text.length});
     return Reply.ok(Note.contract.of(note));
   }
 }

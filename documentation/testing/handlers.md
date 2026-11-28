@@ -62,7 +62,7 @@ final class AddNoteHandler extends ActionHandler<Note> {
     final id = deps.ids.next();
     final saved = await deps.notes.save(id, incoming);
     return Reply.from(saved, (_) {
-      ctx.logger.info('note.added', {'noteId': id});
+      ctx.logger.info('note.added', fields: {'noteId': id});
       return Reply.created(Note.contract.of(incoming), location: Uri.parse('/notes/$id'));
     });
   }

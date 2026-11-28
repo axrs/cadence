@@ -78,7 +78,7 @@ final class GetBookHandler extends ResourceHandler<String, Book> {
   @override
   Future<Lookup<Book>> load(String incoming, RequestContext ctx) async => switch (SparseFieldsets.books[incoming]) {
     final book? => Lookup.found(book),
-    null => Lookup.missing(NotFound('book', id: incoming)),
+    null => Lookup.missing(kind: NotFound('book', id: incoming)),
   };
 
   @override

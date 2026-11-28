@@ -35,7 +35,7 @@ final class TaskProjector {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: true):
-        ctx.logger.info('projection.skipped', {...fields, 'reason': 'replayed'});
+        ctx.logger.info('projection.skipped', fields: {...fields, 'reason': 'replayed'});
         return Checked.ok;
       case Pass(value: false):
     }
@@ -47,7 +47,7 @@ final class TaskProjector {
         current = value;
     }
     if (current != null && current.version >= event.version) {
-      ctx.logger.info('projection.skipped', {...fields, 'reason': 'old_version'});
+      ctx.logger.info('projection.skipped', fields: {...fields, 'reason': 'old_version'});
       return _views.skip(ctx.effectId);
     }
     final view = TaskView(
@@ -57,7 +57,7 @@ final class TaskProjector {
       version: event.version,
       deleted: event.change == .deleted,
     );
-    ctx.logger.info('projection.updated', fields);
+    ctx.logger.info('projection.updated', fields: fields);
     return _views.put(view, effectId: ctx.effectId);
   }
 }

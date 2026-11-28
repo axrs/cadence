@@ -28,7 +28,7 @@ final class GreetingHandler extends ResourceHandler<String, String> {
     'ada' => const Lookup.found('hello ada'),
     'old' => const Lookup.gone(),
     'moved' => Lookup.moved(Uri.parse('/greetings/ada'), permanent: true),
-    'hidden' => Lookup.missing(NotFound('greeting', id: incoming)),
+    'hidden' => Lookup.missing(kind: NotFound('greeting', id: incoming)),
     _ => const Lookup.missing(),
   };
 

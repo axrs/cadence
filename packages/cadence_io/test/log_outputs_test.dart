@@ -17,7 +17,7 @@ void main() {
       ..writeAsStringSync('old line\n');
     final output = LogOutputs.file(path, format: .logfmt).valueOrNull!;
     Logger.to([output], clock: () => DateTime.utc(2026, 12, 8))
-      ..info('product.read', {'productId': 'prd_1'})
+      ..info('product.read', fields: {'productId': 'prd_1'})
       ..debug('dropped')
       ..warn('product.slow');
     expect(File(path).readAsLinesSync(), [

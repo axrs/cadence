@@ -22,7 +22,7 @@ void main() {
   });
 
   test('a counter goes up and down, and the registry gives the same counter for the same name', () {
-    registry.counter('connections').increment(3);
+    registry.counter('connections').increment(by: 3);
     registry.counter('connections').decrement();
     expect(registry.counter('connections').count, 2);
   });
@@ -42,7 +42,7 @@ void main() {
 
   test('a meter gives the mean rate and moving averages that change at each tick', () {
     final meter = registry.meter('requests');
-    meter.mark(60);
+    meter.mark(by: 60);
     expect(meter.oneMinuteRate, 0, reason: 'no tick yet');
     clock.advance(const Duration(seconds: 5));
     expect(meter.count, 60);
@@ -113,8 +113,8 @@ void main() {
 
   test('toData gives the JSON shape of Dropwizard, sorted by name, with a filter', () {
     registry.counter('b.count').increment();
-    registry.meter('b.count').mark(2);
-    registry.counter('a.count').increment(5);
+    registry.meter('b.count').mark(by: 2);
+    registry.counter('a.count').increment(by: 5);
     registry.gauge('a.gauge', () => 1.5);
     registry.timer('a.timer').updateMillis(4);
     registry.histogram('c.sizes').update(10);

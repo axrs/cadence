@@ -217,7 +217,7 @@ void main() {
                 ..note('blob', 'z' * 1000))
               .finish(status: 500, terminalNode: .safetyNet);
       final (logger, lines) = capture();
-      logger.warn('failed', {'issues': issues});
+      logger.warn('failed', fields: {'issues': issues});
       RequestSummary.of(trace).writeTo(logger);
       for (final line in lines) {
         expect(line, isNot(contains('s3cr3t')));
@@ -242,7 +242,7 @@ void main() {
 
     test('a child logger keeps the redaction', () {
       final (logger, lines) = capture(redaction: const Redaction.standard(maxValueLength: 3));
-      logger.child({'requestId': 'r'}).info('x', {'v': 'abcdef'});
+      logger.child({'requestId': 'r'}).info('x', fields: {'v': 'abcdef'});
       expect(jsonDecode(lines.single), containsPair('v', 'abc… (6 characters)'));
     });
 
@@ -252,7 +252,7 @@ void main() {
         logs: LogPolicy.json(write: lines.add),
         redaction: const Redaction.standard(maxValueLength: 1),
       );
-      observability.logger().info('x', {'v': 'ab'});
+      observability.logger().info('x', fields: {'v': 'ab'});
       expect(jsonDecode(lines.single), containsPair('v', 'a… (2 characters)'));
       expect(const Observability.stdout().redaction.maxValueLength, 256);
     });

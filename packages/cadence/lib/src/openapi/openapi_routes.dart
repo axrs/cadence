@@ -127,7 +127,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
       authenticator: authenticator,
       hidden: true,
     ),
-    if (ui.page(title, '$file.json', '$file/') case (final html, final policy))
+    if (ui.page(title, '$file.json', files: '$file/') case (final html, final policy))
       Route<Object?, D>.of(
         Endpoint.get(
           path,
@@ -213,7 +213,7 @@ final class OpenApiUi {
   ///
   /// The page reads the document at the relative URL [document]. The page of [builtIn] reads its files from the
   /// relative folder [files]. Gives `null` for [none].
-  (String, String)? page(String title, String document, [String files = '']) {
+  (String, String)? page(String title, String document, {String files = ''}) {
     const escape = HtmlEscape(.attribute);
     String lines(List<String> lines) => '${lines.join('\n')}\n';
     final head = [

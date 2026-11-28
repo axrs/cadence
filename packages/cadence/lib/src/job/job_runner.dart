@@ -380,10 +380,10 @@ final class JobRunner<R, D> {
           operation.cancelled = true;
           operation.next = null;
         } else {
-          logger.log(.warn, 'The runner did not write the progress of an operation.', {
-            'jobId': jobId,
-            'issues': logger.redaction.codes(issues),
-          });
+          logger.warn(
+            'The runner did not write the progress of an operation.',
+            fields: {'jobId': jobId, 'issues': logger.redaction.codes(issues)},
+          );
         }
       }
     }
@@ -570,10 +570,10 @@ final class JobRunner<R, D> {
       (deps) => _finishOperation(deps, operation, decide(result), result.outcome),
     );
     if (finished case Fail(:final issues)) {
-      logger.log(.error, 'The runner did not write the state of an operation.', {
-        'jobId': job.jobId,
-        'issues': logger.redaction.codes(issues),
-      });
+      logger.error(
+        'The runner did not write the state of an operation.',
+        fields: {'jobId': job.jobId, 'issues': logger.redaction.codes(issues)},
+      );
     }
     return result;
   }
@@ -754,10 +754,9 @@ final class JobRunner<R, D> {
           origin,
           records,
           deps: () => make(root),
-          thrown: (error, _) => ctx.logger.log(
-            .error,
+          thrown: (error, _) => ctx.logger.error(
             'An effect handler failed after the commit. The engine dropped the effect.',
-            {'jobId': job.jobId, 'job': job.name, 'failure': '$error'},
+            fields: {'jobId': job.jobId, 'job': job.name, 'failure': '$error'},
           ),
         );
       }

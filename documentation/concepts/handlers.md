@@ -78,7 +78,7 @@ final class PutNoteHandler extends ResourceHandler<IncomingPutNote, StoredNote> 
   Future<Lookup<StoredNote>> load(IncomingPutNote incoming, RequestContext ctx) async =>
       switch (notes[incoming.noteId]) {
         final note? => Lookup.found(note),
-        null => Lookup.missing(NotFound('note', id: incoming.noteId)),
+        null => Lookup.missing(kind: NotFound('note', id: incoming.noteId)),
       };
 
   @override

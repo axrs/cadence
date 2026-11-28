@@ -53,10 +53,10 @@ final class ResourceNodeHandler extends ResourceHandler<String, String> {
   @override
   Future<Lookup<String>> load(String incoming, RequestContext ctx) async => switch (incoming) {
     'here' => const Lookup.found('here'),
-    'gone' => Lookup.gone(Gone('resource', id: incoming)),
+    'gone' => Lookup.gone(kind: Gone('resource', id: incoming)),
     'moved' => Lookup.moved(Uri.parse('/nodes/resources/here'), permanent: true),
     'away' => Lookup.moved(Uri.parse('/nodes/resources/here'), preserveMethod: true),
-    _ => Lookup.missing(NotFound('resource', id: incoming)),
+    _ => Lookup.missing(kind: NotFound('resource', id: incoming)),
   };
 
   @override

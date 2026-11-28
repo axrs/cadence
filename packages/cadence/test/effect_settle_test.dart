@@ -78,7 +78,7 @@ final registry = EffectRegistry<Shop>([
   EffectRoute.afterCommit<Purged, Shop>(
     handle: (effect, ctx, shop) async {
       shop.log.add('purge ${effect.path} (${ctx.type}, ${ctx.requestId})');
-      ctx.logger.info('page.purged', {'page': effect.path});
+      ctx.logger.info('page.purged', fields: {'page': effect.path});
       return Checked.ok;
     },
   ),

@@ -55,7 +55,7 @@
       "function-length": 44
     },
     "App._dispatch": {
-      "function-length": 70,
+      "function-length": 62,
       "positional-parameters": 5
     },
     "App._freeSlots": {
@@ -138,7 +138,7 @@
       "positional-parameters": 4
     },
     "App._undeclared": {
-      "function-length": 46
+      "function-length": 45
     },
     "App._withTable": {
       "function-length": 35
@@ -212,7 +212,7 @@
   },
   "packages/cadence/lib/src/effect/effect_settler.dart": {
     "EffectSettler.deliver": {
-      "function-length": 47
+      "function-length": 46
     },
     "EffectSettler.envelopes": {
       "function-length": 28
@@ -311,7 +311,7 @@
       "function-length": 29
     },
     "JobRunner._attemptIn": {
-      "function-length": 148,
+      "function-length": 147,
       "positional-parameters": 5
     },
     "JobRunner._finishOperation": {
@@ -1485,7 +1485,7 @@
       "function-length": 34
     },
     "answerSchedulerEvent": {
-      "function-length": 43
+      "function-length": 39
     }
   },
   "packages/cadence_lambda/lib/src/sqs_jobs.dart": {
@@ -1493,7 +1493,7 @@
       "function-length": 37
     },
     "answerSqsBatch": {
-      "function-length": 45
+      "function-length": 37
     }
   },
   "packages/cadence_lints/lib/src/contract_conversion.dart": {

@@ -63,11 +63,15 @@ final class RequestSummary {
   /// the line has the value of the context only.
   void writeTo(Logger logger, {bool logBadRequests = false}) {
     final level = this.level(logBadRequests: logBadRequests);
-    logger.log(level, message, {
-      for (final MapEntry(:key, :value) in toData().entries)
-        if (!logger.context.containsKey(key)) key: value,
-      if (level == .error) 'trace': trace,
-    });
+    logger.log(
+      level,
+      message,
+      fields: {
+        for (final MapEntry(:key, :value) in toData().entries)
+          if (!logger.context.containsKey(key)) key: value,
+        if (level == .error) 'trace': trace,
+      },
+    );
   }
 }
 

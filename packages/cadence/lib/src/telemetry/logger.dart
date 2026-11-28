@@ -138,7 +138,7 @@ final class Logger {
       .to(outputs, context: {...context, ...fields}, clock: _clock, redaction: redaction);
 
   /// Writes a record at the [level], with the [message] and the [fields].
-  void log(LogLevel level, String message, [Map<String, Object?> fields = const {}]) {
+  void log(LogLevel level, String message, {Map<String, Object?> fields = const {}}) {
     if (!outputs.any((output) => output.accepts(level))) return;
     try {
       final record = <String, Object?>{
@@ -197,22 +197,22 @@ final class Logger {
   bool _isFixed(String key) => key == 'time' || key == 'level' || key == 'message' || context.containsKey(key);
 
   /// Writes a record at the level [LogLevel.trace].
-  void trace(String message, [Map<String, Object?> fields = const {}]) => log(.trace, message, fields);
+  void trace(String message, {Map<String, Object?> fields = const {}}) => log(.trace, message, fields: fields);
 
   /// Writes a record at the level [LogLevel.debug].
-  void debug(String message, [Map<String, Object?> fields = const {}]) => log(.debug, message, fields);
+  void debug(String message, {Map<String, Object?> fields = const {}}) => log(.debug, message, fields: fields);
 
   /// Writes a record at the level [LogLevel.info].
-  void info(String message, [Map<String, Object?> fields = const {}]) => log(.info, message, fields);
+  void info(String message, {Map<String, Object?> fields = const {}}) => log(.info, message, fields: fields);
 
   /// Writes a record at the level [LogLevel.warn].
-  void warn(String message, [Map<String, Object?> fields = const {}]) => log(.warn, message, fields);
+  void warn(String message, {Map<String, Object?> fields = const {}}) => log(.warn, message, fields: fields);
 
   /// Writes a record at the level [LogLevel.error].
-  void error(String message, [Map<String, Object?> fields = const {}]) => log(.error, message, fields);
+  void error(String message, {Map<String, Object?> fields = const {}}) => log(.error, message, fields: fields);
 
   /// Writes a record at the level [LogLevel.fatal].
-  void fatal(String message, [Map<String, Object?> fields = const {}]) => log(.fatal, message, fields);
+  void fatal(String message, {Map<String, Object?> fields = const {}}) => log(.fatal, message, fields: fields);
 }
 
 /// Gives [time] in RFC 3339, in UTC, with milliseconds, for example `2026-12-08T10:15:00.123Z`.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the optional arguments of the public functions of the core
 - feature: put the data last in the public functions of the core
 - feature: put the data last in the arguments of the contract package
 - feature: name the optional arguments of the issue kinds

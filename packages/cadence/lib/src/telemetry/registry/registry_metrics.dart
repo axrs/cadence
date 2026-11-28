@@ -16,11 +16,11 @@ final class Counter {
   /// The value now.
   int get count => _count;
 
-  /// Adds [n] to the value.
-  void increment([int n = 1]) => _count += n;
+  /// Adds [by] to the value.
+  void increment({int by = 1}) => _count += by;
 
-  /// Subtracts [n] from the value.
-  void decrement([int n = 1]) => _count -= n;
+  /// Subtracts [by] from the value.
+  void decrement({int by = 1}) => _count -= by;
 }
 
 /// A value that a function reads when the registry shows it, for example the number of pending outbox entries.
@@ -87,11 +87,11 @@ final class Meter {
   /// The number of events.
   int get count => _count;
 
-  /// Records [n] events now.
-  void mark([int n = 1]) {
+  /// Records [by] events now.
+  void mark({int by = 1}) {
     _tickIfDue();
-    _count += n;
-    _uncounted += n;
+    _count += by;
+    _uncounted += by;
   }
 
   /// The mean rate since the meter was made, or 0 if it has no events.

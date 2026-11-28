@@ -45,10 +45,10 @@ void main() {
 
   test('the matchers read counters, histograms and gauges, and MkMetrics moves the rates with its clock', () {
     final metrics = MkMetrics();
-    metrics.registry.counter('connections').increment(3);
+    metrics.registry.counter('connections').increment(by: 3);
     metrics.registry.histogram('body.size').update(120);
     metrics.registry.gauge('outbox.pending', () => 4);
-    metrics.registry.meter('orders').mark(10);
+    metrics.registry.meter('orders').mark(by: 10);
     expect(metrics.registry, hasCounter('connections', count: 3));
     expect(metrics, hasHistogram('body.size', count: 1));
     expect(metrics, hasGauge('outbox.pending', value: 4));

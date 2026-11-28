@@ -126,7 +126,7 @@ A handler of one resource extends `ResourceHandler`. It does not compare the hea
 /// missing, and the response is `404`.
 Future<Lookup<Product>> _load(ProductStore products, String id) async => switch (await products.findById(id)) {
   Fail(:final issues) => Lookup.failed(issues),
-  Pass(value: null) => Lookup.missing(NotFound('product', id: id)),
+  Pass(value: null) => Lookup.missing(kind: NotFound('product', id: id)),
   Pass(value: final product?) => Lookup.found(product),
 };
 

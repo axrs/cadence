@@ -80,7 +80,7 @@ final class CreateRefundHandler extends ResourceHandler<IncomingCreateRefund, Or
   Future<Lookup<Order>> load(IncomingCreateRefund incoming, RequestContext ctx) async =>
       switch (await _orders.findInShop(incoming.shopId, incoming.orderId)) {
         Fail(:final issues) => Lookup.failed(issues),
-        Pass(value: null) => Lookup.missing(NotFound('order', id: incoming.orderId)),
+        Pass(value: null) => Lookup.missing(kind: NotFound('order', id: incoming.orderId)),
         Pass(value: final Order order) => Lookup.found(order),
       };
 

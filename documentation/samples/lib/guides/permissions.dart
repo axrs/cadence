@@ -181,7 +181,7 @@ final class GetEmployeeHandler extends ResourceHandler<String, Employee> {
   @override
   Future<Lookup<Employee>> load(String incoming, RequestContext ctx) async => switch (employees[incoming]) {
     final employee? => Lookup.found(employee),
-    null => Lookup.missing(NotFound('employee', id: incoming)),
+    null => Lookup.missing(kind: NotFound('employee', id: incoming)),
   };
 
   /// Runs after `load`. The gate gives `NotFound`, not `Forbidden`, so a caller does not learn that the employee

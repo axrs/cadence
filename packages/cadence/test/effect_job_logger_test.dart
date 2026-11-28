@@ -65,7 +65,7 @@ void main() {
       deadline: now,
       effects: Effects(),
       logger: logger,
-    ).logger.info('reindex.page', {'page': 4});
+    ).logger.info('reindex.page', fields: {'page': 4});
     expect(lines.single, {
       'time': isA<String>(),
       'level': 'info',

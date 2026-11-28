@@ -76,7 +76,10 @@ final class RefreshedFlags implements FlagSource {
         return read;
       case Fail(:final issues):
         final last = _last;
-        logger.warn('flags.refresh_failed', {'source': source.toString(), 'kept': last != null, 'issues': '$issues'});
+        logger.warn(
+          'flags.refresh_failed',
+          fields: {'source': source.toString(), 'kept': last != null, 'issues': '$issues'},
+        );
         return last == null ? read : Pass(last);
     }
   }

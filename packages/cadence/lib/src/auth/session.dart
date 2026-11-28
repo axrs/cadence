@@ -75,7 +75,7 @@ final class Session {
   /// Makes a new id for a session: 32 random bytes in base64url with no padding, thus 43 characters.
   ///
   /// The [random] source must be cryptographically secure. The default is `Random.secure()`.
-  static String newId([Random? random]) {
+  static String newId({Random? random}) {
     final source = random ?? _secure;
     return base64Url.encode([for (var i = 0; i < 32; i++) source.nextInt(256)]).replaceAll('=', '');
   }
