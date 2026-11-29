@@ -1472,19 +1472,9 @@
       "function-length": 212
     }
   },
-  "packages/cadence_test/lib/src/rate_limit_store_conformance.dart": {
-    "runRateLimitStoreConformance": {
-      "function-length": 93
-    }
-  },
   "packages/cadence_test/lib/src/response_matchers.dart": {
     "_Feature.describeMismatch": {
       "positional-parameters": 4
-    }
-  },
-  "packages/cadence_test/lib/src/session_store_conformance.dart": {
-    "runSessionStoreConformance": {
-      "function-length": 123
     }
   },
   "packages/cadence_test/lib/src/strict_check.dart": {

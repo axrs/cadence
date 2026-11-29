@@ -39,93 +39,115 @@ void runRateLimitStoreConformance(String name, Future<RateLimitStoreUnderTest> F
     setUp(() async => underTest = await build());
     tearDown(() => underTest.close());
 
-    final start = DateTime.utc(2026, 12, 9, 10, 0, 7);
-
-    RateLimitCheck check(
-      String policy, {
-      int limit = 3,
-      Duration per = const Duration(minutes: 1),
-      CalendarWindow? every,
-      int cost = 1,
-      RateLimitAlgorithm algorithm = .slidingWindow,
-    }) => .new(
-      policy: policy,
-      bucket: '$policy|per-ip|203.0.113.7',
-      limit: limit,
-      per: every == null ? per : null,
-      every: every,
-      cost: cost,
-      algorithm: algorithm,
-    );
-
-    /// Sends the [checks] at each of the [times] to the store and to an `InMemoryRateLimitStore`.
-    Future<void> sameAsMemory(
-      List<RateLimitCheck> checks,
-      List<Duration> times, {
-      InMemoryRateLimitStore? memory,
-    }) async {
-      final expected = memory ?? InMemoryRateLimitStore();
-      for (final at in times) {
-        final now = start.add(at);
-        final decision = _describe(await expected.consume(checks, now: now));
-        expect(_describe(await underTest.store.consume(checks, now: now)), decision, reason: 'at $at');
-      }
-    }
-
-    final burst = [
-      for (var i = 0; i < 5; i++) Duration(seconds: i),
-      const Duration(seconds: 40),
-      const Duration(seconds: 70),
-      const Duration(seconds: 75),
-      const Duration(minutes: 3),
-    ];
-
+    final suite = _RateLimitSuite(() => underTest);
     for (final algorithm in RateLimitAlgorithm.values) {
-      group(algorithm.name, () {
-        test('a burst gets the same decisions as the memory store', () async {
-          await sameAsMemory([check('a', algorithm: algorithm)], burst);
-        });
-
-        test('a cost gets the same decisions as the memory store', () async {
-          await sameAsMemory([check('a', limit: 5, cost: 2, algorithm: algorithm)], burst);
-        });
-
-        test('if one policy limits the request, no policy counts it', () async {
-          final memory = InMemoryRateLimitStore();
-          final wide = check('wide', limit: 10, algorithm: algorithm);
-          final checks = [wide, check('narrow', limit: 1, algorithm: algorithm)];
-          final times = [Duration.zero, const Duration(seconds: 1), const Duration(seconds: 2)];
-          await sameAsMemory(checks, times, memory: memory);
-          const after = Duration(seconds: 3);
-          final alone = await underTest.store.consume([wide], now: start.add(after));
-          expect(
-            alone,
-            isA<Pass<RateLimitDecision>>().having(
-              (pass) => pass.value.states.single.remaining,
-              'the remaining count',
-              greaterThanOrEqualTo(8),
-            ),
-            reason: 'only the first request and this request count, of 10',
-          );
-          expect(_describe(alone), _describe(await memory.consume([wide], now: start.add(after))));
-        });
-      });
+      group(algorithm.name, () => _algorithmTests(suite, algorithm));
     }
-
-    test('a calendar window and a cost get the same decisions as the memory store', () async {
-      await sameAsMemory(
-        [check('day', limit: 5, cost: 2, every: .day)],
-        [.zero, const Duration(hours: 1), const Duration(hours: 2), const Duration(hours: 14)],
-      );
-    });
-
-    test('requests at the same time never pass more than the limit', () async {
-      final checks = [check('a', limit: 5, algorithm: .fixedWindow)];
-      final results = await Future.wait([for (var i = 0; i < 20; i++) underTest.store.consume(checks, now: start)]);
-      expect(results.whereType<Fail<RateLimitDecision>>(), isEmpty);
-      expect(results.where((result) => result.valueOrNull is Allowed), hasLength(5));
-    });
+    test('a calendar window and a cost get the same decisions as the memory store', suite.calendarWindow);
+    test('requests at the same time never pass more than the limit', suite.sameTimeStaysInLimit);
   });
+}
+
+/// The tests that run one time for each [algorithm].
+void _algorithmTests(_RateLimitSuite suite, RateLimitAlgorithm algorithm) {
+  test('a burst gets the same decisions as the memory store', () => suite.burst(algorithm));
+  test('a cost gets the same decisions as the memory store', () => suite.cost(algorithm));
+  test('if one policy limits the request, no policy counts it', () => suite.oneLimitsAll(algorithm));
+}
+
+/// The time of the first request in the suite.
+final _start = DateTime.utc(2026, 12, 9, 10, 0, 7);
+
+/// The times of a burst: five requests, then requests in the next windows.
+const _burst = [
+  Duration.zero,
+  Duration(seconds: 1),
+  Duration(seconds: 2),
+  Duration(seconds: 3),
+  Duration(seconds: 4),
+  Duration(seconds: 40),
+  Duration(seconds: 70),
+  Duration(seconds: 75),
+  Duration(minutes: 3),
+];
+
+/// The steps and the tests of [runRateLimitStoreConformance]. Each test gets the store of the current test.
+final class _RateLimitSuite {
+  _RateLimitSuite(this._underTest);
+
+  final RateLimitStoreUnderTest Function() _underTest;
+
+  /// The store of the current test.
+  RateLimitStore get store => _underTest().store;
+
+  /// Gives a check of the [policy] for one client.
+  RateLimitCheck check(
+    String policy, {
+    int limit = 3,
+    Duration per = const Duration(minutes: 1),
+    CalendarWindow? every,
+    int cost = 1,
+    RateLimitAlgorithm algorithm = .slidingWindow,
+  }) => .new(
+    policy: policy,
+    bucket: '$policy|per-ip|203.0.113.7',
+    limit: limit,
+    per: every == null ? per : null,
+    every: every,
+    cost: cost,
+    algorithm: algorithm,
+  );
+
+  /// Sends the [checks] at each of the [times] to the store and to an `InMemoryRateLimitStore`.
+  Future<void> sameAsMemory(List<RateLimitCheck> checks, List<Duration> times, {InMemoryRateLimitStore? memory}) async {
+    final expected = memory ?? InMemoryRateLimitStore();
+    for (final at in times) {
+      final now = _start.add(at);
+      final decision = _describe(await expected.consume(checks, now: now));
+      expect(_describe(await store.consume(checks, now: now)), decision, reason: 'at $at');
+    }
+  }
+
+  /// The test: a burst gets the same decisions as the memory store.
+  Future<void> burst(RateLimitAlgorithm algorithm) => sameAsMemory([check('a', algorithm: algorithm)], _burst);
+
+  /// The test: a cost gets the same decisions as the memory store.
+  Future<void> cost(RateLimitAlgorithm algorithm) =>
+      sameAsMemory([check('a', limit: 5, cost: 2, algorithm: algorithm)], _burst);
+
+  /// The test: if one policy limits the request, no policy counts it.
+  Future<void> oneLimitsAll(RateLimitAlgorithm algorithm) async {
+    final memory = InMemoryRateLimitStore();
+    final wide = check('wide', limit: 10, algorithm: algorithm);
+    final checks = [wide, check('narrow', limit: 1, algorithm: algorithm)];
+    await sameAsMemory(checks, const [Duration.zero, Duration(seconds: 1), Duration(seconds: 2)], memory: memory);
+    final after = _start.add(const Duration(seconds: 3));
+    final alone = await store.consume([wide], now: after);
+    expect(
+      alone,
+      isA<Pass<RateLimitDecision>>().having(
+        (pass) => pass.value.states.single.remaining,
+        'the remaining count',
+        greaterThanOrEqualTo(8),
+      ),
+      reason: 'only the first request and this request count, of 10',
+    );
+    expect(_describe(alone), _describe(await memory.consume([wide], now: after)));
+  }
+
+  /// The test: a calendar window and a cost get the same decisions as the memory store.
+  Future<void> calendarWindow() => sameAsMemory(
+    [check('day', limit: 5, cost: 2, every: .day)],
+    [.zero, const Duration(hours: 1), const Duration(hours: 2), const Duration(hours: 14)],
+  );
+
+  /// The test: requests at the same time never pass more than the limit.
+  Future<void> sameTimeStaysInLimit() async {
+    final checks = [check('a', limit: 5, algorithm: .fixedWindow)];
+    final results = await Future.wait([for (var i = 0; i < 20; i++) store.consume(checks, now: _start)]);
+    expect(results.whereType<Fail<RateLimitDecision>>(), isEmpty);
+    expect(results.where((result) => result.valueOrNull is Allowed), hasLength(5));
+  }
 }
 
 /// A decision as text, so that the suite can compare two stores.
