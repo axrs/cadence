@@ -118,70 +118,95 @@ final class ConventionReport {
 /// test('the shop follows the conventions', () => expectConventions(app, seeds: shopSeeds));
 /// ```
 Future<ConventionReport> expectConventions<D>(MkApp<D> app, {ConventionSeeds seeds = const ConventionSeeds()}) async {
-  final core = app.app;
+  final run = _ConventionRun<D>(app, seeds);
+  await run.run(
+    'expectSecureDefaults',
+    () => expectSecureDefaults(app, authenticate: seeds.authenticate, allow: seeds.allow),
+  );
+  await run.run('expectRedacted', () => expectRedacted(app, authenticate: seeds.authenticate));
+  await run.snapshots();
+  await run.rateLimitHeaders();
+  for (final route in app.app.routes) {
+    await run.idempotent(route.endpoint);
+  }
+  for (final route in app.app.routes) {
+    await run.pagination(route.endpoint);
+  }
+  if (app.app.jobRegistry.jobs.isNotEmpty) await run.run('expectJobContracts', () => expectJobContracts(app.app));
+  final report = ConventionReport(List.unmodifiable(run.ran), List.unmodifiable(run.skipped));
+  print(report);
+  return report;
+}
+
+/// One run of [expectConventions]. It keeps the names of the checks that ran and of the checks that it skipped.
+final class _ConventionRun<D> {
+  _ConventionRun(this.app, this.seeds);
+
+  /// The app under test.
+  final MkApp<D> app;
+
+  /// The seeds of the checks.
+  final ConventionSeeds seeds;
+
+  /// The names of the checks that ran.
   final ran = <String>[];
+
+  /// The names of the checks that did not run, each with its reason.
   final skipped = <String>[];
+
+  /// Resets the rate limits, runs the [check], and records its [name].
   Future<void> run(String name, FutureOr<void> Function() check) async {
     app.rateLimits.reset();
     await check();
     ran.add(name);
   }
 
-  await run(
-    'expectSecureDefaults',
-    () => expectSecureDefaults(app, authenticate: seeds.authenticate, allow: seeds.allow),
-  );
-  await run('expectRedacted', () => expectRedacted(app, authenticate: seeds.authenticate));
-  if (seeds.snapshots case final dir?) {
-    await run(
-      'expectContractSnapshots',
-      // Read the namespace from the app, as `cadence check` does.
-      () => expectAppSnapshots(core, dir: dir),
-    );
-  } else {
-    skipped.add('expectContractSnapshots: ConventionSeeds.snapshots is null');
+  /// Runs `expectAppSnapshots`, if the seeds give the folder of the snapshots.
+  Future<void> snapshots() async {
+    final dir = seeds.snapshots;
+    if (dir == null) return skipped.add('expectContractSnapshots: ConventionSeeds.snapshots is null');
+    // Read the namespace from the app, as `cadence check` does.
+    await run('expectContractSnapshots', () => expectAppSnapshots(app.app, dir: dir));
   }
-  final limited = [
-    for (final route in core.routes)
-      if (core.rateLimits.of(route.endpoint).any((limit) => !limit.isConcurrent)) route.endpoint,
-  ];
-  if (limited.isEmpty) {
-    skipped.add('the rate-limit headers: no route has rate limits');
-  } else {
+
+  /// Checks the rate-limit headers of each route with a rate limit that is not `concurrent`.
+  Future<void> rateLimitHeaders() async {
+    final core = app.app;
+    final limited = [
+      for (final route in core.routes)
+        if (core.rateLimits.of(route.endpoint).any((limit) => !limit.isConcurrent)) route.endpoint,
+    ];
+    if (limited.isEmpty) return skipped.add('the rate-limit headers: no route has rate limits');
     await run('the rate-limit headers', () => _checkRateLimitHeaders(app, limited, seeds.authenticate));
   }
-  for (final route in core.routes) {
-    final endpoint = route.endpoint;
-    if (!endpoint.idempotency.usesKeys) continue;
+
+  /// Runs `expectIdempotent` on the [endpoint], if it uses keys in a header and the seeds have a seed for it.
+  Future<void> idempotent(Endpoint<Object?> endpoint) async {
+    if (!endpoint.idempotency.usesKeys) return;
     final name = 'expectIdempotent(${endpoint.name})';
     if (endpoint.idempotency.key is! HeaderKeySource) {
-      skipped.add('$name: the key is in the body. Use expectWebhookConvention of cadence_webhooks');
-    } else if (seeds.idempotent[endpoint.name] case final seed?) {
-      await run(
-        name,
-        () => expectIdempotent(app, endpoint, request: seed.request, mutated: seed.mutated, failing: seed.failing),
-      );
-    } else {
-      skipped.add('$name: no seed. Give ConventionSeeds(idempotent: {${endpoint.name}: IdempotentSeed(…)})');
+      return skipped.add('$name: the key is in the body. Use expectWebhookConvention of cadence_webhooks');
     }
+    final seed = seeds.idempotent[endpoint.name];
+    if (seed == null) {
+      return skipped.add('$name: no seed. Give ConventionSeeds(idempotent: {${endpoint.name}: IdempotentSeed(…)})');
+    }
+    await run(
+      name,
+      () => expectIdempotent(app, endpoint, request: seed.request, mutated: seed.mutated, failing: seed.failing),
+    );
   }
-  for (final route in core.routes) {
-    final endpoint = route.endpoint;
-    if (endpoint.paging == null || !endpoint.respondsWithPage) continue;
+
+  /// Runs `expectPagination` on the [endpoint], if it gives a page and the seeds have a seed for it.
+  Future<void> pagination(Endpoint<Object?> endpoint) async {
+    if (endpoint.paging == null || !endpoint.respondsWithPage) return;
     final name = 'expectPagination(${endpoint.name})';
-    if (seeds.pages[endpoint.name] case final seed?) {
-      await run(
-        name,
-        () => expectPagination(app, endpoint, seed: seed.seed, insert: seed.insert, request: seed.request),
-      );
-    } else {
-      skipped.add('$name: no seed. Give ConventionSeeds(pages: {${endpoint.name}: PageSeed(…)})');
+    final seed = seeds.pages[endpoint.name];
+    if (seed == null) {
+      return skipped.add('$name: no seed. Give ConventionSeeds(pages: {${endpoint.name}: PageSeed(…)})');
     }
+    await run(name, () => expectPagination(app, endpoint, seed: seed.seed, insert: seed.insert, request: seed.request));
   }
-  if (core.jobRegistry.jobs.isNotEmpty) await run('expectJobContracts', () => expectJobContracts(core));
-  final report = ConventionReport(List.unmodifiable(ran), List.unmodifiable(skipped));
-  print(report);
-  return report;
 }
 
 /// Sends one request to each endpoint in [limited], and fails if a response breaks a rule of the headers.

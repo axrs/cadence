@@ -1151,11 +1151,6 @@
       "positional-parameters": 5
     }
   },
-  "packages/cadence_test/lib/src/auth/expect_jwt_hardening.dart": {
-    "expectJwtHardening": {
-      "function-length": 33
-    }
-  },
   "packages/cadence_test/lib/src/contract_diff.dart": {
     "_change": {
       "positional-parameters": 4
@@ -1193,11 +1188,6 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence_test/lib/src/expect_conventions.dart": {
-    "expectConventions": {
-      "function-length": 64
-    }
-  },
   "packages/cadence_test/lib/src/expect_idempotent.dart": {
     "expectIdempotent": {
       "function-length": 85
@@ -1209,14 +1199,6 @@
     },
     "expectPagination": {
       "function-length": 85
-    }
-  },
-  "packages/cadence_test/lib/src/expect_redacted.dart": {
-    "_sensitive": {
-      "function-length": 32
-    },
-    "expectRedacted": {
-      "function-length": 39
     }
   },
   "packages/cadence_test/lib/src/fake_event_publisher.dart": {
@@ -1518,11 +1500,6 @@
   "packages/cadence_test/lib/src/trace_matchers.dart": {
     "_OnTrace.describeMismatch": {
       "positional-parameters": 4
-    }
-  },
-  "packages/cadence_test/lib/src/webhooks/expect_webhook_convention.dart": {
-    "expectWebhookConvention": {
-      "function-length": 75
     }
   },
   "packages/cadence_test/lib/src/webhooks/webhook_store_conformance.dart": {

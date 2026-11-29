@@ -49,33 +49,39 @@ Future<void> expectJwtHardening<D>(
   final accepted = await app.send(request.bearer(good));
   expect(accepted.status, isNot(401), reason: 'A correct token of ${issuer.issuer} must pass.');
 
-  final [header, payload, _] = good.split('.');
-  final all = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload)))) as Map<String, Object?>;
-  String signed(Map<String, Object?> changes) => issuer.sign({...all, ...changes}..removeWhere((_, v) => v == null));
-  final hsInput = '${encodePart({'alg': 'HS256', 'typ': 'JWT', 'kid': issuer.keyId})}.$payload';
-  final hsSignature = Hmac(sha256, utf8.encode(jsonEncode(issuer.jwks['keys']))).convert(ascii.encode(hsInput)).bytes;
-  final now = issuer.clock.now().millisecondsSinceEpoch ~/ 1000;
-
-  final attacks = {
-    'alg none': ('${encodePart({'alg': 'none', 'typ': 'JWT'})}.$payload.', 'malformed'),
-    'base64url with bits after the end': ('AB.AB.AB', 'malformed'),
-    'a signature of two characters': ('$header.$payload.AB', 'malformed'),
-    'HS256 with the public key': ('$hsInput.${base64Url.encode(hsSignature).replaceAll('=', '')}', 'algorithm'),
-    'a forged kid': (issuer.sign(all, header: {'kid': 'forged'}), 'unknown_key'),
-    'a wrong iss': (signed({'iss': '${issuer.issuer}/other'}), 'issuer'),
-    'no $audienceClaim': (signed({audienceClaim: null}), 'audience'),
-    'the $audienceClaim of an other client': (signed({audienceClaim: 'other-client'}), 'audience'),
-    'an exp in the past': (signed({'exp': now - 3600}), 'expired'),
-    'an nbf in the future': (signed({'nbf': now + 3600}), 'not_yet_valid'),
-    'an edited payload': (
-      '$header.${encodePart({...all, 'sub': '${sub}_other'})}.${good.split('.').last}',
-      'signature',
-    ),
-  };
+  final attacks = _attacksOf(issuer, good, (sub: sub, audienceClaim: audienceClaim));
   for (final MapEntry(key: attack, value: (token, reason)) in attacks.entries) {
     final response = await app.send(request.bearer(token));
     expect(response.status, 401, reason: 'The app must refuse $attack.');
     expect(response, hasIssue(code: 'cadence.authentication_invalid'), reason: attack);
     expect(response.trace, hasNote('auth.reason', reason), reason: attack);
   }
+}
+
+/// Gives each attack on the [good] token, with its token and the reason that the app must give.
+Map<String, (String, String)> _attacksOf(MkIssuer issuer, String good, ({String sub, String audienceClaim}) of) {
+  final [header, payload, signature] = good.split('.');
+  final all = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload)))) as Map<String, Object?>;
+  String signed(Map<String, Object?> changes) => issuer.sign({...all, ...changes}..removeWhere((_, v) => v == null));
+  final now = issuer.clock.now().millisecondsSinceEpoch ~/ 1000;
+  return {
+    'alg none': ('${encodePart({'alg': 'none', 'typ': 'JWT'})}.$payload.', 'malformed'),
+    'base64url with bits after the end': ('AB.AB.AB', 'malformed'),
+    'a signature of two characters': ('$header.$payload.AB', 'malformed'),
+    'HS256 with the public key': (_hsToken(issuer, payload), 'algorithm'),
+    'a forged kid': (issuer.sign(all, header: {'kid': 'forged'}), 'unknown_key'),
+    'a wrong iss': (signed({'iss': '${issuer.issuer}/other'}), 'issuer'),
+    'no ${of.audienceClaim}': (signed({of.audienceClaim: null}), 'audience'),
+    'the ${of.audienceClaim} of an other client': (signed({of.audienceClaim: 'other-client'}), 'audience'),
+    'an exp in the past': (signed({'exp': now - 3600}), 'expired'),
+    'an nbf in the future': (signed({'nbf': now + 3600}), 'not_yet_valid'),
+    'an edited payload': ('$header.${encodePart({...all, 'sub': '${of.sub}_other'})}.$signature', 'signature'),
+  };
+}
+
+/// Gives a token with the [payload], signed with HS256 and the public keys of the [issuer] as the secret.
+String _hsToken(MkIssuer issuer, String payload) {
+  final input = '${encodePart({'alg': 'HS256', 'typ': 'JWT', 'kid': issuer.keyId})}.$payload';
+  final signature = Hmac(sha256, utf8.encode(jsonEncode(issuer.jwks['keys']))).convert(ascii.encode(input)).bytes;
+  return '$input.${base64Url.encode(signature).replaceAll('=', '')}';
 }

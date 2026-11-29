@@ -35,7 +35,7 @@ const redactionCanary = 'cadence-canary-';
 Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest request)? authenticate}) async {
   final redaction = app.app.observability.redaction;
   final leaks = <String>[];
-  var count = 0;
+  final requestIds = <String>[];
   for (final route in app.app.routes) {
     final endpoint = route.endpoint;
     final requests = [
@@ -43,36 +43,40 @@ Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest reque
       if (authenticate != null) authenticate(_request(endpoint, redaction, credentials: false)),
     ];
     for (final request in requests) {
-      final logs = app.logs.length;
-      final raw = switch (request.toRaw(
-        codecs: app.app.codecs,
-        versions: app.app.versions,
-        requestId: 'redacted_${++count}',
-      )) {
-        Pass(:final value) => value,
-        Fail(:final issues) => fail('expectRedacted: $request does not encode: $issues'),
-      };
-      final handled = await app.app.handle(raw);
-      await handled.afterResponse?.call();
-      if (handled.response.body.stream case final stream?) await stream.drain<void>();
-      final sinks = {
-        'the log': app.logs.skip(logs).join('\n'),
-        'the trace': '${handled.trace.toData(redaction: redaction)}',
-      };
-      for (final MapEntry(key: sink, value: text) in sinks.entries) {
-        for (final canary in RegExp('$redactionCanary[a-z0-9_./-]+').allMatches(text).map((m) => m[0]).toSet()) {
-          leaks.add('${endpoint.name}: $sink has ${canary ?? ''}');
-        }
-      }
+      requestIds.add('redacted_${requestIds.length + 1}');
+      final sinks = await _sinksOf(app, request, requestId: requestIds.last);
+      leaks.addAll(_leaksIn(endpoint.name, sinks));
     }
   }
-  if (leaks.isNotEmpty) {
-    fail(
-      'expectRedacted found ${leaks.length} secret(s) in a sink:\n${leaks.map((leak) => '  - $leak').join('\n')}\n'
-      'Mark the field with SensitiveField, or add the name to Redaction(headers:, queryParams:).',
-    );
-  }
+  if (leaks.isEmpty) return;
+  fail(
+    'expectRedacted found ${leaks.length} secret(s) in a sink:\n${leaks.map((leak) => '  - $leak').join('\n')}\n'
+    'Mark the field with SensitiveField, or add the name to Redaction(headers:, queryParams:).',
+  );
 }
+
+/// Sends the [request] to the [app], and gives the text of each sink: the new log lines and the trace.
+Future<Map<String, String>> _sinksOf<D>(MkApp<D> app, MkRequest request, {required String requestId}) async {
+  final logs = app.logs.length;
+  final raw = switch (request.toRaw(codecs: app.app.codecs, versions: app.app.versions, requestId: requestId)) {
+    Pass(:final value) => value,
+    Fail(:final issues) => fail('expectRedacted: $request does not encode: $issues'),
+  };
+  final handled = await app.app.handle(raw);
+  await handled.afterResponse?.call();
+  if (handled.response.body.stream case final stream?) await stream.drain<void>();
+  return {
+    'the log': app.logs.skip(logs).join('\n'),
+    'the trace': '${handled.trace.toData(redaction: app.app.observability.redaction)}',
+  };
+}
+
+/// Gives a line for each canary in the [sinks] of the endpoint [name].
+Iterable<String> _leaksIn(String name, Map<String, String> sinks) => [
+  for (final MapEntry(key: sink, value: text) in sinks.entries)
+    for (final canary in RegExp('$redactionCanary[a-z0-9_./-]+').allMatches(text).map((m) => m[0]).toSet())
+      '$name: $sink has ${canary ?? ''}',
+];
 
 /// The request to [endpoint] with a canary in each place that [redaction] covers.
 ///
@@ -109,34 +113,39 @@ Iterable<String> _samples(List<NameMatcher> matchers) => [
 Object? _sensitive(SchemaDescription? description, {String at = 'body'}) {
   if (description == null) return null;
   if (description.constraints['sensitive'] == true) return '$redactionCanary$at';
-  switch (description.type) {
-    case 'object':
-      final fields = {
-        for (final MapEntry(:key, :value) in description.children.entries) key: ?_sensitive(value, at: '$at.$key'),
-      };
-      return fields.isEmpty ? null : fields;
-    case 'list':
-      final item = description.children.values.firstOrNull;
-      return switch (_sensitive(item, at: '$at.0')) {
-        null => null,
-        final found => [found],
-      };
-    case 'map':
-      return switch (_sensitive(description.children['value'], at: '$at.key')) {
-        null => null,
-        final found => {'key': found},
-      };
-    case 'union':
-      // Send the first variant with a sensitive field. A union with a discriminator also needs its value.
-      final discriminator = description.constraints['discriminator'];
-      for (final MapEntry(key: name, value: variant) in description.children.entries) {
-        if (_sensitive(variant, at: '$at.$name') case final found?) {
-          return discriminator is String && found is Map<String, Object?> ? {discriminator: name, ...found} : found;
-        }
-      }
-      return null;
-    default:
-      // A `Lazy` rule describes only its name, so the check cannot reach a field inside it.
-      return null;
+  return switch (description.type) {
+    'object' => _sensitiveObject(description, at),
+    'list' => switch (_sensitive(description.children.values.firstOrNull, at: '$at.0')) {
+      null => null,
+      final found => [found],
+    },
+    'map' => switch (_sensitive(description.children['value'], at: '$at.key')) {
+      null => null,
+      final found => {'key': found},
+    },
+    'union' => _sensitiveUnion(description, at),
+    // A `Lazy` rule describes only its name, so the check cannot reach a field inside it.
+    _ => null,
+  };
+}
+
+/// Gives the sensitive fields of an object, or `null` if it has none.
+Object? _sensitiveObject(SchemaDescription description, String at) {
+  final fields = {
+    for (final MapEntry(:key, :value) in description.children.entries) key: ?_sensitive(value, at: '$at.$key'),
+  };
+  return fields.isEmpty ? null : fields;
+}
+
+/// Gives the first variant of a union with a sensitive field, or `null`.
+///
+/// A union with a discriminator also needs its value.
+Object? _sensitiveUnion(SchemaDescription description, String at) {
+  final discriminator = description.constraints['discriminator'];
+  for (final MapEntry(key: name, value: variant) in description.children.entries) {
+    if (_sensitive(variant, at: '$at.$name') case final found?) {
+      return discriminator is String && found is Map<String, Object?> ? {discriminator: name, ...found} : found;
+    }
   }
+  return null;
 }

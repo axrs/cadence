@@ -47,79 +47,100 @@ Future<void> expectWebhookConvention<D>(
   required Map<String, Object?> sample,
   String? rotatedSecret,
 }) async {
-  final path = endpoint.path;
-  MkRequest signed(Map<String, Object?> event, {String? secret, DateTime? at}) =>
-      signer.sign(event, path: path, secret: secret, at: at);
-  final unauthorized = allOf(hasStatus(401), hasIssue(source: IssueSource.auth));
+  final run = _WebhookRun<D>(app, signer, (path: endpoint.path, sample: sample));
+  await run.refuseBadSignatures();
+  await run.deliverOnce();
+  await run.tolerateChanges();
+  await run.refuseUserToken();
+  if (rotatedSecret != null) await run.acceptRotated(rotatedSecret);
+}
 
-  MkRequest unsigned(Map<String, Object?> event) =>
-      .post(path).raw(utf8.encode(jsonEncode(event))).contentType('application/json');
+/// One run of [expectWebhookConvention]: the app, the signer, the path of the route and the sample event.
+final class _WebhookRun<D> {
+  _WebhookRun(this.app, this.signer, this.of);
 
-  // Step 1: no signature.
-  expect(await app.send(unsigned(signer.withNewId(sample))), unauthorized, reason: 'step 1: no signature gives 401');
+  /// The app under test.
+  final MkApp<D> app;
 
-  // Step 2: a wrong secret.
-  expect(
-    await app.send(signed(signer.withNewId(sample), secret: '${signer.secret}_wrong')),
-    unauthorized,
-    reason: 'step 2: a delivery signed with a wrong secret gives 401',
-  );
+  /// Signs each delivery as the provider does.
+  final MkWebhook signer;
 
-  // Step 3: a body that changed after the signature.
-  final original = signer.withNewId(sample);
-  final changed = signed(original).raw(signed({...original, 'mk_changed': true}).bytes!);
-  expect(await app.send(changed), unauthorized, reason: 'step 3: a body that changed after the signature gives 401');
+  /// The path of the route, and the sample event of the provider.
+  final ({String path, Map<String, Object?> sample}) of;
 
-  // Step 4: an old signature.
-  if (signer.signsTime) {
+  /// The expectation of a refused delivery.
+  final Matcher _unauthorized = allOf(hasStatus(401), hasIssue(source: IssueSource.auth));
+
+  /// Gives the sample event with a new id.
+  Map<String, Object?> _newEvent() => signer.withNewId(of.sample);
+
+  /// Gives a delivery of the [event], signed with the [secret] at the time [at].
+  MkRequest _signed(Map<String, Object?> event, {String? secret, DateTime? at}) =>
+      signer.sign(event, path: of.path, secret: secret, at: at);
+
+  /// Gives a delivery of the [event] with no signature.
+  MkRequest _unsigned(Map<String, Object?> event) =>
+      .post(of.path).raw(utf8.encode(jsonEncode(event))).contentType('application/json');
+
+  /// Steps 1 to 4: the app refuses a delivery with no signature, a wrong secret, a changed body or an old signature.
+  Future<void> refuseBadSignatures() async {
+    expect(await app.send(_unsigned(_newEvent())), _unauthorized, reason: 'step 1: no signature gives 401');
+    expect(
+      await app.send(_signed(_newEvent(), secret: '${signer.secret}_wrong')),
+      _unauthorized,
+      reason: 'step 2: a delivery signed with a wrong secret gives 401',
+    );
+    final original = _newEvent();
+    final changed = _signed(original).raw(_signed({...original, 'mk_changed': true}).bytes!);
+    expect(await app.send(changed), _unauthorized, reason: 'step 3: a body that changed after the signature gives 401');
+    if (!signer.signsTime) return;
     final old = signer.clock.now().subtract(const Duration(minutes: 10));
     expect(
-      await app.send(signed(signer.withNewId(sample), at: old)),
-      unauthorized,
+      await app.send(_signed(_newEvent(), at: old)),
+      _unauthorized,
       reason: 'step 4: a signature 10 minutes old gives 401',
     );
   }
 
-  // Step 5: a correct delivery. Each call of `withNewId` gives a new id, so this event is not the event of step 3.
-  // ignore: avoid-duplicate-initializers
-  final event = signer.withNewId(sample);
-  final delivery = signed(event);
-  final first = await app.send(delivery);
-  expect(first, hasStatus(202), reason: 'step 5: a correct delivery gives 202');
-  expect(first.effects, hasLength(1), reason: 'step 5: the handler records one effect, and processes it later');
+  /// Steps 5 and 6: a correct delivery records one effect, and the same event again is a replay.
+  Future<void> deliverOnce() async {
+    // Each call of `withNewId` gives a new id, so this event is not the event of step 3.
+    final event = _newEvent();
+    final delivery = _signed(event);
+    final first = await app.send(delivery);
+    expect(first, hasStatus(202), reason: 'step 5: a correct delivery gives 202');
+    expect(first.effects, hasLength(1), reason: 'step 5: the handler records one effect, and processes it later');
+    // A provider signs a retry again, at a new time, if the signature has a time.
+    final retry = signer.signsTime ? _signed(event, at: signer.clock.now().add(const Duration(seconds: 1))) : delivery;
+    final again = await app.send(retry);
+    expect(again, hasStatus(202), reason: 'step 6: the same delivery again gives 202');
+    expect(again, hasHeader('idempotent-replayed', ['true']), reason: 'step 6: the same delivery again is a replay');
+    expect(again.effects, isEmpty, reason: 'step 6: the same delivery again records no effect');
+  }
 
-  // Step 6: the same event again. A provider signs a retry again, at a new time, if the signature has a time.
-  final retry = signer.signsTime ? signed(event, at: signer.clock.now().add(const Duration(seconds: 1))) : delivery;
-  final again = await app.send(retry);
-  expect(again, hasStatus(202), reason: 'step 6: the same delivery again gives 202');
-  expect(again, hasHeader('idempotent-replayed', ['true']), reason: 'step 6: the same delivery again is a replay');
-  expect(again.effects, isEmpty, reason: 'step 6: the same delivery again records no effect');
+  /// Steps 7 and 8: the app accepts an event of an unknown type, and an event with an unknown extra field.
+  Future<void> tolerateChanges() async {
+    final unknown = await app.send(_signed(signer.withUnknownType(_newEvent())));
+    expect(unknown, hasStatus(202), reason: 'step 7: an event of an unknown type gives 202');
+    expect(unknown.effects, isEmpty, reason: 'step 7: an event of an unknown type records no effect');
+    expect(
+      await app.send(_signed({..._newEvent(), 'mk_extra_field': 1})),
+      hasStatus(202),
+      reason: 'step 8: an event with an unknown extra field gives 202',
+    );
+  }
 
-  // Step 7: an unknown type.
-  final unknown = await app.send(signed(signer.withUnknownType(signer.withNewId(sample))));
-  expect(unknown, hasStatus(202), reason: 'step 7: an event of an unknown type gives 202');
-  expect(unknown.effects, isEmpty, reason: 'step 7: an event of an unknown type records no effect');
-
-  // Step 8: an unknown extra field.
-  expect(
-    await app.send(signed({...signer.withNewId(sample), 'mk_extra_field': 1})),
-    hasStatus(202),
-    reason: 'step 8: an event with an unknown extra field gives 202',
-  );
-
-  // Step 9: a user token.
-  expect(
-    await app.send(unsigned(signer.withNewId(sample)).bearer('mk.user.token')),
-    unauthorized,
+  /// Step 9: the app refuses the bearer token of a user on the webhook route.
+  Future<void> refuseUserToken() async => expect(
+    await app.send(_unsigned(_newEvent()).bearer('mk.user.token')),
+    _unauthorized,
     reason: 'step 9: a bearer token of a user on the webhook route gives 401',
   );
 
-  // Step 10: the rotated secret.
-  if (rotatedSecret != null) {
-    expect(
-      await app.send(signed(signer.withNewId(sample), secret: rotatedSecret)),
-      hasStatus(202),
-      reason: 'step 10: a delivery signed with the rotated secret gives 202',
-    );
-  }
+  /// Step 10: the app accepts a delivery signed with the [rotatedSecret].
+  Future<void> acceptRotated(String rotatedSecret) async => expect(
+    await app.send(_signed(_newEvent(), secret: rotatedSecret)),
+    hasStatus(202),
+    reason: 'step 10: a delivery signed with the rotated secret gives 202',
+  );
 }
