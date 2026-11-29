@@ -690,13 +690,13 @@ final class App<R, D> {
         try {
           handled = await _answer(request, trace);
         } on Object catch (error, stackTrace) {
-          return _complete(done, () => _safetyNet(request, trace, error, stackTrace));
+          return _complete(done, () => _safetyNet(request, trace, error, stackTrace: stackTrace));
         }
         _complete(done, () => _withSafeHeaders(request, trace, handled));
       },
       (error, stackTrace) {
         if (done.isCompleted) return _logThrown(request, error, stackTrace, afterResponse: true);
-        done.complete(_safetyNet(request, trace, error, stackTrace));
+        done.complete(_safetyNet(request, trace, error, stackTrace: stackTrace));
       },
     );
     return done.future;
@@ -710,7 +710,7 @@ final class App<R, D> {
     final name = _unsafeHeader(handled.response.headers);
     if (name == null) return handled;
     final error = StateError('the response header $name is not a token, or its value is not visible ASCII');
-    return _safetyNet(request, trace, error, .current);
+    return _safetyNet(request, trace, error, stackTrace: .current);
   }
 
   /// Runs the steps after the answer. These steps are:

@@ -237,7 +237,12 @@ extension _SystemPhase<R, D> on App<R, D> {
 
   /// Records the note `deprecated_used` for each deprecated field in [parts], and for the [version] if it is
   /// deprecated. Each note has the name of the [endpoint].
-  void _noteDeprecations(Endpoint<Object?> endpoint, RequestParts parts, ApiVersion version, TraceRecorder trace) {
+  void _noteDeprecations(
+    Endpoint<Object?> endpoint,
+    TraceRecorder trace,
+    RequestParts parts, {
+    required ApiVersion version,
+  }) {
     final description = _deprecatable.putIfAbsent(endpoint.name, () {
       final described = endpoint.incoming.describe();
       return hasDeprecatedField(described) ? described : null;
@@ -374,7 +379,7 @@ extension _SystemPhase<R, D> on App<R, D> {
   }
 
   /// Gives the `500` response for an exception, records it in the [trace], and writes it to the log.
-  Handled _safetyNet(RawRequest request, TraceRecorder trace, Object error, StackTrace stackTrace) {
+  Handled _safetyNet(RawRequest request, TraceRecorder trace, Object error, {required StackTrace stackTrace}) {
     _logThrown(request, error, stackTrace);
     final issues = Issues.single(Unexpected(error, stackTrace));
     trace
@@ -654,10 +659,10 @@ extension _SystemPhase<R, D> on App<R, D> {
 
   Future<(Checked<Identity?>, List<String>)> _authorize(
     RawRequest request,
-    Route<Object?, D> route,
-    D deps,
-    TraceRecorder trace,
-  ) async {
+    TraceRecorder trace, {
+    required Route<Object?, D> route,
+    required D deps,
+  }) async {
     final endpoint = route.endpoint;
     if (endpoint.authentication == .none) {
       trace.visit(.isAuthorized, .skipped);
@@ -676,20 +681,27 @@ extension _SystemPhase<R, D> on App<R, D> {
         trace.visit(.isAuthorized, .pass);
         return (const Pass<Identity?>(null), const <String>[]);
       case Authenticated(:final identity):
-        if (_stale(endpoint.access, identity) case final maxAge?) {
-          trace.note('auth.reason', 'stale');
-          return (
-            Fail<Identity?>(Issues.single(InsufficientUserAuthentication(maxAge))),
-            ['Bearer error="insufficient_user_authentication", max_age=${maxAge.inSeconds}'],
-          );
-        }
-        final denied = _deniedAccess(endpoint.access, identity);
-        if (Issues.tryOf(denied) case final found?) return (Fail<Identity?>(found), const <String>[]);
-        trace
-          ..note('auth.subject', identity.subject)
-          ..visit(.isAuthorized, .pass);
-        return (Pass<Identity?>(identity), const <String>[]);
+        return _checkAccess(endpoint, trace, identity);
     }
+  }
+
+  /// Checks that the [identity] is fresh enough and has the access of the [endpoint].
+  ///
+  /// A stale identity gives `InsufficientUserAuthentication` with a challenge that has the maximum age.
+  (Checked<Identity?>, List<String>) _checkAccess(Endpoint<Object?> endpoint, TraceRecorder trace, Identity identity) {
+    if (_stale(endpoint.access, identity) case final maxAge?) {
+      trace.note('auth.reason', 'stale');
+      return (
+        Fail<Identity?>(Issues.single(InsufficientUserAuthentication(maxAge))),
+        ['Bearer error="insufficient_user_authentication", max_age=${maxAge.inSeconds}'],
+      );
+    }
+    final denied = _deniedAccess(endpoint.access, identity);
+    if (Issues.tryOf(denied) case final found?) return (Fail<Identity?>(found), const <String>[]);
+    trace
+      ..note('auth.subject', identity.subject)
+      ..visit(.isAuthorized, .pass);
+    return (Pass<Identity?>(identity), const <String>[]);
   }
 
   /// Writes the `ContractViolation` of a payload that the app sent with `OutgoingPolicy.logAndSend` to the log, as
@@ -708,7 +720,7 @@ extension _SystemPhase<R, D> on App<R, D> {
     );
   }
 
-  void _logSent(Issues logged, RawRequest request, Endpoint<Object?> endpoint, TraceRecorder trace) {
+  void _logSent(RawRequest request, TraceRecorder trace, Issues logged, {required Endpoint<Object?> endpoint}) {
     final violation = logged.first;
     final contract = (violation.kind as ContractViolation).contract;
     trace.note('contract.logged', contract);
@@ -728,11 +740,11 @@ extension _SystemPhase<R, D> on App<R, D> {
   ///
   /// If the source fails, each flag has its fallback, and the app logs a warning. The request does not fail.
   Future<RequestFlags> _requestFlags(
-    Identity? identity,
-    Endpoint<Object?> endpoint,
     RawRequest request,
-    TraceRecorder trace,
-  ) async {
+    TraceRecorder trace, {
+    required Identity? identity,
+    required Endpoint<Object?> endpoint,
+  }) async {
     final context = FlagContext(
       subject: identity?.subject,
       tenant: identity?.tenant,
@@ -740,21 +752,21 @@ extension _SystemPhase<R, D> on App<R, D> {
       requestId: request.meta.requestId,
     );
     final source = flags;
-    if (source == null) return RequestFlags(.empty, context, note: trace.note);
+    final snapshot = source == null ? FlagSnapshot.empty : await _snapshotOf(source, request);
+    return RequestFlags(snapshot, context, note: trace.note);
+  }
+
+  /// Reads the current snapshot of the [source]. If the source fails, gives the empty snapshot and logs a warning.
+  Future<FlagSnapshot> _snapshotOf(FlagSource source, RawRequest request) async {
     Checked<FlagSnapshot> read;
     try {
       read = await source.read();
     } on Object catch (error, stackTrace) {
       read = Fail(Issues.single(Unexpected(error, stackTrace)));
     }
-    final snapshot = switch (read) {
-      Pass(:final value) => value,
-      Fail(:final issues) => () {
-        _logger.warn('flags.read_failed', fields: {'requestId': request.meta.requestId, 'issues': issues.toString()});
-        return FlagSnapshot.empty;
-      }(),
-    };
-    return RequestFlags(snapshot, context, note: trace.note);
+    if (read case Pass(:final value)) return value;
+    _logger.warn('flags.read_failed', fields: {'requestId': request.meta.requestId, 'issues': '${read.issuesOrNull}'});
+    return FlagSnapshot.empty;
   }
 }
 

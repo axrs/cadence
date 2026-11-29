@@ -30,7 +30,12 @@ const _replayedHeaders = {'location', 'etag', 'last-modified', 'api-version', 'c
 ///
 /// The engine keeps only a `2xx`. It does not keep a `RawPayload` or a `Rendered` payload, because a replay cannot
 /// encode its bytes again for another `Accept`.
-StoredResponse? _storable(Endpoint<Object?> endpoint, Reply reply, EncodedReply encoded, RawResponse sent) {
+StoredResponse? _storable(
+  Endpoint<Object?> endpoint,
+  Reply reply, {
+  required EncodedReply encoded,
+  required RawResponse sent,
+}) {
   if (sent.status < 200 || sent.status > 299) return null;
   if (reply case Respond(payload: RawPayload() || Rendered())) return null;
   final names = {..._replayedHeaders, ...?endpoint.responses[sent.status]?.headers.map((h) => h.toLowerCase())};
@@ -126,6 +131,20 @@ Checked<_Content> _contentOf(
 /// Gives the [response] with the [headers] in place of its own.
 RawResponse _withHeaders(RawResponse response, Headers headers) =>
     RawResponse(status: response.status, headers: headers, body: response.body);
+
+/// Gives the value of the `Link` header of a page, or `null` if there is no [next] and no [prev] cursor.
+///
+/// A link is the [path] and the [query], with the new cursor and with no `offset`. The other parameters do not
+/// change.
+String? _pageLinks(String path, Map<String, List<String>> query, {required String? next, required String? prev}) {
+  String link(String cursor, String rel) {
+    final uri = Uri(path: path, queryParameters: {...query, 'cursor': cursor}..remove('offset'));
+    return '<$uri>; rel="$rel"';
+  }
+
+  final links = [if (next != null) link(next, 'next'), if (prev != null) link(prev, 'prev')];
+  return links.isEmpty ? null : links.join(', ');
+}
 
 /// Gives the headers of the [request], with a lowercase name for each header.
 Map<String, List<String>> _headersOf(RawRequest request) {
@@ -249,7 +268,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
     final processed = await _beforeDeadline(
       at.deadline,
       request,
-      () => _processWith(exchange, route, at.accept, at.unbound(exchange.root), opened: (opened) => ctx = opened),
+      () => _processWith(exchange, route, at.accept, deps: at.unbound(exchange.root), opened: (opened) => ctx = opened),
     );
     final records = ctx?.effects.records ?? const <RecordedEffect>[];
     if (processed == null) {
@@ -270,7 +289,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
     final (request, trace, ctx) = (exchange.request, exchange.trace, done.ctx);
     final records = ctx?.effects.records ?? const <RecordedEffect>[];
     final discarded = _settled(records, committed: false);
-    if ((_explaining[trace] ?? false) || !_commits(route, done.handled, ctx, trace)) {
+    if ((_explaining[trace] ?? false) || !_commits(route, done.handled, ctx: ctx, trace: trace)) {
       trace.note('effects.discarded', records.length);
       return _finished(trace, done.handled, effects: discarded);
     }
@@ -281,13 +300,19 @@ extension _ProcessPhase<R, D> on App<R, D> {
     }
     trace.note('effects.delivered', records.length);
     final settled = _settled(records, committed: true);
-    return _finished(
-      trace,
-      done.handled,
-      effects: settled,
-      afterResponse: () => _deliver(settled, exchange.root, request, _originOf(request, route, ctx, trace)),
-    );
+    final origin = _originOf(request, route, ctx: ctx, trace: trace);
+    Future<void> deliver() => _deliver(exchange.root, request, settled, origin: origin);
+    return _finished(trace, done.handled, effects: settled, afterResponse: deliver);
   }
+
+  /// Gives the options of the work of the [request]: the options of the [route] over the defaults of the app.
+  WorkOptions _workOptions(RawRequest request, Route<Object?, D> route) => WorkOptions.resolve(
+    route: route.work,
+    app: workDefaults,
+    method: request.method,
+    deadline: request.meta.deadline,
+    now: DateTime.now().toUtc(),
+  );
 
   /// Runs the request in a new work of the unit of [at]. If the work fails as a concurrent update, runs the
   /// request again, while the retry policy of the unit allows it.
@@ -296,18 +321,18 @@ extension _ProcessPhase<R, D> on App<R, D> {
     Route<Object?, D> route,
     ({AcceptHeader accept, UnitOfWork<R, D> unit, DateTime deadline}) at,
   ) async {
-    final request = exchange.request;
-    final options = WorkOptions.resolve(
-      route: route.work,
-      app: workDefaults,
-      method: request.method,
-      deadline: request.meta.deadline,
-      now: DateTime.now().toUtc(),
-    );
+    final options = _workOptions(exchange.request, route);
     exchange.trace.note('work.options', options.toData());
     final retry = at.unit.retry;
     for (var attempt = 1; ; attempt++) {
-      final (handled, again) = await _attempt(exchange, route, at.accept, at.unit, options, at.deadline);
+      final (handled, again) = await _attempt(
+        exchange,
+        route,
+        at.accept,
+        unit: at.unit,
+        options: options,
+        deadline: at.deadline,
+      );
       if (!again) return handled;
       if (attempt >= retry.attempts) return _attemptsRanOut(exchange, at.accept, retry);
       exchange.trace.note('work.retry', attempt);
@@ -351,22 +376,21 @@ extension _ProcessPhase<R, D> on App<R, D> {
       if (!done.isCompleted) done.complete(null);
     });
     unawaited(
-      run().then(
-        (handled) {
-          timer.cancel();
-          if (!done.isCompleted) done.complete(handled);
-        },
-        onError: (Object error, StackTrace stackTrace) {
-          timer.cancel();
-          if (done.isCompleted) {
-            _logThrown(request, error, stackTrace, afterResponse: true);
-          } else {
-            done.completeError(error, stackTrace);
-          }
-        },
-      ),
+      run().then((handled) {
+        timer.cancel();
+        if (!done.isCompleted) done.complete(handled);
+      }, onError: (Object error, StackTrace stackTrace) => _lateError(request, (done, timer), (error, stackTrace))),
     );
     return done.future;
+  }
+
+  /// Gives the [thrown] error to the completer of the [run], and stops its timer. If the deadline passed already,
+  /// writes the error to the log.
+  void _lateError(RawRequest request, (Completer<Handled?>, Timer) run, (Object, StackTrace) thrown) {
+    final ((done, timer), (error, stackTrace)) = (run, thrown);
+    timer.cancel();
+    if (done.isCompleted) return _logThrown(request, error, stackTrace, afterResponse: true);
+    done.completeError(error, stackTrace);
   }
 
   /// Gives the `504` response for a request that did not complete before its [deadline].
@@ -387,8 +411,8 @@ extension _ProcessPhase<R, D> on App<R, D> {
   Future<Handled> _processWith(
     Exchange<R> exchange,
     Route<Object?, D> route,
-    AcceptHeader accept,
-    D deps, {
+    AcceptHeader accept, {
+    required D deps,
     void Function(RequestContext ctx)? opened,
     void Function(_KeyClaim claim)? claimed,
   }) => _Process<R, D>(this, exchange, route, accept: accept, deps: deps, opened: opened, claimed: claimed).run();
@@ -399,7 +423,6 @@ extension _ProcessPhase<R, D> on App<R, D> {
   /// the caller. A link is the path and the query of [request], with the new cursor and with no `offset`. The other
   /// parameters do not change. If there is no next and no previous page, the link is `null`.
   Checked<(Payload, String?)> _signPage(Paged<Object?> paged, RawRequest request, RequestContext ctx) {
-    final page = paged.page;
     // The parse step decoded the same query, so this decode passes.
     final query = decodeQuery(request.uri).valueOrNull ?? const <String, List<String>>{};
     final cursors = Cursors(
@@ -408,26 +431,15 @@ extension _ProcessPhase<R, D> on App<R, D> {
       version: '${ctx.version}',
       subject: ctx.identity?.subject,
     );
-    final normal = normalQuery(page.request.sort, query);
+    final normal = normalQuery(paged.page.request.sort, query);
     Checked<String?> sign(List<Object?>? keys, PageDirection direction) =>
         keys == null ? const Pass(null) : cursors.sign(query: normal, direction: direction, keys: keys);
-    final next = sign(page.next, .forward);
-    final prev = sign(page.prev, .backward);
-    final issues = [...?next.issuesOrNull, ...?prev.issuesOrNull];
-    if (Issues.tryOf(issues) case final found?) {
-      return Fail(found);
-    }
-    String link(String cursor, String rel) {
-      final uri = Uri(path: request.uri.path, queryParameters: {...query, 'cursor': cursor}..remove('offset'));
-      return '<$uri>; rel="$rel"';
-    }
-
+    final next = sign(paged.page.next, .forward);
+    final prev = sign(paged.page.prev, .backward);
+    if (Issues.tryOf([...?next.issuesOrNull, ...?prev.issuesOrNull]) case final found?) return Fail(found);
     final (nextCursor, prevCursor) = (next.valueOrNull, prev.valueOrNull);
-    final links = [
-      if (nextCursor != null) link(nextCursor, 'next'),
-      if (prevCursor != null) link(prevCursor, 'prev'),
-    ];
-    return Pass((paged.signed(next: nextCursor, prev: prevCursor), links.isEmpty ? null : links.join(', ')));
+    final links = _pageLinks(request.uri.path, query, next: nextCursor, prev: prevCursor);
+    return Pass((paged.signed(next: nextCursor, prev: prevCursor), links));
   }
 
   /// The `check_idempotency` node. Claims the idempotency key of the request in the store.
@@ -723,7 +735,7 @@ final class _Process<R, D> {
 
   /// Finds the caller. If the caller has no authorization, gives the `Handled` with the challenges.
   Future<Handled?> _authorizeHalt() async {
-    final (authorized, challenges) = await app._authorize(request, route, deps, trace);
+    final (authorized, challenges) = await app._authorize(request, trace, route: route, deps: deps);
     switch (authorized) {
       case Fail(:final issues):
         return gate.halt(.isAuthorized, .fail, issues, challenges: challenges);
@@ -735,7 +747,7 @@ final class _Process<R, D> {
 
   /// Reads the flags of the request. Refuses a route with a flag that is off, and a body that is too large.
   Future<Handled?> _bodyHalt() async {
-    flags = await app._requestFlags(identity, endpoint, request, trace);
+    flags = await app._requestFlags(request, trace, identity: identity, endpoint: endpoint);
     if (endpoint.flag case final flag?) {
       if (!flags.isOn(flag)) return gate.halt(.isFeatureOn, .no, Issues.single(const NotFound('route')));
       trace.visit(.isFeatureOn, .yes);
@@ -785,7 +797,7 @@ final class _Process<R, D> {
       case Pass(:final value):
         content = value;
         trace.visit(.fromContent, .pass);
-        app._noteDeprecations(endpoint, value.parts, version, trace);
+        app._noteDeprecations(endpoint, trace, value.parts, version: version);
         return null;
     }
   }
@@ -1114,9 +1126,9 @@ final class _Process<R, D> {
 
   /// Logs a sent violation, stores the response of the idempotency key, and gives the `Handled` of the [response].
   Handled _sent(EncodedReply encoded, RawResponse response, {required Node terminal}) {
-    if (encoded.logged case final logged?) app._logSent(logged, request, endpoint, trace);
+    if (encoded.logged case final logged?) app._logSent(request, trace, logged, endpoint: endpoint);
     final (claim, ok) = (this.claim, encoded.issues == null);
-    if (claim != null && ok) claim.response = _storable(endpoint, sent, encoded, response);
+    if (claim != null && ok) claim.response = _storable(endpoint, sent, encoded: encoded, sent: response);
     trace.visit(.toContent, ok ? .pass : .fail, issues: encoded.issues);
     return Handled(
       response,

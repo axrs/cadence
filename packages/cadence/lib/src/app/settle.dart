@@ -72,11 +72,11 @@ extension _Settle<R, D> on App<R, D> {
   Future<(Handled, bool)> _attempt(
     Exchange<R> exchange,
     Route<Object?, D> route,
-    AcceptHeader accept,
-    UnitOfWork<R, D> unit,
-    WorkOptions options,
-    DateTime deadline,
-  ) async {
+    AcceptHeader accept, {
+    required UnitOfWork<R, D> unit,
+    required WorkOptions options,
+    required DateTime deadline,
+  }) async {
     final (request, trace) = (exchange.request, exchange.trace);
     switch (await unit.begin(exchange.root, requestId: request.meta.requestId, options: options)) {
       case Fail(:final issues):
@@ -137,7 +137,12 @@ extension _Settle<R, D> on App<R, D> {
 
   /// Asks the commit policy of [route], or of the app, about the response in [handled]. Records the source of the
   /// policy in the [trace].
-  bool _commits(Route<Object?, D> route, Handled handled, RequestContext? ctx, TraceRecorder trace) {
+  bool _commits(
+    Route<Object?, D> route,
+    Handled handled, {
+    required RequestContext? ctx,
+    required TraceRecorder trace,
+  }) {
     final settlement = Settlement(
       status: handled.response.status,
       endpoint: route.endpoint,
@@ -177,17 +182,21 @@ extension _Settle<R, D> on App<R, D> {
 
   /// Gives the origin of the effects of [request]: the request, the endpoint of [route], the caller of [ctx],
   /// and the span of [trace].
-  EffectOrigin _originOf(RawRequest request, Route<Object?, D> route, RequestContext? ctx, TraceRecorder trace) =>
-      .request(
-        id: request.meta.requestId,
-        endpoint: route.endpoint.name,
-        logger: _requestLogger(request),
-        traceId: request.meta.traceId,
-        traceparent: trace.span.traceparent,
-        tracestate: trace.span.tracestate,
-        subject: ctx?.identity?.subject,
-        deadline: request.meta.deadline,
-      );
+  EffectOrigin _originOf(
+    RawRequest request,
+    Route<Object?, D> route, {
+    required RequestContext? ctx,
+    required TraceRecorder trace,
+  }) => .request(
+    id: request.meta.requestId,
+    endpoint: route.endpoint.name,
+    logger: _requestLogger(request),
+    traceId: request.meta.traceId,
+    traceparent: trace.span.traceparent,
+    tracestate: trace.span.tracestate,
+    subject: ctx?.identity?.subject,
+    deadline: request.meta.deadline,
+  );
 
   /// Marks each of the [left] effects as failed, because the deadline of the [request] passed. The relay delivers
   /// them.
@@ -244,7 +253,7 @@ extension _Settle<R, D> on App<R, D> {
   ///
   /// This is the after-response work of the request. It is best effort. If a handler gives a `Fail` or throws, the
   /// app writes an error to the log and drops the effect. This method does not throw.
-  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request, EffectOrigin origin) {
+  Future<void> _deliver(R root, RawRequest request, List<SettledEffect> settled, {required EffectOrigin origin}) {
     final byId = {for (final effect in settled) effect.record.effectId: effect};
     return _settler.deliver(
       origin,
@@ -356,7 +365,9 @@ final class _Attempt<R, D> {
       if (records.isNotEmpty) return _fail(Issues.single(Unexpected(_streamWithEffects)), discarded);
       if (request.method != HttpMethod.head) return _hold(handled);
     }
-    if (processed != null && !(app._explaining[trace] ?? false) && app._commits(route, handled, ctx, trace)) {
+    if (processed != null &&
+        !(app._explaining[trace] ?? false) &&
+        app._commits(route, handled, ctx: ctx, trace: trace)) {
       return _commit(handled, records, discarded);
     }
     if (records.isNotEmpty) trace.note('effects.discarded', records.length);
@@ -374,7 +385,7 @@ final class _Attempt<R, D> {
         exchange,
         route,
         accept,
-        begun.deps,
+        deps: begun.deps,
         opened: _opened.add,
         claimed: _claims.add,
       ),
@@ -422,7 +433,7 @@ final class _Attempt<R, D> {
 
   /// Adds the outbox effects in the work, so that they commit with the data.
   Future<Checked<void>> _append(List<RecordedEffect> records) async =>
-      switch (app._settler.envelopes(app._originOf(request, route, ctx, trace), records)) {
+      switch (app._settler.envelopes(app._originOf(request, route, ctx: ctx, trace: trace), records)) {
         Pass(value: final envelopes) when envelopes.isEmpty => Checked.ok,
         Pass(value: final envelopes) => await Work.runIn(begun, () async {
           trace.note('effects.appended', envelopes.length);
@@ -501,7 +512,12 @@ final class _Attempt<R, D> {
     return () async {
       await app._dispatch(unit, eager, at: (root: exchange.root, request: request, span: trace.span));
       if (delivered.isEmpty) return;
-      await app._deliver(delivered, exchange.root, request, app._originOf(request, route, ctx, trace));
+      await app._deliver(
+        exchange.root,
+        request,
+        delivered,
+        origin: app._originOf(request, route, ctx: ctx, trace: trace),
+      );
     };
   }
 }
