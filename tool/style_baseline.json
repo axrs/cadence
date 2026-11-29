@@ -411,36 +411,8 @@
     }
   },
   "packages/cadence/lib/src/reply/byte_ranges.dart": {
-    "RangeAsked.parse": {
-      "function-length": 29
-    },
-    "_multipart": {
-      "function-length": 39,
-      "positional-parameters": 5
-    },
     "_skip": {
-      "function-length": 24,
-      "positional-parameters": 4
-    },
-    "_slice": {
       "function-length": 24
-    },
-    "answerRange": {
-      "function-length": 36
-    }
-  },
-  "packages/cadence/lib/src/reply/reply_encoder.dart": {
-    "ReplyEncoder._problem": {
-      "function-length": 41
-    },
-    "ReplyEncoder._render": {
-      "function-length": 35
-    },
-    "ReplyEncoder._respond": {
-      "function-length": 44
-    },
-    "ReplyEncoder._stream": {
-      "function-length": 39
     }
   },
   "packages/cadence/lib/src/reply/stream_body.dart": {
