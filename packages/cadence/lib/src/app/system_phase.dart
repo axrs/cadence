@@ -46,6 +46,58 @@ List<Issue> _deniedAccess(Access access, Identity identity) => [
 ];
 
 /// The steps of the SYSTEM and REQUEST phases of [App]: the trace, the logs and the checks before the route.
+/// Gives the metric of the [settled] effect with the [outcome].
+Metric _effectMetric(SettledEffect settled, String outcome) {
+  final type = switch (settled.effect) {
+    Analytics(:final event) => '${event.runtimeType}',
+    final effect => '${effect.runtimeType}',
+  };
+  final mode = settled.eager ? 'eager' : (settled.delivery?.name ?? 'none');
+  return StandardMetrics.effect(type: type, mode: mode, outcome: outcome);
+}
+
+/// Gives the [trace] with a note `issues.undeclared` for each of the [codes].
+DecisionTrace _withUndeclaredNotes(DecisionTrace trace, Set<String> codes) => DecisionTrace(
+  requestId: trace.requestId,
+  traceId: trace.traceId,
+  parentSpanId: trace.parentSpanId,
+  span: trace.span,
+  startedAt: trace.startedAt,
+  duration: trace.duration,
+  status: trace.status,
+  terminalNode: trace.terminalNode,
+  endpoint: trace.endpoint,
+  routeTemplate: trace.routeTemplate,
+  workId: trace.workId,
+  droppedSteps: trace.droppedSteps,
+  steps: [
+    ...trace.steps,
+    for (final code in codes) NoteRecorded(trace.duration, StandardMetrics.undeclaredNote, code),
+  ],
+);
+
+/// Gives the body of a `HEAD` response: no bytes, but the length of the `GET` body (RFC 9110, section 9.3.2).
+///
+/// The adapter writes that length to `Content-Length`. A stream of unknown length gives no length.
+EncodedBody _headBody(EncodedBody body) {
+  if (body.stream == null && (body.bytes?.isEmpty ?? true)) return body;
+  return EncodedBody.stream(
+    const Stream.empty(),
+    length: body.length,
+    contentType: body.contentType,
+    contentEncoding: body.contentEncoding,
+  );
+}
+
+/// Gives [result] with the work [afterResponse] in place of its own.
+Handled _withAfterResponse(Handled result, Future<void> Function() afterResponse) => Handled(
+  result.response,
+  result.trace,
+  effects: result.effects,
+  streamed: result.streamed,
+  afterResponse: afterResponse,
+);
+
 extension _SystemPhase<R, D> on App<R, D> {
   /// Gives [result] with one more step after the response: the app keeps the trace in `Observability.traces`.
   ///
@@ -53,29 +105,31 @@ extension _SystemPhase<R, D> on App<R, D> {
   /// the store fails, the app drops the trace. This method does not throw.
   Handled _keepTrace(RawRequest request, Handled result) {
     final TracePolicy(:store, :keep) = observability.traces;
-    if (store == null || keep == null) return result;
-    try {
-      if (!keep.keeps(result.trace, request)) return result;
-    } on Object {
-      return result;
-    }
+    if (store == null || keep == null || !_keeps(keep, request, result)) return result;
     final after = result.afterResponse;
-    return Handled(
-      result.response,
-      result.trace,
-      effects: result.effects,
-      streamed: result.streamed,
-      afterResponse: () async {
-        if (after != null) await after();
-        try {
-          if (StoredTrace.of(result.trace, redaction: observability.redaction) case Pass(:final value)) {
-            await store.save(value);
-          }
-        } on Object {
-          // Drop the trace. A trace store must not stop the work after the response.
-        }
-      },
-    );
+    return _withAfterResponse(result, () async {
+      if (after != null) await after();
+      await _saveTrace(store, result.trace);
+    });
+  }
+
+  /// Whether the rules of [keep] keep the trace of [result]. If the rules throw, the app does not keep the trace.
+  static bool _keeps(TraceSampling keep, RawRequest request, Handled result) {
+    try {
+      return keep.keeps(result.trace, request);
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Saves the [trace] in the [store], with the redaction of the app. A trace store must not stop the work after
+  /// the response, so a failure drops the trace.
+  Future<void> _saveTrace(TraceStore store, DecisionTrace trace) async {
+    try {
+      if (StoredTrace.of(trace, redaction: observability.redaction) case Pass(:final value)) await store.save(value);
+    } on Object {
+      // Drop the trace.
+    }
   }
 
   /// Gives the standard metrics of [result] to `Observability.metrics`, and its spans to `Observability.spans`.
@@ -85,61 +139,53 @@ extension _SystemPhase<R, D> on App<R, D> {
   /// work. A method that is not in `SystemPolicy.knownMethods` is `_OTHER` in each metric and span. This method does
   /// not throw. If the export throws, the app drops the measurement.
   Handled _measure(RawRequest request, Handled result) {
-    final export = observability.metrics;
-    void record(Metric metric) {
-      try {
-        export.record(metric);
-      } on Object {
-        // Drop the measurement. A metric must not change the response.
-      }
-    }
-
-    String typeOf(SettledEffect settled) => switch (settled.effect) {
-      Analytics(:final event) => '${event.runtimeType}',
-      final effect => '${effect.runtimeType}',
-    };
-    String modeOf(SettledEffect settled) => settled.eager ? 'eager' : (settled.delivery?.name ?? 'none');
     // A client can send any method. A method that the app does not know is `_OTHER` in the metrics and the spans, as
     // the semantic conventions of OpenTelemetry say. Else each new method makes a new metric and a new span name.
     final method = system.knownMethods.contains(request.method) ? request.method.value : StandardMetrics.otherMethod;
+    _recordSpans(result.trace, method);
+    _recordMetrics(result, method);
+    final after = result.afterResponse;
+    if (after == null || result.effects.isEmpty) return result;
+    return _withAfterResponse(result, () async {
+      await after();
+      for (final settled in result.effects) {
+        if (settled.status case .delivered || .failed) _recordMetric(_effectMetric(settled, settled.status.name));
+      }
+    });
+  }
+
+  /// Gives the spans of the [trace] to `Observability.spans`. A span must not change the response, so a failure
+  /// drops the spans.
+  void _recordSpans(DecisionTrace trace, String method) {
     try {
       final spans = observability.spans;
-      for (final span in requestSpans(result.trace, method, namespace: namespace)) {
+      for (final span in requestSpans(trace, method, namespace: namespace)) {
         spans.record(span);
       }
     } on Object {
-      // Drop the spans. A span must not change the response.
+      // Drop the spans.
     }
+  }
+
+  /// Gives the standard metrics of the request and of each effect of [result] to `Observability.metrics`.
+  void _recordMetrics(Handled result, String method) {
     try {
-      StandardMetrics.ofRequest(result.trace, method, namespace: namespace).forEach(record);
+      StandardMetrics.ofRequest(result.trace, method, namespace: namespace).forEach(_recordMetric);
       for (final settled in result.effects) {
-        final outcome = settled.status == .discarded ? 'dropped' : 'recorded';
-        record(StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: outcome));
+        _recordMetric(_effectMetric(settled, settled.status == .discarded ? 'dropped' : 'recorded'));
       }
     } on Object {
       // Drop the measurements. A metric must not change the response.
     }
-    final after = result.afterResponse;
-    if (after == null || result.effects.isEmpty) return result;
-    return Handled(
-      result.response,
-      result.trace,
-      effects: result.effects,
-      streamed: result.streamed,
-      afterResponse: () async {
-        await after();
-        for (final settled in result.effects) {
-          switch (settled.status) {
-            case .delivered || .failed:
-              record(
-                StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: settled.status.name),
-              );
-            case .discarded || .stored || .pending:
-              break;
-          }
-        }
-      },
-    );
+  }
+
+  /// Gives the [metric] to `Observability.metrics`. A metric must not change the response, so a failure drops it.
+  void _recordMetric(Metric metric) {
+    try {
+      observability.metrics.record(metric);
+    } on Object {
+      // Drop the measurement.
+    }
   }
 
   /// Reads the span of the caller from the W3C `traceparent` header of [request], or gives `null`.
@@ -210,68 +256,56 @@ extension _SystemPhase<R, D> on App<R, D> {
   /// notes `deprecated_used` of the [trace].
   ///
   /// A retired version is also a use. Thus its `410` has the `Sunset` and the `Link` to the migration guide.
-  List<DeprecatedUse> _deprecatedUses(DecisionTrace trace) {
-    final uses = <DeprecatedUse>[];
-    for (final step in trace.steps) {
-      switch (step) {
-        case NodeVisited(node: Node.resolveVersion, :final issues?):
-          for (final issue in issues) {
-            if (issue.kind case VersionRetired(:final version) when versions.infoOf(version) != null) {
-              final info = versions.infoOf(version)!;
-              uses.add(
-                DeprecatedUse(
-                  version: version,
-                  since: info.deprecated ?? info.sunset,
-                  sunset: info.sunset,
-                  link: info.migrationGuide,
-                ),
-              );
-            }
-          }
-        case NoteRecorded(key: 'version', value: {'version': final String text}):
-          for (final info in versions.versions) {
-            if ('${info.version}' == text && info.deprecated != null) {
-              uses.add(
-                DeprecatedUse(
-                  version: info.version,
-                  since: info.deprecated,
-                  sunset: info.sunset,
-                  link: info.migrationGuide,
-                ),
-              );
-            }
-          }
-        case NoteRecorded(
-          key: 'deprecated_used',
-          value: {'field': final String field} && final data,
-        ):
-          uses.add(
-            DeprecatedUse(field: field, since: parseIsoDate(data['since']), sunset: parseIsoDate(data['sunset'])),
-          );
-        // The loop reads only some notes of the trace. Each other step has no effect.
-        // ignore: avoid-wildcard-cases-with-sealed-classes
-        default:
-          break;
-      }
-    }
-    return uses;
-  }
+  List<DeprecatedUse> _deprecatedUses(DecisionTrace trace) => [for (final step in trace.steps) ..._usesOf(step)];
+
+  /// Gives the deprecated uses of one [step] of a trace: a retired version, a deprecated version, or a deprecated
+  /// field.
+  List<DeprecatedUse> _usesOf(TraceStep step) => switch (step) {
+    NodeVisited(node: Node.resolveVersion, :final issues?) => [
+      for (final issue in issues)
+        if (issue.kind case VersionRetired(:final version))
+          if (versions.infoOf(version) case final info?) _versionUse(info, version: version),
+    ],
+    NoteRecorded(key: 'version', value: {'version': final String text}) => [
+      for (final info in versions.versions)
+        if ('${info.version}' == text && info.deprecated != null) _versionUse(info, version: info.version),
+    ],
+    NoteRecorded(key: 'deprecated_used', value: {'field': final String field} && final data) => [
+      DeprecatedUse(field: field, since: parseIsoDate(data['since']), sunset: parseIsoDate(data['sunset'])),
+    ],
+    // The loop reads only some notes of the trace. Each other step has no use.
+    // ignore: avoid-wildcard-cases-with-sealed-classes
+    _ => const [],
+  };
+
+  /// Gives the use of the [version] with its [info]. A retired version with no deprecation date uses its sunset.
+  static DeprecatedUse _versionUse(VersionInfo info, {required ApiVersion version}) => DeprecatedUse(
+    version: version,
+    since: info.deprecated ?? info.sunset,
+    sunset: info.sunset,
+    link: info.migrationGuide,
+  );
 
   /// The post steps for each response: the header `X-Request-Id`, the security headers, `no-store` for an
   /// authenticated caller, the version headers, and no body for `HEAD`.
   Handled _post(RawRequest request, Handled handled) {
     final response = handled.response;
-    final body = response.body;
-    final strip = request.method == HttpMethod.head && (body.stream != null || (body.bytes?.isNotEmpty ?? false));
-    final secure = security.headers;
-    var headers = response.headers.set('x-request-id', request.meta.requestId).resetAll(SecureHeaders.removed);
-    // An HTML page gets the HTML policy. The route can add sources to it, but it cannot remove a source.
-    final html = body.contentType?.toLowerCase().startsWith('text/html') ?? false;
-    final routePolicy = response.headers.first('content-security-policy');
-    headers = headers.setAll(SecureHeaders.values);
-    if (html) headers = headers.set('Content-Security-Policy', SecureHeaders.htmlPolicyWith(routePolicy));
-    if (secure.hstsFor(request.uri)) headers = headers.set('Strict-Transport-Security', secure.hstsValue);
-    headers = _cacheControl(headers, response.status, handled.trace);
+    return Handled(
+      RawResponse(
+        status: response.status,
+        headers: _postHeaders(request, handled),
+        body: request.method == HttpMethod.head ? _headBody(response.body) : response.body,
+      ),
+      handled.trace,
+      afterResponse: handled.afterResponse,
+      effects: handled.effects,
+    );
+  }
+
+  /// Gives the headers of the response after the post steps.
+  Headers _postHeaders(RawRequest request, Handled handled) {
+    var headers = _securityHeaders(request, handled.response);
+    headers = _cacheControl(headers, handled.response.status, handled.trace);
     headers = _versionHeaders(headers, handled.trace);
     if (!_isPreflight(request)) {
       headers = _corsHeaders(request, headers);
@@ -280,26 +314,22 @@ extension _SystemPhase<R, D> on App<R, D> {
       headers = _routePreflightHeaders(request, headers);
     }
     headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: clock.now());
-    if (languages.isNotEmpty) headers = _addVary(headers, const ['Accept-Language']);
-    return Handled(
-      RawResponse(
-        status: response.status,
-        headers: headers,
-        // A `HEAD` response has no bytes, but it keeps the length of the `GET` body (RFC 9110, section 9.3.2).
-        // The adapter writes that length to `Content-Length`. A stream of unknown length gives no length.
-        body: strip
-            ? EncodedBody.stream(
-                const Stream.empty(),
-                length: body.length,
-                contentType: body.contentType,
-                contentEncoding: body.contentEncoding,
-              )
-            : body,
-      ),
-      handled.trace,
-      afterResponse: handled.afterResponse,
-      effects: handled.effects,
-    );
+    return languages.isEmpty ? headers : _addVary(headers, const ['Accept-Language']);
+  }
+
+  /// Gives the headers of the [response] with `X-Request-Id` and the security headers.
+  ///
+  /// An HTML page gets the HTML policy. The route can add sources to it, but it cannot remove a source.
+  Headers _securityHeaders(RawRequest request, RawResponse response) {
+    final secure = security.headers;
+    var headers = response.headers.set('x-request-id', request.meta.requestId).resetAll(SecureHeaders.removed);
+    headers = headers.setAll(SecureHeaders.values);
+    if (response.body.contentType?.toLowerCase().startsWith('text/html') ?? false) {
+      final routePolicy = response.headers.first('content-security-policy');
+      headers = headers.set('Content-Security-Policy', SecureHeaders.htmlPolicyWith(routePolicy));
+    }
+    if (secure.hstsFor(request.uri)) headers = headers.set('Strict-Transport-Security', secure.hstsValue);
+    return headers;
   }
 
   /// Compares the issues of a problem response with the issues that its endpoint documents.
@@ -310,50 +340,37 @@ extension _SystemPhase<R, D> on App<R, D> {
   /// `500` and `503` and of an interceptor are not compared.
   Handled _undeclared(RawRequest request, Handled handled) {
     final trace = handled.trace;
-    final name = trace.endpoint;
-    final status = trace.status;
-    if (name == null || status < 400 || status == 500 || status == 503) return handled;
-    if (trace.terminalNode == .intercepted) return handled;
-    final documented = _documentedCodes[name];
-    if (documented == null) return handled;
-    final limits = {RateLimited.info.code, QuotaExceeded.info.code};
-    final codes = {
-      for (final issue in trace.terminalIssues)
-        if (issue.kind.visibility != .internal && !documented.contains(issue.code) && !limits.contains(issue.code))
-          issue.code,
-    };
+    final codes = _undeclaredCodes(trace);
     if (codes.isEmpty) return handled;
     for (final code in codes) {
-      if (!_undeclaredWarned.add('$name $code')) continue;
+      if (!_undeclaredWarned.add('${trace.endpoint} $code')) continue;
       _logger.warn(
         'An endpoint gave an issue that it does not declare. Add the kind to its issues.',
-        fields: {'requestId': request.meta.requestId, 'endpoint': name, 'code': code},
+        fields: {'requestId': request.meta.requestId, 'endpoint': trace.endpoint, 'code': code},
       );
     }
     return Handled(
       handled.response,
-      DecisionTrace(
-        requestId: trace.requestId,
-        traceId: trace.traceId,
-        parentSpanId: trace.parentSpanId,
-        span: trace.span,
-        startedAt: trace.startedAt,
-        duration: trace.duration,
-        status: status,
-        terminalNode: trace.terminalNode,
-        endpoint: name,
-        routeTemplate: trace.routeTemplate,
-        workId: trace.workId,
-        droppedSteps: trace.droppedSteps,
-        steps: [
-          ...trace.steps,
-          for (final code in codes) NoteRecorded(trace.duration, StandardMetrics.undeclaredNote, code),
-        ],
-      ),
+      _withUndeclaredNotes(trace, codes),
       afterResponse: handled.afterResponse,
       effects: handled.effects,
       streamed: handled.streamed,
     );
+  }
+
+  /// Gives the codes of the [trace] that its endpoint does not document. A response with no endpoint, a success,
+  /// a `500`, a `503` or the response of an interceptor has none.
+  Set<String> _undeclaredCodes(DecisionTrace trace) {
+    final status = trace.status;
+    if (status < 400 || status == 500 || status == 503 || trace.terminalNode == .intercepted) return const {};
+    final documented = _documentedCodes[trace.endpoint];
+    if (documented == null) return const {};
+    final limits = {RateLimited.info.code, QuotaExceeded.info.code};
+    return {
+      for (final issue in trace.terminalIssues)
+        if (issue.kind.visibility != .internal && !documented.contains(issue.code) && !limits.contains(issue.code))
+          issue.code,
+    };
   }
 
   /// Gives the `500` response for an exception, records it in the [trace], and writes it to the log.

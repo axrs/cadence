@@ -141,23 +141,11 @@
       "function-length": 32,
       "positional-parameters": 4
     },
-    "_SystemPhase._deprecatedUses": {
-      "function-length": 44
-    },
-    "_SystemPhase._keepTrace": {
-      "function-length": 24
-    },
     "_SystemPhase._logSent": {
       "positional-parameters": 4
     },
-    "_SystemPhase._measure": {
-      "function-length": 55
-    },
     "_SystemPhase._noteDeprecations": {
       "positional-parameters": 4
-    },
-    "_SystemPhase._post": {
-      "function-length": 40
     },
     "_SystemPhase._requestFlags": {
       "function-length": 22,
@@ -165,9 +153,6 @@
     },
     "_SystemPhase._safetyNet": {
       "positional-parameters": 4
-    },
-    "_SystemPhase._undeclared": {
-      "function-length": 45
     }
   },
   "packages/cadence/lib/src/codec/json_codec.dart": {
