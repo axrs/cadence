@@ -82,62 +82,86 @@ List<Route<Object?, D>> adminRoutes<D>({
   Access access = adminAccess,
   Clock clock = const Clock.system(),
 }) {
+  final router = _AdminRouter<D>(prefix: prefix, open: open, authenticator: authenticator, access: access);
   final started = clock.now();
-  Route<Object?, D> route(
-    AdminRoute which,
-    String name,
-    Checked<Object?> Function(RequestReader r) read,
-    ApiHandler<Object?> handler, {
-    Set<IssueInfo> issues = const {},
-    required String description,
-  }) {
+  return [
+    router.route(.ping, _pingSpec),
+    if (checks != null) router.route(.health, _healthSpec(checks)),
+    if (registry != null) router.route(.metrics, _metricsSpec(registry, prefix: prefix)),
+    if (info != null) router.route(.info, _infoSpec(info, started: started, clock: clock)),
+  ];
+}
+
+/// The endpoint and the handler of one admin route.
+typedef _AdminSpec = ({
+  String name,
+  Checked<Object?> Function(RequestReader r) read,
+  ApiHandler<Object?> handler,
+  Set<IssueInfo> issues,
+  String description,
+});
+
+const _AdminSpec _pingSpec = (
+  name: 'AdminPing',
+  read: _readNothing,
+  handler: _PingHandler(),
+  issues: {},
+  description: 'Gives `pong`.',
+);
+
+_AdminSpec _healthSpec(List<HealthCheck> checks) => (
+  name: 'AdminHealth',
+  read: _readOnly,
+  handler: _HealthHandler(checks),
+  issues: {HealthCheckFailed.info, NotFound.info},
+  description: 'Runs the health checks of the app.',
+);
+
+_AdminSpec _metricsSpec(MetricRegistry registry, {required String prefix}) => (
+  name: 'AdminMetrics',
+  read: _readFilter,
+  handler: _MetricsHandler(registry, '$prefix/'),
+  issues: const {},
+  description: 'Gives the metrics of the process.',
+);
+
+_AdminSpec _infoSpec(AppInfo info, {required DateTime started, required Clock clock}) => (
+  name: 'AdminInfo',
+  read: _readNothing,
+  handler: _InfoHandler(info, started, clock),
+  issues: const {},
+  description: 'Gives the name, the version and the uptime of the app.',
+);
+
+/// Makes the admin routes under one prefix. A route that is not open requires authentication and access.
+final class _AdminRouter<D> {
+  const _AdminRouter({required this.prefix, required this.open, required this.authenticator, required this.access});
+
+  final String prefix;
+  final Set<AdminRoute> open;
+  final Authenticator<D>? authenticator;
+  final Access access;
+
+  /// Gives the route [which] with the endpoint and the handler of the [spec].
+  Route<Object?, D> route(AdminRoute which, _AdminSpec spec) {
     final isOpen = open.contains(which);
     return Route.of(
       Endpoint.get(
         '$prefix/${which.name}',
-        name: name,
-        incoming: RequestContract(name: 'Incoming$name', read: read),
+        name: spec.name,
+        incoming: RequestContract(name: 'Incoming${spec.name}', read: spec.read),
         responses: const {200: ResponseSpec.empty()},
-        issues: issues,
+        issues: spec.issues,
         authentication: isOpen ? .none : .required,
         access: isOpen ? .none : access,
-        description: description,
+        description: spec.description,
       ),
-      (_) => handler,
+      (_) => spec.handler,
       authenticator: isOpen ? null : authenticator,
       hidden: true,
       neverShed: true,
     );
   }
-
-  return [
-    route(.ping, 'AdminPing', _readNothing, const _PingHandler(), description: 'Gives `pong`.'),
-    if (checks != null)
-      route(
-        .health,
-        'AdminHealth',
-        _readOnly,
-        _HealthHandler(checks),
-        issues: {HealthCheckFailed.info, NotFound.info},
-        description: 'Runs the health checks of the app.',
-      ),
-    if (registry != null)
-      route(
-        .metrics,
-        'AdminMetrics',
-        _readFilter,
-        _MetricsHandler(registry, '$prefix/'),
-        description: 'Gives the metrics of the process.',
-      ),
-    if (info != null)
-      route(
-        .info,
-        'AdminInfo',
-        _readNothing,
-        _InfoHandler(info, started, clock),
-        description: 'Gives the name, the version and the uptime of the app.',
-      ),
-  ];
 }
 
 Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);

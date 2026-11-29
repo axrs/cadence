@@ -264,8 +264,6 @@ final class OpenApiUi {
   /// The page reads the document at the relative URL [document]. The page of [builtIn] reads its files from the
   /// relative folder [files]. Gives `null` for [none].
   (String, String)? page(String title, String document, {String files = ''}) {
-    const escape = HtmlEscape(.attribute);
-    String lines(List<String> lines) => '${lines.join('\n')}\n';
     final head = [
       '<!DOCTYPE html>',
       '<html lang="en">',
@@ -274,55 +272,75 @@ final class OpenApiUi {
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       '<title>${const HtmlEscape(.element).convert(title)}</title>',
     ];
-    if (isBuiltIn) {
-      return (
-        lines([
-          ...head,
-          '<link rel="stylesheet" href="${escape.convert('${files}viewer.css')}">',
-          '</head>',
-          '<body data-document="${escape.convert(document)}">',
-          '<div id="viewer"><p>The page loads the document.</p></div>',
-          '<script src="${escape.convert('${files}viewer.js')}"></script>',
-          '</body>',
-          '</html>',
-        ]),
-        '',
-      );
-    }
+    if (isBuiltIn) return (_builtInPage(head, document, files: files), '');
     final script = this.script;
     if (script == null) return null;
-    final origin = _origin(script);
-    if (stylesheet case final stylesheet?) {
-      final init = "SwaggerUIBundle({url: ${jsonEncode(document)}, dom_id: '#swagger-ui'});";
-      final hash = base64.encode(sha256.convert(utf8.encode(init)).bytes);
-      return (
-        lines([
-          ...head,
-          '<link rel="stylesheet" href="${escape.convert(stylesheet)}">',
-          '</head>',
-          '<body>',
-          '<div id="swagger-ui"></div>',
-          '<script src="${escape.convert(script)}"></script>',
-          '<script>$init</script>',
-          '</body>',
-          '</html>',
-        ]),
-        "script-src $origin 'sha256-$hash'; style-src ${_origin(stylesheet)} 'unsafe-inline'; img-src data:",
-      );
-    }
+    return switch (stylesheet) {
+      final stylesheet? => _swaggerPage(head, document, (script: script, stylesheet: stylesheet)),
+      null => _redocPage(head, document, script),
+    };
+  }
+
+  /// Gives the HTML of the built-in page. The page reads its files from the relative folder [files].
+  static String _builtInPage(List<String> head, String document, {required String files}) => _lines([
+    ...head,
+    '<link rel="stylesheet" href="${_attribute.convert('${files}viewer.css')}">',
+    '</head>',
+    '<body data-document="${_attribute.convert(document)}">',
+    '<div id="viewer"><p>The page loads the document.</p></div>',
+    '<script src="${_attribute.convert('${files}viewer.js')}"></script>',
+    '</body>',
+    '</html>',
+  ]);
+
+  /// Gives the HTML of a Swagger UI page, and the sources of its policy. The policy allows the hash of the inline
+  /// script.
+  static (String, String) _swaggerPage(
+    List<String> head,
+    String document,
+    ({String script, String stylesheet}) urls,
+  ) {
+    final init = "SwaggerUIBundle({url: ${jsonEncode(document)}, dom_id: '#swagger-ui'});";
+    final hash = base64.encode(sha256.convert(utf8.encode(init)).bytes);
     return (
-      lines([
+      _lines([
+        ...head,
+        '<link rel="stylesheet" href="${_attribute.convert(urls.stylesheet)}">',
+        '</head>',
+        '<body>',
+        '<div id="swagger-ui"></div>',
+        '<script src="${_attribute.convert(urls.script)}"></script>',
+        '<script>$init</script>',
+        '</body>',
+        '</html>',
+      ]),
+      "script-src ${_origin(urls.script)} 'sha256-$hash'; style-src ${_origin(urls.stylesheet)} 'unsafe-inline'; "
+          'img-src data:',
+    );
+  }
+
+  /// Gives the HTML of a Redoc page, and the sources of its policy.
+  static (String, String) _redocPage(List<String> head, String document, String script) {
+    final origin = _origin(script);
+    return (
+      _lines([
         ...head,
         '</head>',
         '<body>',
-        '<redoc spec-url="${escape.convert(document)}"></redoc>',
-        '<script src="${escape.convert(script)}"></script>',
+        '<redoc spec-url="${_attribute.convert(document)}"></redoc>',
+        '<script src="${_attribute.convert(script)}"></script>',
         '</body>',
         '</html>',
       ]),
       "script-src $origin; style-src 'unsafe-inline'; worker-src blob:; img-src data: $origin",
     );
   }
+
+  /// The escape of the value of an HTML attribute.
+  static const _attribute = HtmlEscape(.attribute);
+
+  /// Gives the [lines] as one text, with a line feed after each line.
+  static String _lines(List<String> lines) => '${lines.join('\n')}\n';
 
   static String _origin(String url) {
     final uri = Uri.tryParse(url);
