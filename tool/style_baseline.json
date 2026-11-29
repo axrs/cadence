@@ -1,9 +1,4 @@
 {
-  "packages/cadence/lib/src/admin/admin_routes.dart": {
-    "_HealthHandler.handle": {
-      "function-length": 23
-    }
-  },
   "packages/cadence/lib/src/app/app.dart": {
     "App._": {
       "positional-parameters": 34
@@ -129,11 +124,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/static/static_files.dart": {
-    "StaticFiles.routes": {
-      "function-length": 22
-    }
-  },
   "packages/cadence/lib/src/support/circuit_breaker.dart": {
     "Bulkhead._active": {
       "mutable-field": 1
@@ -205,25 +195,6 @@
     },
     "TraceRecorder.workId": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence/lib/src/trace/dev_activity.dart": {
-    "DevActivity._attempt": {
-      "mutable-field": 1
-    },
-    "DevActivity._observeRelay": {
-      "function-length": 22
-    },
-    "DevActivity._registry": {
-      "mutable-field": 1
-    },
-    "DevActivity.observe": {
-      "function-length": 30
-    }
-  },
-  "packages/cadence/lib/src/trace/outbound_context.dart": {
-    "runOutbound": {
-      "function-length": 36
     }
   },
   "packages/cadence/lib/src/work/unit_of_work.dart": {

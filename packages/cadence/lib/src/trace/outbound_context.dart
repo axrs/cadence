@@ -59,27 +59,11 @@ Future<(Checked<T>, OutboundCall)> runOutbound<T>(
   Bulkhead? bulkhead,
 }) async {
   final at = elapsed();
+  final _AnswerCheck<T> check = (service: service, status: status, accept: accept, retryAfter: retryAfter);
   int? code;
-  Future<Checked<T>> attempt() async {
-    try {
-      final answer = await call(headers);
-      code = status?.call(answer);
-      if (accept != null && code != null) {
-        final kind = upstreamIssueOf(service, code!, retryAfter: retryAfter?.call(answer), accept: accept);
-        if (kind != null) return Fail(Issues.single(kind));
-      }
-      return Pass(answer);
-    } on TimeoutException {
-      return Fail(Issues.single(UpstreamTimedOut(service)));
-    } on Exception catch (error) {
-      return Fail(Issues.single(UpstreamFailed(service, cause: error)));
-    } on Object catch (error, stackTrace) {
-      return Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
-  }
+  Future<Checked<T>> attempt() => _callOnce(call, headers, check, answered: (status) => code = status);
 
-  Future<Checked<T>> guarded() => breaker == null ? attempt() : breaker.run(attempt);
-  final result = await (bulkhead == null ? guarded() : bulkhead.run(guarded));
+  final result = await _guarded(attempt, breaker: breaker, bulkhead: bulkhead);
   final step = OutboundCall(
     at,
     service,
@@ -88,10 +72,52 @@ Future<(Checked<T>, OutboundCall)> runOutbound<T>(
     spanId: span.spanId,
     took: elapsed() - at,
     status: code,
-    issues: switch (result) {
-      Fail(:final issues) => issues,
-      Pass() => null,
-    },
+    issues: result.issuesOrNull,
   );
   return (result, step);
+}
+
+/// Runs the [attempt] in the [bulkhead] and through the [breaker], if they are there.
+Future<Checked<T>> _guarded<T>(
+  Future<Checked<T>> Function() attempt, {
+  required CircuitBreaker? breaker,
+  required Bulkhead? bulkhead,
+}) {
+  Future<Checked<T>> guarded() => breaker == null ? attempt() : breaker.run(attempt);
+  return bulkhead == null ? guarded() : bulkhead.run(guarded);
+}
+
+/// How to read the answer of an outbound call: the service, its status, the accepted statuses and `Retry-After`.
+typedef _AnswerCheck<T> = ({
+  String service,
+  int? Function(T answer)? status,
+  Set<int>? accept,
+  String? Function(T answer)? retryAfter,
+});
+
+/// Makes the [call] one time with the [headers]. Gives the status of the answer to [answered].
+///
+/// A status that the [check] does not accept gives the issue of the upstream. An exception gives an issue.
+Future<Checked<T>> _callOnce<T>(
+  Future<T> Function(Map<String, String> headers) call,
+  Map<String, String> headers,
+  _AnswerCheck<T> check, {
+  required void Function(int? status) answered,
+}) async {
+  final service = check.service;
+  try {
+    final answer = await call(headers);
+    final code = check.status?.call(answer);
+    answered(code);
+    final accept = check.accept;
+    if (accept == null || code == null) return Pass(answer);
+    final kind = upstreamIssueOf(service, code, retryAfter: check.retryAfter?.call(answer), accept: accept);
+    return kind == null ? Pass(answer) : Fail(Issues.single(kind));
+  } on TimeoutException {
+    return Fail(Issues.single(UpstreamTimedOut(service)));
+  } on Exception catch (error) {
+    return Fail(Issues.single(UpstreamFailed(service, cause: error)));
+  } on Object catch (error, stackTrace) {
+    return Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
 }

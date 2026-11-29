@@ -207,14 +207,9 @@ final class _HealthHandler extends ActionHandler<Object?> {
     final results = await HealthCheck.runAll(chosen);
     final failed = [
       for (final result in results)
-        if (!result.health.isHealthy) result,
+        if (!result.health.isHealthy) Issue(HealthCheckFailed(result.name, result.health.message ?? '')),
     ];
-    if (failed.isNotEmpty) {
-      final [first, ...rest] = [
-        for (final result in failed) Issue(HealthCheckFailed(result.name, result.health.message ?? '')),
-      ];
-      return Reply.reject(Issues.of(first, rest: rest));
-    }
+    if (Issues.tryOf(failed) case final issues?) return Reply.reject(issues);
     return _json({
       'healthy': true,
       'checks': {for (final result in results) result.name: result.toData()},

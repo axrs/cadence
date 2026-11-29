@@ -171,29 +171,28 @@ final class StaticFiles {
   /// Gives the routes: one `GET` route for each depth from 0 to [maxDepth]. Each route also serves `HEAD`.
   ///
   /// `App.build` checks the routes. A [prefix] that is not a correct path template gives a `Fail` there.
-  List<Route<Object?, D>> routes<D>() {
+  List<Route<Object?, D>> routes<D>() => [
+    for (var depth = 0; depth <= maxDepth; depth++)
+      Route.of(_endpointAt(depth), (_) => _StaticHandler(this), hidden: true),
+  ];
+
+  /// Gives the endpoint for a path with [depth] segments after the prefix. Each segment is a parameter.
+  Endpoint<Object?> _endpointAt(int depth) {
     final base = prefix == '/' ? '' : prefix;
-    return [
-      for (var depth = 0; depth <= maxDepth; depth++)
-        Route.of(
-          Endpoint.get(
-            depth == 0 ? (base.isEmpty ? '/' : base) : '$base/${[for (var i = 1; i <= depth; i++) ':p$i'].join('/')}',
-            name: depth == 0 ? name : '$name$depth',
-            incoming: RequestContract(name: 'Incoming$name$depth', read: _reader(depth)),
-            responses: const {
-              200: ResponseSpec.empty(),
-              206: ResponseSpec.empty(),
-              304: ResponseSpec.empty(),
-              416: ResponseSpec.empty(),
-            },
-            issues: {NotFound.info},
-            authentication: .none,
-            description: 'Serves a static file.',
-          ),
-          (_) => _StaticHandler(this),
-          hidden: true,
-        ),
-    ];
+    return Endpoint.get(
+      depth == 0 ? (base.isEmpty ? '/' : base) : '$base/${[for (var i = 1; i <= depth; i++) ':p$i'].join('/')}',
+      name: depth == 0 ? name : '$name$depth',
+      incoming: RequestContract(name: 'Incoming$name$depth', read: _reader(depth)),
+      responses: const {
+        200: ResponseSpec.empty(),
+        206: ResponseSpec.empty(),
+        304: ResponseSpec.empty(),
+        416: ResponseSpec.empty(),
+      },
+      issues: {NotFound.info},
+      authentication: .none,
+      description: 'Serves a static file.',
+    );
   }
 
   static Checked<Object?> Function(RequestReader r) _reader(int depth) => (r) {

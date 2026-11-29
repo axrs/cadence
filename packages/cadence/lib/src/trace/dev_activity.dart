@@ -37,12 +37,16 @@ final class DevActivity {
 
   final _jobs = <String, Map<String, Object?>>{};
   final _entries = <String, Map<String, Object?>>{};
-  List<Map<String, Object?>> _registry = const [];
-  Future<JobAttempt> Function(QueuedJob job)? _attempt;
+
+  /// The Data of the jobs of the observed runner.
+  final List<Map<String, Object?>> _registry = [];
+
+  /// The attempt of the observed runner. The list has one item after the first call of [observe].
+  final List<Future<JobAttempt> Function(QueuedJob job)> _attempt = [];
 
   /// The jobs of the observed runner, as Data: the name, the queue, the timeout and, for a scheduled job, the
   /// schedule.
-  List<Map<String, Object?>> get registry => _registry;
+  List<Map<String, Object?>> get registry => List.unmodifiable(_registry);
 
   /// The recorded jobs, as Data, the newest change first.
   List<Map<String, Object?>> get jobs => _jobs.values.toList().reversed.toList();
@@ -55,9 +59,20 @@ final class DevActivity {
   /// The relay job of the outbox also gets a store that records its calls. Use the runner that this method gives
   /// for the workers. Call this method again for each new runner, for example after a reload.
   JobRunner<R, D> observe<R, D>(JobRunner<R, D> runner) {
-    final store = runner.store;
-    final outbox = runner.outbox;
-    final observed = JobRunner<R, D>(
+    final observed = _observedRunner(runner);
+    _registry
+      ..clear()
+      ..addAll(_registryOf(runner.jobs));
+    _attempt
+      ..clear()
+      ..add(observed.attempt);
+    return observed;
+  }
+
+  /// Gives a copy of the [runner] with stores that record their calls here.
+  JobRunner<R, D> _observedRunner<R, D>(JobRunner<R, D> runner) {
+    final (store, outbox) = (runner.store, runner.outbox);
+    return JobRunner<R, D>(
       root: runner.root,
       jobs: JobRegistry([for (final job in runner.jobs.jobs) _observeRelay<R, D>(job)], queues: runner.jobs.queues),
       effects: runner.effects,
@@ -72,27 +87,27 @@ final class DevActivity {
       logger: runner.logger,
       spans: runner.spans,
     );
-    _registry = [
-      for (final job in runner.jobs.jobs)
-        {
-          'name': job.name,
-          'queue': job.queue.name,
-          'timeout': job.timeout.inMicroseconds,
-          'maxAttempts': job.retry.maxAttempts,
-          if (job is ScheduledJob<D>) 'schedule': job.schedule.toString(),
-          if (job is ScheduledJob<D>) 'next': job.schedule.next(clock.now())?.toUtc().toIso8601String(),
-        },
-    ];
-    _attempt = observed.attempt;
-    return observed;
   }
+
+  /// Gives the Data of each job of the [jobs]. A scheduled job also has its schedule and its next slot.
+  List<Map<String, Object?>> _registryOf<D>(JobRegistry<D> jobs) => [
+    for (final job in jobs.jobs)
+      {
+        'name': job.name,
+        'queue': job.queue.name,
+        'timeout': job.timeout.inMicroseconds,
+        'maxAttempts': job.retry.maxAttempts,
+        if (job is ScheduledJob<D>) 'schedule': job.schedule.toString(),
+        if (job is ScheduledJob<D>) 'next': job.schedule.next(clock.now())?.toUtc().toIso8601String(),
+      },
+  ];
 
   /// Runs one attempt of the scheduled job [name] now, for the slot of the current time. The job store does not get
   /// the job, so the attempt does not change the queue.
   ///
   /// If no runner is observed, or it has no scheduled job [name], gives `Fail` with `NotFound`.
   Future<Checked<Map<String, Object?>>> runNow(String name) async {
-    final attempt = _attempt;
+    final attempt = _attempt.lastOrNull;
     final scheduled = _registry.any((job) => job['name'] == name && job.containsKey('schedule'));
     if (attempt == null || !scheduled) return Fail(Issues.single(NotFound('job', id: name)));
     final now = clock.now().toUtc();
@@ -129,17 +144,20 @@ final class DevActivity {
       queue: job.queue,
       work: job.work,
       create: (deps) => switch (job.create(deps)) {
-        final OutboxRelayHandler<R, D> relay => OutboxRelayHandler<R, D>(
-          root: relay.root,
-          work: relay.work,
-          outbox: (deps) => _ObservedOutbox(relay.outbox(deps), this),
-          effects: relay.effects,
-          options: relay.options,
-        ),
+        final OutboxRelayHandler<R, D> relay => _observedRelay(relay),
         final other => other,
       },
     );
   }
+
+  /// Gives a copy of the [relay] with an outbox that records its calls here.
+  OutboxRelayHandler<R, D> _observedRelay<R, D>(OutboxRelayHandler<R, D> relay) => OutboxRelayHandler<R, D>(
+    root: relay.root,
+    work: relay.work,
+    outbox: (deps) => _ObservedOutbox(relay.outbox(deps), this),
+    effects: relay.effects,
+    options: relay.options,
+  );
 
   void _job(QueuedJob job, String state, {int? attempt, Issues? issues, String? note}) => _put(_jobs, job.jobId, {
     'jobId': job.jobId,
