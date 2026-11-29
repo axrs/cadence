@@ -99,20 +99,6 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence/lib/src/app/startup_checks.dart": {
-    "_checkDeclaration": {
-      "function-length": 58
-    },
-    "_checkNamespace": {
-      "function-length": 23
-    },
-    "_checkPathParameters": {
-      "function-length": 22
-    },
-    "_checkSecurity": {
-      "function-length": 84
-    }
-  },
   "packages/cadence/lib/src/app/startup_issues.dart": {
     "StartupIssues._add": {
       "positional-parameters": 5
