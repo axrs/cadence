@@ -156,25 +156,24 @@ Future<Issues?> _gate(FutureOr<Checked<void>> Function() gate) async => (await g
 /// The node checks only that the header is there and is not blank. The PRECONDITION phase compares its value.
 Issues? _missingPrecondition(RawRequest request, Preconditions preconditions) {
   bool has(String name) => request.header(name)?.trim().isNotEmpty ?? false;
-  final at = IssuePath.header / 'if-match';
   // The engine ignores an `If-Unmodified-Since` that is not an HTTP date (RFC 9110). Thus such a header does not
   // meet the requirement.
   final since = request.header('if-unmodified-since');
   final hasDate = since != null && parseHttpDate(since) != null;
   return switch (preconditions) {
-    .ifMatchRequired when !has('if-match') => Issues.single(
-      const PreconditionRequired('If-Match'),
-      at: at,
-    ),
-    .ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !hasDate => Issues.single(
-      const PreconditionRequired('If-Match'),
-      at: at,
-      hint: Because(
-        has('if-unmodified-since')
-            ? 'Send If-Match, or If-Unmodified-Since with an HTTP date, for example Sun, 06 Nov 1994 08:49:37 GMT.'
-            : 'Send If-Match or If-Unmodified-Since.',
-      ),
+    .ifMatchRequired when !has('if-match') => _ifMatchRequired(null),
+    .ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !hasDate => _ifMatchRequired(
+      has('if-unmodified-since')
+          ? 'Send If-Match, or If-Unmodified-Since with an HTTP date, for example Sun, 06 Nov 1994 08:49:37 GMT.'
+          : 'Send If-Match or If-Unmodified-Since.',
     ),
     .none || .ifMatchRequired || .ifMatchOrUnmodifiedSinceRequired => null,
   };
 }
+
+/// Gives the `428` issue at the header `If-Match`, with the [reason] as its hint.
+Issues _ifMatchRequired(String? reason) => Issues.single(
+  const PreconditionRequired('If-Match'),
+  at: IssuePath.header / 'if-match',
+  hint: reason == null ? null : Because(reason),
+);

@@ -14,27 +14,31 @@ final class _RateHeaders {
   Duration? retryAfter;
 
   Handled apply(Handled handled) {
-    var result = handled;
-    if (states.isNotEmpty) {
-      final policies = [
-        for (final state in states) '${_name(state.policy)};q=${state.limit};w=${wholeSeconds(state.window)}',
-      ];
-      final (policy, remaining, reset) = switch (refused) {
-        (final policy, final wait) => (policy, 0, wait),
-        null => switch (states.reduce(_tighter)) {
-          final state => (state.policy, state.remaining, state.resetIn),
-        },
-      };
-      result = result
-          .withHeader('ratelimit-policy', policies.join(', '))
-          .withHeader('ratelimit', '${_name(policy)};r=$remaining;t=${wholeSeconds(reset)}');
-    }
+    final result = states.isEmpty ? handled : _withStates(handled);
     if (retryAfter case final wait? when result.response.status == 429 || result.response.status == 503) {
       // The problem of an `Unavailable` can have `Retry-After` already. A second header gives `30, 30` in an
       // adapter, and that is not a delay. Thus replace the header.
-      result = result.withHeader('retry-after', '${wholeSeconds(wait)}', replace: true);
+      return result.withHeader('retry-after', '${wholeSeconds(wait)}', replace: true);
     }
     return result;
+  }
+
+  /// Gives [handled] with the headers `RateLimit-Policy` and `RateLimit` of the states.
+  ///
+  /// The header `RateLimit` tells the policy that refused the request, else the tightest policy.
+  Handled _withStates(Handled handled) {
+    final policies = [
+      for (final state in states) '${_name(state.policy)};q=${state.limit};w=${wholeSeconds(state.window)}',
+    ];
+    final (policy, remaining, reset) = switch (refused) {
+      (final policy, final wait) => (policy, 0, wait),
+      null => switch (states.reduce(_tighter)) {
+        final state => (state.policy, state.remaining, state.resetIn),
+      },
+    };
+    return handled
+        .withHeader('ratelimit-policy', policies.join(', '))
+        .withHeader('ratelimit', '${_name(policy)};r=$remaining;t=${wholeSeconds(reset)}');
   }
 
   /// The state with fewer requests left. If both have the same count, the state with the longer wait.
@@ -44,6 +48,25 @@ final class _RateHeaders {
   /// The [name] as a Structured Field string.
   static String _name(String name) => '"${name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 }
+
+/// Gives the bytes of [stream], and closes the [lease] when the stream ends, stops or gives an error.
+Stream<List<int>> _closeAfter(Stream<List<int>> stream, ConcurrencyLease lease) async* {
+  try {
+    yield* stream;
+  } finally {
+    lease.close();
+  }
+}
+
+/// Gives [result] with the [response] in place of its own.
+Handled _withResponse(Handled result, RawResponse response) => Handled(
+  response,
+  result.trace,
+  afterResponse: result.afterResponse,
+  effects: result.effects,
+  streamed: result.streamed,
+  writeTimeout: result.writeTimeout,
+);
 
 /// The steps of [App] that apply the rate limits and the concurrency limits.
 extension _AppRateLimits<R, D> on App<R, D> {
@@ -75,32 +98,59 @@ extension _AppRateLimits<R, D> on App<R, D> {
     var decided = await _rateStore.consume(list, now: now);
     if (decided case Fail(:final issues)) {
       final modes = {for (final (limit, _) in checks) limit.onStoreFailure ?? rateLimits.onStoreFailure};
-      trace.note('rate_limit.store_failed', _logger.redaction.codes(issues).first);
-      _logger.warn(
-        'The rate limit store failed.',
-        fields: {'requestId': request.meta.requestId, 'issues': _logger.redaction.codes(issues)},
-      );
-      if (modes.contains(RateLimitFailure.deny)) {
-        // The client can try again after the shortest window.
-        final wait = list.map((check) => check.windowAt(now)).reduce((a, b) => a < b ? a : b);
-        headers?.retryAfter = wait;
-        return (Issues.single(Unavailable(retryAfter: wait)), Answer.fail);
-      }
+      _noteStoreFailed(request, trace, issues);
+      if (modes.contains(RateLimitFailure.deny)) return _denied(list, now, headers);
       if (modes.contains(RateLimitFailure.local)) decided = await _localRates.consume(list, now: now);
     }
     if (decided case Pass(:final value)) headers?.states.addAll(value.states);
-    if (decided case Pass(value: Limited(:final policy, :final retryAfter))) {
-      headers
-        ?..refused = (policy, retryAfter)
-        ..retryAfter = retryAfter;
-      final (limit, check) = checks.firstWhere((pair) => pair.$2.policy == policy);
-      trace.note('rate_limit.policy', policy);
-      final kind = limit.kind == .quota
-          ? QuotaExceeded(policy: policy, limit: check.limit, resetsAt: now.add(retryAfter))
-          : RateLimited(policy: policy, limit: check.limit, window: check.windowAt(now), retryAfter: retryAfter);
-      return (Issues.single(kind), Answer.yes);
-    }
+    if (decided case Pass(value: final Limited limited)) return _refused(checks, trace, (limited, now, headers));
     return _enterSlots(slots, trace);
+  }
+
+  /// Records the failure of the rate limit store in the [trace], and writes a warning to the log.
+  void _noteStoreFailed(RawRequest request, TraceRecorder trace, Issues issues) {
+    trace.note('rate_limit.store_failed', _logger.redaction.codes(issues).first);
+    _logger.warn(
+      'The rate limit store failed.',
+      fields: {'requestId': request.meta.requestId, 'issues': _logger.redaction.codes(issues)},
+    );
+  }
+
+  /// Gives the `503` of a failed store with the mode `deny`. The client can try again after the shortest window.
+  static (Issues, Answer) _denied(List<RateLimitCheck> list, DateTime now, _RateHeaders? headers) {
+    final wait = list.map((check) => check.windowAt(now)).reduce((a, b) => a < b ? a : b);
+    headers?.retryAfter = wait;
+    return (Issues.single(Unavailable(retryAfter: wait)), Answer.fail);
+  }
+
+  /// Gives the issue of the limit that refused the request, and records its policy in the [trace].
+  ///
+  /// A quota gives `QuotaExceeded`. Another limit gives `RateLimited`.
+  static (Issues, Answer) _refused(
+    List<(RateLimit, RateLimitCheck)> checks,
+    TraceRecorder trace,
+    (Limited, DateTime, _RateHeaders?) at,
+  ) {
+    final (Limited(:policy, :retryAfter), now, headers) = at;
+    headers
+      ?..refused = (policy, retryAfter)
+      ..retryAfter = retryAfter;
+    final (limit, check) = checks.firstWhere((pair) => pair.$2.policy == policy);
+    trace.note('rate_limit.policy', policy);
+    final kind = limit.kind == .quota
+        ? QuotaExceeded(policy: policy, limit: check.limit, resetsAt: now.add(retryAfter))
+        : RateLimited(policy: policy, limit: check.limit, window: check.windowAt(now), retryAfter: retryAfter);
+    return (Issues.single(kind), Answer.yes);
+  }
+
+  /// Adds the [change] to the count of the requests in flight, and records the new count as a metric.
+  void _countInFlight(int change) {
+    _processInFlight += change;
+    try {
+      observability.metrics.record(StandardMetrics.serverInFlightOf(_processInFlight));
+    } on Object {
+      // Drop the measurement. A metric must not change the response.
+    }
   }
 
   /// Takes a slot of each `concurrent` limit in [slots] for the request of [trace]. If the request gets each slot,
@@ -155,17 +205,8 @@ extension _AppRateLimits<R, D> on App<R, D> {
       trace.note('in_flight.limit', max);
       return Issues.single(Unavailable(retryAfter: security.limits.inFlightRetryAfter));
     }
-    void count(int change) {
-      _processInFlight += change;
-      try {
-        observability.metrics.record(StandardMetrics.serverInFlightOf(_processInFlight));
-      } on Object {
-        // Drop the measurement. A metric must not change the response.
-      }
-    }
-
-    count(1);
-    (_leases[trace] ??= ConcurrencyLease()).hold(() => count(-1));
+    _countInFlight(1);
+    (_leases[trace] ??= ConcurrencyLease()).hold(() => _countInFlight(-1));
     trace.visit(.isOverloaded, .no);
     return null;
   }
@@ -185,31 +226,13 @@ extension _AppRateLimits<R, D> on App<R, D> {
       lease.close();
       return result;
     }
-    Stream<List<int>> freed() async* {
-      try {
-        yield* stream;
-      } finally {
-        lease.close();
-      }
-    }
-
-    return Handled(
-      RawResponse(
-        status: response.status,
-        headers: response.headers,
-        body: EncodedBody.stream(
-          freed(),
-          contentType: body.contentType,
-          contentEncoding: body.contentEncoding,
-          fixesMediaType: body.fixesMediaType,
-          length: body.length,
-        ),
-      ),
-      result.trace,
-      afterResponse: result.afterResponse,
-      effects: result.effects,
-      streamed: result.streamed,
-      writeTimeout: result.writeTimeout,
+    final freed = EncodedBody.stream(
+      _closeAfter(stream, lease),
+      contentType: body.contentType,
+      contentEncoding: body.contentEncoding,
+      fixesMediaType: body.fixesMediaType,
+      length: body.length,
     );
+    return _withResponse(result, RawResponse(status: response.status, headers: response.headers, body: freed));
   }
 }

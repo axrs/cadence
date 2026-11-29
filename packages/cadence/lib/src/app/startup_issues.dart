@@ -24,11 +24,11 @@ final class StartupIssues {
 
   /// Adds an issue about the route with the endpoint name [name].
   void route(String name, IssueKind kind, String reason, {Severity severity = .error}) =>
-      _add('routes', name, kind, reason, severity);
+      _add('routes', name, kind, reason: reason, severity: severity);
 
   /// Adds an issue about the setting [name] of `App.build`, for example `authenticator`.
   void setting(String name, IssueKind kind, String reason, {Severity severity = .error}) =>
-      _add('settings', name, kind, reason, severity);
+      _add('settings', name, kind, reason: reason, severity: severity);
 
   /// Adds [issues] that another check made, for example `RouteTable.build`.
   ///
@@ -51,14 +51,16 @@ final class StartupIssues {
   Checked<T> finish<T>(T Function() build) =>
       hasErrors ? Fail(Issues.of(_issues.first, rest: _issues.skip(1))) : Pass(build());
 
-  void _add(String group, String name, IssueKind kind, String reason, Severity severity) => _issues.add(
-    Issue(
-      kind,
-      at: const IssuePath.from(.internal) / group / name,
-      severity: severity,
-      hint: Because('$name: $reason'),
-    ),
-  );
+  /// Adds an issue of the [kind] at the [name] in the [group], with the [reason] and the [severity].
+  void _add(String group, String name, IssueKind kind, {required String reason, required Severity severity}) =>
+      _issues.add(
+        Issue(
+          kind,
+          at: const IssuePath.from(.internal) / group / name,
+          severity: severity,
+          hint: Because('$name: $reason'),
+        ),
+      );
 }
 
 /// Runs [check] with a new `StartupIssues`, and gives the issues that the check added.

@@ -160,7 +160,24 @@ final class RouteListing {
   /// The listing as text: a table of the routes, then the anonymous routes, the routes with no work, the
   /// streaming routes, and the warnings.
   @override
-  String toString() {
+  String toString() => [
+    ..._table(),
+    ..._section('Anonymous routes:', [
+      for (final route in anonymous) '  ${route.method.value} ${route.path} (${route.authentication.name})',
+    ]),
+    ..._section('Routes with no unit of work:', [
+      for (final route in noWork) '  ${route.method.value} ${route.path} (work: none)',
+    ]),
+    ..._section('Streaming routes:', [for (final route in streaming) '  ${route.method.value} ${route.path}']),
+    ..._section('Routes behind a feature flag:', [
+      for (final route in routes)
+        if (route.flag case final flag?) '  ${route.method.value} ${route.path} (flag: $flag)',
+    ]),
+    ..._section('Warnings:', [for (final warning in warnings) _warningLine(warning)]),
+  ].join('\n');
+
+  /// Gives the lines of the table of the routes, with a column of the same width for each cell.
+  List<String> _table() {
     final rows = [
       const ['METHOD', 'PATH', 'ENDPOINT', 'AUTH', 'SCOPES', 'IDEMPOTENCY'],
       for (final route in routes) route._cells,
@@ -171,7 +188,7 @@ final class RouteListing {
         // ignore: avoid-unsafe-collection-methods
         rows.map((row) => row[column].length).reduce((a, b) => a > b ? a : b),
     ];
-    final lines = [
+    return [
       for (final row in rows)
         [
           // The list has a fixed length, so the index is always in the range.
@@ -179,49 +196,15 @@ final class RouteListing {
           for (var column = 0; column < row.length; column++) row[column].padRight(widths[column]),
         ].join('  ').trimRight(),
     ];
-    final open = anonymous;
-    if (open.isNotEmpty) {
-      lines
-        ..add('')
-        ..add('Anonymous routes:')
-        ..addAll([for (final route in open) '  ${route.method.value} ${route.path} (${route.authentication.name})']);
-    }
-    final unbound = noWork;
-    if (unbound.isNotEmpty) {
-      lines
-        ..add('')
-        ..add('Routes with no unit of work:')
-        ..addAll([for (final route in unbound) '  ${route.method.value} ${route.path} (work: none)']);
-    }
-    final streamed = streaming;
-    if (streamed.isNotEmpty) {
-      lines
-        ..add('')
-        ..add('Streaming routes:')
-        ..addAll([for (final route in streamed) '  ${route.method.value} ${route.path}']);
-    }
-    final flagged = [
-      for (final route in routes)
-        if (route.flag case final flag?) '  ${route.method.value} ${route.path} (flag: $flag)',
-    ];
-    if (flagged.isNotEmpty) {
-      lines
-        ..add('')
-        ..add('Routes behind a feature flag:')
-        ..addAll(flagged);
-    }
-    if (warnings.isNotEmpty) {
-      lines
-        ..add('')
-        ..add('Warnings:')
-        ..addAll([
-          for (final warning in warnings)
-            '  ${warning.code} ${warning.at.pointer}${switch (warning.hint) {
-              Because(:final reason) => ': $reason',
-              DidYouMean() || Expected() || AllowedValues() || AvailableIn() || RetryAfter() || null => '',
-            }}',
-        ]);
-    }
-    return lines.join('\n');
   }
+
+  /// Gives an empty line, the [title] and the [lines] of a section. A section with no lines gives no lines.
+  static List<String> _section(String title, List<String> lines) => lines.isEmpty ? const [] : ['', title, ...lines];
+
+  /// Gives the line of one [warning]: its code, its place, and the reason of its hint.
+  static String _warningLine(Issue warning) =>
+      '  ${warning.code} ${warning.at.pointer}${switch (warning.hint) {
+        Because(:final reason) => ': $reason',
+        DidYouMean() || Expected() || AllowedValues() || AvailableIn() || RetryAfter() || null => '',
+      }}';
 }
