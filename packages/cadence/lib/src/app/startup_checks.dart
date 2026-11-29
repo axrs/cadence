@@ -407,6 +407,25 @@ final class _Build<R, D> {
   late final Authenticator<D> appAuthenticator = authenticator ?? NoAuthenticator<D>();
   late final CodecRegistry registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
 
+  /// Gives the policy of the contracts: the limits of [security], and the [outgoing] policy.
+  ContractPolicy contractsWith(OutgoingPolicy outgoing) => ContractPolicy(
+    maxKeysPerObject: security.limits.keysPerObject,
+    maxItemsPerList: security.limits.itemsPerList,
+    maxIssues: security.limits.issues,
+    outgoing: outgoing,
+  );
+
+  /// Gives the encoder of the replies, with the codecs of the app and the messages of the [languages].
+  ReplyEncoder encoderWith(SystemPolicy system, {required OutgoingPolicy outgoing, required Languages languages}) =>
+      ReplyEncoder(
+        registry,
+        strictAccept: system.strictAccept,
+        outgoing: outgoing,
+        messages: languages.messages,
+        problems: security.problems,
+        namespace: namespace,
+      );
+
   /// Gives the issues of all startup checks, in sequence.
   List<Issue> issues() => [
     ..._checkNamespace(namespace, routes),

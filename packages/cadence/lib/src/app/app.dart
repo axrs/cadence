@@ -107,42 +107,10 @@ typedef SimpleApp<D> = App<D, D>;
 /// [R] is the type of the root dependencies, which the app makes one time for each process. [D] is the type of the
 /// dependencies of one request. The route factories get a `D`. cadence does not look into `R` or `D`.
 final class App<R, D> {
-  App._(
-    this.root,
-    this.work,
-    this.workDefaults,
-    this.commitWhen,
-    this._unbound,
-    this.effectRegistry,
-    this.jobRegistry,
-    this._jobStore,
-    this._effectDeps,
-    this._table,
-    this.authenticator,
-    this.codecs,
-    this.system,
-    this.versions,
-    this.idempotencyPolicy,
-    this._idempotency,
-    this._outbox,
-    this.security,
-    this.contracts,
-    this.warnings,
-    this._encoder,
-    this.observability,
-    this.interceptors,
-    this.messages,
-    this.languages,
-    this.defaultLanguage,
-    this.paging,
-    this.rateLimits,
-    this._rateStore,
-    this.clock,
-    this.namespace,
-    this.flags,
-    this.operationsBuilder,
-    this.maxEffects,
-  ) : _logger = observability.logger();
+  App._(this._parts, this._table) : _logger = _parts.observability.logger();
+
+  /// The settings of the app, except the routes.
+  final _AppParts<R, D> _parts;
 
   /// Makes the app, and does all startup checks.
   ///
@@ -265,64 +233,54 @@ final class App<R, D> {
     final startup = StartupIssues()..addAll(b.issues());
     return startup.finish(
       () => App._(
-        root,
-        work,
-        workDefaults,
-        commitWhen ?? Commit.statusBelow(400),
-        b.deps,
-        b.allEffects,
-        b.jobRegistry,
-        b.jobStore,
-        b.effectDeps,
-        b.table.valueOrNull!,
-        b.appAuthenticator,
-        b.registry,
-        system,
-        versions,
-        idempotency.policy,
-        b.idempotencyStore,
-        b.outbox,
-        security,
-        ContractPolicy(
-          maxKeysPerObject: security.limits.keysPerObject,
-          maxItemsPerList: security.limits.itemsPerList,
-          maxIssues: security.limits.issues,
-          outgoing: outgoing,
-        ),
-        startup.warnings,
-        ReplyEncoder(
-          b.registry,
-          strictAccept: system.strictAccept,
-          outgoing: outgoing,
+        _AppParts(
+          root: root,
+          work: work,
+          workDefaults: workDefaults,
+          commitWhen: commitWhen ?? Commit.statusBelow(400),
+          unboundDeps: b.deps,
+          effectRegistry: b.allEffects,
+          jobRegistry: b.jobRegistry,
+          jobStore: b.jobStore,
+          effectDeps: b.effectDeps,
+          authenticator: b.appAuthenticator,
+          codecs: b.registry,
+          system: system,
+          versions: versions,
+          idempotencyPolicy: idempotency.policy,
+          idempotency: b.idempotencyStore,
+          outbox: b.outbox,
+          security: security,
+          contracts: b.contractsWith(outgoing),
+          warnings: startup.warnings,
+          encoder: b.encoderWith(system, outgoing: outgoing, languages: languages),
+          observability: observability.withNamespace(namespace),
+          interceptors: List.unmodifiable(interceptors),
           messages: languages.messages,
-          problems: security.problems,
+          languages: Map.unmodifiable(languages.others),
+          defaultLanguage: languages.defaultLanguage,
+          paging: paging,
+          rateLimits: rateLimits,
+          rateStore: rateLimits.store ?? InMemoryRateLimitStore(),
+          clock: clock,
           namespace: namespace,
+          flags: flags,
+          operationsBuilder: operations,
+          maxEffects: effects.maxEffects,
         ),
-        observability.withNamespace(namespace),
-        List.unmodifiable(interceptors),
-        languages.messages,
-        Map.unmodifiable(languages.others),
-        languages.defaultLanguage,
-        paging,
-        rateLimits,
-        rateLimits.store ?? InMemoryRateLimitStore(),
-        clock,
-        namespace,
-        flags,
-        operations,
-        effects.maxEffects,
+        b.table.valueOrNull!,
       ),
     );
   }
 
   /// The messages and the titles of the problems in the [defaultLanguage].
-  final IssueMessages messages;
+  IssueMessages get messages => _parts.messages;
 
   /// The messages of each other language, by its language tag.
-  final Map<String, IssueMessages> languages;
+  Map<String, IssueMessages> get languages => _parts.languages;
 
   /// The language tag of [messages].
-  final String defaultLanguage;
+  String get defaultLanguage => _parts.defaultLanguage;
 
   /// The language tag and the messages that the `Accept-Language` of [request] chooses.
   ///
@@ -345,38 +303,38 @@ final class App<R, D> {
   final _chosenLanguages = Expando<(String, IssueMessages)>();
 
   /// The root dependencies.
-  final R root;
+  R get root => _parts.root;
 
   /// The unit of work of each request with a route, or `null` if the app has no unit of work.
-  final UnitOfWork<R, D>? work;
+  UnitOfWork<R, D>? get work => _parts.work;
 
   /// Decides if the work of a request commits. `Route.commitWhen` replaces it for one route.
-  final CommitWhen commitWhen;
+  CommitWhen get commitWhen => _parts.commitWhen;
 
   /// The options of the work of each request. `Route.work` replaces each option for one route.
-  final WorkOptions workDefaults;
+  WorkOptions get workDefaults => _parts.workDefaults;
 
   /// Whether [route] runs with no work, although the app has a unit of work.
   bool _noWork(Route<Object?, D> route) =>
       work != null && work is! NoUnitOfWork && _scopeOf(route, workDefaults) == .none;
 
   /// The authenticator of the app. A route can replace it with `Route.authenticator`.
-  final Authenticator<D> authenticator;
+  Authenticator<D> get authenticator => _parts.authenticator;
 
   /// The codecs of the app.
-  final CodecRegistry codecs;
+  CodecRegistry get codecs => _parts.codecs;
 
   /// The settings of the SYSTEM phase.
-  final SystemPolicy system;
+  SystemPolicy get system => _parts.system;
 
   /// The settings of the idempotency keys.
-  final IdempotencyPolicy idempotencyPolicy;
+  IdempotencyPolicy get idempotencyPolicy => _parts.idempotencyPolicy;
 
   /// Gives the idempotency store from the dependencies of a request, or `null` if the app has no store.
-  final IdempotencyStore Function(D deps)? _idempotency;
+  IdempotencyStore Function(D deps)? get _idempotency => _parts.idempotency;
 
   /// Gives the outbox store from the dependencies of a request, or `null` if the app has no store.
-  final OutboxStore Function(D deps)? _outbox;
+  OutboxStore Function(D deps)? get _outbox => _parts.outbox;
 
   /// Gives the outbox store from the dependencies of a work, or `null` if the app has no outbox.
   OutboxStore Function(D deps)? get outbox => _outbox;
@@ -390,35 +348,35 @@ final class App<R, D> {
   D Function(R root)? get unbound => _effectDeps;
 
   /// The API versions of the app, and where a request gives its version.
-  final VersionPolicy versions;
+  VersionPolicy get versions => _parts.versions;
 
   /// The security settings.
-  final SecurityPolicy security;
+  SecurityPolicy get security => _parts.security;
 
   /// The limits and the rules of the contracts that parse each request. `App.build` makes it from
   /// `SecurityPolicy.limits` and the outgoing policy.
-  final ContractPolicy contracts;
+  ContractPolicy get contracts => _parts.contracts;
 
   /// The keys and the expiry of the cursors. `App.build(paging:)` gives it.
-  final PagingPolicy paging;
+  PagingPolicy get paging => _parts.paging;
 
   /// The rate limits of the app. `App.build(rateLimits:)` gives them.
-  final RateLimits rateLimits;
+  RateLimits get rateLimits => _parts.rateLimits;
 
   /// The store of the rate limits.
-  final RateLimitStore _rateStore;
+  RateLimitStore get _rateStore => _parts.rateStore;
 
   /// The clock that gives the time of each recorded effect. `App.build(clock:)` gives it.
-  final Clock clock;
+  Clock get clock => _parts.clock;
 
   /// The source of the feature flags, or `null`. `App.build(flags:)` gives it.
-  final FlagSource? flags;
+  FlagSource? get flags => _parts.flags;
 
   /// Gives the store of the long-running operations, or `null`. `App.build(operations:)` gives it.
-  final OperationStore Function(D deps)? operationsBuilder;
+  OperationStore Function(D deps)? get operationsBuilder => _parts.operationsBuilder;
 
   /// The namespace of the codes of the framework in a problem. `App.build(namespace:)` gives it.
-  final String namespace;
+  String get namespace => _parts.namespace;
 
   /// The rate-limit headers of each request, by the trace of the request.
   final Expando<_RateHeaders> _rates = Expando('rate limit headers');
@@ -461,40 +419,40 @@ final class App<R, D> {
   final InMemoryRateLimitStore _localRates = InMemoryRateLimitStore();
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
-  final List<Issue> warnings;
+  List<Issue> get warnings => _parts.warnings;
 
   /// The logs of the app.
-  final Observability observability;
+  Observability get observability => _parts.observability;
 
   /// The interceptors, in sequence. The first interceptor is the outer one: it runs first and gives the response.
-  final List<Interceptor<R>> interceptors;
+  List<Interceptor<R>> get interceptors => _parts.interceptors;
 
   final Logger _logger;
 
   /// The delivery of each type of effect. It has the registry of the `EffectHandling` of `App.build`. If the app
   /// has jobs, it also has the route that adds a job.
-  final EffectRegistry<D> effectRegistry;
+  EffectRegistry<D> get effectRegistry => _parts.effectRegistry;
 
   /// The maximum number of effects of one request or one job attempt: `EffectHandling.maxEffects`.
   ///
   /// A request with more effects gets `500`, and its work rolls back. `JobRunner.of` uses the same limit.
-  final int maxEffects;
+  int get maxEffects => _parts.maxEffects;
 
   /// Settles the effects of each request. The `JobRunner` uses a settler with the same registry and limit.
   late final EffectSettler<D> _settler = .new(effectRegistry, maxEffects: maxEffects);
 
   /// The background jobs and the options of their queues: the registry of the `Jobs` of `App.build`.
-  final JobRegistry<D> jobRegistry;
+  JobRegistry<D> get jobRegistry => _parts.jobRegistry;
 
-  final JobStore Function(D deps)? _jobStore;
+  JobStore Function(D deps)? get _jobStore => _parts.jobStore;
 
   /// Gives the job store from the dependencies of a work, or `null` if the app has no job store.
   JobStore Function(D deps)? get jobStore => _jobStore;
 
-  final D Function(R root)? _unbound;
-  final D Function(R root)? _effectDeps;
+  D Function(R root)? get _unbound => _parts.unboundDeps;
+  D Function(R root)? get _effectDeps => _parts.effectDeps;
   final RouteTable<D> _table;
-  final ReplyEncoder _encoder;
+  ReplyEncoder get _encoder => _parts.encoder;
 
   /// The routes of the app, in the sequence that [build] got them.
   List<Route<Object?, D>> get routes => _table.routes;
@@ -561,42 +519,7 @@ final class App<R, D> {
   }
 
   /// Gives an app that has the settings of this app, and the routes of [table].
-  App<R, D> _withTable(RouteTable<D> table) => ._(
-    root,
-    work,
-    workDefaults,
-    commitWhen,
-    _unbound,
-    effectRegistry,
-    jobRegistry,
-    _jobStore,
-    _effectDeps,
-    table,
-    authenticator,
-    codecs,
-    system,
-    versions,
-    idempotencyPolicy,
-    _idempotency,
-    _outbox,
-    security,
-    contracts,
-    warnings,
-    _encoder,
-    observability,
-    interceptors,
-    messages,
-    languages,
-    defaultLanguage,
-    paging,
-    rateLimits,
-    _rateStore,
-    clock,
-    namespace,
-    flags,
-    operationsBuilder,
-    maxEffects,
-  );
+  App<R, D> _withTable(RouteTable<D> table) => ._(_parts, table);
 
   /// Gives the listing of the routes and the startup warnings. Write it to the start log, so a person can see what
   /// the app has.
@@ -795,4 +718,78 @@ final class App<R, D> {
 /// Completes [done] with the response of [make], if [done] is not complete.
 void _complete(Completer<Handled> done, Handled Function() make) {
   if (!done.isCompleted) done.complete(make());
+}
+
+/// The settings of an [App], except its routes. `App.build` makes them one time. A copy of the app with other
+/// routes keeps the same settings.
+final class _AppParts<R, D> {
+  _AppParts({
+    required this.root,
+    required this.work,
+    required this.workDefaults,
+    required this.commitWhen,
+    required this.unboundDeps,
+    required this.effectRegistry,
+    required this.jobRegistry,
+    required this.jobStore,
+    required this.effectDeps,
+    required this.authenticator,
+    required this.codecs,
+    required this.system,
+    required this.versions,
+    required this.idempotencyPolicy,
+    required this.idempotency,
+    required this.outbox,
+    required this.security,
+    required this.contracts,
+    required this.warnings,
+    required this.encoder,
+    required this.observability,
+    required this.interceptors,
+    required this.messages,
+    required this.languages,
+    required this.defaultLanguage,
+    required this.paging,
+    required this.rateLimits,
+    required this.rateStore,
+    required this.clock,
+    required this.namespace,
+    required this.flags,
+    required this.operationsBuilder,
+    required this.maxEffects,
+  });
+
+  final R root;
+  final UnitOfWork<R, D>? work;
+  final WorkOptions workDefaults;
+  final CommitWhen commitWhen;
+  final D Function(R root)? unboundDeps;
+  final EffectRegistry<D> effectRegistry;
+  final JobRegistry<D> jobRegistry;
+  final JobStore Function(D deps)? jobStore;
+  final D Function(R root)? effectDeps;
+  final Authenticator<D> authenticator;
+  final CodecRegistry codecs;
+  final SystemPolicy system;
+  final VersionPolicy versions;
+  final IdempotencyPolicy idempotencyPolicy;
+  final IdempotencyStore Function(D deps)? idempotency;
+  final OutboxStore Function(D deps)? outbox;
+  final SecurityPolicy security;
+  final ContractPolicy contracts;
+  final List<Issue> warnings;
+  final ReplyEncoder encoder;
+  final Observability observability;
+  final List<Interceptor<R>> interceptors;
+  final IssueMessages messages;
+  final Map<String, IssueMessages> languages;
+  final String defaultLanguage;
+  final PagingPolicy paging;
+  final RateLimits rateLimits;
+  final RateLimitStore rateStore;
+  final Clock clock;
+  final String namespace;
+  final FlagSource? flags;
+  final OperationStore Function(D deps)? operationsBuilder;
+  final int maxEffects;
 }
