@@ -271,12 +271,6 @@
     }
   },
   "packages/cadence/lib/src/job/job_runner.dart": {
-    "JobRunner._attempt": {
-      "function-length": 29
-    },
-    "JobRunner._attemptIn": {
-      "function-length": 138
-    },
     "JobRunner._finishOperation": {
       "positional-parameters": 4
     },
