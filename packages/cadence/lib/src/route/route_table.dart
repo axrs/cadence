@@ -78,58 +78,12 @@ final class RouteTable<D> {
   /// The `index` of a `DuplicateItem` is the index of the first route in [routes]. Each issue has a `Because` hint
   /// that starts with the name of the endpoint. `App.build` gives these issues with the other issues at startup.
   static Checked<RouteTable<D>> build<D>(List<Route<Object?, D>> routes) {
-    final entries = <_Entry<D>>[];
-    final issues = <Issue>[];
-    final names = <String, int>{};
-    final shapes = <String, List<int>>{};
-    void duplicate(int first, String by, String reason) => issues.add(
-      Issue(
-        DuplicateItem(first, by: by),
-        source: .internal,
-        hint: Because(reason),
-      ),
-    );
+    final builder = _TableBuilder<D>(routes);
     for (final (index, route) in routes.indexed) {
-      final name = route.endpoint.name;
-      if (names[name] case final first?) {
-        // The index comes from this list, so it is always in the range.
-        // ignore: avoid-unsafe-collection-methods
-        duplicate(first, 'name', '$name: the route ${routes[first].endpoint.routeKey} has the same name.');
-      } else {
-        names[name] = index;
-      }
-      switch (PathTemplate.parse(route.endpoint.path)) {
-        case Pass(value: final template):
-          entries.add(_Entry(route, template));
-          final shape = '${route.endpoint.method.value} ${_shapeOf(template)}';
-          final same = shapes.putIfAbsent(shape, () => []);
-          final versions = route.endpoint.versions;
-          // The index comes from this list, so it is always in the range.
-          // ignore: avoid-unsafe-collection-methods
-          if (same.where((first) => routes[first].endpoint.versions.overlaps(versions)).firstOrNull case final first?) {
-            // ignore: avoid-unsafe-collection-methods
-            final other = routes[first].endpoint;
-            final overlap = versions == .all && other.versions == .all ? '' : ', and versions that overlap';
-            duplicate(first, 'routeKey', '$name: the route ${other.name} has the same method and path$overlap.');
-          } else {
-            same.add(index);
-          }
-        case Fail(issues: final problems):
-          for (final problem in problems) {
-            final reason = (problem.hint as Because?)?.reason ?? problem.code;
-            issues.add(
-              Issue(
-                problem.kind,
-                source: problem.source,
-                received: problem.received,
-                hint: Because('${route.endpoint.name}: $reason'),
-              ),
-            );
-          }
-      }
+      builder.add(index, route);
     }
-    if (Issues.tryOf(issues) case final found?) return Fail(found);
-    return Pass(RouteTable._(List.unmodifiable(entries)));
+    if (Issues.tryOf(builder.issues) case final found?) return Fail(found);
+    return Pass(RouteTable._(List.unmodifiable(builder.entries)));
   }
 
   /// The path of [template] with `{}` for each parameter, for example `/products/{}`.
@@ -311,4 +265,72 @@ final class _Entry<D> {
 
   final Route<Object?, D> route;
   final PathTemplate template;
+}
+
+/// Collects the entries of a route table and the issues of its [routes].
+final class _TableBuilder<D> {
+  _TableBuilder(this.routes);
+
+  final List<Route<Object?, D>> routes;
+  final List<_Entry<D>> entries = [];
+  final List<Issue> issues = [];
+
+  /// The index of the first route with each name.
+  final Map<String, int> _names = {};
+
+  /// The indexes of the routes with each method and shape of path.
+  final Map<String, List<int>> _shapes = {};
+
+  /// Adds the [route] at [index]. Its name, its path and its method with the shape of its path must be unique.
+  void add(int index, Route<Object?, D> route) {
+    _checkName(index, route.endpoint.name);
+    switch (PathTemplate.parse(route.endpoint.path)) {
+      case Pass(value: final template):
+        entries.add(_Entry(route, template));
+        _checkShape(index, route.endpoint, template);
+      case Fail(issues: final problems):
+        issues.addAll([for (final problem in problems) _pathIssue(route.endpoint.name, problem)]);
+    }
+  }
+
+  /// Adds an issue if a route before [index] has the same [name].
+  void _checkName(int index, String name) {
+    if (_names[name] case final first?) {
+      // The index comes from this list, so it is always in the range.
+      // ignore: avoid-unsafe-collection-methods
+      _duplicate(first, 'name', '$name: the route ${routes[first].endpoint.routeKey} has the same name.');
+    } else {
+      _names[name] = index;
+    }
+  }
+
+  /// Adds an issue if a route before [index] has the same method and shape of path, and versions that overlap.
+  void _checkShape(int index, Endpoint<Object?> endpoint, PathTemplate template) {
+    final same = _shapes.putIfAbsent('${endpoint.method.value} ${RouteTable._shapeOf(template)}', () => []);
+    final versions = endpoint.versions;
+    // The index comes from this list, so it is always in the range.
+    // ignore: avoid-unsafe-collection-methods
+    if (same.where((first) => routes[first].endpoint.versions.overlaps(versions)).firstOrNull case final first?) {
+      // ignore: avoid-unsafe-collection-methods
+      final other = routes[first].endpoint;
+      final overlap = versions == .all && other.versions == .all ? '' : ', and versions that overlap';
+      _duplicate(first, 'routeKey', '${endpoint.name}: the route ${other.name} has the same method and path$overlap.');
+    } else {
+      same.add(index);
+    }
+  }
+
+  void _duplicate(int first, String by, String reason) => issues.add(
+    Issue(
+      DuplicateItem(first, by: by),
+      source: .internal,
+      hint: Because(reason),
+    ),
+  );
+
+  /// Gives the [problem] of the path of the endpoint [name], with the name in its reason.
+  static Issue _pathIssue(String name, Issue problem) {
+    final reason = (problem.hint as Because?)?.reason ?? problem.code;
+    return Issue(problem.kind, source: problem.source, received: problem.received, hint: Because('$name: $reason'));
+  }
 }

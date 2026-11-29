@@ -54,6 +54,22 @@ extension EndpointIssues on Endpoint<Object?> {
   /// The features that come later add their rules: versions and resource handlers.
   Set<IssueInfo> get impliedIssues => {
     ..._validation,
+    ..._bodyIssues,
+    ..._accessIssues,
+    if (preconditions != .none) ...{PreconditionFailed.info, PreconditionRequired.info},
+    if (idempotency.mode case IdempotencyMode.required || IdempotencyMode.optional) ...{
+      IdempotencyInProgress.info,
+      IdempotencyKeyReused.info,
+    },
+    if (paging != null) ...{InvalidCursor.info, CursorMismatch.info, CursorExpired.info},
+    if (fields.isAllowed) FieldNotSelectable.info,
+    if (flag != null) NotFound.info,
+    ..._rateLimitIssues,
+    ..._always,
+  };
+
+  /// The issues of a body: the read of the body, and the files of a multipart body.
+  Set<IssueInfo> get _bodyIssues => {
     if (incoming.body != .none) ...{
       Malformed.info,
       RequestTimedOut.info,
@@ -65,6 +81,10 @@ extension EndpointIssues on Endpoint<Object?> {
       FileTypeMismatch.info,
       InvalidImage.info,
     },
+  };
+
+  /// The issues of the authentication and of the access rules.
+  Set<IssueInfo> get _accessIssues => {
     if (authentication != .none) ...{
       AuthenticationRequired.info,
       AuthenticationInvalid.info,
@@ -73,18 +93,14 @@ extension EndpointIssues on Endpoint<Object?> {
       if (access.freshAuth != null) InsufficientUserAuthentication.info,
     },
     if (access.feature != null) PaymentRequired.info,
-    if (preconditions != .none) ...{PreconditionFailed.info, PreconditionRequired.info},
-    if (idempotency.mode case IdempotencyMode.required || IdempotencyMode.optional) ...{
-      IdempotencyInProgress.info,
-      IdempotencyKeyReused.info,
-    },
-    if (paging != null) ...{InvalidCursor.info, CursorMismatch.info, CursorExpired.info},
-    if (fields.isAllowed) FieldNotSelectable.info,
-    if (flag != null) NotFound.info,
+  };
+
+  /// The issues of the rate limits. A concurrent limit of the endpoint gives `Unavailable` in place of
+  /// `RateLimited`.
+  Set<IssueInfo> get _rateLimitIssues => {
     if (rateLimits.any((limit) => !limit.isExempt && !(limit.isConcurrent && limit.key == .endpoint))) RateLimited.info,
     if (rateLimits.any((limit) => limit.isConcurrent && limit.key == .endpoint)) Unavailable.info,
     if (rateLimits.any((limit) => limit.kind == .quota)) QuotaExceeded.info,
-    ..._always,
   };
 
   /// The issue kinds of this endpoint, grouped by status, in the sequence of the status. This is what clients can

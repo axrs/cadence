@@ -66,30 +66,36 @@ final class PathTemplate {
   ///
   /// Each issue is `InvalidFormat` with the format `path_template`, and a `Because` hint that gives the reason.
   static Checked<PathTemplate> parse(String template) {
-    final problems = <String>[];
-    if (!template.startsWith('/')) problems.add('The template must start with "/".');
     final texts = template == '/' ? const <String>[] : template.substring(template.startsWith('/') ? 1 : 0).split('/');
-    final segments = <TemplateSegment>[];
     final names = <String>{};
-    for (final text in texts) {
-      if (text.isEmpty) {
-        problems.add('The template has an empty segment.');
-      } else if (text.startsWith(':')) {
-        final name = text.substring(1);
-        if (!_name.hasMatch(name)) {
-          problems.add('The parameter name "$name" is not a Dart identifier.');
-        } else if (!names.add(name)) {
-          problems.add('The parameter name "$name" occurs more than one time.');
-        }
-        segments.add(ParameterSegment(name));
-      } else {
-        if (text.contains(RegExp('[%?#]'))) {
-          problems.add('The segment "$text" has "%", "?" or "#". Write the segment in its decoded form.');
-        }
-        segments.add(LiteralSegment(text));
-      }
+    final problems = [
+      if (!template.startsWith('/')) 'The template must start with "/".',
+      for (final text in texts) ?_problemOf(text, names),
+    ];
+    if (problems.isNotEmpty) return Fail(_issuesOf(template, problems));
+    final segments = <TemplateSegment>[
+      for (final text in texts) text.startsWith(':') ? ParameterSegment(text.substring(1)) : LiteralSegment(text),
+    ];
+    return Pass(PathTemplate._(template, List.unmodifiable(segments)));
+  }
+
+  /// Gives the problem of one segment [text], or `null`. The [names] of the parameters before it find a name that
+  /// occurs two times.
+  static String? _problemOf(String text, Set<String> names) {
+    if (text.isEmpty) return 'The template has an empty segment.';
+    if (text.startsWith(':')) {
+      final name = text.substring(1);
+      if (!_name.hasMatch(name)) return 'The parameter name "$name" is not a Dart identifier.';
+      return names.add(name) ? null : 'The parameter name "$name" occurs more than one time.';
     }
-    if (problems.isEmpty) return Pass(PathTemplate._(template, List.unmodifiable(segments)));
+    if (text.contains(RegExp('[%?#]'))) {
+      return 'The segment "$text" has "%", "?" or "#". Write the segment in its decoded form.';
+    }
+    return null;
+  }
+
+  /// Gives an issue for each of the [problems] of the [template].
+  static Issues _issuesOf(String template, List<String> problems) {
     final issues = [
       for (final problem in problems)
         Issue(
@@ -99,7 +105,7 @@ final class PathTemplate {
           hint: Because(problem),
         ),
     ];
-    return Fail(Issues.of(issues.first, rest: issues.skip(1)));
+    return Issues.of(issues.first, rest: issues.skip(1));
   }
 
   /// The template text, for example `/products/:productId`.

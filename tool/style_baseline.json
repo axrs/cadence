@@ -296,27 +296,6 @@
   "packages/cadence/lib/src/reply/stream_body.dart": {
     "CsvWriter._columns": {
       "mutable-field": 1
-    },
-    "streamBody": {
-      "function-length": 25
-    },
-    "withHeartbeat": {
-      "function-length": 41
-    }
-  },
-  "packages/cadence/lib/src/route/endpoint_issues.dart": {
-    "EndpointIssues.impliedIssues": {
-      "function-length": 33
-    }
-  },
-  "packages/cadence/lib/src/route/path_template.dart": {
-    "PathTemplate.parse": {
-      "function-length": 34
-    }
-  },
-  "packages/cadence/lib/src/route/route_table.dart": {
-    "RouteTable.build": {
-      "function-length": 52
     }
   },
   "packages/cadence/lib/src/server/job_workers.dart": {

@@ -133,12 +133,7 @@ Stream<List<int>> streamBody<T>(
   Issues? issues;
   try {
     await for (final item in payload.items) {
-      final written = item.andThen(
-        (value) => payload.item
-            .encode(value)
-            .andThen((data) => writer is SseWriter ? writer.event(data, value) : writer.item(data)),
-      );
-      switch (written) {
+      switch (_written(writer, payload, item)) {
         case Pass(:final value):
           yield value;
         case Fail(issues: final found):
@@ -149,58 +144,106 @@ Stream<List<int>> streamBody<T>(
   } on Object catch (error, stackTrace) {
     issues = Issues.single(Unexpected(error, stackTrace));
   }
-  if (issues case final issues?) {
-    failed?.call(issues);
-    // The client sees only the public form of an internal issue.
-    final code = issues.public.first.kind.descriptor.code;
-    if (writer.problem(problem(issues), code: code, requestId: requestId) case Pass(:final value)) yield value;
-  }
+  if (issues == null) return;
+  failed?.call(issues);
+  // The client sees only the public form of an internal issue.
+  final code = issues.public.first.kind.descriptor.code;
+  if (writer.problem(problem(issues), code: code, requestId: requestId) case Pass(:final value)) yield value;
 }
+
+/// Gives the bytes of one [item] of the [payload]: its Data, written with the [writer]. An item of Server-Sent
+/// Events also gives its value to the writer.
+Checked<List<int>> _written<T>(ItemWriter writer, StreamedPayload<T> payload, Checked<T> item) => item.andThen(
+  (value) =>
+      payload.item.encode(value).andThen((data) => writer is SseWriter ? writer.event(data, value) : writer.item(data)),
+);
 
 /// Gives the bytes of [body], and the bytes of [beat] each time that [body] gives no bytes for the time [every].
 ///
 /// The function stops the heartbeat when [body] ends, and when the client cancels the stream. While the client
 /// pauses the stream, the function sends no heartbeat.
-Stream<List<int>> withHeartbeat(Duration every, List<int> beat, Stream<List<int>> body) {
-  final out = StreamController<List<int>>();
-  StreamSubscription<List<int>>? source;
-  Timer? timer;
-  void schedule() {
-    timer?.cancel();
-    timer = Timer(every, () {
-      out.add(beat);
-      schedule();
-    });
+Stream<List<int>> withHeartbeat(Duration every, List<int> beat, Stream<List<int>> body) =>
+    _Heartbeat(every, beat, body).stream;
+
+/// A stream of the bytes of a body, with a heartbeat while the body gives no bytes.
+final class _Heartbeat {
+  _Heartbeat(this.every, this.beat, this.body) {
+    _out
+      ..onListen = _listen
+      ..onPause = _pause
+      ..onResume = _resume
+      ..onCancel = _cancel;
   }
 
-  out
-    ..onListen = () {
-      schedule();
-      source = body.listen(
-        (chunk) {
-          out.add(chunk);
-          schedule();
-        },
-        onError: out.addError,
-        onDone: () {
-          timer?.cancel();
-          unawaited(out.close());
-        },
-      );
+  final Duration every;
+  final List<int> beat;
+  final Stream<List<int>> body;
+
+  final StreamController<List<int>> _out = StreamController();
+
+  /// The subscription to the body, after the client listens.
+  final List<StreamSubscription<List<int>>> _source = [];
+
+  /// The timer of the next heartbeat, if there is one.
+  final List<Timer> _timer = [];
+
+  /// The bytes of the body and the heartbeats.
+  Stream<List<int>> get stream => _out.stream;
+
+  /// Starts the time again. If the time passes, sends a heartbeat.
+  void _schedule() {
+    _stopTimer();
+    _timer.add(
+      Timer(every, () {
+        _out.add(beat);
+        _schedule();
+      }),
+    );
+  }
+
+  void _stopTimer() {
+    for (final timer in _timer) {
+      timer.cancel();
     }
-    ..onPause = () {
-      timer?.cancel();
-      source?.pause();
+    _timer.clear();
+  }
+
+  void _listen() {
+    _schedule();
+    final source = body.listen(
+      (chunk) {
+        _out.add(chunk);
+        _schedule();
+      },
+      onError: _out.addError,
+      onDone: () {
+        _stopTimer();
+        unawaited(_out.close());
+      },
+    );
+    _source.add(source);
+  }
+
+  void _pause() {
+    _stopTimer();
+    for (final source in _source) {
+      source.pause();
     }
-    ..onResume = () {
-      source?.resume();
-      schedule();
+  }
+
+  void _resume() {
+    for (final source in _source) {
+      source.resume();
     }
-    // Do not wait for the cancel of [body]. A generator stops only at its next item, and a quiet stream can have
-    // no next item for a long time.
-    ..onCancel = () {
-      timer?.cancel();
-      unawaited(source?.cancel());
-    };
-  return out.stream;
+    _schedule();
+  }
+
+  /// Stops the heartbeat and cancels the body. Do not wait for the cancel of the body. A generator stops only at
+  /// its next item, and a quiet stream can have no next item for a long time.
+  void _cancel() {
+    _stopTimer();
+    for (final source in _source) {
+      unawaited(source.cancel());
+    }
+  }
 }
