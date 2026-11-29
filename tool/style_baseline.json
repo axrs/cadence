@@ -271,24 +271,6 @@
     }
   },
   "packages/cadence/lib/src/job/job_runner.dart": {
-    "JobRunner._finishOperation": {
-      "positional-parameters": 4
-    },
-    "JobRunner._inWorkWith": {
-      "function-length": 31
-    },
-    "JobRunner.attempt": {
-      "function-length": 22
-    },
-    "JobRunner.run": {
-      "function-length": 41
-    },
-    "JobRunner.runOnce": {
-      "function-length": 21
-    },
-    "JobRunner.schedule": {
-      "function-length": 63
-    },
     "_Operation.cancelled": {
       "mutable-field": 1
     },

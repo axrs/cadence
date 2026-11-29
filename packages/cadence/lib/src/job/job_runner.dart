@@ -187,26 +187,31 @@ final class JobRunner<R, D> {
   /// method does not throw.
   Future<Checked<JobReport>> runOnce({JobQueue queue = .standard, int limit = 10}) async {
     final leaseEnds = clock.now().add(lease);
-    final List<ClaimedJob> claimed;
-    switch (await _inWork(
-      'job_worker',
-      (store) => store.claim(queue: queue.name, limit: limit, lease: lease),
-    )) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(:final value):
-        claimed = value;
-    }
+    final claimed = await _inWork('job_worker', (store) => store.claim(queue: queue.name, limit: limit, lease: lease));
+    return switch (claimed) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: final jobs) => Pass(JobReport(await _runAll(jobs, leaseEnds: leaseEnds))),
+    };
+  }
+
+  /// Runs the [claimed] jobs in sequence, while each job can end before the lease ends.
+  Future<List<JobResult>> _runAll(List<ClaimedJob> claimed, {required DateTime leaseEnds}) async {
     final results = <JobResult>[];
     for (final (index, job) in claimed.indexed) {
-      // After the end of the lease, another worker can claim the job. Thus a job must end before the lease ends, or
-      // it can run two times at once. The first job starts at the claim, and the lease is longer than its timeout.
-      final timeout = jobs.named(job.job.name)?.timeout ?? .zero;
-      if (index > 0 && clock.now().add(timeout).isAfter(leaseEnds)) break;
-      if (!clock.now().isBefore(leaseEnds)) break;
+      if (!_fitsLease(job, leaseEnds, first: index == 0)) break;
       results.add(await run(job));
     }
-    return Pass(JobReport(results));
+    return results;
+  }
+
+  /// Whether the [job] can start before the lease ends.
+  ///
+  /// After the end of the lease, another worker can claim the job. Thus a job must end before the lease ends, or it
+  /// can run two times at once. The [first] job starts at the claim, and the lease is longer than its timeout.
+  bool _fitsLease(ClaimedJob job, DateTime leaseEnds, {required bool first}) {
+    final timeout = jobs.named(job.job.name)?.timeout ?? .zero;
+    if (!first && clock.now().add(timeout).isAfter(leaseEnds)) return false;
+    return clock.now().isBefore(leaseEnds);
   }
 
   /// Enqueues the due slots of each scheduled job, in one work.
@@ -226,67 +231,44 @@ final class JobRunner<R, D> {
   Future<Checked<ScheduleReport>> schedule({Duration grace = const Duration(minutes: 1)}) =>
       _inWork('job_scheduler', (store) async {
         final now = clock.now().toUtc();
-        final recent = now.subtract(grace);
         final slots = <ScheduledSlot>[];
         for (final job in jobs.jobs.whereType<ScheduledJob<D>>()) {
-          final ScheduledRun? last;
-          switch (await store.lastScheduled(job.name)) {
+          switch (await _scheduleJob(store, job, (now: now, recent: now.subtract(grace)))) {
             case Fail(:final issues):
               return Fail(issues);
             case Pass(:final value):
-              last = value;
-          }
-          final since = last?.slot ?? recent;
-          final due = switch (job.catchUp) {
-            // The grace time limits the slots of `none`.
-            .none => job.schedule.slots(since.isAfter(recent) ? since : recent, now, limit: job.maxCatchUp),
-            .latestOnly => job.schedule.slots(since, now, limit: 1),
-            .all => job.schedule.slots(since, now, limit: job.maxCatchUp),
-          }.reversed;
-          // The latest slot can be a cancelled skip, so the store also gives the oldest run that is not finished.
-          var busy = last?.busy ?? false;
-          // The slot of the run that is not finished, for the note of a skipped slot.
-          var open = busy ? (last!.openSlot ?? last.slot) : null;
-          for (final slot in due) {
-            final action = switch (job.overlap) {
-              .skip when busy => ScheduleAction.skipped,
-              .queue when busy => ScheduleAction.deferred,
-              .skip || .queue || .allow => ScheduleAction.enqueued,
-            };
-            slots.add(ScheduledSlot(job.name, slot, action));
-            if (action == .deferred) continue;
-            // The overlap rule also applies between the slots of one pass, for example after a catch-up.
-            if (action == .enqueued && job.overlap != .allow) {
-              busy = true;
-              open = slot;
-            }
-            final queued = QueuedJob(
-              jobId: job.slotId(slot),
-              name: job.name,
-              input: ScheduledJob.slotData(slot),
-              enqueuedAt: now,
-              dueAt: slot,
-              queue: job.queue.name,
-              scheduledFor: slot,
-            );
-            if (await store.enqueue(queued) case Fail(:final issues)) return Fail(issues);
-            if (action == .skipped) {
-              final note = 'skipped: the run for ${open!.toIso8601String()} is not finished';
-              // Cancel the slot only while no worker claimed it. Another scheduler can enqueue the same slot after
-              // the run before it finished, and a worker can then run it.
-              switch (await store.finish(queued.jobId, state: .cancelled, note: note, attempt: 0)) {
-                case Pass():
-                  break;
-                case Fail(:final issues) when issues.any((issue) => issue.kind is Conflict):
-                  slots.setAll(slots.length - 1, [ScheduledSlot(job.name, slot, .enqueued)]);
-                case Fail(:final issues):
-                  return Fail(issues);
-              }
-            }
+              slots.addAll(value);
           }
         }
         return Pass(ScheduleReport(slots));
       });
+
+  /// Enqueues the due slots of one scheduled [job]. Gives the slots with their actions.
+  static Future<Checked<List<ScheduledSlot>>> _scheduleJob<D>(
+    JobStore store,
+    ScheduledJob<D> job,
+    ({DateTime now, DateTime recent}) times,
+  ) async => switch (await store.lastScheduled(job.name)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: final last) => await _SlotPass(store, job, now: times.now, last: last).run(_dueSlots(job, last, times)),
+  };
+
+  /// Gives the slots of the [job] after its [last] slot, to now, with the catch-up rule of the job. The oldest slot
+  /// is first. If the store has no slot, the job starts at the grace time.
+  static Iterable<DateTime> _dueSlots<D>(
+    ScheduledJob<D> job,
+    ScheduledRun? last,
+    ({DateTime now, DateTime recent}) times,
+  ) {
+    final (:now, :recent) = times;
+    final since = last?.slot ?? recent;
+    return switch (job.catchUp) {
+      // The grace time limits the slots of `none`.
+      .none => job.schedule.slots(since.isAfter(recent) ? since : recent, now, limit: job.maxCatchUp),
+      .latestOnly => job.schedule.slots(since, now, limit: 1),
+      .all => job.schedule.slots(since, now, limit: job.maxCatchUp),
+    }.reversed;
+  }
 
   /// Gives the first slot of all the scheduled jobs after [after], or `null` if there is no slot.
   ///
@@ -307,47 +289,68 @@ final class JobRunner<R, D> {
   ///
   /// See [decide] for the rules. This method does not throw.
   Future<JobResult> run(ClaimedJob claimed) async {
-    final job = claimed.job;
     final make = store;
-    if (make == null) {
-      final issues = Issues.single(const Required(), at: IssuePath.root / 'store');
-      final attempt = JobAttempt(job: job, attempt: claimed.attempt, issues: issues);
-      return JobResult(attempt, JobDecision(.dead, issues: issues), recorded: Fail(issues));
-    }
-    final operation = await _startOperation(job.jobId);
-    if (operation != null && operation.status.state.finished) {
-      // The caller cancelled the operation before the job ran. Then the job does not run.
-      const reason = 'the operation is cancelled';
-      const decision = JobDecision(.cancelled, note: reason);
-      final recorded = await _inWork(job.jobId, (jobStore) => _record(jobStore, claimed, decision));
-      final skipped = JobAttempt(
-        job: job,
-        attempt: claimed.attempt,
-        outcome: const JobOutcome.cancelled(reason: reason),
-      );
-      return JobResult(skipped, decision, recorded: recorded);
-    }
-    final attempt = await _attempt(
-      job,
-      claimed.attempt,
-      (deps, outcome) async {
-        final decision = decide(JobAttempt(job: job, attempt: claimed.attempt, outcome: outcome));
-        final recorded = await _record(make(deps), claimed, decision);
-        if (recorded is Fail<void>) return recorded;
-        return _finishOperation(deps, operation, decision, outcome);
-      },
-      operation: operation,
-    );
+    if (make == null) return _noStore(claimed);
+    final operation = await _startOperation(claimed.job.jobId);
+    // If the caller cancelled the operation before the job ran, the job does not run.
+    if (operation != null && operation.status.state.finished) return _skipCancelled(claimed);
+    final record = _recordWith(make, claimed, operation);
+    final attempt = await _attempt(claimed.job, claimed.attempt, record, operation: operation);
     // Wait for the last write of the progress, so the result is final when the method ends.
     await operation?.writing;
     final decision = decide(attempt);
     if (attempt.passed) return JobResult(attempt, decision, recorded: .ok);
-    final recorded = await _inWorkWith(job.jobId, (deps) async {
-      final stored = await _record(make(deps), claimed, decision);
-      if (stored is Fail<void>) return stored;
-      return _finishOperation(deps, operation, decision, null);
-    });
+    final recorded = await _inWorkWith(
+      claimed.job.jobId,
+      (deps) => _recordAndFinish(make(deps), claimed, (deps: deps, operation: operation, decision: decision)),
+    );
     return JobResult(attempt, decision, recorded: recorded);
+  }
+
+  /// Gives the result of a [claimed] job for a runner with no job store.
+  static JobResult _noStore(ClaimedJob claimed) {
+    final issues = Issues.single(const Required(), at: IssuePath.root / 'store');
+    final attempt = JobAttempt(job: claimed.job, attempt: claimed.attempt, issues: issues);
+    return JobResult(attempt, JobDecision(.dead, issues: issues), recorded: Fail(issues));
+  }
+
+  /// Records the [claimed] job as cancelled, with no run.
+  Future<JobResult> _skipCancelled(ClaimedJob claimed) async {
+    const reason = 'the operation is cancelled';
+    const decision = JobDecision(.cancelled, note: reason);
+    final recorded = await _inWork(claimed.job.jobId, (jobStore) => _record(jobStore, claimed, decision));
+    final skipped = JobAttempt(
+      job: claimed.job,
+      attempt: claimed.attempt,
+      outcome: const JobOutcome.cancelled(reason: reason),
+    );
+    return JobResult(skipped, decision, recorded: recorded);
+  }
+
+  /// Gives the function that records the decision for a passed handler, in the work of the attempt.
+  Future<Checked<void>> Function(D deps, JobOutcome outcome) _recordWith(
+    JobStore Function(D deps) make,
+    ClaimedJob claimed,
+    _Operation? operation,
+  ) => (deps, outcome) {
+    final decision = decide(JobAttempt(job: claimed.job, attempt: claimed.attempt, outcome: outcome));
+    return _recordAndFinish(make(deps), claimed, (
+      deps: deps,
+      operation: operation,
+      decision: decision,
+    ), outcome: outcome);
+  };
+
+  /// Records the decision of the [claimed] job in the [store], then writes the final state of the operation.
+  Future<Checked<void>> _recordAndFinish(
+    JobStore store,
+    ClaimedJob claimed,
+    ({D deps, _Operation? operation, JobDecision decision}) step, {
+    JobOutcome? outcome,
+  }) async {
+    final recorded = await _record(store, claimed, step.decision);
+    if (recorded is Fail<void>) return recorded;
+    return _finishOperation(step.deps, step.operation, step.decision, outcome: outcome);
   }
 
   /// Gives the function that records the progress of the [operation] of the job [jobId], or `null` if there is no
@@ -423,18 +426,11 @@ final class JobRunner<R, D> {
   Future<Checked<void>> _finishOperation(
     D deps,
     _Operation? operation,
-    JobDecision decision,
+    JobDecision decision, {
     JobOutcome? outcome,
-  ) async {
+  }) async {
     if (operation == null) return Checked.ok;
-    final now = clock.now();
-    final status = operation.status;
-    final next = switch (decision.next) {
-      .done => status.to(.succeeded, now, fraction: 1, resultAt: outcome is JobDone ? outcome.location : null),
-      .cancelled => status.to(.cancelled, now, note: decision.note),
-      .dead => status.to(.failed, now, failure: Problem.toData(decision.issues!)),
-      .requeued || .retried => null,
-    };
+    final next = _nextStatus(clock.now(), operation.status, decision, outcome: outcome);
     if (next == null) return Checked.ok;
     // The store keeps a finished state, for example a cancel of the caller. Then the state does not change.
     final updated = await operationsBuilder!(deps).update(next);
@@ -442,6 +438,20 @@ final class JobRunner<R, D> {
     if (updated is Pass) operation.status = next;
     return updated;
   }
+
+  /// Gives the final state of an operation with the [status] after the [decision], at [now]. Gives `null` if the
+  /// job runs again.
+  static OperationStatus? _nextStatus(
+    DateTime now,
+    OperationStatus status,
+    JobDecision decision, {
+    JobOutcome? outcome,
+  }) => switch (decision.next) {
+    .done => status.to(.succeeded, now, fraction: 1, resultAt: outcome is JobDone ? outcome.location : null),
+    .cancelled => status.to(.cancelled, now, note: decision.note),
+    .dead => status.to(.failed, now, failure: Problem.toData(decision.issues!)),
+    .requeued || .retried => null,
+  };
 
   /// Decides what the store does after the [attempt].
   ///
@@ -516,32 +526,37 @@ final class JobRunner<R, D> {
   Future<Checked<T>> _inWorkWith<T>(String id, Future<Checked<T>> Function(D deps) body) async {
     try {
       final unit = work;
-      if (unit == null) {
-        final deps = unbound;
-        if (deps == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
-        return await body(deps(root));
-      }
-      final Work<D> begun;
-      switch (await unit.begin(root, requestId: id)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          begun = value;
-      }
-      Checked<T> result;
-      try {
-        result = await Work.runIn(begun, () => body(begun.deps));
-      } on Object catch (error, stackTrace) {
-        result = Fail(Issues.single(Unexpected(error, stackTrace)));
-      }
-      if (result is Fail<T>) {
-        await begun.rollback();
-        return result;
-      }
-      return switch (await begun.commit()) {
-        Fail(:final issues) => Fail(issues),
-        Pass() => result,
-      };
+      if (unit != null) return await _inNewWork(unit, id, body);
+      final deps = unbound;
+      if (deps == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
+      return await body(deps(root));
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+  }
+
+  /// Runs [body] in a new work of [unit]. Commits after `Pass`, and rolls back after `Fail` or a throw.
+  Future<Checked<T>> _inNewWork<T>(UnitOfWork<R, D> unit, String id, Future<Checked<T>> Function(D deps) body) async {
+    switch (await unit.begin(root, requestId: id)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final begun):
+        final result = await _runIn(begun, body);
+        if (result is Fail<T>) {
+          await begun.rollback();
+          return result;
+        }
+        return switch (await begun.commit()) {
+          Fail(:final issues) => Fail(issues),
+          Pass() => result,
+        };
+    }
+  }
+
+  /// Runs [body] in the work [begun]. If [body] throws, gives `Fail` with `Unexpected`.
+  static Future<Checked<T>> _runIn<T, D>(Work<D> begun, Future<Checked<T>> Function(D deps) body) async {
+    try {
+      return await Work.runIn(begun, () => body(begun.deps));
     } on Object catch (error, stackTrace) {
       return Fail(Issues.single(Unexpected(error, stackTrace)));
     }
@@ -563,19 +578,24 @@ final class JobRunner<R, D> {
       );
     }
     final result = await _attempt(job, attempt, null, operation: operation);
-    if (operation == null) return result;
+    if (operation != null) await _writeFinal(operation, result);
+    return result;
+  }
+
+  /// Writes the final state of the [operation] after the attempt [result], in a new work. A failure goes to the log.
+  Future<void> _writeFinal(_Operation operation, JobAttempt result) async {
     await operation.writing;
+    final jobId = result.job.jobId;
     final finished = await _inWorkWith(
-      job.jobId,
-      (deps) => _finishOperation(deps, operation, decide(result), result.outcome),
+      jobId,
+      (deps) => _finishOperation(deps, operation, decide(result), outcome: result.outcome),
     );
     if (finished case Fail(:final issues)) {
       logger.error(
         'The runner did not write the state of an operation.',
-        fields: {'jobId': job.jobId, 'issues': logger.redaction.codes(issues)},
+        fields: {'jobId': jobId, 'issues': logger.redaction.codes(issues)},
       );
     }
-    return result;
   }
 
   /// Runs one attempt. If [record] is not `null`, the runner calls it after a passed handler, in the work of the
@@ -1017,6 +1037,81 @@ final class _JobRun<R, D> {
       await begun.rollback();
     } on Object {
       // The attempt already failed.
+    }
+  }
+}
+
+/// One pass of the scheduler over the due slots of one scheduled job.
+///
+/// The overlap rule of the job also applies between the slots of one pass, for example after a catch-up.
+final class _SlotPass<D> {
+  _SlotPass(this.store, this.job, {required this.now, required ScheduledRun? last}) {
+    // The latest slot can be a cancelled skip, so the store also gives the oldest run that is not finished.
+    if (last != null && last.busy) _open.add(last.openSlot ?? last.slot);
+  }
+
+  final JobStore store;
+  final ScheduledJob<D> job;
+  final DateTime now;
+
+  /// The slots of the pass, with their actions.
+  final List<ScheduledSlot> slots = [];
+
+  /// Has the slot of the run that is not finished, for the note of a skipped slot. It is empty if no run is open.
+  final List<DateTime> _open = [];
+
+  /// Enqueues each of the [due] slots, the oldest first. Gives the slots with their actions.
+  Future<Checked<List<ScheduledSlot>>> run(Iterable<DateTime> due) async {
+    for (final slot in due) {
+      final action = _actionFor();
+      slots.add(ScheduledSlot(job.name, slot, action));
+      if (action == .deferred) continue;
+      if (action == .enqueued && job.overlap != .allow) {
+        _open
+          ..clear()
+          ..add(slot);
+      }
+      if (await _enqueue(slot, action) case Fail(:final issues)) return Fail(issues);
+    }
+    return Pass(slots);
+  }
+
+  /// Gives the action for the next slot, from the overlap rule of the job.
+  ScheduleAction _actionFor() => switch (job.overlap) {
+    .skip when _open.isNotEmpty => .skipped,
+    .queue when _open.isNotEmpty => .deferred,
+    .skip || .queue || .allow => .enqueued,
+  };
+
+  /// Enqueues the [slot] with the id `ScheduledJob.slotId`. A skipped slot is then cancelled.
+  Future<Checked<void>> _enqueue(DateTime slot, ScheduleAction action) async {
+    final queued = QueuedJob(
+      jobId: job.slotId(slot),
+      name: job.name,
+      input: ScheduledJob.slotData(slot),
+      enqueuedAt: now,
+      dueAt: slot,
+      queue: job.queue.name,
+      scheduledFor: slot,
+    );
+    if (await store.enqueue(queued) case Fail(:final issues)) return Fail(issues);
+    return action == .skipped ? _cancel(queued, slot) : Checked.ok;
+  }
+
+  /// Cancels the skipped [queued] job, only while no worker claimed it.
+  ///
+  /// Another scheduler can enqueue the same slot after the run before it finished, and a worker can then run it.
+  /// Then the slot is enqueued.
+  Future<Checked<void>> _cancel(QueuedJob queued, DateTime slot) async {
+    final note = 'skipped: the run for ${_open.map((open) => open.toIso8601String()).join()} is not finished';
+    switch (await store.finish(queued.jobId, state: .cancelled, note: note, attempt: 0)) {
+      case Pass():
+        return Checked.ok;
+      case Fail(:final issues) when issues.any((issue) => issue.kind is Conflict):
+        slots.setAll(slots.length - 1, [ScheduledSlot(job.name, slot, .enqueued)]);
+        return Checked.ok;
+      case Fail(:final issues):
+        return Fail(issues);
     }
   }
 }
