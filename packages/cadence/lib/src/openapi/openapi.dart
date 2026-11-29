@@ -184,61 +184,80 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
 
 /// Gives the path and the operation of the endpoint [name], from its entry [endpoint] of the snapshot.
 (String, Map<String, Object?>) _operation(_OpenApiContext ctx, String name, Map<String, Object?> endpoint) {
-  final _OpenApiContext(:writer, :schemes) = ctx;
   final route = ctx.routes[name];
   final incoming = descriptionOf(endpoint['incoming']);
-  final parameters = [
-    for (final source in ['path', 'query'])
-      if (incoming.children[source] case final part?)
-        for (final MapEntry(key: field, value: schema) in part.children.entries)
-          {
-            'name': field,
-            'in': source,
-            'required': source == 'path' || _required(part).contains(field),
-            'schema': writer.schema(schema),
-            if (schema.constraints['csv'] == true) ...{'style': 'form', 'explode': false},
-          },
-    if (_fields(endpoint) case final paths?) _fieldsParameter(paths),
-  ];
-  final responses = endpoint['responses']! as Map<String, Object?>;
-  final authentication = route?['authentication'];
-  final scopes = [for (final scope in route?['scopes'] as List<Object?>? ?? const []) '$scope'];
-  final requirement = {for (final scheme in schemes) scheme: scopes};
-  final engine = {
-    if (incoming.children.isNotEmpty || _fields(endpoint) != null) 400,
-    if (authentication == 'required' || authentication == 'optional') 401,
-    if (scopes.isNotEmpty) 403,
-    if (incoming.children.containsKey('body')) 415,
-  };
-  final problem = _problemContent(ctx.mediaTypes);
+  final parameters = _parameters(ctx.writer, incoming, endpoint);
   final operation = {
     'operationId': name,
     'summary': _words(name),
-    if (route != null && schemes.isNotEmpty)
-      'security': switch (authentication) {
-        'required' => [requirement],
-        'optional' => [<String, Object?>{}, requirement],
-        _ => <Object?>[],
-      },
+    if (route != null && ctx.schemes.isNotEmpty) 'security': _security(ctx.schemes, route),
     if (parameters.isNotEmpty) 'parameters': parameters,
     if (incoming.children['body'] case final body?)
       'requestBody': {
         'required': incoming.constraints['body'] == 'required',
         'content': {
-          for (final type in _consumes(endpoint) ?? ctx.mediaTypes) type: {'schema': writer.schema(body)},
+          for (final type in _consumes(endpoint) ?? ctx.mediaTypes) type: {'schema': ctx.writer.schema(body)},
         },
       },
-    'responses': {
-      for (final MapEntry(:key, :value) in responses.entries)
-        key: _response(ctx, int.parse(key), value! as Map<String, Object?>),
-      for (final status in engine)
-        if (!responses.containsKey('$status')) '$status': {'description': _reason(status), 'content': problem},
-      'default': {'description': 'A problem of the request or of the server', 'content': problem},
-    },
+    'responses': _responses(ctx, endpoint, engine: _engineStatuses(route, incoming, endpoint)),
   };
   // Only a whole segment that starts with `:` is a parameter. The path `/books:search` has no parameter.
   final path = (endpoint['path']! as String).replaceAllMapped(_parameter, (m) => '{${m[1] ?? ''}}');
   return (path, operation);
+}
+
+/// Gives the parameters of the path and of the query of the [incoming] description, and the parameter `fields`.
+List<Map<String, Object?>> _parameters(
+  JsonSchemaWriter writer,
+  SchemaDescription incoming,
+  Map<String, Object?> endpoint,
+) => [
+  for (final source in ['path', 'query'])
+    if (incoming.children[source] case final part?)
+      for (final MapEntry(key: field, value: schema) in part.children.entries)
+        {
+          'name': field,
+          'in': source,
+          'required': source == 'path' || _required(part).contains(field),
+          'schema': writer.schema(schema),
+          if (schema.constraints['csv'] == true) ...{'style': 'form', 'explode': false},
+        },
+  if (_fields(endpoint) case final paths?) _fieldsParameter(paths),
+];
+
+/// Gives the security requirements of the [route]: each of the [schemes], with the scopes of the route.
+List<Object?> _security(Iterable<String> schemes, Map<String, Object?> route) {
+  final scopes = [for (final scope in route['scopes'] as List<Object?>? ?? const []) '$scope'];
+  final requirement = {for (final scheme in schemes) scheme: scopes};
+  return switch (route['authentication']) {
+    'required' => [requirement],
+    'optional' => [<String, Object?>{}, requirement],
+    _ => <Object?>[],
+  };
+}
+
+/// Gives the statuses that the engine can answer for the endpoint, before its handler.
+Set<int> _engineStatuses(Map<String, Object?>? route, SchemaDescription incoming, Map<String, Object?> endpoint) {
+  final authentication = route?['authentication'];
+  return {
+    if (incoming.children.isNotEmpty || _fields(endpoint) != null) 400,
+    if (authentication == 'required' || authentication == 'optional') 401,
+    if ((route?['scopes'] as List<Object?>?)?.isNotEmpty ?? false) 403,
+    if (incoming.children.containsKey('body')) 415,
+  };
+}
+
+/// Gives the responses of the endpoint, a problem for each status of the [engine], and the default problem.
+Map<String, Object?> _responses(_OpenApiContext ctx, Map<String, Object?> endpoint, {required Set<int> engine}) {
+  final responses = endpoint['responses']! as Map<String, Object?>;
+  final problem = _problemContent(ctx.mediaTypes);
+  return {
+    for (final MapEntry(:key, :value) in responses.entries)
+      key: _response(ctx, int.parse(key), value! as Map<String, Object?>),
+    for (final status in engine)
+      if (!responses.containsKey('$status')) '$status': {'description': _reason(status), 'content': problem},
+    'default': {'description': 'A problem of the request or of the server', 'content': problem},
+  };
 }
 
 /// Gives the OpenAPI response for the [status], from the entry [response] of the snapshot.

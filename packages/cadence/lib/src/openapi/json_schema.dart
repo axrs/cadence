@@ -91,95 +91,108 @@ final class JsonSchemaWriter {
   }
 
   Map<String, Object?> _schema(SchemaDescription d) {
-    final c = Map<String, Object?>.of(d.constraints);
-    final extra = <String, Object?>{};
-    // Moves the constraint [from] into the schema as [to], if it is there.
-    Map<String, Object?> take(Map<String, Object?> schema, String from, {String? to}) {
-      if (c.remove(from) case final value?) schema[to ?? from] = _json(value);
-      return schema;
-    }
-
-    final nullable = c.remove('nullable') == true;
-    final schema = <String, Object?>{};
-    switch (d.type) {
-      case 'string':
-        schema['type'] = 'string';
-        for (final key in ['minLength', 'maxLength', 'pattern', 'enum']) {
-          take(schema, key);
-        }
-        if (c.remove('format') case final String format) {
-          schema['format'] = const {'timestamp': 'date-time'}[format] ?? format;
-        }
-      case 'integer' || 'number':
-        schema['type'] = d.type;
-        for (final key in ['minimum', 'maximum', 'multipleOf']) {
-          take(schema, key);
-        }
-      case 'decimal':
-        schema
-          ..['type'] = 'string'
-          ..['format'] = 'decimal';
-      case 'boolean':
-        schema['type'] = 'boolean';
-      case 'bytes':
-        schema
-          ..['type'] = 'string'
-          ..['contentEncoding'] = 'base64url';
-      case 'file':
-        schema
-          ..['type'] = 'string'
-          ..['format'] = 'binary';
-      case 'list':
-        schema['type'] = 'array';
-        if (d.children['item'] case final item?) schema['items'] = this.schema(item);
-        take(schema, 'minItems');
-        take(schema, 'maxItems');
-        if (c.remove('unique') == true) schema['uniqueItems'] = true;
-      case 'map':
-        schema['type'] = 'object';
-        if (d.children['value'] case final value?) schema['additionalProperties'] = this.schema(value);
-        if (d.children['key'] case final key?) schema['propertyNames'] = this.schema(key);
-        take(schema, 'maxKeys', to: 'maxProperties');
-      case 'object' || 'request':
-        schema['type'] = 'object';
-        if (d.children.isNotEmpty) {
-          schema['properties'] = {
-            for (final MapEntry(:key, :value) in d.children.entries) key: this.schema(value),
-          };
-        }
-        take(schema, 'required');
-        if (d.type == 'request') {
-          // A request has the parts `path`, `query` and `body`. The constraint `body` is `required` or `optional`.
-          if (c.remove('body') == 'required') schema['required'] = ['body'];
-        } else if (c.remove('strict') != false) {
-          schema['additionalProperties'] = false;
-        }
-        // The constraint `together` stays in the extension too. JSON Schema cannot tell that the keys of a group are
-        // all `null` or all with values.
-        if (_dependentRequired(c['together']) case final dependent?) schema['dependentRequired'] = dependent;
-      case 'union':
-        final discriminator = c['discriminator'] as String?;
-        schema['oneOf'] = [
-          for (final MapEntry(:key, :value) in d.children.entries)
-            discriminator == null ? this.schema(value) : _variant(discriminator, key, value),
-        ];
-      case 'ref':
-        final name = '${c.remove('name') ?? 'null'}';
-        if (d.children['shape'] case final shape?) _named(name, shape);
-        schema[r'$ref'] = '$refPrefix$name';
-      default:
-        extra['type'] = d.type;
-    }
-    if (c.remove('default') case final fallback?) schema['default'] = _json(fallback);
-    if (c.remove('deprecated') == true) schema['deprecated'] = true;
-    extra.addAll({for (final MapEntry(:key, :value) in c.entries) key: _json(value)});
+    final keywords = _Keywords(d.constraints);
+    final nullable = keywords.remove('nullable') == true;
+    _typeKeywords(d, keywords);
+    keywords
+      ..take('default')
+      ..flag('deprecated', to: 'deprecated');
+    final extra = {
+      if (!_knownTypes.contains(d.type)) 'type': d.type,
+      for (final MapEntry(:key, :value) in keywords.rest.entries) key: _json(value),
+    };
     final described = {
-      ...schema,
+      ...keywords.schema,
       'description': ?d.description,
       if (d.examples.isNotEmpty) 'examples': _json(d.examples),
       if (extra.isNotEmpty) extension: extra,
     };
-    if (!nullable) return described;
+    return nullable ? _nullable(described) : described;
+  }
+
+  /// Adds the keywords of the type of [d] to the [keywords].
+  void _typeKeywords(SchemaDescription d, _Keywords keywords) {
+    if (_fixedTypes[d.type] case final fixed?) return keywords.schema.addAll(fixed);
+    switch (d.type) {
+      case 'string':
+        _stringKeywords(keywords);
+      case 'integer' || 'number':
+        keywords.schema['type'] = d.type;
+        keywords.takeAll(const ['minimum', 'maximum', 'multipleOf']);
+      case 'list':
+        _listKeywords(d, keywords);
+      case 'map':
+        _mapKeywords(d, keywords);
+      case 'object' || 'request':
+        _objectKeywords(d, keywords);
+      case 'union':
+        _unionKeywords(d, keywords);
+      case 'ref':
+        _refKeywords(d, keywords);
+    }
+  }
+
+  /// Adds the `$ref` of a reference, and puts its shape into the definitions.
+  void _refKeywords(SchemaDescription d, _Keywords keywords) {
+    final name = '${keywords.remove('name') ?? 'null'}';
+    if (d.children['shape'] case final shape?) _named(name, shape);
+    keywords.schema[r'$ref'] = '$refPrefix$name';
+  }
+
+  /// Adds the keywords of a string. The format `timestamp` is `date-time` in JSON Schema.
+  static void _stringKeywords(_Keywords keywords) {
+    keywords
+      ..schema['type'] = 'string'
+      ..takeAll(const ['minLength', 'maxLength', 'pattern', 'enum']);
+    if (keywords.remove('format') case final String format) {
+      keywords.schema['format'] = const {'timestamp': 'date-time'}[format] ?? format;
+    }
+  }
+
+  void _listKeywords(SchemaDescription d, _Keywords keywords) {
+    keywords.schema['type'] = 'array';
+    if (d.children['item'] case final item?) keywords.schema['items'] = schema(item);
+    keywords
+      ..takeAll(const ['minItems', 'maxItems'])
+      ..flag('unique', to: 'uniqueItems');
+  }
+
+  void _mapKeywords(SchemaDescription d, _Keywords keywords) {
+    keywords.schema['type'] = 'object';
+    if (d.children['value'] case final value?) keywords.schema['additionalProperties'] = schema(value);
+    if (d.children['key'] case final key?) keywords.schema['propertyNames'] = schema(key);
+    keywords.take('maxKeys', to: 'maxProperties');
+  }
+
+  /// Adds the keywords of an object or of a request.
+  ///
+  /// A request has the parts `path`, `query` and `body`. Its constraint `body` is `required` or `optional`. The
+  /// constraint `together` stays in the extension too. JSON Schema cannot tell that the keys of a group are all
+  /// `null` or all with values.
+  void _objectKeywords(SchemaDescription d, _Keywords keywords) {
+    final schema = keywords.schema..['type'] = 'object';
+    if (d.children.isNotEmpty) {
+      schema['properties'] = {for (final MapEntry(:key, :value) in d.children.entries) key: this.schema(value)};
+    }
+    keywords.take('required');
+    if (d.type == 'request') {
+      if (keywords.remove('body') == 'required') schema['required'] = ['body'];
+    } else if (keywords.remove('strict') != false) {
+      schema['additionalProperties'] = false;
+    }
+    if (_dependentRequired(keywords.rest['together']) case final dependent?) schema['dependentRequired'] = dependent;
+  }
+
+  void _unionKeywords(SchemaDescription d, _Keywords keywords) {
+    final discriminator = keywords.rest['discriminator'] as String?;
+    keywords.schema['oneOf'] = [
+      for (final MapEntry(:key, :value) in d.children.entries)
+        discriminator == null ? schema(value) : _variant(discriminator, key, value),
+    ];
+  }
+
+  /// Gives the [described] schema that also accepts `null`.
+  static Map<String, Object?> _nullable(Map<String, Object?> described) {
     if (described['type'] case final String type) {
       return {
         ...described,
@@ -232,3 +245,56 @@ Object? _json(Object? value) => switch (value) {
   Map<String, Object?>() => {for (final MapEntry(:key, :value) in value.entries) key: _json(value)},
   _ => '$value',
 };
+
+/// The keywords of the types that have no constraints.
+const _fixedTypes = <String, Map<String, Object?>>{
+  'decimal': {'type': 'string', 'format': 'decimal'},
+  'boolean': {'type': 'boolean'},
+  'bytes': {'type': 'string', 'contentEncoding': 'base64url'},
+  'file': {'type': 'string', 'format': 'binary'},
+};
+
+/// The types that have keywords in JSON Schema. Another type goes into the extension.
+final _knownTypes = {
+  ..._fixedTypes.keys,
+  'string',
+  'integer',
+  'number',
+  'list',
+  'map',
+  'object',
+  'request',
+  'union',
+  'ref',
+};
+
+/// The keywords of one schema, and the constraints of the description that are not keywords yet.
+final class _Keywords {
+  _Keywords(Map<String, Object?> constraints) : rest = Map.of(constraints);
+
+  /// The constraints that are not keywords yet. They go into the extension.
+  final Map<String, Object?> rest;
+
+  /// The keywords of the schema.
+  final Map<String, Object?> schema = {};
+
+  /// Removes the constraint [key], and gives its value.
+  Object? remove(String key) => rest.remove(key);
+
+  /// Moves the constraint [from] into the schema as [to], if it is there.
+  void take(String from, {String? to}) {
+    if (rest.remove(from) case final value?) schema[to ?? from] = _json(value);
+  }
+
+  /// Moves each constraint of [keys] into the schema.
+  void takeAll(List<String> keys) {
+    for (final key in keys) {
+      take(key);
+    }
+  }
+
+  /// If the constraint [from] is `true`, sets the keyword [to] to `true`.
+  void flag(String from, {required String to}) {
+    if (rest.remove(from) == true) schema[to] = true;
+  }
+}

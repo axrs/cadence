@@ -232,15 +232,7 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence/lib/src/openapi/json_schema.dart": {
-    "JsonSchemaWriter._schema": {
-      "function-length": 101
-    }
-  },
   "packages/cadence/lib/src/openapi/openapi.dart": {
-    "_operation": {
-      "function-length": 55
-    },
     "_response": {
       "function-length": 22
     },
