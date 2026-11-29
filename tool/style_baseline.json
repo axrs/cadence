@@ -162,16 +162,6 @@
       "function-length": 21
     }
   },
-  "packages/cadence/lib/src/job/enqueue_job.dart": {
-    "enqueueJobRoute": {
-      "function-length": 32
-    }
-  },
-  "packages/cadence/lib/src/job/job.dart": {
-    "JobRegistry.problems": {
-      "function-length": 44
-    }
-  },
   "packages/cadence/lib/src/job/job_runner.dart": {
     "_Operation.cancelled": {
       "mutable-field": 1
@@ -184,20 +174,6 @@
     },
     "_Operation.writing": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence/lib/src/job/outbox_relay_job.dart": {
-    "OutboxRelayHandler.run": {
-      "function-length": 28
-    }
-  },
-  "packages/cadence/lib/src/job/schedule.dart": {
-    "_Cron._parse": {
-      "function-length": 30
-    },
-    "_Field.parse": {
-      "function-length": 31,
-      "positional-parameters": 4
     }
   },
   "packages/cadence/lib/src/openapi/openapi.dart": {
@@ -248,9 +224,6 @@
   "packages/cadence/lib/src/server/job_workers.dart": {
     "JobWorkers._ran": {
       "mutable-field": 1
-    },
-    "JobWorkers._work": {
-      "function-length": 22
     }
   },
   "packages/cadence/lib/src/server/relay_worker.dart": {

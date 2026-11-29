@@ -95,35 +95,38 @@ EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D deps)
   return EffectRoute.outboxEncoded<EnqueueJob, D>(
     name: EnqueueJob.routeName,
     eager: true,
-    encode: (effect) {
-      if (!names.contains(effect.job)) return _unknown(names, effect.job);
-      return switch (effect.input) {
-        Fail(:final issues) => Fail(issues),
-        Pass(value: final input) => Pass({
-          'job': effect.job,
-          'input': input,
-          'delayMs': effect.delay.inMilliseconds,
-          'dedupeKey': ?effect.dedupeKey,
-        }),
-      };
-    },
+    encode: (effect) => _encode(names, effect),
     decode: (data) => _decode(names, data),
-    handle: (effect, ctx, deps) => store(deps).enqueue(
-      QueuedJob(
-        jobId: ctx.effectId,
-        name: effect.job,
-        input: effect.input.valueOrNull,
-        enqueuedAt: ctx.recordedAt,
-        dueAt: ctx.recordedAt.add(effect.delay),
-        queue: jobs.named(effect.job)?.queue.name ?? JobQueue.standard.name,
-        dedupeKey: effect.dedupeKey,
-        requestId: ctx.requestId,
-        traceId: ctx.traceId,
-        traceparent: ctx.traceparent,
-      ),
-    ),
+    handle: (effect, ctx, deps) => store(deps).enqueue(_queued(jobs, ctx, effect)),
   );
 }
+
+/// Gives the stored Data of the [effect]. The job must be one of the [names].
+Checked<Map<String, Object?>> _encode(List<String> names, EnqueueJob effect) {
+  if (!names.contains(effect.job)) return _unknown(names, effect.job);
+  return effect.input.map(
+    (input) => {
+      'job': effect.job,
+      'input': input,
+      'delayMs': effect.delay.inMilliseconds,
+      'dedupeKey': ?effect.dedupeKey,
+    },
+  );
+}
+
+/// Gives the queued job of the [effect], with the id, the time and the trace of the effect context [ctx].
+QueuedJob _queued<D>(JobRegistry<D> jobs, EffectContext ctx, EnqueueJob effect) => QueuedJob(
+  jobId: ctx.effectId,
+  name: effect.job,
+  input: effect.input.valueOrNull,
+  enqueuedAt: ctx.recordedAt,
+  dueAt: ctx.recordedAt.add(effect.delay),
+  queue: jobs.named(effect.job)?.queue.name ?? JobQueue.standard.name,
+  dedupeKey: effect.dedupeKey,
+  requestId: ctx.requestId,
+  traceId: ctx.traceId,
+  traceparent: ctx.traceparent,
+);
 
 /// Reads the stored [data] of an `EnqueueJob` effect. The job must be one of the [names].
 Checked<EnqueueJob> _decode(List<String> names, Object? data) {

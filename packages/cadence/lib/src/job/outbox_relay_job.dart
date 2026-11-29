@@ -105,17 +105,7 @@ final class OutboxRelayHandler<R, D> extends JobHandler<DateTime> {
 
   @override
   Future<Checked<JobOutcome>> run(DateTime job, JobContext ctx) async {
-    final relay = OutboxRelay<R, D>(
-      root: root,
-      work: work,
-      outbox: outbox,
-      effects: effects,
-      batch: options.batch,
-      lease: options.lease,
-      eagerGrace: options.eagerGrace,
-      retry: options.retry,
-      clock: ctx.clock,
-    );
+    final relay = _relayOf(ctx);
     final start = ctx.clock.now();
     final stopAt = start.add(ctx.deadline.difference(start) ~/ 2);
     var totals = (batches: 0, delivered: 0, failed: 0, dead: 0);
@@ -124,8 +114,7 @@ final class OutboxRelayHandler<R, D> extends JobHandler<DateTime> {
       switch (await relay.runOnce()) {
         case Fail(:final issues):
           // If no batch passed, the run failed. Else keep the result of the batches that passed.
-          if (totals.batches == 0) return Fail(issues);
-          return Pass(_done(ctx, totals));
+          return totals.batches == 0 ? Fail(issues) : Pass(_done(ctx, totals));
         case Pass(:final value):
           report = value;
       }
@@ -134,6 +123,19 @@ final class OutboxRelayHandler<R, D> extends JobHandler<DateTime> {
     }
     return Pass(_done(ctx, totals));
   }
+
+  /// Gives the relay of the outbox for one run, with the clock of the [ctx].
+  OutboxRelay<R, D> _relayOf(JobContext ctx) => OutboxRelay<R, D>(
+    root: root,
+    work: work,
+    outbox: outbox,
+    effects: effects,
+    batch: options.batch,
+    lease: options.lease,
+    eagerGrace: options.eagerGrace,
+    retry: options.retry,
+    clock: ctx.clock,
+  );
 
   /// Gives the [totals] with the counts of the [report] of one more batch.
   static _Totals _add(_Totals totals, RelayReport report) => (

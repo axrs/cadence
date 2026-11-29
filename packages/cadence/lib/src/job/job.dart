@@ -456,34 +456,8 @@ final class JobRegistry<D> {
       } else if (!seen.add(job.name)) {
         yield (DuplicateItem(jobs.indexWhere((other) => other.name == job.name), by: 'name'), _duplicate(job));
       }
-      if (job.scope == .request) {
-        yield (const NotOneOf(['attempt', 'none']), 'the job ${job.name} has the scope request, which is for routes.');
-      }
-      if (job.queue != .standard && !queues.containsKey(job.queue)) {
-        yield (
-          NotOneOf([
-            for (final queue in {JobQueue.standard, ...queues.keys}) queue.name,
-          ]),
-          _queue(job),
-        );
-      }
-      if (job.timeout <= .zero) {
-        yield (
-          const TooSmall(Bound(measure: .value, limit: 0, inclusive: false)),
-          'the job ${job.name} has the timeout ${job.timeout}. Give a time that is more than zero.',
-        );
-      }
-      if (job is ScheduledJob<D>) {
-        for (final (kind, reason) in job.schedule.problems()) {
-          yield (kind, 'the job ${job.name}: $reason');
-        }
-        if (job.maxCatchUp < 1) {
-          yield (
-            const TooSmall(Bound(measure: .value, limit: 1)),
-            'the job ${job.name} has the maxCatchUp ${job.maxCatchUp}. Give 1 or more.',
-          );
-        }
-      }
+      yield* _jobProblems(job);
+      if (job is ScheduledJob<D>) yield* _scheduleProblems(job);
     }
     for (final MapEntry(key: queue, value: options) in queues.entries) {
       if (options.concurrency < 1) {
@@ -492,6 +466,40 @@ final class JobRegistry<D> {
           'the queue ${queue.name} has the concurrency ${options.concurrency}. Give 1 or more.',
         );
       }
+    }
+  }
+
+  /// Gives the problems of the scope, the queue and the timeout of the [job].
+  Iterable<(IssueKind, String)> _jobProblems(Job<Object?, D> job) sync* {
+    if (job.scope == .request) {
+      yield (const NotOneOf(['attempt', 'none']), 'the job ${job.name} has the scope request, which is for routes.');
+    }
+    if (job.queue != .standard && !queues.containsKey(job.queue)) {
+      yield (
+        NotOneOf([
+          for (final queue in {JobQueue.standard, ...queues.keys}) queue.name,
+        ]),
+        _queue(job),
+      );
+    }
+    if (job.timeout <= .zero) {
+      yield (
+        const TooSmall(Bound(measure: .value, limit: 0, inclusive: false)),
+        'the job ${job.name} has the timeout ${job.timeout}. Give a time that is more than zero.',
+      );
+    }
+  }
+
+  /// Gives the problems of the schedule of the [job], and of its `maxCatchUp`.
+  static Iterable<(IssueKind, String)> _scheduleProblems(ScheduledJob<Object?> job) sync* {
+    for (final (kind, reason) in job.schedule.problems()) {
+      yield (kind, 'the job ${job.name}: $reason');
+    }
+    if (job.maxCatchUp < 1) {
+      yield (
+        const TooSmall(Bound(measure: .value, limit: 1)),
+        'the job ${job.name} has the maxCatchUp ${job.maxCatchUp}. Give 1 or more.',
+      );
     }
   }
 

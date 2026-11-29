@@ -93,26 +93,31 @@ final class JobWorkers<R, D> {
 
   Future<void> _work(JobQueue queue) async {
     while (!_stopping.isCompleted) {
-      final Checked<JobReport> result;
-      try {
-        result = await runner.runOnce(queue: queue, limit: 1);
-      } on Object catch (error, stackTrace) {
-        // The runner must not throw. If it throws, the worker continues, so that the other jobs still run.
-        _onFail?.call('claim ${queue.name}', Issues.single(Unexpected(error, stackTrace)));
-        await _sleep(idle);
-        continue;
-      }
-      switch (result) {
-        case Fail(:final issues):
-          _onFail?.call('claim ${queue.name}', issues);
-        case Pass(:final value):
-          _ran += value.claimed;
-          for (final failed in value.results) {
-            if (failed.recorded case Fail(:final issues)) _onFail?.call('record ${failed.attempt.job.jobId}', issues);
-          }
-          if (value.claimed > 0) continue;
-      }
-      await _sleep(idle);
+      if (!await _runOne(queue)) await _sleep(idle);
+    }
+  }
+
+  /// Runs one job of the [queue]. Gives `true` if the runner claimed a job, so that the worker continues at once.
+  ///
+  /// The runner must not throw. If it throws, the worker continues, so that the other jobs still run.
+  Future<bool> _runOne(JobQueue queue) async {
+    final Checked<JobReport> result;
+    try {
+      result = await runner.runOnce(queue: queue, limit: 1);
+    } on Object catch (error, stackTrace) {
+      _onFail?.call('claim ${queue.name}', Issues.single(Unexpected(error, stackTrace)));
+      return false;
+    }
+    switch (result) {
+      case Fail(:final issues):
+        _onFail?.call('claim ${queue.name}', issues);
+        return false;
+      case Pass(:final value):
+        _ran += value.claimed;
+        for (final failed in value.results) {
+          if (failed.recorded case Fail(:final issues)) _onFail?.call('record ${failed.attempt.job.jobId}', issues);
+        }
+        return value.claimed > 0;
     }
   }
 

@@ -352,7 +352,7 @@ final class _Cron {
   static const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   static const _weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
-  static const _specs = [
+  static const _specs = <_Spec>[
     ('minute', 0, 59, <String>[]),
     ('hour', 0, 23, <String>[]),
     ('day of the month', 1, 31, <String>[]),
@@ -374,28 +374,31 @@ final class _Cron {
             'day of the month, the month and the day of the week.',
       ], const []);
     }
-    final problems = <String>[];
-    final fields = <_Field>[];
-    for (var i = 0; i < 5; i++) {
-      // The list has a fixed length, so the index is always in the range.
-      // ignore: avoid-unsafe-collection-methods
-      final (name, min, max, names) = _specs[i];
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      final field = _Field.parse(parts[i], min, max, names, offset: i == 3 ? 1 : 0);
-      if (field == null) {
-        problems.add(
-          // The check above keeps the index in the range of the list.
-          // ignore: avoid-unsafe-collection-methods
-          'the $name field "${parts[i]}" of the cron expression "$expression" is not correct. Give a value from '
-          '$min to $max.',
-        );
-      } else {
-        fields.add(field);
-      }
-    }
+    final (problems, fields) = _fieldsOf(expression, parts);
     if (problems.isEmpty) problems.addAll(_neverProblems(expression, fields));
     return _Cron._(problems, fields);
+  }
+
+  /// Parses the five [parts] of the [expression]. Gives a problem for each part that is not correct.
+  static (List<String>, List<_Field>) _fieldsOf(String expression, List<String> parts) {
+    final problems = <String>[];
+    final fields = <_Field>[];
+    for (final (i, spec) in _specs.indexed) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
+      final text = parts[i];
+      switch (_Field.parse(text, spec, offset: i == 3 ? 1 : 0)) {
+        case final field?:
+          fields.add(field);
+        case null:
+          final (name, min, max, _) = spec;
+          problems.add(
+            'the $name field "$text" of the cron expression "$expression" is not correct. Give a value from $min to '
+            '$max.',
+          );
+      }
+    }
+    return (problems, fields);
   }
 
   /// The largest day of each month, from January. February has 29 days in a leap year.
@@ -438,6 +441,9 @@ final class _Cron {
   }
 }
 
+/// The name, the lowest value, the highest value and the value names of one field of a cron expression.
+typedef _Spec = (String name, int min, int max, List<String> names);
+
 /// One field of a cron expression: its values, and whether it starts with `*`.
 final class _Field {
   const _Field(this.values, {required this.star});
@@ -448,37 +454,42 @@ final class _Field {
   static final _item = RegExp(r'^(\*|([0-9A-Za-z]+)(?:-([0-9A-Za-z]+))?)(?:/(\d+))?$');
 
   /// Parses [text], or gives `null` if it is not correct. A name has the value of its index and [offset].
-  static _Field? parse(String text, int min, int max, List<String> names, {required int offset}) {
-    int? value(String? token) {
-      if (token == null) return null;
-      final index = names.indexOf(token.toUpperCase());
-      final number = index >= 0 ? index + offset : int.tryParse(token);
-      return number != null && number >= min && number <= max ? number : null;
-    }
-
+  static _Field? parse(String text, _Spec spec, {required int offset}) {
     final values = <int>{};
     for (final item in text.split(',')) {
       final match = _item.firstMatch(item);
-      if (match == null) return null;
-      // A step is from 1 to the size of the range of the field. A larger step does not fit in an `int`, or makes
-      // the loop below overflow.
-      final step = match[4] == null ? 1 : int.tryParse(match[4]!);
-      if (step == null || step < 1 || step > max - min + 1) return null;
-      final int from;
-      final int to;
-      if (match[1] == '*') {
-        (from, to) = (min, max);
-      } else {
-        final start = value(match[2]);
-        if (start == null) return null;
-        final end = match[3] == null ? (match[4] == null ? start : max) : value(match[3]);
-        if (end == null || end < start) return null;
-        (from, to) = (start, end);
-      }
+      final range = match == null ? null : _rangeOf(match, spec, offset: offset);
+      if (range == null) return null;
+      final (from, to, step) = range;
       for (var v = from; v <= to; v += step) {
         values.add(v);
       }
     }
     return _Field(values, star: text.startsWith('*'));
+  }
+
+  /// Gives the first value, the last value and the step of one item [match] of a field, or `null`.
+  ///
+  /// A step is from 1 to the size of the range of the field. A larger step does not fit in an `int`, or makes the
+  /// loop of [parse] overflow.
+  static (int, int, int)? _rangeOf(RegExpMatch match, _Spec spec, {required int offset}) {
+    final (_, min, max, _) = spec;
+    final step = match[4] == null ? 1 : int.tryParse(match[4]!);
+    if (step == null || step < 1 || step > max - min + 1) return null;
+    if (match[1] == '*') return (min, max, step);
+    final start = _valueOf(match[2], spec, offset: offset);
+    if (start == null) return null;
+    final end = match[3] == null ? (match[4] == null ? start : max) : _valueOf(match[3], spec, offset: offset);
+    if (end == null || end < start) return null;
+    return (start, end, step);
+  }
+
+  /// Gives the value of the [token], or `null`. A name has the value of its index and [offset].
+  static int? _valueOf(String? token, _Spec spec, {required int offset}) {
+    if (token == null) return null;
+    final (_, min, max, names) = spec;
+    final index = names.indexOf(token.toUpperCase());
+    final number = index >= 0 ? index + offset : int.tryParse(token);
+    return number != null && number >= min && number <= max ? number : null;
   }
 }
