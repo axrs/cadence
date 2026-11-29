@@ -153,47 +153,56 @@ final class AnalyticsPolicy {
 
   Object? _apply(SchemaDescription? description, Object? data) {
     if (description == null || data == null) return data;
-    if (description.constraints['personal'] == true) {
-      final key = _key;
-      if (key == null) return const _Dropped();
-      final digest = Hmac(sha256, utf8.encode(key)).convert(utf8.encode(jsonEncode(jsonValueOf(data))));
-      return 'p_${base64Url.encode(digest.bytes).replaceAll('=', '')}';
-    }
+    if (description.constraints['personal'] == true) return _personal(data);
     final children = description.children;
-    switch ((description.type, data)) {
-      case ('object', final Map<Object?, Object?> map):
-        return {
-          for (final MapEntry(:key, :value) in map.entries)
-            if (_apply(children['${key ?? 'null'}'], value) case final changed when changed is! _Dropped) key: changed,
-        };
-      case ('list', final List<Object?> list):
-        return [
-          for (final item in list)
-            if (_apply(children['item'], item) case final changed when changed is! _Dropped) changed,
-        ];
-      case ('map', final Map<Object?, Object?> map):
-        // A personal key also changes. Under `drop`, the entry is not in the result.
-        return {
-          for (final MapEntry(:key, :value) in map.entries)
-            if ((_apply(children['key'], key), _apply(children['value'], value)) case (
-              final newKey,
-              final changed,
-            ) when newKey is! _Dropped && changed is! _Dropped)
-              newKey: changed,
-        };
-      case ('union', final Map<Object?, Object?> map):
-        final discriminator = description.constraints['discriminator'];
-        final variant = discriminator is String ? children['${map[discriminator] ?? 'null'}'] : null;
-        if (variant != null) return _apply(variant, map);
-        // With no discriminator, apply each variant. A field that is personal in a variant is then not in the result.
-        Object? result = map;
-        for (final variant in children.values) {
-          result = _apply(variant, result);
-        }
-        return result;
-      default:
-        return data;
+    return switch ((description.type, data)) {
+      ('object', final Map<Object?, Object?> map) => {
+        for (final MapEntry(:key, :value) in map.entries)
+          if (_apply(children['${key ?? 'null'}'], value) case final changed when changed is! _Dropped) key: changed,
+      },
+      ('list', final List<Object?> list) => [
+        for (final item in list)
+          if (_apply(children['item'], item) case final changed when changed is! _Dropped) changed,
+      ],
+      ('map', final Map<Object?, Object?> map) => _applyMap(children, map),
+      ('union', final Map<Object?, Object?> map) => _applyUnion(description, map),
+      _ => data,
+    };
+  }
+
+  /// Gives the hash of a personal value, or [_Dropped] if the policy has no key.
+  Object _personal(Object data) {
+    final key = _key;
+    if (key == null) return const _Dropped();
+    final digest = Hmac(sha256, utf8.encode(key)).convert(utf8.encode(jsonEncode(jsonValueOf(data))));
+    return 'p_${base64Url.encode(digest.bytes).replaceAll('=', '')}';
+  }
+
+  /// Applies the policy to the keys and the values of a [map]. A personal key also changes. Under `drop`, the entry
+  /// is not in the result.
+  Map<Object?, Object?> _applyMap(Map<String, SchemaDescription> children, Map<Object?, Object?> map) => {
+    for (final MapEntry(:key, :value) in map.entries)
+      if ((_apply(children['key'], key), _apply(children['value'], value)) case (
+        final newKey,
+        final changed,
+      ) when newKey is! _Dropped && changed is! _Dropped)
+        newKey: changed,
+  };
+
+  /// Applies the policy to the variant of a union that its discriminator chooses.
+  ///
+  /// With no discriminator, the policy applies each variant. A field that is personal in a variant is then not in
+  /// the result.
+  Object? _applyUnion(SchemaDescription description, Map<Object?, Object?> map) {
+    final children = description.children;
+    final discriminator = description.constraints['discriminator'];
+    final variant = discriminator is String ? children['${map[discriminator] ?? 'null'}'] : null;
+    if (variant != null) return _apply(variant, map);
+    Object? result = map;
+    for (final variant in children.values) {
+      result = _apply(variant, result);
     }
+    return result;
   }
 
   /// Returns the path of each sensitive field (`SensitiveField`) in the [description], for example `card.token`.

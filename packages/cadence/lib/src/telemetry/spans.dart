@@ -219,62 +219,76 @@ final class _CompositeSpans extends SpanExport {
 /// the method if no route matched. Each phase span is a child of the server span, and has a node visit of its
 /// phase as an event.
 List<Span> requestSpans(DecisionTrace trace, String method, {String namespace = Problem.defaultNamespace}) {
-  final traceId = trace.span.traceId;
-  final serverId = trace.span.spanId;
-  final start = trace.startedAt;
-  final issues = [for (final issue in trace.terminalIssues) Problem.publicCode(issue.code, namespace: namespace)];
-  final idempotency = trace.notesOf('idempotency').lastOrNull;
-  final server = Span(
-    name: trace.routeTemplate == null ? method : '$method ${trace.routeTemplate}',
-    kind: .server,
-    traceId: traceId,
-    spanId: serverId,
-    parentSpanId: trace.parentSpanId,
-    start: start,
-    end: start.add(trace.duration),
-    error: trace.status >= 500,
-    attributes: {
-      'http.request.method': method,
-      'http.route': ?trace.routeTemplate,
-      'http.response.status_code': trace.status,
-      'cadence.request_id': trace.requestId,
-      'cadence.endpoint': ?trace.endpoint,
-      // The condition tests the endpoint, not the value.
-      // ignore: prefer-null-aware-elements
-      if (trace.endpoint != null) 'cadence.api_version': trace.apiVersion,
-      'cadence.version_source': ?trace.versionSource,
-      'cadence.terminal_node': trace.terminalNode.wireName,
-      if (issues.isNotEmpty) 'cadence.issue_codes': issues,
-      // The condition tests the endpoint, not the value.
-      // ignore: prefer-null-aware-elements
-      if (trace.endpoint != null) 'cadence.settle': trace.settleOutcome,
-      if (idempotency != null) 'cadence.idempotency': '$idempotency',
-    },
-  );
+  final (traceId, serverId, start) = (trace.span.traceId, trace.span.spanId, trace.startedAt);
   final visits = <Phase, List<NodeVisited>>{};
   for (final step in trace.steps) {
     if (step case NodeVisited(:final node)) (visits[node.phase] ??= []).add(step);
   }
   return [
-    server,
-    for (final MapEntry(key: phase, value: steps) in visits.entries)
-      Span(
-        name: 'cadence.phase ${phase.name.toUpperCase()}',
-        kind: .internal,
-        traceId: traceId,
-        spanId: Span.newSpanId(),
-        parentSpanId: serverId,
-        start: start.add(steps.first.at),
-        end: start.add(steps.map((step) => step.at + step.took).reduce((a, b) => a > b ? a : b)),
-        events: [
-          for (final step in steps)
-            SpanEvent(step.node.wireName, start.add(step.at), attributes: {'cadence.answer': step.answer.name}),
-        ],
-      ),
+    _serverSpan(trace, method, namespace: namespace),
+    for (final MapEntry(key: phase, value: steps) in visits.entries) _phaseSpan(trace, phase, steps),
     for (final step in trace.steps)
       if (step is OutboundCall)
         clientSpan(step, traceId: traceId, parentSpanId: serverId, start: start, namespace: namespace),
   ];
+}
+
+/// Gives the server span of the request of the [trace], with the attributes of the request and its answer.
+Span _serverSpan(DecisionTrace trace, String method, {required String namespace}) {
+  final start = trace.startedAt;
+  return Span(
+    name: trace.routeTemplate == null ? method : '$method ${trace.routeTemplate}',
+    kind: .server,
+    traceId: trace.span.traceId,
+    spanId: trace.span.spanId,
+    parentSpanId: trace.parentSpanId,
+    start: start,
+    end: start.add(trace.duration),
+    error: trace.status >= 500,
+    attributes: _serverAttributes(trace, method, namespace: namespace),
+  );
+}
+
+/// Gives the attributes of the server span of the [trace].
+Map<String, Object> _serverAttributes(DecisionTrace trace, String method, {required String namespace}) {
+  final issues = [for (final issue in trace.terminalIssues) Problem.publicCode(issue.code, namespace: namespace)];
+  final idempotency = trace.notesOf('idempotency').lastOrNull;
+  return {
+    'http.request.method': method,
+    'http.route': ?trace.routeTemplate,
+    'http.response.status_code': trace.status,
+    'cadence.request_id': trace.requestId,
+    'cadence.endpoint': ?trace.endpoint,
+    // The condition tests the endpoint, not the value.
+    // ignore: prefer-null-aware-elements
+    if (trace.endpoint != null) 'cadence.api_version': trace.apiVersion,
+    'cadence.version_source': ?trace.versionSource,
+    'cadence.terminal_node': trace.terminalNode.wireName,
+    if (issues.isNotEmpty) 'cadence.issue_codes': issues,
+    // The condition tests the endpoint, not the value.
+    // ignore: prefer-null-aware-elements
+    if (trace.endpoint != null) 'cadence.settle': trace.settleOutcome,
+    if (idempotency != null) 'cadence.idempotency': '$idempotency',
+  };
+}
+
+/// Gives the span of the [phase] of the [trace], with an event for each of its [steps]. The span is a child of the
+/// server span.
+Span _phaseSpan(DecisionTrace trace, Phase phase, List<NodeVisited> steps) {
+  final start = trace.startedAt;
+  return Span(
+    name: 'cadence.phase ${phase.name.toUpperCase()}',
+    kind: .internal,
+    traceId: trace.span.traceId,
+    spanId: Span.newSpanId(),
+    parentSpanId: trace.span.spanId,
+    start: start.add(steps.first.at),
+    end: start.add(steps.map((step) => step.at + step.took).reduce((a, b) => a > b ? a : b)),
+    events: [
+      for (final step in steps)
+        SpanEvent(step.node.wireName, start.add(step.at), attributes: {'cadence.answer': step.answer.name}),
+    ],
+  );
 }
 
 /// Returns the client span of the [call] to another system. The span is a child of [parentSpanId].

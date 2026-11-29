@@ -175,24 +175,6 @@
       "function-length": 24
     }
   },
-  "packages/cadence/lib/src/effect/analytics.dart": {
-    "AnalyticsPolicy._apply": {
-      "function-length": 42
-    }
-  },
-  "packages/cadence/lib/src/effect/effect_registry.dart": {
-    "EffectRoute.analytics": {
-      "function-length": 38
-    },
-    "EffectRoute.publish": {
-      "function-length": 37
-    }
-  },
-  "packages/cadence/lib/src/effect/effect_settler.dart": {
-    "EffectSettler.envelopes": {
-      "function-length": 28
-    }
-  },
   "packages/cadence/lib/src/flags/refreshed_flags.dart": {
     "RefreshedFlags._last": {
       "mutable-field": 1
@@ -399,11 +381,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/telemetry/logger.dart": {
-    "Logger.log": {
-      "function-length": 25
-    }
-  },
   "packages/cadence/lib/src/telemetry/registry/decaying_reservoir.dart": {
     "DecayingReservoir._nextRescale": {
       "mutable-field": 1
@@ -413,11 +390,6 @@
     },
     "_Sample.weight": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence/lib/src/telemetry/registry/metric_registry.dart": {
-    "MetricRegistry.record": {
-      "function-length": 23
     }
   },
   "packages/cadence/lib/src/telemetry/registry/registry_metrics.dart": {
@@ -443,14 +415,9 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/telemetry/spans.dart": {
-    "requestSpans": {
-      "function-length": 56
-    }
-  },
   "packages/cadence/lib/src/telemetry/standard_metrics.dart": {
     "StandardMetrics.ofRequest": {
-      "function-length": 45
+      "function-length": 25
     }
   },
   "packages/cadence/lib/src/trace/decision_trace.dart": {

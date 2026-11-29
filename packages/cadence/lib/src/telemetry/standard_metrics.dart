@@ -80,9 +80,6 @@ abstract final class StandardMetrics {
   ///
   /// The effects are not in the result. Use [effect] for each effect.
   static List<Metric> ofRequest(DecisionTrace trace, String method, {String namespace = Problem.defaultNamespace}) {
-    final endpoint = trace.endpoint;
-    Iterable<Object?> valuesOf(String key) => trace.notesOf(key);
-    final version = trace.apiVersion;
     final status = '${trace.status}';
     return [
       Metric(
@@ -90,7 +87,12 @@ abstract final class StandardMetrics {
         .histogram,
         trace.duration.inMicroseconds / 1000,
         unit: 'ms',
-        dimensions: {'method': method, 'route': trace.routeTemplate ?? unmatched, 'status': status, 'version': version},
+        dimensions: {
+          'method': method,
+          'route': trace.routeTemplate ?? unmatched,
+          'status': status,
+          'version': trace.apiVersion,
+        },
       ),
       for (final issue in trace.terminalIssues)
         _count(issues, {
@@ -98,34 +100,50 @@ abstract final class StandardMetrics {
           'source': issue.source.name,
           'status': status,
         }),
-      if (endpoint != null) ...[
-        _count(versionUsed, {'endpoint': endpoint, 'version': version}),
-        _count(settle, {
-          'outcome': trace.settleOutcome,
-          'policy': '${valuesOf('settle.policy').lastOrNull ?? 'none'}',
-        }),
-        if (valuesOf('work.retry').length case final retried when retried > 0)
-          _count(retries, {'endpoint': endpoint}, value: retried),
-        for (final outcome in valuesOf('idempotency'))
-          _count(idempotency, {'endpoint': endpoint, 'outcome': '${outcome ?? 'null'}'}),
-        for (final policy in valuesOf('rate_limit.policy'))
-          _count(rateLimited, {'endpoint': endpoint, 'policy': '${policy ?? 'null'}'}),
-        for (final code in valuesOf(undeclaredNote))
-          _count(undeclaredIssues, {'endpoint': endpoint, 'code': '${code ?? 'null'}'}),
-      ],
-      for (final use in valuesOf('deprecated_used'))
-        if (use case {'endpoint': final Object name})
-          _count(deprecatedUsed, {
-            'endpoint': '$name',
-            if (use['fieldPattern'] ?? use['field'] case final Object field) 'field': '$field',
-            if (use['version'] case final Object version) 'version': '$version',
-          }),
-      for (final contract in valuesOf('contract.logged'))
-        _count(contractViolations, {'contract': '${contract ?? 'null'}', 'direction': 'outgoing'}),
+      if (trace.endpoint case final endpoint?) ..._ofEndpoint(trace, endpoint),
+      ..._ofNotes(trace),
       for (final step in trace.steps)
         if (step is OutboundCall) outbound(step),
     ];
   }
+
+  /// Gives the counts of a request that matched the [endpoint]. These counts are:
+  ///
+  /// - the version and the settle step.
+  /// - the retries, the idempotency and the rate limits.
+  /// - the issues that the endpoint did not declare.
+  static List<Metric> _ofEndpoint(DecisionTrace trace, String endpoint) {
+    Iterable<Object?> valuesOf(String key) => trace.notesOf(key);
+    return [
+      _count(versionUsed, {'endpoint': endpoint, 'version': trace.apiVersion}),
+      _count(settle, {
+        'outcome': trace.settleOutcome,
+        'policy': '${valuesOf('settle.policy').lastOrNull ?? 'none'}',
+      }),
+      if (valuesOf('work.retry').length case final retried when retried > 0)
+        _count(retries, {'endpoint': endpoint}, value: retried),
+      for (final outcome in valuesOf('idempotency'))
+        _count(idempotency, {'endpoint': endpoint, 'outcome': '${outcome ?? 'null'}'}),
+      for (final policy in valuesOf('rate_limit.policy'))
+        _count(rateLimited, {'endpoint': endpoint, 'policy': '${policy ?? 'null'}'}),
+      for (final code in valuesOf(undeclaredNote))
+        _count(undeclaredIssues, {'endpoint': endpoint, 'code': '${code ?? 'null'}'}),
+    ];
+  }
+
+  /// Gives the counts of the notes of the [trace] for the deprecated fields and the contracts that the engine
+  /// logged.
+  static List<Metric> _ofNotes(DecisionTrace trace) => [
+    for (final use in trace.notesOf('deprecated_used'))
+      if (use case {'endpoint': final Object name})
+        _count(deprecatedUsed, {
+          'endpoint': '$name',
+          if (use['fieldPattern'] ?? use['field'] case final Object field) 'field': '$field',
+          if (use['version'] case final Object version) 'version': '$version',
+        }),
+    for (final contract in trace.notesOf('contract.logged'))
+      _count(contractViolations, {'contract': '${contract ?? 'null'}', 'direction': 'outgoing'}),
+  ];
 
   /// Returns the measurement of the [call] to another system: [clientDuration].
   ///

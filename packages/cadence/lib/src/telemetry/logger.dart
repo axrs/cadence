@@ -141,28 +141,39 @@ final class Logger {
   void log(LogLevel level, String message, {Map<String, Object?> fields = const {}}) {
     if (!outputs.any((output) => output.accepts(level))) return;
     try {
-      final record = <String, Object?>{
-        'time': _rfc3339Millis(_clock()),
-        'level': level.name,
-        'message': message,
-        ...context,
-        for (final MapEntry(:key, :value) in fields.entries) _isFixed(key) ? 'fields.$key' : key: value,
-      };
-      final data = jsonValueOf(redaction.apply(record))! as Map<String, Object?>;
+      final data = _recordOf(level, message, fields);
       for (final output in outputs) {
-        if (!output.accepts(level)) continue;
-        try {
-          output.write(switch (output.format) {
-            .jsonl => jsonEncode(data),
-            .text => _text(data),
-            .logfmt => [for (final MapEntry(:key, :value) in data.entries) '$key=${_value(value)}'].join(' '),
-          });
-        } on Object {
-          // Drop the line of this output. A log must not stop the request.
-        }
+        if (output.accepts(level)) _write(output, data);
       }
     } on Object {
       // Drop the record. A log must not stop the request.
+    }
+  }
+
+  /// Gives the redacted record of the [message], with the context and the [fields]. A field with the name of a
+  /// fixed key gets the prefix `fields.`.
+  Map<String, Object?> _recordOf(LogLevel level, String message, Map<String, Object?> fields) {
+    final record = <String, Object?>{
+      'time': _rfc3339Millis(_clock()),
+      'level': level.name,
+      'message': message,
+      ...context,
+      for (final MapEntry(:key, :value) in fields.entries) _isFixed(key) ? 'fields.$key' : key: value,
+    };
+    return jsonValueOf(redaction.apply(record))! as Map<String, Object?>;
+  }
+
+  /// Writes the [data] to the [output] in its format. If the output fails, drops the line of this output. A log
+  /// must not stop the request.
+  void _write(LogOutput output, Map<String, Object?> data) {
+    try {
+      output.write(switch (output.format) {
+        .jsonl => jsonEncode(data),
+        .text => _text(data),
+        .logfmt => [for (final MapEntry(:key, :value) in data.entries) '$key=${_value(value)}'].join(' '),
+      });
+    } on Object {
+      // Drop the line.
     }
   }
 

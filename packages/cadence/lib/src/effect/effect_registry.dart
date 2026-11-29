@@ -201,45 +201,52 @@ final class EffectRoute<D> {
     String Function(E effect)? orderingKey,
     RetryPolicy? retry,
     String? name,
-  }) {
-    Future<Checked<void>> handle(E effect, EffectContext ctx, D deps) async => switch (contract.encode(effect)) {
-      Fail(:final issues) => Fail(issues),
-      Pass(value: final data) => publisher(deps).publish(
-        CloudEvent(
-          id: ctx.effectId,
-          type: contract.name,
-          source: source,
-          time: ctx.recordedAt,
-          topic: topic,
-          data: data,
-          traceparent: ctx.traceparent,
-          orderingKey: orderingKey?.call(effect),
-        ),
-      ),
-    };
+  }) => outbox<E, D>(
+    contract,
+    handle: _publisher(contract, publisher, (topic: topic, source: source, orderingKey: orderingKey)),
+    eager: eager,
+    orderingKey: orderingKey,
+    retry: retry,
+    name: name,
+  )._withTopic(topic);
 
-    final route = outbox<E, D>(
-      contract,
-      handle: handle,
-      eager: eager,
-      orderingKey: orderingKey,
-      retry: retry,
-      name: name,
-    );
-    return ._(
-      name: route.name,
-      delivery: .outbox,
-      accepts: route._accepts,
-      handle: route._handle,
-      eager: eager,
-      retry: retry,
-      encode: route._encode,
-      decode: route._decode,
-      describe: route._describe,
-      orderingKey: route._orderingKey,
-      topic: topic,
-    );
-  }
+  /// Gives the handler that publishes an effect as a `CloudEvent` on the topic of [at], with the [publisher].
+  static EffectHandler<E, D> _publisher<E extends Object, D>(
+    Contract<E> contract,
+    EventPublisher Function(D deps) publisher,
+    ({String topic, String source, String Function(E effect)? orderingKey}) at,
+  ) =>
+      (effect, ctx, deps) async => switch (contract.encode(effect)) {
+        Fail(:final issues) => Fail(issues),
+        Pass(value: final data) => publisher(deps).publish(
+          CloudEvent(
+            id: ctx.effectId,
+            type: contract.name,
+            source: at.source,
+            time: ctx.recordedAt,
+            topic: at.topic,
+            data: data,
+            traceparent: ctx.traceparent,
+            orderingKey: at.orderingKey?.call(effect),
+          ),
+        ),
+      };
+
+  /// Gives this route with the [topic].
+  EffectRoute<D> _withTopic(String topic) => ._(
+    name: name,
+    delivery: delivery,
+    accepts: _accepts,
+    handle: _handle,
+    eager: eager,
+    retry: retry,
+    encode: _encode,
+    decode: _decode,
+    describe: _describe,
+    orderingKey: _orderingKey,
+    analytics: _analytics,
+    topic: topic,
+  );
 
   /// Registers the effects of the type [E] for delivery through the outbox, with their own [encode] and [decode].
   ///
@@ -288,8 +295,30 @@ final class EffectRoute<D> {
     RetryPolicy? retry,
     String? name,
   }) {
+    final outbox = delivery == .outbox;
+    return EffectRoute._(
+      name: name ?? contract.name,
+      delivery: delivery,
+      accepts: (effect) => effect is Analytics && effect.event is E,
+      handle: _analyticsHandler(contract, sink, policy),
+      retry: outbox ? retry : null,
+      encode: outbox ? (effect) => contract.encode((effect as Analytics).event as E) : null,
+      decode: outbox ? _analyticsDecoder(contract) : null,
+      describe: outbox ? contract.describe : null,
+      analytics: contract.describe,
+    );
+  }
+
+  /// Gives the handler that sends an analytics event to the [sink], after the [policy] for the personal fields.
+  ///
+  /// The handler reads the description of the [contract] one time.
+  static EffectHandler<Object, D> _analyticsHandler<E extends Object, D>(
+    Contract<E> contract,
+    AnalyticsSink Function(D deps) sink,
+    AnalyticsPolicy policy,
+  ) {
     SchemaDescription? described;
-    Future<Checked<void>> handle(Object effect, EffectContext ctx, D deps) async {
+    return (effect, ctx, deps) async {
       final event = (effect as Analytics).event as E;
       final description = described ??= contract.describe();
       return switch (contract.encode(event)) {
@@ -305,28 +334,17 @@ final class EffectRoute<D> {
           ),
         ),
       };
-    }
-
-    final outbox = delivery == .outbox;
-    return EffectRoute._(
-      name: name ?? contract.name,
-      delivery: delivery,
-      accepts: (effect) => effect is Analytics && effect.event is E,
-      handle: handle,
-      retry: outbox ? retry : null,
-      encode: outbox ? (effect) => contract.encode((effect as Analytics).event as E) : null,
-      decode: outbox
-          ? (data) => switch (contract.parse(data)) {
-              Pass(:final value) => Pass(Analytics(value)),
-              Fail(:final issues) => Fail(
-                Issues.of(Issue(ContractViolation(contract.name, direction: .row), causes: issues)),
-              ),
-            }
-          : null,
-      describe: outbox ? contract.describe : null,
-      analytics: contract.describe,
-    );
+    };
   }
+
+  /// Gives the function that parses the Data of an outbox analytics event with the [contract].
+  static Checked<Object> Function(Object? data) _analyticsDecoder<E extends Object>(Contract<E> contract) =>
+      (data) => switch (contract.parse(data)) {
+        Pass(:final value) => Pass(Analytics(value)),
+        Fail(:final issues) => Fail(
+          Issues.of(Issue(ContractViolation(contract.name, direction: .row), causes: issues)),
+        ),
+      };
 
   /// The name of the type of effect, for the logs and the `EffectContext`.
   final String name;

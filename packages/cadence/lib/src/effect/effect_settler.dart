@@ -129,34 +129,38 @@ final class EffectSettler<D> {
   /// Each route of [records] must exist. Call [check] first. If the Data of an effect does not parse with its
   /// contract, gives `Fail` with each `ContractViolation`.
   Checked<List<EffectEnvelope>> envelopes(EffectOrigin origin, List<RecordedEffect> records) {
-    final envelopes = <EffectEnvelope>[];
-    final issues = <Issue>[];
-    for (final record in records) {
-      final route = registry.routeFor(record.effect)!;
-      if (route.delivery != .outbox) continue;
-      switch (route.encode(record.effect)) {
-        case Fail(issues: final failed):
-          issues.addAll(failed);
-        case Pass(value: final data):
-          envelopes.add(
-            EffectEnvelope(
-              effectId: record.effectId,
-              type: route.name,
-              data: data,
-              eager: route.eager,
-              orderingKey: route.orderingKeyOf(record.effect),
-              requestId: origin.id,
-              traceId: origin.traceId,
-              traceparent: origin.traceparent,
-              subject: origin.subject,
-              endpoint: origin.endpoint,
-              recordedAt: record.recordedAt,
-            ),
-          );
-      }
-    }
+    final encoded = [
+      for (final record in records)
+        if (registry.routeFor(record.effect)! case final route when route.delivery == .outbox)
+          (record, route, route.encode(record.effect)),
+    ];
+    final issues = [
+      for (final (_, _, result) in encoded)
+        if (result case Fail(:final issues)) ...issues,
+    ];
     if (Issues.tryOf(issues) case final found?) return Fail(found);
-    return Pass(envelopes);
+    return Pass([
+      for (final (record, route, result) in encoded)
+        if (result case Pass(value: final data)) _envelopeOf(origin, record, (route, data)),
+    ]);
+  }
+
+  /// Gives the envelope of the [record] for the outbox, with the Data of its route.
+  static EffectEnvelope _envelopeOf<D>(EffectOrigin origin, RecordedEffect record, (EffectRoute<D>, Object?) encoded) {
+    final (route, data) = encoded;
+    return EffectEnvelope(
+      effectId: record.effectId,
+      type: route.name,
+      data: data,
+      eager: route.eager,
+      orderingKey: route.orderingKeyOf(record.effect),
+      requestId: origin.id,
+      traceId: origin.traceId,
+      traceparent: origin.traceparent,
+      subject: origin.subject,
+      endpoint: origin.endpoint,
+      recordedAt: record.recordedAt,
+    );
   }
 
   /// Gives each `afterCommit` effect in [records] to its handler, one at a time. The other effects stay.

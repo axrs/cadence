@@ -98,14 +98,7 @@ final class MetricRegistry extends MetricExport {
   @override
   void record(Metric metric) {
     try {
-      final dimensions = switch (metric.dimensions) {
-        {'status': final status} when metric.name == StandardMetrics.duration && status.isNotEmpty => {
-          ...metric.dimensions,
-          'status': '${status[0]}xx',
-        },
-        final dimensions => dimensions,
-      };
-      final name = nameOf(metric.name, dimensions);
+      final name = nameOf(metric.name, _dimensionsOf(metric));
       switch (metric.kind) {
         case .counter:
           if (metric.value > 0) meter(name).mark(by: metric.value.round());
@@ -121,6 +114,15 @@ final class MetricRegistry extends MetricExport {
       // Drop the measurement. A metric must not stop the request.
     }
   }
+
+  /// Gives the dimensions of the [metric]. The status of a duration is a class, for example `2xx`.
+  static Map<String, String> _dimensionsOf(Metric metric) => switch (metric.dimensions) {
+    {'status': final status} when metric.name == StandardMetrics.duration && status.isNotEmpty => {
+      ...metric.dimensions,
+      'status': '${status[0]}xx',
+    },
+    final dimensions => dimensions,
+  };
 
   DecayingReservoir _reservoir() => .new(clock: clock, random: _random);
 
