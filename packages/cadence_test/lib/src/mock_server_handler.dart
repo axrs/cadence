@@ -85,9 +85,14 @@ final class MockServerHandler extends ActionHandler<Object?> {
         ),
       );
     }
+    return _replyOf(chosen, ctx, example: preference.example);
+  }
+
+  /// Gives the reply with the [chosen] status: a sample body, or the problem of the first issue kind of the status.
+  Reply _replyOf(int chosen, RequestContext ctx, {required String? example}) {
     final spec = endpoint.responses[chosen];
     if (spec != null && !spec.isProblem) {
-      return switch (payloadOf(endpoint, chosen, ctx.version, seed: seed, example: preference.example)) {
+      return switch (payloadOf(endpoint, chosen, ctx.version, seed: seed, example: example)) {
         Pass(value: final payload) => Reply.status(chosen, payload),
         Fail(:final issues) => Reply.reject(issues),
       };
@@ -167,50 +172,52 @@ final class _Preference {
 Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
   final startup = StartupIssues();
   for (final route in app.routes.where((each) => !each.hidden)) {
-    final endpoint = route.endpoint;
-    final status = MockServerHandler.defaultStatusOf(endpoint);
-    if (status == null) {
-      startup.route(endpoint.name, NoSample(endpoint.name, 'no status'), 'the endpoint documents no status below 400.');
-      continue;
-    }
-    final spec = endpoint.responses[status]!;
-    final versions = spec.isByVersion ? [for (final (version, _) in spec.versions) version] : app.versions.known;
-    for (final version in versions) {
-      if (MockServerHandler.payloadOf(endpoint, status, version, seed: seed) case Fail(:final issues)) {
-        for (final issue in issues) {
-          startup.route(
-            endpoint.name,
-            issue.kind,
-            'the mock cannot make the body of $status: ${issue.hint ?? issue.at}.',
-          );
-        }
+    _checkMock(startup, route.endpoint, (known: app.versions.known, seed: seed));
+  }
+  if (startup.hasErrors) return startup.finish(() => app);
+  return app.mapRoutes((route) => route.hidden ? route : _mockRoute(route, seed: seed));
+}
+
+/// Adds an issue if the [endpoint] documents no status below 400, or if the mock cannot make a body for a
+/// version.
+void _checkMock(StartupIssues startup, Endpoint<Object?> endpoint, ({List<ApiVersion> known, int seed}) of) {
+  final status = MockServerHandler.defaultStatusOf(endpoint);
+  if (status == null) {
+    return startup.route(
+      endpoint.name,
+      NoSample(endpoint.name, 'no status'),
+      'the endpoint documents no status below 400.',
+    );
+  }
+  final spec = endpoint.responses[status]!;
+  final versions = spec.isByVersion ? [for (final (version, _) in spec.versions) version] : of.known;
+  for (final version in versions) {
+    if (MockServerHandler.payloadOf(endpoint, status, version, seed: of.seed) case Fail(:final issues)) {
+      for (final issue in issues) {
+        startup.route(endpoint.name, issue.kind, 'the mock cannot make the body of $status: ${_where(issue)}.');
       }
     }
   }
-  if (startup.hasErrors) return startup.finish(() => app);
-  return app.mapRoutes(
-    (route) => route.hidden
-        ? route
-        : Route<Object?, D>.of(
-            route.endpoint,
-            (_) => switch (MockServerHandler(
-              route.endpoint,
-              MockServerHandler.defaultStatusOf(route.endpoint)!,
-              seed: seed,
-            )) {
-              // The engine refuses preconditions on an action. A resource mock meets them.
-              final mock when route.endpoint.preconditions != .none => _MockResource(mock),
-              final mock => mock,
-            },
-            authenticator: route.authenticator,
-            work: const WorkOptions(scope: .none),
-            hidden: route.hidden,
-            devOnly: route.devOnly,
-            neverShed: route.neverShed,
-            allowDotSegments: route.allowDotSegments,
-          ),
-  );
 }
+
+/// Gives the hint of the [issue], or its place if it has no hint.
+String _where(Issue issue) => '${issue.hint ?? issue.at}';
+
+/// Gives the [route] with a mock handler in place of its own handler. The route keeps its other settings.
+Route<Object?, D> _mockRoute<D>(Route<Object?, D> route, {required int seed}) => Route<Object?, D>.of(
+  route.endpoint,
+  (_) => switch (MockServerHandler(route.endpoint, MockServerHandler.defaultStatusOf(route.endpoint)!, seed: seed)) {
+    // The engine refuses preconditions on an action. A resource mock meets them.
+    final mock when route.endpoint.preconditions != .none => _MockResource(mock),
+    final mock => mock,
+  },
+  authenticator: route.authenticator,
+  work: const WorkOptions(scope: .none),
+  hidden: route.hidden,
+  devOnly: route.devOnly,
+  neverShed: route.neverShed,
+  allowDotSegments: route.allowDotSegments,
+);
 
 /// A [MockServerHandler] for an endpoint with preconditions. The engine compares the tags of a resource handler only.
 final class _MockResource extends ResourceHandler<Object?, String?> {

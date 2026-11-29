@@ -1385,23 +1385,14 @@
     }
   },
   "packages/cadence_test/lib/src/mk_app.dart": {
-    "MkApp._count": {
-      "mutable-field": 1
-    },
     "MkApp._make": {
-      "function-length": 64
+      "function-length": 49
     },
     "MkApp.new": {
       "function-length": 27
     },
     "MkApp.of": {
-      "function-length": 97
-    },
-    "MkApp.send": {
-      "function-length": 32
-    },
-    "_RootInterceptor.intercept": {
-      "function-length": 24
+      "function-length": 34
     }
   },
   "packages/cadence_test/lib/src/mk_clock.dart": {
@@ -1500,14 +1491,6 @@
   "packages/cadence_test/lib/src/mk_telemetry.dart": {
     "expectBoundedCardinality": {
       "function-length": 26
-    }
-  },
-  "packages/cadence_test/lib/src/mock_server_handler.dart": {
-    "MockServerHandler.handle": {
-      "function-length": 22
-    },
-    "mockApp": {
-      "function-length": 45
     }
   },
   "packages/cadence_test/lib/src/operation_store_conformance.dart": {
