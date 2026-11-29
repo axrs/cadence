@@ -38,23 +38,24 @@ final class MetricsInterceptor<R> implements Interceptor<R> {
     final watch = Stopwatch()..start();
     final response = await next(exchange);
     try {
-      export.record(
-        Metric(
-          duration,
-          .histogram,
-          watch.elapsedMicroseconds / 1000,
-          unit: 'ms',
-          dimensions: {
-            'method': exchange.request.method.value,
-            'route': exchange.endpoint.path,
-            'status': '${response.status}',
-            'version': '${exchange.version}',
-          },
-        ),
-      );
+      export.record(_durationOf(exchange, response, watch.elapsedMicroseconds / 1000));
     } on Object {
       // Drop the measurement. A metric must not change the response.
     }
     return response;
   }
+
+  /// Gives the metric of the duration of the [exchange], in [milliseconds], with the status of the [response].
+  Metric _durationOf(Exchange<R> exchange, RawResponse response, double milliseconds) => Metric(
+    duration,
+    .histogram,
+    milliseconds,
+    unit: 'ms',
+    dimensions: {
+      'method': exchange.request.method.value,
+      'route': exchange.endpoint.path,
+      'status': '${response.status}',
+      'version': '${exchange.version}',
+    },
+  );
 }

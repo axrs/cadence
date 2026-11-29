@@ -92,26 +92,35 @@ Iterable<DeprecatedUse> _walk(_Where where, SchemaDescription description, Objec
       sunset: parseIsoDate(constraints['sunset']),
     );
   }
+  for (final (place, child, value) in _childrenOf(where, description, data)) {
+    yield* _walk(place, child, value);
+  }
+}
+
+/// Gives the place, the description and the data of each child of [data] that the [description] describes.
+Iterable<(_Where, SchemaDescription, Object?)> _childrenOf(
+  _Where where,
+  SchemaDescription description,
+  Object? data,
+) sync* {
   switch ((description.type, data)) {
     case ('object', final Map<Object?, Object?> map):
       for (final MapEntry(:key, value: child) in description.children.entries) {
         final name = map.containsKey(key) ? key : key.toLowerCase();
-        if (map.containsKey(name)) yield* _walk((at: where.at / key, pattern: where.pattern / key), child, map[name]);
+        if (map.containsKey(name)) yield ((at: where.at / key, pattern: where.pattern / key), child, map[name]);
       }
     case ('list', final List<Object?> list):
       if (description.children['item'] case final item?) {
         for (final (index, value) in list.indexed) {
-          yield* _walk((at: where.at / index, pattern: where.pattern / '*'), item, value);
+          yield ((at: where.at / index, pattern: where.pattern / '*'), item, value);
         }
       }
     case ('map', final Map<Object?, Object?> map):
       if (description.children['value'] case final value?) {
         for (final MapEntry(:key, value: child) in map.entries) {
-          yield* _walk((at: where.at / '${key ?? 'null'}', pattern: where.pattern / '*'), value, child);
+          yield ((at: where.at / '${key ?? 'null'}', pattern: where.pattern / '*'), value, child);
         }
       }
-    default:
-      break;
   }
 }
 

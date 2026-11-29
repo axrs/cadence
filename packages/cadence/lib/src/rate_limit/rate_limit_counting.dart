@@ -68,11 +68,7 @@ abstract final class RateLimitCounting {
 
   static RateLimitStep _sliding(RateLimitCheck check, DateTime now, RateLimitCounter? counter) {
     final (start, end) = _windowOf(check, now);
-    final (previous, current) = switch (counter) {
-      WindowCounter(start: final at, :final current, :final previous) when at == start => (previous, current),
-      WindowCounter(start: final at, :final current) when at == start.subtract(check.per!) => (current, 0),
-      WindowCounter() || BucketCounter() || null => (0, 0),
-    };
+    final (previous, current) = _countsOf(check, counter, start: start);
     final (left, length) = (end.difference(now).inMicroseconds, check.per!.inMicroseconds);
     final estimate = previous * left / length + current;
     final allowed = estimate + check.cost <= check.limit;
@@ -90,6 +86,14 @@ abstract final class RateLimitCounting {
     );
   }
 
+  /// Gives the count of the previous window and of the current window that starts at [start].
+  static (int, int) _countsOf(RateLimitCheck check, RateLimitCounter? counter, {required DateTime start}) =>
+      switch (counter) {
+        WindowCounter(start: final at, :final current, :final previous) when at == start => (previous, current),
+        WindowCounter(start: final at, :final current) when at == start.subtract(check.per!) => (current, 0),
+        WindowCounter() || BucketCounter() || null => (0, 0),
+      };
+
   /// The microseconds until `previous * weight + current + cost` is not more than the limit.
   static int _slidingWait(RateLimitCheck check, int previous, int current, {required int left, required int length}) {
     final (limit, cost) = (check.limit, check.cost);
@@ -105,27 +109,9 @@ abstract final class RateLimitCounting {
   }
 
   static RateLimitStep _bucket(RateLimitCheck check, DateTime now, RateLimitCounter? counter) {
-    // A size hook can give 0, for example for a plan that is suspended. A bucket of 0 has no rate, so do not divide.
-    // Refuse each request, as a window of 0 does.
-    if (check.limit < 1) {
-      return RateLimitStep(
-        allowed: false,
-        next: BucketCounter(0, now, expiresAt: now.add(check.per!)),
-        remaining: 0,
-        resetIn: check.per!,
-        retryAfter: check.per!,
-        window: check.per!,
-      );
-    }
-    final length = check.per!.inMicroseconds;
-    final rate = check.limit / length;
-    final tokens = switch (counter) {
-      BucketCounter(:final tokens, :final at) => math.min(
-        check.limit.toDouble(),
-        tokens + now.difference(at).inMicroseconds * rate,
-      ),
-      WindowCounter() || null => check.limit.toDouble(),
-    };
+    if (check.limit < 1) return _emptyBucket(check, now);
+    final rate = check.limit / check.per!.inMicroseconds;
+    final tokens = _tokensOf(check, now, counter, rate: rate);
     final allowed = tokens >= check.cost;
     final after = allowed ? tokens - check.cost : tokens;
     final full = Duration(microseconds: ((check.limit - after) / rate).ceil());
@@ -140,6 +126,29 @@ abstract final class RateLimitCounting {
       window: check.per!,
     );
   }
+
+  /// Gives the tokens of the bucket at the time [now]: the tokens of the [counter], and the tokens that the [rate]
+  /// added after it. A new bucket is full.
+  static double _tokensOf(RateLimitCheck check, DateTime now, RateLimitCounter? counter, {required double rate}) =>
+      switch (counter) {
+        BucketCounter(:final tokens, :final at) => math.min(
+          check.limit.toDouble(),
+          tokens + now.difference(at).inMicroseconds * rate,
+        ),
+        WindowCounter() || null => check.limit.toDouble(),
+      };
+
+  /// Gives the step of a bucket of 0, which refuses each request, as a window of 0 does.
+  ///
+  /// A size hook can give 0, for example for a plan that is suspended. A bucket of 0 has no rate, so do not divide.
+  static RateLimitStep _emptyBucket(RateLimitCheck check, DateTime now) => RateLimitStep(
+    allowed: false,
+    next: BucketCounter(0, now, expiresAt: now.add(check.per!)),
+    remaining: 0,
+    resetIn: check.per!,
+    retryAfter: check.per!,
+    window: check.per!,
+  );
 }
 
 /// The result of one check before the store keeps it.

@@ -149,19 +149,6 @@
       "function-length": 29
     }
   },
-  "packages/cadence/lib/src/interceptor/compression_interceptor.dart": {
-    "CompressionInterceptor.choose": {
-      "function-length": 22
-    },
-    "CompressionInterceptor.intercept": {
-      "function-length": 34
-    }
-  },
-  "packages/cadence/lib/src/interceptor/metrics_interceptor.dart": {
-    "MetricsInterceptor.intercept": {
-      "function-length": 21
-    }
-  },
   "packages/cadence/lib/src/job/job_runner.dart": {
     "_Operation.cancelled": {
       "mutable-field": 1
@@ -201,14 +188,6 @@
     },
     "_Waiter.timer": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence/lib/src/rate_limit/rate_limit_counting.dart": {
-    "RateLimitCounting._bucket": {
-      "function-length": 34
-    },
-    "RateLimitCounting._sliding": {
-      "function-length": 21
     }
   },
   "packages/cadence/lib/src/reply/byte_ranges.dart": {
@@ -335,11 +314,6 @@
   "packages/cadence/lib/src/trace/outbound_context.dart": {
     "runOutbound": {
       "function-length": 36
-    }
-  },
-  "packages/cadence/lib/src/version/deprecation.dart": {
-    "_walk": {
-      "function-length": 30
     }
   },
   "packages/cadence/lib/src/work/unit_of_work.dart": {

@@ -86,17 +86,32 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
     if (response.status == 304 && compressor != null) {
       return RawResponse(status: 304, headers: _notModifiedTag(exchange.request, headers, compressor), body: body);
     }
-    if (compressor == null ||
-        body.bytes == null ||
-        body.bytes!.length < minimumBytes ||
-        body.contentEncoding != null ||
-        response.headers.contains('content-encoding') ||
-        response.status == 206 ||
-        response.headers.contains('content-range') ||
-        !compressible(body.contentType)) {
+    if (compressor == null || !_compresses(response)) {
       return RawResponse(status: response.status, headers: headers, body: body);
     }
     exchange.trace.note('compression', compressor.name);
+    return _compressed(response, headers, compressor);
+  }
+
+  /// Whether the interceptor compresses the body of the [response].
+  ///
+  /// The body must have bytes, at least [minimumBytes], no coding and a type that it can compress. A partial
+  /// response is not compressed.
+  bool _compresses(RawResponse response) {
+    final body = response.body;
+    final bytes = body.bytes;
+    return bytes != null &&
+        bytes.length >= minimumBytes &&
+        body.contentEncoding == null &&
+        !response.headers.contains('content-encoding') &&
+        response.status != 206 &&
+        !response.headers.contains('content-range') &&
+        compressible(body.contentType);
+  }
+
+  /// Gives the [response] with its body compressed by the [compressor], and the [headers] of the coding.
+  static RawResponse _compressed(RawResponse response, Headers headers, Compressor compressor) {
+    final body = response.body;
     final plain = headers.reset('accept-ranges');
     return RawResponse(
       status: response.status,
@@ -105,7 +120,7 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
         final etag => plain.set('etag', _codedTag(etag, compressor.name)),
       },
       body: EncodedBody.bytes(
-        compressor.encode(body.bytes!),
+        compressor.encode(body.bytes ?? const []),
         contentType: body.contentType,
         contentEncoding: compressor.name,
         fixesMediaType: body.fixesMediaType,
@@ -134,10 +149,8 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
     _ => etag,
   };
 
-  /// The compressor that the value of `Accept-Encoding` prefers, or `null` if it accepts none of them.
-  ///
-  /// A coding that the header does not name gets the quality of `*`, or 0 if there is no `*`.
-  Compressor? choose(String header) {
+  /// Gives the quality of each coding that the value of `Accept-Encoding` names. A coding with no `q` has 1.
+  static Map<String, double> _qualitiesOf(String header) {
     final qualities = <String, double>{};
     for (final part in header.split(',')) {
       final pieces = part.split(';');
@@ -150,6 +163,14 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
       }
       qualities[name] = q;
     }
+    return qualities;
+  }
+
+  /// The compressor that the value of `Accept-Encoding` prefers, or `null` if it accepts none of them.
+  ///
+  /// A coding that the header does not name gets the quality of `*`, or 0 if there is no `*`.
+  Compressor? choose(String header) {
+    final qualities = _qualitiesOf(header);
     Compressor? best;
     var bestQ = 0.0;
     for (final compressor in compressors) {
