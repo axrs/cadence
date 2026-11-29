@@ -1342,11 +1342,6 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence_test/lib/src/job_store_conformance.dart": {
-    "runJobStoreConformance": {
-      "function-length": 238
-    }
-  },
   "packages/cadence_test/lib/src/lambda_adapters.dart": {
     "LambdaEventAdapter._app": {
       "mutable-field": 1
