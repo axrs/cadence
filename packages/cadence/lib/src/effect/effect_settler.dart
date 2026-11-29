@@ -186,39 +186,55 @@ final class EffectSettler<D> {
       for (final record in delivered) {
         settled?.call(record, delivered: false);
       }
-      thrown(error, stackTrace);
-      return;
+      return thrown(error, stackTrace);
     }
     for (final record in delivered) {
-      final route = registry.routeFor(record.effect)!;
-      final ctx = EffectContext(
-        effectId: record.effectId,
-        type: route.name,
-        requestId: origin.id,
-        traceId: origin.traceId,
-        traceparent: origin.traceparent,
-        tracestate: origin.tracestate,
-        recordedAt: record.recordedAt,
-        deadline: origin.deadline,
-        logger: origin.logger,
-      );
-      Object failure;
-      try {
-        if (await route.handle(record.effect, ctx, made) case Fail(:final issues)) {
-          failure = origin.logger.redaction.codes(issues);
-        } else {
-          settled?.call(record, delivered: true);
-          continue;
-        }
-      } on Object catch (error) {
-        failure = '$error';
-      }
-      settled?.call(record, delivered: false);
-      origin.logger.log(
-        .error,
-        'An effect handler failed after the commit. The engine dropped the effect.',
-        fields: {...origin._fields, 'effectId': record.effectId, 'type': route.name, 'failure': failure},
-      );
+      final passed = await _deliverOne(origin, made, record);
+      settled?.call(record, delivered: passed);
     }
   }
+
+  /// Gives the effect of the [record] to its handler, with the dependencies [made]. Gives `true` if the handler gave
+  /// `Pass`.
+  ///
+  /// If the handler gives a `Fail` or throws, the logger of [origin] writes an `error` record.
+  Future<bool> _deliverOne(EffectOrigin origin, D made, RecordedEffect record) async {
+    final route = registry.routeFor(record.effect)!;
+    final failure = await _failureOf(origin, route, (record, made));
+    if (failure == null) return true;
+    origin.logger.log(
+      .error,
+      'An effect handler failed after the commit. The engine dropped the effect.',
+      fields: {...origin._fields, 'effectId': record.effectId, 'type': route.name, 'failure': failure},
+    );
+    return false;
+  }
+
+  /// Runs the handler of the [route] for the `record`. Gives `null` if the handler gave `Pass`.
+  ///
+  /// Else gives the failure for the log: the redacted codes of the issues, or the text of the error.
+  static Future<Object?> _failureOf<D>(EffectOrigin origin, EffectRoute<D> route, (RecordedEffect, D) run) async {
+    final (record, made) = run;
+    try {
+      return switch (await route.handle(record.effect, _contextOf(origin, route.name, record), made)) {
+        Pass() => null,
+        Fail(:final issues) => origin.logger.redaction.codes(issues),
+      };
+    } on Object catch (error) {
+      return '$error';
+    }
+  }
+
+  /// Gives the context of the handler of the [record], with the effect [type], for the request of [origin].
+  static EffectContext _contextOf(EffectOrigin origin, String type, RecordedEffect record) => EffectContext(
+    effectId: record.effectId,
+    type: type,
+    requestId: origin.id,
+    traceId: origin.traceId,
+    traceparent: origin.traceparent,
+    tracestate: origin.tracestate,
+    recordedAt: record.recordedAt,
+    deadline: origin.deadline,
+    logger: origin.logger,
+  );
 }

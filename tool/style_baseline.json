@@ -199,29 +199,8 @@
     }
   },
   "packages/cadence/lib/src/effect/effect_settler.dart": {
-    "EffectSettler.deliver": {
-      "function-length": 46
-    },
     "EffectSettler.envelopes": {
       "function-length": 28
-    }
-  },
-  "packages/cadence/lib/src/effect/outbox_relay.dart": {
-    "OutboxRelay._deliver": {
-      "function-length": 41
-    },
-    "OutboxRelay._inWork": {
-      "function-length": 25
-    },
-    "OutboxRelay._recordSpan": {
-      "function-length": 23,
-      "positional-parameters": 4
-    },
-    "OutboxRelay.runForever": {
-      "function-length": 40
-    },
-    "OutboxRelay.runOnce": {
-      "function-length": 46
     }
   },
   "packages/cadence/lib/src/flags/refreshed_flags.dart": {
