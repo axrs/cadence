@@ -83,7 +83,7 @@ extension _Settle<R, D> on App<R, D> {
         trace
           ..work(.begin, issues: issues)
           ..visit(.isServiceAvailable, .no, issues: issues);
-        return (_reject(request, trace, .isServiceAvailable, issues, accept: accept, status: 503), false);
+        return (_reject(request, trace, issues, at: .isServiceAvailable, accept: accept, status: 503), false);
       case Pass(value: final begun):
         trace
           ..workId = begun.id
@@ -350,7 +350,7 @@ final class _Attempt<R, D> {
     final processed = await _process();
     final records = ctx?.effects.records ?? const <RecordedEffect>[];
     final discarded = app._settled(records, committed: false);
-    final handled = processed ?? app._timedOut(request, trace, accept, deadline);
+    final handled = processed ?? app._timedOut(request, trace, accept: accept, deadline: deadline);
     // A `HEAD` response has no body, so the client does not read the stream. Then the work settles now.
     if (processed != null && processed.streamed) {
       if (records.isNotEmpty) return _fail(Issues.single(Unexpected(_streamWithEffects)), discarded);
@@ -471,7 +471,7 @@ final class _Attempt<R, D> {
   /// The response shows [sent] in place of the [issues], if given.
   _Stopped _fail(Issues issues, List<SettledEffect> discarded, {Issues? sent, bool again = false}) {
     trace.visit(.settle, .fail, issues: issues);
-    final rejected = app._reject(request, trace, .settle, sent ?? issues, accept: accept, status: 500);
+    final rejected = app._reject(request, trace, sent ?? issues, at: .settle, accept: accept, status: 500);
     return _Stopped(rejected.withEffects(discarded), again: again);
   }
 

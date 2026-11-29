@@ -93,6 +93,49 @@ bool _deeperThan(Object? data, int limit) {
 /// read.
 typedef _Content = ({Object? incoming, String? key, RequestParts parts});
 
+/// The parts of a request that the `from_content` node read before the contract parses them.
+typedef _RequestInput = ({
+  RawRequest request,
+  Map<String, String> parameters,
+  Map<String, List<String>> query,
+  DecodedBody? body,
+});
+
+/// Gives the content of a request from its [parsed] incoming value, its idempotency [key] and its field
+/// [selection]. If one of them fails, gives the issues of all of them.
+Checked<_Content> _contentOf(
+  Checked<Object?> parsed,
+  Checked<String?> key, {
+  required Checked<ChosenFields> selection,
+  required RequestParts parts,
+}) {
+  return switch ((parsed, key, selection)) {
+    (Fail(issues: final first), Fail(issues: final second), _) => Fail(
+      _withSelection(_withNew(first, second), selection),
+    ),
+    (Fail(:final issues), _, _) || (_, Fail(:final issues), _) => Fail(_withSelection(issues, selection)),
+    (_, _, Fail(:final issues)) => Fail(issues),
+    (Pass(value: final incoming), Pass(value: final key), Pass()) => Pass((
+      incoming: incoming,
+      key: key,
+      parts: parts,
+    )),
+  };
+}
+
+/// Gives the [response] with the [headers] in place of its own.
+RawResponse _withHeaders(RawResponse response, Headers headers) =>
+    RawResponse(status: response.status, headers: headers, body: response.body);
+
+/// Gives the headers of the [request], with a lowercase name for each header.
+Map<String, List<String>> _headersOf(RawRequest request) {
+  final headers = <String, List<String>>{};
+  for (final MapEntry(:key, :value) in request.headers.entries) {
+    (headers[key.toLowerCase()] ??= []).add(value);
+  }
+  return headers;
+}
+
 /// A key that the `check_idempotency` node claimed for a request.
 ///
 /// The settle step completes the key with the [response] if the work commits. If the work commits with no
@@ -211,7 +254,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
     final records = ctx?.effects.records ?? const <RecordedEffect>[];
     if (processed == null) {
       if (records.isNotEmpty) trace.note('effects.discarded', records.length);
-      return _timedOut(request, trace, at.accept, at.deadline);
+      return _timedOut(request, trace, accept: at.accept, deadline: at.deadline);
     }
     if (records.isEmpty) return processed;
     return _settleUnbound(exchange, route, (handled: processed, ctx: ctx, accept: at.accept));
@@ -233,7 +276,8 @@ extension _ProcessPhase<R, D> on App<R, D> {
     }
     if (_settler.check(.request, records) ?? _outboxWithNoWork(records) case final issues?) {
       trace.visit(.settle, .fail, issues: issues);
-      return _reject(request, trace, .settle, _settleFailed, accept: done.accept, status: 500).withEffects(discarded);
+      final rejected = _reject(request, trace, _settleFailed, at: .settle, accept: done.accept, status: 500);
+      return rejected.withEffects(discarded);
     }
     trace.note('effects.delivered', records.length);
     final settled = _settled(records, committed: true);
@@ -276,7 +320,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
     final (request, trace) = (exchange.request, exchange.trace);
     final issues = Issues.single(UnitOfWork.concurrentUpdate);
     trace.visit(.settle, .fail, issues: issues);
-    final rejected = _reject(request, trace, .settle, issues, accept: accept, status: 409);
+    final rejected = _reject(request, trace, issues, at: .settle, accept: accept, status: 409);
     final seconds = (retry.backoff.max.inMilliseconds / 1000).ceil();
     final response = rejected.response;
     return Handled(
@@ -326,12 +370,17 @@ extension _ProcessPhase<R, D> on App<R, D> {
   }
 
   /// Gives the `504` response for a request that did not complete before its [deadline].
-  Handled _timedOut(RawRequest request, TraceRecorder trace, AcceptHeader accept, DateTime deadline) {
+  Handled _timedOut(
+    RawRequest request,
+    TraceRecorder trace, {
+    required AcceptHeader accept,
+    required DateTime deadline,
+  }) {
     final issues = Issues.single(const DeadlineExceeded(), source: .internal);
     trace
       ..note('deadline.passed', deadline.toIso8601String())
       ..visit(.handle, .fail, issues: issues);
-    return _reject(request, trace, .handle, issues, accept: accept, status: 504);
+    return _reject(request, trace, issues, at: .handle, accept: accept, status: 504);
   }
 
   /// Runs the REQUEST, ACCEPT and PROCESS phases of the request, with the [deps] of the request.
@@ -389,9 +438,8 @@ extension _ProcessPhase<R, D> on App<R, D> {
   Future<(Issues?, StoredResponse?, _KeyClaim?)> _checkIdempotency(
     Endpoint<Object?> endpoint,
     _Content content,
-    Identity? identity,
-    D deps,
     TraceRecorder trace, {
+    required ({Identity? identity, D deps}) caller,
     required String version,
   }) async {
     final key = content.key;
@@ -399,8 +447,8 @@ extension _ProcessPhase<R, D> on App<R, D> {
       trace.visit(.checkIdempotency, .skipped);
       return (null, null, null);
     }
-    final store = _idempotency?.call(deps);
-    final scoped = idempotencyScopedKeyOf(endpoint, content.parts, key, identity: identity);
+    final store = _idempotency?.call(caller.deps);
+    final scoped = idempotencyScopedKeyOf(endpoint, content.parts, key, identity: caller.identity);
     if (store == null || scoped == null) {
       // `App.build` makes sure that a store and a subject exist. Thus this is an error of the app.
       return (Issues.single(const Internal()), null, null);
@@ -408,6 +456,21 @@ extension _ProcessPhase<R, D> on App<R, D> {
     // The version is a part of the request. A retry with another version is another request, so it gets `422`.
     final fingerprint = idempotencyFingerprint(endpoint, content.parts, version: version);
     final claim = await store.claim(scoped, fingerprint, lease: idempotencyPolicy.lease);
+    return _claimResult(
+      trace,
+      claim,
+      endpoint: endpoint,
+      fresh: () => _KeyClaim(store, scoped, endpoint.idempotency.retention),
+    );
+  }
+
+  /// Gives the result of the [claim] of a key, and records the answer of the node in the [trace].
+  static (Issues?, StoredResponse?, _KeyClaim?) _claimResult(
+    TraceRecorder trace,
+    Checked<IdempotencyClaim> claim, {
+    required Endpoint<Object?> endpoint,
+    required _KeyClaim Function() fresh,
+  }) {
     final at = endpoint.idempotency.key.at;
     switch (claim) {
       case Fail(:final issues):
@@ -416,7 +479,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
         trace
           ..note('idempotency', 'fresh')
           ..visit(.checkIdempotency, .pass);
-        return (null, null, _KeyClaim(store, scoped, endpoint.idempotency.retention));
+        return (null, null, fresh());
       case Pass(value: Replay(:final response)):
         trace
           ..note('idempotency', 'replay')
@@ -432,7 +495,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
   /// The response of a replay: the [stored] status, headers and Data, encoded for the `Accept` of the request.
   ///
   /// The response has `Idempotent-Replayed: true`. The handler does not run, so it records no effects.
-  Handled _replay(RawRequest request, StoredResponse stored, AcceptHeader accept, TraceRecorder trace) {
+  Handled _replay(RawRequest request, TraceRecorder trace, StoredResponse stored, {required AcceptHeader accept}) {
     var headers = stored.headers.set('Idempotent-Replayed', 'true');
     var body = EncodedBody.empty;
     if (stored.data != null || stored.contract != null) {
@@ -443,7 +506,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
       switch (encoded) {
         case Fail(:final issues):
           trace.visit(.toContent, .fail, issues: issues);
-          return _reject(request, trace, .toContent, issues, accept: accept);
+          return _reject(request, trace, issues, at: .toContent, accept: accept);
         case Pass(:final value):
           body = value;
           headers = headers.reset('content-type').add('vary', 'Accept');
@@ -465,86 +528,80 @@ extension _ProcessPhase<R, D> on App<R, D> {
   /// 5. If the endpoint uses idempotency keys, read the key. Its issues come back with the issues of the contract.
   Future<Checked<_Content>> _fromContent(
     RawRequest request,
-    Endpoint<Object?> endpoint,
-    Map<String, String> parameters,
-    int limit, {
+    Endpoint<Object?> endpoint, {
+    required Map<String, String> parameters,
+    required int limit,
     required String version,
     String? subject,
   }) async {
-    final Uint8List bytes;
-    switch (await request.body.bytes(limit: limit, idle: security.limits.timeoutsOf(endpoint).bodyIdle)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(:final value):
-        bytes = value;
-    }
-    DecodedBody? body;
-    if (bytes.isNotEmpty && endpoint.incoming.body == .none) {
-      body = const DecodedBody(null);
-    } else if (bytes.isNotEmpty) {
-      final contentType = request.header('content-type');
-      final Codec codec;
-      switch (codecs.forContentType(contentType)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          codec = value;
-      }
+    final idle = security.limits.timeoutsOf(endpoint).bodyIdle;
+    final read = await request.body.bytes(limit: limit, idle: idle);
+    final body = read.andThen((bytes) => _decodedBody(request, endpoint, bytes));
+    final query = body.andThen((_) => _queryOf(request));
+    return switch ((body, query)) {
+      (Fail(:final issues), _) || (_, Fail(:final issues)) => Fail(issues),
+      (Pass(value: final body), Pass(value: final query)) => _parsedContent(
+        endpoint,
+        (request: request, parameters: parameters, query: query, body: body),
+        (version: version, subject: subject),
+      ),
+    };
+  }
+
+  /// Decodes the [bytes] of the body with the codec of its `Content-Type`. An empty body gives `null`.
+  ///
+  /// If the contract has `BodyRule.none`, does not decode the body. The contract gives `UnknownField` for it.
+  Checked<DecodedBody?> _decodedBody(RawRequest request, Endpoint<Object?> endpoint, Uint8List bytes) {
+    if (bytes.isEmpty) return const Pass(null);
+    if (endpoint.incoming.body == .none) return const Pass(DecodedBody(null));
+    final contentType = request.header('content-type');
+    return codecs.forContentType(contentType).andThen((codec) {
       final parameters = MediaType.parse(contentType!)?.parameters ?? const <String, String>{};
-      switch (codec.decode(bytes, charset: parameters['charset'], parameters: parameters)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          final depth = security.limits.depth;
-          if (_deeperThan(value, depth)) return Fail(Issues.single(TooDeep(depth), source: .body));
-          body = DecodedBody(value, textOnly: codec.textOnly);
-      }
-    }
-    // `Uri.parse` keeps an escape such as `%FF` that is not UTF-8. Thus the decode can fail.
-    final Map<String, List<String>> query;
-    switch (decodeQuery(request.uri)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(:final value):
-        query = value;
-    }
-    final count = query.values.fold(0, (sum, values) => sum + values.length);
-    if (count > security.limits.queryParameters) {
-      final bound = Bound(measure: .items, limit: security.limits.queryParameters);
-      return Fail(Issues.single(TooLarge(bound), source: .query));
-    }
-    final headers = <String, List<String>>{};
-    for (final MapEntry(:key, :value) in request.headers.entries) {
-      (headers[key.toLowerCase()] ??= []).add(value);
-    }
+      return codec.decode(bytes, charset: parameters['charset'], parameters: parameters).andThen((value) {
+        final depth = security.limits.depth;
+        if (_deeperThan(value, depth)) return Fail(Issues.single(TooDeep(depth), source: .body));
+        return Pass(DecodedBody(value, textOnly: codec.textOnly));
+      });
+    });
+  }
+
+  /// Decodes the query of the [request]. A query with more parameters than the limit gives `TooLarge`.
+  ///
+  /// `Uri.parse` keeps an escape such as `%FF` that is not UTF-8. Thus the decode can fail.
+  Checked<Map<String, List<String>>> _queryOf(RawRequest request) => decodeQuery(request.uri).andThen((query) {
+    final limit = security.limits.queryParameters;
+    if (query.values.fold(0, (sum, values) => sum + values.length) <= limit) return Pass(query);
+    return Fail(
+      Issues.single(
+        TooLarge(Bound(measure: .items, limit: limit)),
+        source: .query,
+      ),
+    );
+  });
+
+  /// Parses the parts of the [input] with the incoming contract, reads the idempotency key, and reads the field
+  /// selection. The issues of all three come back together.
+  Checked<_Content> _parsedContent(
+    Endpoint<Object?> endpoint,
+    _RequestInput input,
+    ({String version, String? subject}) cursor,
+  ) {
+    final query = input.query;
     final parts = RequestParts(
-      path: parameters,
+      path: input.parameters,
       // The engine reads `?fields=`, so the incoming contract does not see it.
       query: endpoint.fields.isAllowed ? ({...query}..remove(FieldSelection.parameter)) : query,
-      headers: headers,
-      cookies: request.cookies,
-      body: body,
+      headers: _headersOf(input.request),
+      cookies: input.request.cookies,
+      body: input.body,
     );
     final selection = endpoint.fields.isAllowed
         ? endpoint.fields.select(query[FieldSelection.parameter]?.join(','), maxIssues: contracts.maxIssues)
         : const Pass(ChosenFields.whole);
-    final parsed = endpoint.incoming.parse(
-      parts,
-      policy: contracts.withCursors(Cursors(paging, endpoint: endpoint.name, version: version, subject: subject)),
-    );
+    final cursors = Cursors(paging, endpoint: endpoint.name, version: cursor.version, subject: cursor.subject);
+    final parsed = endpoint.incoming.parse(parts, policy: contracts.withCursors(cursors));
     final key = idempotencyKeyFrom(endpoint.idempotency, parts, acceptBareToken: idempotencyPolicy.acceptBareToken);
-    return switch ((parsed, key, selection)) {
-      (Fail(issues: final first), Fail(issues: final second), _) => Fail(
-        _withSelection(_withNew(first, second), selection),
-      ),
-      (Fail(:final issues), _, _) || (_, Fail(:final issues), _) => Fail(_withSelection(issues, selection)),
-      (_, _, Fail(:final issues)) => Fail(issues),
-      (Pass(value: final incoming), Pass(value: final key), Pass()) => Pass((
-        incoming: incoming,
-        key: key,
-        parts: parts,
-      )),
-    };
+    return _contentOf(parsed, key, selection: selection, parts: parts);
   }
 
   /// The `415` issues for the media type [contentType], or `null` if the endpoint accepts it.
@@ -564,37 +621,27 @@ extension _ProcessPhase<R, D> on App<R, D> {
   Handled _reject(
     RawRequest request,
     TraceRecorder trace,
-    Node node,
     Issues issues, {
+    required Node at,
     required AcceptHeader accept,
     int? status,
     List<String> challenges = const [],
   }) {
     final (language, messages) = _languageOf(request);
-    var response = _encoder
-        .encode(
-          Reply.reject(issues, status: status),
-          accept: accept,
-          requestId: request.meta.requestId,
-          messages: messages,
-        )
-        .response;
-    if (languages.isNotEmpty) {
-      response = RawResponse(
-        status: response.status,
-        headers: response.headers.set('content-language', language),
-        body: response.body,
-      );
-    }
+    final encoded = _encoder.encode(
+      Reply.reject(issues, status: status),
+      accept: accept,
+      requestId: request.meta.requestId,
+      messages: messages,
+    );
+    var response = encoded.response;
+    if (languages.isNotEmpty) response = _withHeaders(response, response.headers.set('content-language', language));
     // RFC 9110, section 11.6.1: a 401 response has a challenge for each scheme that the server accepts.
     if (response.status == 401 && challenges.isNotEmpty) {
-      response = RawResponse(
-        status: response.status,
-        headers: challenges.fold(response.headers, (headers, value) => headers.add('www-authenticate', value)),
-        body: response.body,
-      );
+      final headers = challenges.fold(response.headers, (headers, value) => headers.add('www-authenticate', value));
+      response = _withHeaders(response, headers);
     }
-    return Handled(response, trace.finish(status: response.status, terminalNode: node));
+    return Handled(response, trace.finish(status: response.status, terminalNode: at));
   }
 }
 
@@ -716,12 +763,20 @@ final class _Process<R, D> {
     return null;
   }
 
+  /// Reads the content of the request of the [version] with the incoming contract.
+  Future<Checked<_Content>> _readContent(ApiVersion version) => app._fromContent(
+    request,
+    endpoint,
+    parameters: exchange.pathParameters,
+    limit: bodyLimit,
+    version: '$version',
+    subject: identity?.subject,
+  );
+
   /// Reads the content of the request with the incoming contract, and notes the deprecated parts.
   Future<Handled?> _contentHalt() async {
     final version = exchange.version;
-    final parameters = exchange.pathParameters;
-    final subject = identity?.subject;
-    switch (await app._fromContent(request, endpoint, parameters, bodyLimit, version: '$version', subject: subject)) {
+    switch (await _readContent(version)) {
       // The client did not send the whole body. Close the connection after the `408`, as RFC 9110 tells.
       case Fail(:final issues) when issues.any((issue) => issue.kind is RequestTimedOut):
         return gate.halt(.fromContent, .fail, issues).withHeader('connection', 'close');
@@ -854,11 +909,17 @@ final class _Process<R, D> {
   /// Claims the idempotency key of the request. Gives the stored response of a key that the store already has.
   Future<Handled?> _claimHalt() async {
     final version = '${exchange.version}';
-    switch (await app._checkIdempotency(endpoint, content, identity, deps, trace, version: version)) {
+    switch (await app._checkIdempotency(
+      endpoint,
+      content,
+      trace,
+      caller: (identity: identity, deps: deps),
+      version: version,
+    )) {
       case (final issues?, _, _):
         return _retryWhenInProgress(gate.halt(.checkIdempotency, .fail, issues), issues);
       case (_, final stored?, _):
-        return app._replay(request, stored, accept, trace);
+        return app._replay(request, trace, stored, accept: accept);
       case (_, _, final fresh):
         claim = fresh;
         if (fresh != null) claimed?.call(fresh);

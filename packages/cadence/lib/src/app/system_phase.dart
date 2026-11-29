@@ -380,7 +380,7 @@ extension _SystemPhase<R, D> on App<R, D> {
     trace
       ..safetyNet(error, stackTrace)
       ..visit(.safetyNet, .fail, issues: issues);
-    return _reject(request, trace, .safetyNet, issues, accept: .any);
+    return _reject(request, trace, issues, at: .safetyNet, accept: .any);
   }
 
   /// Writes an exception to the log as an error. The redaction pass of the logger applies to the message.
@@ -809,7 +809,7 @@ final class _Gate<R, D> {
   /// Notes [node] and [answer] in the trace, and gives the problem response of [issues].
   Handled halt(Node node, Answer answer, Issues issues, {int? status, List<String> challenges = const []}) {
     trace.visit(node, answer, issues: issues);
-    return app._reject(request, trace, node, issues, accept: accept, status: status, challenges: challenges);
+    return app._reject(request, trace, issues, at: node, accept: accept, status: status, challenges: challenges);
   }
 
   /// Refuses a path with a dot segment.
