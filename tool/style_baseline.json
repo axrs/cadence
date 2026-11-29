@@ -287,12 +287,6 @@
   "packages/cadence/lib/src/openapi/openapi_routes.dart": {
     "OpenApiUi.page": {
       "function-length": 58
-    },
-    "openApiRoutes": {
-      "function-length": 82
-    },
-    "openApiRoutes.asset": {
-      "positional-parameters": 4
     }
   },
   "packages/cadence/lib/src/paging/paging_checks.dart": {
@@ -485,11 +479,6 @@
     },
     "DevActivity.observe": {
       "function-length": 30
-    }
-  },
-  "packages/cadence/lib/src/trace/dev_tool_routes.dart": {
-    "devToolRoutes": {
-      "function-length": 111
     }
   },
   "packages/cadence/lib/src/trace/outbound_context.dart": {
