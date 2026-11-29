@@ -1332,9 +1332,6 @@
     "JobMatcher.describeMismatch": {
       "positional-parameters": 4
     },
-    "JobMatcher.matches": {
-      "function-length": 23
-    },
     "JobProbe.lastContext": {
       "mutable-field": 1
     },
@@ -1412,9 +1409,6 @@
     }
   },
   "packages/cadence_test/lib/src/mk_queue.dart": {
-    "MkQueue.reply": {
-      "function-length": 54
-    },
     "MkQueue.verboseLog": {
       "mutable-field": 1
     },
@@ -1435,11 +1429,8 @@
     "MkRequest.of": {
       "function-length": 25
     },
-    "MkRequest.toRaw": {
-      "function-length": 53
-    },
     "MkRequest.version": {
-      "function-length": 32
+      "function-length": 23
     }
   },
   "packages/cadence_test/lib/src/mk_response.dart": {
@@ -1457,11 +1448,6 @@
       "function-length": 32
     }
   },
-  "packages/cadence_test/lib/src/mk_telemetry.dart": {
-    "expectBoundedCardinality": {
-      "function-length": 26
-    }
-  },
   "packages/cadence_test/lib/src/operation_store_conformance.dart": {
     "runOperationStoreConformance": {
       "function-length": 80
@@ -1475,11 +1461,6 @@
   "packages/cadence_test/lib/src/response_matchers.dart": {
     "_Feature.describeMismatch": {
       "positional-parameters": 4
-    }
-  },
-  "packages/cadence_test/lib/src/strict_check.dart": {
-    "strictProblems": {
-      "function-length": 41
     }
   },
   "packages/cadence_test/lib/src/trace_matchers.dart": {

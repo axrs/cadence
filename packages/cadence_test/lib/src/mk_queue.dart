@@ -262,51 +262,73 @@ final class MkQueue<Q, A> {
   Future<A> reply(Q call) async {
     final number = _history.length + 1;
     _verbose(() => 'call #$number: $call');
-    if (Work.current case final work? when work.state != .open) {
-      final outside = StoreCalledOutsideWork(store: scenarioName, call: '$call', workId: work.id);
-      _verbose(() => '  outside the work ${work.id}, which is ${work.state.name}');
-      _history.add(_Event(call, null, 'OUTSIDE WORK ${work.id}'));
-      if (work is FakeWork<Object?>) work.recordOutside(outside);
-      return _refuse(StateError('The store $scenarioName got $call after the work ${work.id} closed'), outside);
-    }
+    if (Work.current case final work? when work.state != .open) return _outside(call, work);
     final failed = <(int, Object)>[];
+    if (_matching(call, failed) case final item?) {
+      _verbose(
+        () => '  answer #${_answers.indexOf(item) + 1} matches: ${item.reply}, used ${item.used}/${item.countText}',
+      );
+      return _serve(call, item.reply, _Event(call, item, null));
+    }
+    if (otherwise case final fallback?) {
+      _verbose(() => '  no answer matches, so the queue gives otherwise: $fallback');
+      return _serve(call, fallback, _Event(call, null, 'OTHERWISE $fallback', otherwise: true));
+    }
+    _verbose(() => '  no answer matches');
+    return _unmatched(call, failed);
+  }
+
+  /// Records the [call] in a [work] that is not open, and refuses it.
+  A _outside(Q call, Work<Object?> work) {
+    final outside = StoreCalledOutsideWork(store: scenarioName, call: '$call', workId: work.id);
+    _verbose(() => '  outside the work ${work.id}, which is ${work.state.name}');
+    _history.add(_Event(call, null, 'OUTSIDE WORK ${work.id}'));
+    if (work is FakeWork<Object?>) work.recordOutside(outside);
+    return _refuse(StateError('The store $scenarioName got $call after the work ${work.id} closed'), outside);
+  }
+
+  /// Gives the first answer with a use whose condition matches the [call], and counts its use.
+  ///
+  /// Adds the number and the error of each condition that failed to [failed].
+  _Conditional<A>? _matching(Q call, List<(int, Object)> failed) {
     for (final (index, item) in _answers.indexed) {
       final label = 'answer #${index + 1}';
       if (!item.hasUse) {
         _verbose(() => '  $label skipped: ${item.count == 0 ? 'count is 0' : 'used ${item.used}/${item.countText}'}');
         continue;
       }
-      final bool agrees;
-      try {
-        agrees = item.condition.matches(call, <Object?, Object?>{});
-      } on Object catch (error) {
-        _verbose(() => '  $label condition failed: $error');
-        failed.add((index + 1, error));
-        continue;
+      final (agrees, error) = _agrees(item, call);
+      if (agrees) {
+        item.used++;
+        return item;
       }
-      if (!agrees) {
-        _verbose(() => '  $label does not match');
-        continue;
-      }
-      item.used++;
-      _verbose(() => '  $label matches: ${item.reply}, used ${item.used}/${item.countText}');
-      final served = _Served<Q, A>(call);
-      _served.add(served);
-      _history.add(_Event(call, item, null));
-      final answer = await item.reply._answer(call);
-      served.answer = (answer,);
-      return answer;
+      _verbose(() => error == null ? '  $label does not match' : '  $label condition failed: $error');
+      if (error != null) failed.add((index + 1, error));
     }
-    if (otherwise case final fallback?) {
-      _verbose(() => '  no answer matches, so the queue gives otherwise: $fallback');
-      final served = _Served<Q, A>(call);
-      _served.add(served);
-      _history.add(_Event(call, null, 'OTHERWISE $fallback', otherwise: true));
-      final answer = await fallback._answer(call);
-      served.answer = (answer,);
-      return answer;
+    return null;
+  }
+
+  /// Gives whether the condition of the [item] matches the [call], or the error of the condition.
+  (bool, Object?) _agrees(_Conditional<A> item, Q call) {
+    try {
+      return (item.condition.matches(call, <Object?, Object?>{}), null);
+    } on Object catch (error) {
+      return (false, error);
     }
-    _verbose(() => '  no answer matches');
+  }
+
+  /// Records the [event], and gives the answer of the [reply] to the [call].
+  Future<A> _serve(Q call, MkReply<A> reply, _Event<Q, A> event) async {
+    final served = _Served<Q, A>(call);
+    _served.add(served);
+    _history.add(event);
+    final answer = await reply._answer(call);
+    served.answer = (answer,);
+    return answer;
+  }
+
+  /// Records a [call] that no answer matches, and refuses it with the errors of the [failed] conditions.
+  A _unmatched(Q call, List<(int, Object)> failed) {
     if (failed.isEmpty) {
       _history.add(_Event(call, null, 'NO MATCH'));
       return _noMatch(call, 'No answer matches the call');

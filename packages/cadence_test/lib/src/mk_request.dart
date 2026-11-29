@@ -207,16 +207,7 @@ final class MkRequest {
       clientIp: clientIp,
     );
     return switch (via) {
-      null => MkRequest._(
-        method: method,
-        uri: uri,
-        headers: headers,
-        data: data,
-        bytes: bytes,
-        principal: principal,
-        pendingVersion: version,
-        clientIp: clientIp,
-      ),
+      null => base._pending(version),
       PathVersion(:final pattern) => base._with(
         uri: uri.replace(path: '${pattern.replaceAll('{version}', '$version')}${uri.path}'),
       ),
@@ -240,59 +231,56 @@ final class MkRequest {
   /// the result is a `Fail` with `Required` at `/versions/sources`.
   Checked<RawRequest> toRaw({CodecRegistry? codecs, VersionPolicy? versions, String requestId = 'req_test'}) {
     if (pendingVersion case final version?) {
-      final source = versions?.sources.firstOrNull;
-      if (source == null) {
-        return Fail(
-          Issues.single(
-            const Required(),
-            at: IssuePath.root / 'versions' / 'sources',
-            hint: Because('$this has the version $version, and the app has no version source.'),
-          ),
-        );
-      }
-      return this.version(version, via: source).toRaw(codecs: codecs, requestId: requestId);
+      return _versioned(version, versions).andThen((request) => request.toRaw(codecs: codecs, requestId: requestId));
     }
-    var headers = this.headers;
-    RequestBody body;
-    if (bytes case final bytes?) {
-      body = RequestBody.bytes(bytes);
-    } else if (data case final data?) {
-      final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
-      final Codec codec;
-      switch (headers.first('content-type')) {
-        case null:
-          codec = registry.fallback;
-        case final type:
-          switch (registry.forContentType(type)) {
-            case Fail(:final issues):
-              return Fail(issues);
-            case Pass(:final value):
-              codec = value;
-          }
-      }
-      switch (codec.encode(data)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(value: final encoded):
-          body = RequestBody.bytes(encoded.bytes ?? const []);
-          if (!headers.contains('content-type') && encoded.contentType != null) {
-            headers = headers.add('content-type', encoded.contentType!);
-          }
-      }
-    } else {
-      body = RequestBody.empty();
-    }
-    return Pass(
-      RawRequest(
+    return _bodyOf(codecs).map(
+      (encoded) => RawRequest(
         method: method,
         uri: uri,
-        headers: headers,
-        body: body,
+        headers: encoded.headers,
+        body: encoded.body,
         principal: principal,
         meta: RequestMeta(requestId: requestId, source: 'mk', clientIp: clientIp),
       ),
     );
   }
+
+  /// Gives the request with the [version] in the first source of the [versions] of the app.
+  Checked<MkRequest> _versioned(ApiVersion version, VersionPolicy? versions) {
+    final source = versions?.sources.firstOrNull;
+    if (source != null) return Pass(this.version(version, via: source));
+    return Fail(
+      Issues.single(
+        const Required(),
+        at: IssuePath.root / 'versions' / 'sources',
+        hint: Because('$this has the version $version, and the app has no version source.'),
+      ),
+    );
+  }
+
+  /// Gives the body of the request, and the headers with the content type of an encoded [data].
+  Checked<({RequestBody body, Headers headers})> _bodyOf(CodecRegistry? codecs) {
+    if (bytes case final bytes?) return Pass((body: RequestBody.bytes(bytes), headers: headers));
+    final data = this.data;
+    if (data == null) return Pass((body: RequestBody.empty(), headers: headers));
+    final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
+    return _codecOf(registry)
+        .andThen((codec) => codec.encode(data))
+        .map(
+          (encoded) => (
+            body: RequestBody.bytes(encoded.bytes ?? const []),
+            headers: headers.contains('content-type') || encoded.contentType == null
+                ? headers
+                : headers.add('content-type', encoded.contentType!),
+          ),
+        );
+  }
+
+  /// Gives the codec of the content type of the request, or the fallback of the [registry].
+  Checked<Codec> _codecOf(CodecRegistry registry) => switch (headers.first('content-type')) {
+    null => Pass(registry.fallback),
+    final type => registry.forContentType(type),
+  };
 
   static List<int> _multipart(Map<String, Object?> parts, String boundary) {
     final body = <int>[];
@@ -336,6 +324,18 @@ final class MkRequest {
     bytes: bytes ?? this.bytes,
     principal: principal ?? this.principal,
     pendingVersion: pendingVersion,
+    clientIp: clientIp,
+  );
+
+  /// Gives the request with the [version], which [toRaw] puts in the first source of the app.
+  MkRequest _pending(ApiVersion version) => ._(
+    method: method,
+    uri: uri,
+    headers: headers,
+    data: data,
+    bytes: bytes,
+    principal: principal,
+    pendingVersion: version,
     clientIp: clientIp,
   );
 

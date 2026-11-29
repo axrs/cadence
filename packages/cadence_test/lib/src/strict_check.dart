@@ -27,43 +27,56 @@ List<String> strictProblems(
   final trace = handled.trace;
   final status = handled.response.status;
   final issues = terminalIssues(trace);
-  final problems = <String>[
-    for (final issue in issues)
-      if (issue.kind.visibility == .internal)
-        'the app gave the internal issue ${public(issue)}${issue.pointer == null ? '' : ' at ${issue.pointer}'}'
-            '${_detail(issue, trace)}. Fix the app; do not document this issue',
-  ];
+  final problems = _internalProblems(issues, trace, public);
   final name = trace.endpoint;
   if (name == null || trace.terminalNode == .intercepted || status == 500 || status == 503) return problems;
   final endpoint = routes.firstWhere((route) => route.endpoint.name == name).endpoint;
-  final documented = endpoint.documentedIssues;
   if (issues.isEmpty) {
-    if (!endpoint.responses.containsKey(status) && !documented.containsKey(status)) {
+    if (!endpoint.responses.containsKey(status) && !endpoint.documentedIssues.containsKey(status)) {
       problems.add('the status $status is not documented: add $status: ResponseSpec… to $name.responses');
     }
     return problems;
   }
-  final limits = rateLimits.of(endpoint);
-  final codes = {
-    for (final info in documented[status] ?? const <IssueInfo>{}) info.code,
-    if (status == 429 && limits.isNotEmpty) RateLimited.info.code,
-    if (status == 429 && limits.any((limit) => limit.kind == .quota)) QuotaExceeded.info.code,
-    // The check of a write from another site depends on the authenticator of the app, not on the endpoint.
-    if (trace.terminalNode == .isCrossSiteWrite) CrossSiteRequest.info.code,
-    // The check of the dot segments depends on the path and the settings of the app, not on the endpoint.
-    if (trace.terminalNode == .hasDotSegments) Malformed.info.code,
-  };
+  final codes = _allowedCodes(endpoint, trace, (status: status, limits: rateLimits.of(endpoint)));
   for (final issue in issues) {
     if (issue.kind.visibility == .internal || codes.contains(issue.code)) continue;
-    final type = '${issue.kind.runtimeType}.info';
-    problems.add(
-      issue.kind.status == status
-          ? 'the issue ${public(issue)} ($status) is not documented: add $type to $name.issues'
-          : 'the issue ${public(issue)} is not documented at $status: add '
-                '$status: ResponseSpec.problem(issues: {$type}) to $name.responses',
-    );
+    problems.add(_undocumented(issue, (status: status, endpoint: name), public));
   }
   return problems;
+}
+
+/// Gives a problem for each internal issue in [issues]. An app must not give an internal issue.
+List<String> _internalProblems(List<Issue> issues, DecisionTrace trace, String Function(Issue issue) public) => [
+  for (final issue in issues)
+    if (issue.kind.visibility == .internal)
+      'the app gave the internal issue ${public(issue)}${issue.pointer == null ? '' : ' at ${issue.pointer}'}'
+          '${_detail(issue, trace)}. Fix the app; do not document this issue',
+];
+
+/// Gives the codes that the [endpoint] can give at the status.
+///
+/// These are its documented issues, and the issues of the checks that do not depend on the endpoint.
+Set<String> _allowedCodes(
+  Endpoint<Object?> endpoint,
+  DecisionTrace trace,
+  ({int status, List<RateLimit> limits}) at,
+) => {
+  for (final info in endpoint.documentedIssues[at.status] ?? const <IssueInfo>{}) info.code,
+  if (at.status == 429 && at.limits.isNotEmpty) RateLimited.info.code,
+  if (at.status == 429 && at.limits.any((limit) => limit.kind == .quota)) QuotaExceeded.info.code,
+  // The check of a write from another site depends on the authenticator of the app, not on the endpoint.
+  if (trace.terminalNode == .isCrossSiteWrite) CrossSiteRequest.info.code,
+  // The check of the dot segments depends on the path and the settings of the app, not on the endpoint.
+  if (trace.terminalNode == .hasDotSegments) Malformed.info.code,
+};
+
+/// Gives the problem of an [issue] that the endpoint does not document at the status, with the fix.
+String _undocumented(Issue issue, ({int status, String endpoint}) at, String Function(Issue issue) public) {
+  final type = '${issue.kind.runtimeType}.info';
+  return issue.kind.status == at.status
+      ? 'the issue ${public(issue)} (${at.status}) is not documented: add $type to ${at.endpoint}.issues'
+      : 'the issue ${public(issue)} is not documented at ${at.status}: add '
+            '${at.status}: ResponseSpec.problem(issues: {$type}) to ${at.endpoint}.responses';
 }
 
 /// The issues of the node that decided the status of [trace].

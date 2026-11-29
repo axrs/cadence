@@ -31,28 +31,29 @@ final class JobMatcher<I> extends Matcher {
   @override
   bool matches(Object? item, Map<Object?, Object?> matchState) {
     if (item is! QueuedJob) return false;
-    if (item.name != _job.name) {
-      matchState['failed'] = 'has the name ${item.name}';
-      return false;
-    }
-    final I input;
-    switch (_job.incoming.parse(item.input)) {
-      case Fail(:final issues):
-        matchState['failed'] = 'has an input that does not parse: ${[for (final issue in issues) issue.code]}';
-        return false;
-      case Pass(:final value):
-        input = value;
-    }
+    final failed = _failureOf(item);
+    if (failed != null) matchState['failed'] = failed;
+    return failed == null;
+  }
+
+  /// Gives the reason that the [item] does not match, or `null` if it matches.
+  String? _failureOf(QueuedJob item) {
+    if (item.name != _job.name) return 'has the name ${item.name}';
+    return switch (_job.incoming.parse(item.input)) {
+      Fail(:final issues) => 'has an input that does not parse: ${[for (final issue in issues) issue.code]}',
+      Pass(:final value) => _featureFailure(value),
+    };
+  }
+
+  /// Gives the first feature of the [input] that does not match, or `null` if each feature matches.
+  String? _featureFailure(I input) {
     for (final (feature, name, matcher) in _features) {
       final value = feature(input);
-      if (!matcher.matches(value, {})) {
-        // A `StringDescription` gives the text of its description.
-        // ignore: avoid-default-tostring
-        matchState['failed'] = 'has $name ${StringDescription().addDescriptionOf(value)}';
-        return false;
-      }
+      // A `StringDescription` gives the text of its description.
+      // ignore: avoid-default-tostring
+      if (!matcher.matches(value, {})) return 'has $name ${StringDescription().addDescriptionOf(value)}';
     }
-    return true;
+    return null;
   }
 
   @override

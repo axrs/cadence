@@ -63,24 +63,13 @@ final class MkTelemetry {
 ///
 /// The paths and the ids come from the log lines in [MkTelemetry.logs]. The failure lists each problem.
 void expectBoundedCardinality(MkTelemetry telemetry, {int maxValues = 50}) {
-  final paths = <String>{};
-  final templates = <String>{};
-  final ids = <String>{};
-  for (final record in telemetry.logs.records) {
-    if (record['path'] case final String path) paths.add(path);
-    if (record['routeTemplate'] case final String template) templates.add(template);
-    if (record['requestId'] case final String id) ids.add(id);
-    if (record['traceId'] case final String id) ids.add(id);
-  }
+  final seen = _seenOf(telemetry.logs.records);
   final problems = <String>{};
   final values = <(String, String), Set<String>>{};
   for (final metric in telemetry.metrics) {
     for (final MapEntry(:key, :value) in metric.dimensions.entries) {
       (values[(metric.name, key)] ??= {}).add(value);
-      if (paths.contains(value) && !templates.contains(value)) {
-        problems.add('${metric.name}: the dimension $key has the raw path $value. Use the route template.');
-      }
-      if (ids.contains(value)) problems.add('${metric.name}: the dimension $key has the id $value.');
+      problems.addAll(_dimensionProblems(metric.name, (key: key, value: value), seen));
     }
   }
   for (final MapEntry(key: (name, key), :value) in values.entries) {
@@ -90,6 +79,28 @@ void expectBoundedCardinality(MkTelemetry telemetry, {int maxValues = 50}) {
   }
   if (problems.isNotEmpty) fail('expectBoundedCardinality:\n${problems.map((problem) => '- $problem').join('\n')}');
 }
+
+/// The raw paths, the route templates and the ids in the log records.
+typedef _Seen = ({Set<String> paths, Set<String> templates, Set<String> ids});
+
+/// Gives the raw paths, the route templates and the ids of the request and the trace in the [records].
+_Seen _seenOf(Iterable<LogRecord> records) {
+  final seen = (paths: <String>{}, templates: <String>{}, ids: <String>{});
+  for (final record in records) {
+    if (record['path'] case final String path) seen.paths.add(path);
+    if (record['routeTemplate'] case final String template) seen.templates.add(template);
+    if (record['requestId'] case final String id) seen.ids.add(id);
+    if (record['traceId'] case final String id) seen.ids.add(id);
+  }
+  return seen;
+}
+
+/// Gives the problems of the value of a [dimension]: a raw path, or an id.
+Iterable<String> _dimensionProblems(String metric, ({String key, String value}) dimension, _Seen seen) => [
+  if (seen.paths.contains(dimension.value) && !seen.templates.contains(dimension.value))
+    '$metric: the dimension ${dimension.key} has the raw path ${dimension.value}. Use the route template.',
+  if (seen.ids.contains(dimension.value)) '$metric: the dimension ${dimension.key} has the id ${dimension.value}.',
+];
 
 final class _KeepExport extends MetricExport {
   _KeepExport(this.metrics);
