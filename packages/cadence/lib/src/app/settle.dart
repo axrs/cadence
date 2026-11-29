@@ -217,72 +217,22 @@ extension _Settle<R, D> on App<R, D> {
   ///
   /// If the deadline of the request passed, this method does not start the next effect. The remaining entries stay
   /// pending for the relay. For example, a Lambda runtime stops to wait before the deadline, and the work can then
-
   /// continue in a later invocation. This method does not throw.
-  Future<void> _dispatch(
-    List<SettledEffect> settled,
-    UnitOfWork<R, D> unit,
-    R root,
-    RawRequest request,
-    SpanContext span,
-  ) async {
+  Future<void> _dispatch(UnitOfWork<R, D> unit, List<SettledEffect> settled, {required _DispatchAt<R> at}) async {
+    final request = at.request;
     for (final (index, effect) in settled.indexed) {
       if (request.meta.deadline case final deadline? when !DateTime.now().toUtc().isBefore(deadline)) {
-        _skipLate(request, settled.skip(index).toList());
-        return;
+        return _skipLate(request, settled.skip(index).toList());
       }
-      final record = effect.record;
-      final route = effectRegistry.routeFor(record.effect)!;
-      Work<D>? open;
-      Object? failure;
-      try {
-        switch (await unit.begin(root, requestId: request.meta.requestId)) {
-          case Fail(:final issues):
-            failure = _logger.redaction.codes(issues);
-          case Pass(value: final begun):
-            open = begun;
-            final ctx = EffectContext(
-              effectId: record.effectId,
-              type: route.name,
-              requestId: request.meta.requestId,
-              traceId: request.meta.traceId,
-              traceparent: span.traceparent,
-              tracestate: span.tracestate,
-              recordedAt: record.recordedAt,
-              deadline: request.meta.deadline,
-              logger: _requestLogger(request),
-            );
-            final done = await Work.runIn(begun, () async {
-              if (await route.handle(record.effect, ctx, begun.deps) case Fail(:final issues)) {
-                return Fail<void>(issues);
-              }
-              return _outbox!(begun.deps).delivered(record.effectId);
-            }, onRefused: (work, refusal) => _logRefused(request, work, refusal));
-            if (done case Fail(:final issues)) {
-              failure = _logger.redaction.codes(issues);
-            } else {
-              // A work that tried to commit does not roll back.
-              open = null;
-              if (await begun.commit() case Fail(:final issues)) failure = _logger.redaction.codes(issues);
-            }
-        }
-      } on Object catch (error) {
-        failure = '$error';
-      }
-      if (open != null) {
-        try {
-          await open.rollback();
-        } on Object catch (error) {
-          failure = failure == null ? 'rollback: $error' : '$failure; rollback: $error';
-        }
-      }
+      final route = effectRegistry.routeFor(effect.record.effect)!;
+      final failure = await _Dispatch(this, unit, at).deliver(effect.record, route);
       effect._status = failure == null ? .delivered : .failed;
       if (failure == null) continue;
       _logger.warn(
         'An eager effect was not delivered after the response. The relay delivers it.',
         fields: {
           'requestId': request.meta.requestId,
-          'effectId': record.effectId,
+          'effectId': effect.record.effectId,
           'type': route.name,
           'failure': failure,
         },
@@ -549,7 +499,7 @@ final class _Attempt<R, D> {
     final (eager, delivered) = (settled.eager, settled.delivered);
     if (eager.isEmpty && delivered.isEmpty) return null;
     return () async {
-      await app._dispatch(eager, unit, exchange.root, request, trace.span);
+      await app._dispatch(unit, eager, at: (root: exchange.root, request: request, span: trace.span));
       if (delivered.isEmpty) return;
       await app._deliver(delivered, exchange.root, request, app._originOf(request, route, ctx, trace));
     };
@@ -581,4 +531,85 @@ final class _Settled extends _AttemptEnd {
   final List<SettledEffect> effects;
   final List<SettledEffect> eager;
   final List<SettledEffect> delivered;
+}
+
+/// The root, the request and the span of the dispatch of the eager effects of a request.
+typedef _DispatchAt<R> = ({R root, RawRequest request, SpanContext span});
+
+/// The delivery of one eager effect in its own work, after the response.
+final class _Dispatch<R, D> {
+  _Dispatch(this.app, this.unit, this.at);
+
+  final App<R, D> app;
+  final UnitOfWork<R, D> unit;
+  final _DispatchAt<R> at;
+
+  /// Delivers the effect of the [record] with its [route] in a new work. Gives `null` if the work committed, else
+  /// the failure for the log.
+  Future<Object?> deliver(RecordedEffect record, EffectRoute<D> route) async {
+    final Work<D> begun;
+    try {
+      switch (await unit.begin(at.root, requestId: at.request.meta.requestId)) {
+        case Fail(:final issues):
+          return app._logger.redaction.codes(issues);
+        case Pass(:final value):
+          begun = value;
+      }
+    } on Object catch (error) {
+      return '$error';
+    }
+    final (failure, committing) = await _deliverIn(begun, record, route);
+    // A work that tried to commit does not roll back.
+    return committing ? failure : _rolledBack(begun, failure);
+  }
+
+  /// Runs the handler in the work [begun], records the entry as delivered, and commits the work.
+  ///
+  /// Gives the failure, or `null`, and `true` if the work tried to commit.
+  Future<(Object?, bool)> _deliverIn(Work<D> begun, RecordedEffect record, EffectRoute<D> route) async {
+    try {
+      final ctx = _contextOf(record, route.name);
+      final done = await Work.runIn(begun, () async {
+        if (await route.handle(record.effect, ctx, begun.deps) case Fail(:final issues)) return Fail<void>(issues);
+        return app._outbox!(begun.deps).delivered(record.effectId);
+      }, onRefused: (work, refusal) => app._logRefused(at.request, work, refusal));
+      if (done case Fail(:final issues)) return (app._logger.redaction.codes(issues), false);
+    } on Object catch (error) {
+      return ('$error', false);
+    }
+    try {
+      return switch (await begun.commit()) {
+        Pass() => (null, true),
+        Fail(:final issues) => (app._logger.redaction.codes(issues), true),
+      };
+    } on Object catch (error) {
+      return ('$error', true);
+    }
+  }
+
+  /// Rolls back the work [begun]. Gives the [failure], with the error of the rollback if there is one.
+  Future<Object?> _rolledBack(Work<D> begun, Object? failure) async {
+    try {
+      await begun.rollback();
+      return failure;
+    } on Object catch (error) {
+      return failure == null ? 'rollback: $error' : '$failure; rollback: $error';
+    }
+  }
+
+  /// Gives the context of the handler of the effect of the [record], with the effect [type].
+  EffectContext _contextOf(RecordedEffect record, String type) {
+    final (request, span) = (at.request, at.span);
+    return EffectContext(
+      effectId: record.effectId,
+      type: type,
+      requestId: request.meta.requestId,
+      traceId: request.meta.traceId,
+      traceparent: span.traceparent,
+      tracestate: span.tracestate,
+      recordedAt: record.recordedAt,
+      deadline: request.meta.deadline,
+      logger: app._requestLogger(request),
+    );
+  }
 }

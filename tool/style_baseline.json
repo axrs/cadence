@@ -14,9 +14,6 @@
     "App._": {
       "positional-parameters": 34
     },
-    "App._handle": {
-      "function-length": 61
-    },
     "App._processInFlight": {
       "mutable-field": 1
     },
@@ -72,9 +69,6 @@
       "function-length": 74,
       "positional-parameters": 4
     },
-    "_ProcessPhase._process": {
-      "function-length": 89
-    },
     "_ProcessPhase._processWith": {
       "positional-parameters": 4
     },
@@ -118,10 +112,6 @@
     },
     "_Settle._deliver": {
       "positional-parameters": 4
-    },
-    "_Settle._dispatch": {
-      "function-length": 62,
-      "positional-parameters": 5
     },
     "_Settle._originOf": {
       "positional-parameters": 4

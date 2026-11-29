@@ -140,6 +140,32 @@ bool _acceptsStream(Endpoint<Object?> endpoint, CodecRegistry codecs, AcceptHead
       SseWriter.type,
     ].any((type) => accept.qualityOf(type).$1 > 0);
 
+/// Gives the [received] exchange with the [deadline] in the meta of its request.
+Exchange<R> _withDeadline<R>(Exchange<R> received, DateTime deadline) => Exchange(
+  request: received.request.copyWith(meta: received.request.meta.withDeadline(deadline)),
+  endpoint: received.endpoint,
+  pathParameters: received.pathParameters,
+  root: received.root,
+  trace: received.trace,
+  version: received.version,
+);
+
+/// Gives the [handled] response with the trace of [trace] made again, so that it has the steps of the settle step.
+Handled _finished(
+  TraceRecorder trace,
+  Handled handled, {
+  List<SettledEffect> effects = const [],
+  Future<void> Function()? afterResponse,
+}) {
+  final result = handled.trace;
+  return Handled(
+    handled.response,
+    trace.finish(status: result.status, terminalNode: result.terminalNode),
+    afterResponse: afterResponse,
+    effects: effects,
+  );
+}
+
 /// The steps of the ACCEPT and PROCESS phases of [App].
 extension _ProcessPhase<R, D> on App<R, D> {
   /// Runs the request on its [route], after the interceptors, in the unit of work of the request.
@@ -156,61 +182,77 @@ extension _ProcessPhase<R, D> on App<R, D> {
     final unit = work;
     if (unit is NoUnitOfWork<R, D>) received.trace.note('work.none', unit.reason);
     final deadline = _deadline(route.endpoint, received.request.meta.deadline);
-    final exchange = Exchange(
-      request: received.request.copyWith(meta: received.request.meta.withDeadline(deadline)),
-      endpoint: received.endpoint,
-      pathParameters: received.pathParameters,
-      root: received.root,
-      trace: received.trace,
-      version: received.version,
-    );
-    final request = exchange.request;
-    final trace = exchange.trace;
+    final exchange = _withDeadline(received, deadline);
     final noWork = _noWork(route);
-    if (noWork) trace.note('work.scope', WorkScope.none.name);
+    if (noWork) exchange.trace.note('work.scope', WorkScope.none.name);
     if (unit == null || unit is NoUnitOfWork || noWork) {
       // `App.build` makes sure that the function exists for each request that comes here.
       final unbound = noWork ? (unit!.unbound ?? _unbound)! : _unbound!;
-      RequestContext? ctx;
-      final processed = await _beforeDeadline(
-        deadline,
-        request,
-        () => _processWith(exchange, route, accept, unbound(exchange.root), opened: (opened) => ctx = opened),
-      );
-      final records = ctx?.effects.records ?? const <RecordedEffect>[];
-      if (processed == null) {
-        // The handler can still run. Its effects do not go out.
-        if (records.isNotEmpty) trace.note('effects.discarded', records.length);
-        return _timedOut(request, trace, accept, deadline);
-      }
-      final handled = processed;
-      if (records.isEmpty) return handled;
-      final discarded = _settled(records, committed: false);
-      // With no unit of work, the policy still decides if the effects go out.
-      if (!(_explaining[trace] ?? false) && _commits(route, handled, ctx, trace)) {
-        final issues = _settler.check(.request, records) ?? _outboxWithNoWork(records);
-        if (issues != null) {
-          trace.visit(.settle, .fail, issues: issues);
-          return _reject(request, trace, .settle, _settleFailed, accept: accept, status: 500).withEffects(discarded);
-        }
-        trace.note('effects.delivered', records.length);
-        final result = handled.trace;
-        final settled = _settled(records, committed: true);
-        return Handled(
-          handled.response,
-          trace.finish(status: result.status, terminalNode: result.terminalNode),
-          afterResponse: () => _deliver(settled, exchange.root, request, _originOf(request, route, ctx, trace)),
-          effects: settled,
-        );
-      }
-      trace.note('effects.discarded', records.length);
-      final result = handled.trace;
-      return Handled(
-        handled.response,
-        trace.finish(status: result.status, terminalNode: result.terminalNode),
-        effects: discarded,
-      );
+      return _processUnbound(exchange, route, (accept: accept, unbound: unbound, deadline: deadline));
     }
+    return _processInWork(exchange, route, (accept: accept, unit: unit, deadline: deadline));
+  }
+
+  /// Runs the request with the dependencies of [at] and no unit of work, before the deadline.
+  ///
+  /// After the deadline, the handler can still run. Its effects do not go out.
+  Future<Handled> _processUnbound(
+    Exchange<R> exchange,
+    Route<Object?, D> route,
+    ({AcceptHeader accept, D Function(R root) unbound, DateTime deadline}) at,
+  ) async {
+    final (request, trace) = (exchange.request, exchange.trace);
+    RequestContext? ctx;
+    final processed = await _beforeDeadline(
+      at.deadline,
+      request,
+      () => _processWith(exchange, route, at.accept, at.unbound(exchange.root), opened: (opened) => ctx = opened),
+    );
+    final records = ctx?.effects.records ?? const <RecordedEffect>[];
+    if (processed == null) {
+      if (records.isNotEmpty) trace.note('effects.discarded', records.length);
+      return _timedOut(request, trace, at.accept, at.deadline);
+    }
+    if (records.isEmpty) return processed;
+    return _settleUnbound(exchange, route, (handled: processed, ctx: ctx, accept: at.accept));
+  }
+
+  /// Delivers or discards the effects of a request with no unit of work. The policy still decides if the effects go
+  /// out.
+  Handled _settleUnbound(
+    Exchange<R> exchange,
+    Route<Object?, D> route,
+    ({Handled handled, RequestContext? ctx, AcceptHeader accept}) done,
+  ) {
+    final (request, trace, ctx) = (exchange.request, exchange.trace, done.ctx);
+    final records = ctx?.effects.records ?? const <RecordedEffect>[];
+    final discarded = _settled(records, committed: false);
+    if ((_explaining[trace] ?? false) || !_commits(route, done.handled, ctx, trace)) {
+      trace.note('effects.discarded', records.length);
+      return _finished(trace, done.handled, effects: discarded);
+    }
+    if (_settler.check(.request, records) ?? _outboxWithNoWork(records) case final issues?) {
+      trace.visit(.settle, .fail, issues: issues);
+      return _reject(request, trace, .settle, _settleFailed, accept: done.accept, status: 500).withEffects(discarded);
+    }
+    trace.note('effects.delivered', records.length);
+    final settled = _settled(records, committed: true);
+    return _finished(
+      trace,
+      done.handled,
+      effects: settled,
+      afterResponse: () => _deliver(settled, exchange.root, request, _originOf(request, route, ctx, trace)),
+    );
+  }
+
+  /// Runs the request in a new work of the unit of [at]. If the work fails as a concurrent update, runs the
+  /// request again, while the retry policy of the unit allows it.
+  Future<Handled> _processInWork(
+    Exchange<R> exchange,
+    Route<Object?, D> route,
+    ({AcceptHeader accept, UnitOfWork<R, D> unit, DateTime deadline}) at,
+  ) async {
+    final request = exchange.request;
     final options = WorkOptions.resolve(
       route: route.work,
       app: workDefaults,
@@ -218,30 +260,33 @@ extension _ProcessPhase<R, D> on App<R, D> {
       deadline: request.meta.deadline,
       now: DateTime.now().toUtc(),
     );
-    trace.note('work.options', options.toData());
-    final retry = unit.retry;
+    exchange.trace.note('work.options', options.toData());
+    final retry = at.unit.retry;
     for (var attempt = 1; ; attempt++) {
-      final (handled, again) = await _attempt(exchange, route, accept, unit, options, deadline);
+      final (handled, again) = await _attempt(exchange, route, at.accept, at.unit, options, at.deadline);
       if (!again) return handled;
-      if (attempt >= retry.attempts) {
-        // The attempts ran out. The caller can try again later.
-        final issues = Issues.single(UnitOfWork.concurrentUpdate);
-        trace.visit(.settle, .fail, issues: issues);
-        final rejected = _reject(request, trace, .settle, issues, accept: accept, status: 409);
-        final seconds = (retry.backoff.max.inMilliseconds / 1000).ceil();
-        final response = rejected.response;
-        return Handled(
-          RawResponse(
-            status: response.status,
-            headers: response.headers.set('Retry-After', seconds < 1 ? 1 : seconds),
-            body: response.body,
-          ),
-          rejected.trace,
-        );
-      }
-      trace.note('work.retry', attempt);
+      if (attempt >= retry.attempts) return _attemptsRanOut(exchange, at.accept, retry);
+      exchange.trace.note('work.retry', attempt);
       await Future<void>.delayed(retry.backoff.delay(attempt));
     }
+  }
+
+  /// Gives the `409` after the last attempt. The caller can try again later, after `Retry-After`.
+  Handled _attemptsRanOut(Exchange<R> exchange, AcceptHeader accept, RetryPolicy retry) {
+    final (request, trace) = (exchange.request, exchange.trace);
+    final issues = Issues.single(UnitOfWork.concurrentUpdate);
+    trace.visit(.settle, .fail, issues: issues);
+    final rejected = _reject(request, trace, .settle, issues, accept: accept, status: 409);
+    final seconds = (retry.backoff.max.inMilliseconds / 1000).ceil();
+    final response = rejected.response;
+    return Handled(
+      RawResponse(
+        status: response.status,
+        headers: response.headers.set('Retry-After', seconds < 1 ? 1 : seconds),
+        body: response.body,
+      ),
+      rejected.trace,
+    );
   }
 
   /// The deadline of a request to [endpoint]: the time now plus the timeout, or the deadline of the [runtime] if

@@ -59,6 +59,7 @@ import '../route/path_template.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
 import '../support/clock.dart';
+import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
 import '../telemetry/metrics.dart';
 import '../telemetry/request_summary.dart';
@@ -650,7 +651,14 @@ final class App<R, D> {
   /// The reason is that the rate limit store has no check that does not count. The interceptors run.
   Future<Handled> explain(RawRequest received) => _handle(received, explain: true);
 
-  Future<Handled> _handle(RawRequest received, {required bool explain}) {
+  Future<Handled> _handle(RawRequest received, {required bool explain}) async {
+    final (request, trace) = _opened(received, explain: explain);
+    final handled = await _guarded(request, trace);
+    return _afterAnswer(request, trace, handled);
+  }
+
+  /// Gives the request with its id and trace id, and the recorder of its trace.
+  (RawRequest, TraceRecorder) _opened(RawRequest received, {required bool explain}) {
     final parent = _parentSpan(received);
     final identified = _withRequestId(received);
     final request = parent == null
@@ -667,6 +675,13 @@ final class App<R, D> {
       _explaining[trace] = true;
       trace.note('explain', true);
     }
+    return (request, trace);
+  }
+
+  /// Answers the request in a guarded zone. An error gives the response of the safety net.
+  ///
+  /// An error after the response goes only to the log.
+  Future<Handled> _guarded(RawRequest request, TraceRecorder trace) {
     final done = Completer<Handled>();
     runZonedGuarded(
       () async {
@@ -674,44 +689,59 @@ final class App<R, D> {
         try {
           handled = await _answer(request, trace);
         } on Object catch (error, stackTrace) {
-          if (!done.isCompleted) done.complete(_safetyNet(request, trace, error, stackTrace));
-          return;
+          return _complete(done, () => _safetyNet(request, trace, error, stackTrace));
         }
-        if (done.isCompleted) return;
-        // A header with CR, LF or NUL can split the response. A server also refuses a name that is not a token, and a
-        // value with a character that is not visible ASCII. Give a `500` in its place.
-        if (_unsafeHeader(handled.response.headers) case final name?) {
-          final error = StateError('the response header $name is not a token, or its value is not visible ASCII');
-          done.complete(_safetyNet(request, trace, error, .current));
-          return;
-        }
-        done.complete(handled);
+        _complete(done, () => _withSafeHeaders(request, trace, handled));
       },
       (error, stackTrace) {
-        if (done.isCompleted) {
-          _logThrown(request, error, stackTrace, afterResponse: true);
-        } else {
-          done.complete(_safetyNet(request, trace, error, stackTrace));
-        }
+        if (done.isCompleted) return _logThrown(request, error, stackTrace, afterResponse: true);
+        done.complete(_safetyNet(request, trace, error, stackTrace));
       },
     );
-    return done.future.then((handled) async {
-      Handled result;
-      try {
-        result = _undeclared(request, _post(request, handled));
-      } on Object {
-        // If a post step throws, send the response without the post steps. `handle` does not throw.
-        result = handled;
-      }
-      await _dropHeld(trace, result.response);
-      result = _freeSlots(request, trace, result);
-      final logs = observability.logs;
-      if (logs.summary) {
-        RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
-      }
-      final kept = _keepTrace(request, _measure(request, result));
-      return kept.withWriteTimeout(_writeTimeouts[kept.trace.endpoint] ?? _writeTimeout);
-    });
+    return done.future;
+  }
+
+  /// Gives the [handled] response, or a `500` from the safety net if a header of the response is not safe.
+  ///
+  /// A header with CR, LF or NUL can split the response. A server also refuses a name that is not a token, and a
+  /// value with a character that is not visible ASCII.
+  Handled _withSafeHeaders(RawRequest request, TraceRecorder trace, Handled handled) {
+    final name = _unsafeHeader(handled.response.headers);
+    if (name == null) return handled;
+    final error = StateError('the response header $name is not a token, or its value is not visible ASCII');
+    return _safetyNet(request, trace, error, .current);
+  }
+
+  /// Runs the steps after the answer. These steps are:
+  ///
+  /// - the post steps.
+  /// - the release of the held work and the slots.
+  /// - the log, the metrics and the trace.
+  /// - the write timeout.
+  Future<Handled> _afterAnswer(RawRequest request, TraceRecorder trace, Handled handled) async {
+    final posted = _posted(request, handled);
+    await _dropHeld(trace, posted.response);
+    final result = _freeSlots(request, trace, posted);
+    _logSummary(request, result);
+    final kept = _keepTrace(request, _measure(request, result));
+    return kept.withWriteTimeout(_writeTimeouts[kept.trace.endpoint] ?? _writeTimeout);
+  }
+
+  /// Gives the [handled] response after the post steps. If a post step throws, gives the response without the post
+  /// steps, because `handle` does not throw.
+  Handled _posted(RawRequest request, Handled handled) {
+    try {
+      return _undeclared(request, _post(request, handled));
+    } on Object {
+      return handled;
+    }
+  }
+
+  /// Writes the summary of the request to the log, if the policy of the logs asks for it.
+  void _logSummary(RawRequest request, Handled result) {
+    final logs = observability.logs;
+    if (!logs.summary) return;
+    RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
   }
 
   /// The write timeout of each endpoint, by the name of the endpoint.
@@ -759,4 +789,9 @@ final class App<R, D> {
 
   @override
   String toString() => 'App(${_table.routes.length} routes)';
+}
+
+/// Completes [done] with the response of [make], if [done] is not complete.
+void _complete(Completer<Handled> done, Handled Function() make) {
+  if (!done.isCompleted) done.complete(make());
 }
