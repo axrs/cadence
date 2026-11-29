@@ -26,31 +26,41 @@ final class EntityTag {
   static List<EntityTag>? parseList(String text) {
     final tags = <EntityTag>[];
     var i = 0;
-    void skipSpace() {
-      while (i < text.length && (text[i] == ' ' || text[i] == '\t')) {
-        i++;
-      }
-    }
-
     while (true) {
-      skipSpace();
+      i = _skipSpace(text, i);
       if (i < text.length && text[i] == ',') {
         i++;
         continue;
       }
       if (i == text.length) return tags.isEmpty ? null : tags;
-      final weak = text.startsWith('W/', i);
-      if (weak) i += 2;
-      if (i >= text.length || text[i] != '"') return null;
-      final end = text.indexOf('"', i + 1);
-      if (end < 0) return null;
-      tags.add(EntityTag(text.substring(i + 1, end), weak: weak));
-      i = end + 1;
-      skipSpace();
+      final read = _tagAt(text, i);
+      if (read == null) return null;
+      tags.add(read.$1);
+      i = _skipSpace(text, read.$2);
       if (i == text.length) return tags;
       if (text[i] != ',') return null;
       i++;
     }
+  }
+
+  /// Gives the offset of the first character of [text] at or after [start] that is not a space or a tab.
+  static int _skipSpace(String text, int start) {
+    var i = start;
+    while (i < text.length && (text[i] == ' ' || text[i] == '\t')) {
+      i++;
+    }
+    return i;
+  }
+
+  /// Reads one tag at [start] of [text]. Gives the tag and the offset after its closing quote, or `null` if there
+  /// is no tag at [start].
+  static (EntityTag, int)? _tagAt(String text, int start) {
+    final weak = text.startsWith('W/', start);
+    final open = weak ? start + 2 : start;
+    if (open >= text.length || text[open] != '"') return null;
+    final end = text.indexOf('"', open + 1);
+    if (end < 0) return null;
+    return (EntityTag(text.substring(open + 1, end), weak: weak), end + 1);
   }
 
   /// The content codings that `CompressionInterceptor` puts in a strong tag, for example `"v1-gzip"`.

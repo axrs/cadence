@@ -204,37 +204,14 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/http/accept_language.dart": {
-    "chooseLanguage": {
-      "function-length": 50
-    }
-  },
-  "packages/cadence/lib/src/http/entity_tag.dart": {
-    "EntityTag.parseList": {
-      "function-length": 27
-    }
-  },
   "packages/cadence/lib/src/http/request_body.dart": {
     "_StreamBody._result": {
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/http/set_cookie.dart": {
-    "SetCookie.of": {
-      "function-length": 55
-    }
-  },
   "packages/cadence/lib/src/idempotency/idempotency_fingerprint.dart": {
     "_write": {
-      "function-length": 43
-    },
-    "idempotencyFingerprint": {
-      "function-length": 24
-    }
-  },
-  "packages/cadence/lib/src/idempotency/idempotency_key.dart": {
-    "idempotencyKeyFrom": {
-      "function-length": 22
+      "function-length": 29
     }
   },
   "packages/cadence/lib/src/interceptor/compression_interceptor.dart": {
@@ -316,11 +293,6 @@
     },
     "openApiRoutes.asset": {
       "positional-parameters": 4
-    }
-  },
-  "packages/cadence/lib/src/paging/cursors.dart": {
-    "Cursors.verify": {
-      "function-length": 33
     }
   },
   "packages/cadence/lib/src/paging/paging_checks.dart": {

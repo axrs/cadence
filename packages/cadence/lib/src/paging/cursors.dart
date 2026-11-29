@@ -100,22 +100,7 @@ final class Cursors implements CursorVerifier {
 
   @override
   Checked<Cursor> verify(String text, {required String query}) {
-    const invalid = InvalidCursor();
-    final parts = text.split('.');
-    if (parts.length != 2) return _fail(invalid);
-    // The check above keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
-    final payload = _decode(parts[0]);
-    // ignore: avoid-unsafe-collection-methods
-    final signature = _decode(parts[1]);
-    if (payload == null || signature == null) return _fail(invalid);
-    if (!policy.keys.any((key) => constantTimeEquals(_sign(key, payload), signature))) return _fail(invalid);
-    final Object? data;
-    try {
-      data = jsonDecode(utf8.decode(payload));
-    } on FormatException {
-      return _fail(invalid);
-    }
+    final data = _signedData(text);
     if (data case {
       'v': format,
       'e': final String forEndpoint,
@@ -132,7 +117,25 @@ final class Cursors implements CursorVerifier {
       final forward = direction == 'f' ? PageDirection.forward : PageDirection.backward;
       return Pass(Cursor(direction: forward, keys: List.unmodifiable(keys), text: text));
     }
-    return _fail(invalid);
+    return _fail(const InvalidCursor());
+  }
+
+  /// Gives the decoded payload of the cursor [text], if a key of the policy signed it. Else gives `null`.
+  Object? _signedData(String text) {
+    final parts = text.split('.');
+    if (parts.length != 2) return null;
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
+    final payload = _decode(parts[0]);
+    // ignore: avoid-unsafe-collection-methods
+    final signature = _decode(parts[1]);
+    if (payload == null || signature == null) return null;
+    if (!policy.keys.any((key) => constantTimeEquals(_sign(key, payload), signature))) return null;
+    try {
+      return jsonDecode(utf8.decode(payload));
+    } on FormatException {
+      return null;
+    }
   }
 
   /// The hash of the [query] and the subject.

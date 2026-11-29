@@ -28,53 +28,72 @@ const _maxRangeLength = 35;
 /// If the header is `null`, or no range finds a tag, the result is `null`. This function does not throw.
 String? chooseLanguage(List<String> available, String? header) {
   if (header == null || available.isEmpty) return null;
-  final ranges = <(String, double)>[];
-  final excluded = <String>[];
-  for (final part in header.split(',').take(_maxRanges)) {
-    final pieces = part.split(';');
-    final range = pieces.first.trim();
-    if (range.isEmpty || range.length > _maxRangeLength) continue;
-    var q = 1.0;
-    for (final parameter in pieces.skip(1)) {
-      final [key, ...value] = parameter.split('=');
-      if (key.trim().toLowerCase() == 'q') q = (double.tryParse(value.join('=').trim()) ?? 1).clamp(0, 1).toDouble();
-    }
-    if (q > 0) {
-      ranges.add((range, q));
-    } else if (range != '*') {
-      excluded.add(range.toLowerCase());
-    }
-  }
-  bool allowed(String tag) =>
-      !excluded.any((range) => tag.toLowerCase() == range || tag.toLowerCase().startsWith('$range-'));
-  final lower = [
-    for (final tag in available)
-      if (allowed(tag)) tag.toLowerCase(),
+  final parsed = [for (final part in header.split(',').take(_maxRanges)) ?_rangeOf(part)];
+  final excluded = [
+    for (final (range, q) in parsed)
+      if (!(q > 0) && range != '*') range.toLowerCase(),
   ];
   final open = [
     for (final tag in available)
-      if (allowed(tag)) tag,
+      if (!_isExcluded(excluded, tag)) tag,
   ];
   if (open.isEmpty) return null;
+  for (final range in _byQuality(parsed)) {
+    if (_matchOf(open, range) case final tag?) return tag;
+  }
+  return null;
+}
+
+/// Gives the range and the quality of one [part] of the header, or `null` for a range that is empty or too long.
+(String, double)? _rangeOf(String part) {
+  final [first, ...parameters] = part.split(';');
+  final range = first.trim();
+  if (range.isEmpty || range.length > _maxRangeLength) return null;
+  var q = 1.0;
+  for (final parameter in parameters) {
+    final [key, ...value] = parameter.split('=');
+    if (key.trim().toLowerCase() == 'q') q = (double.tryParse(value.join('=').trim()) ?? 1).clamp(0, 1).toDouble();
+  }
+  return (range, q);
+}
+
+/// Whether the [tag] is the same as a range in [excluded], or starts with it and a `-`.
+bool _isExcluded(List<String> excluded, String tag) {
+  final lower = tag.toLowerCase();
+  return excluded.any((range) => lower == range || lower.startsWith('$range-'));
+}
+
+/// Gives the ranges with a quality above zero: the highest quality first, then the order of the header.
+List<String> _byQuality(List<(String, double)> ranges) {
   final sorted = [
-    for (final (index, (range, q)) in ranges.indexed) (range, q, index),
+    for (final (index, (range, q)) in ranges.indexed)
+      if (q > 0) (range, q, index),
   ]..sort((a, b) => a.$2 == b.$2 ? a.$3.compareTo(b.$3) : b.$2.compareTo(a.$2));
-  for (final (range, _, _) in sorted) {
-    if (range == '*') return open.first;
-    var candidate = range.toLowerCase();
-    while (true) {
-      final index = lower.indexOf(candidate);
-      // The lists have the same length, so the index is always in the range.
-      // ignore: avoid-unsafe-collection-methods
-      if (index >= 0) return open[index];
-      final cut = candidate.lastIndexOf('-');
-      if (cut < 0) break;
-      candidate = candidate.substring(0, cut);
-    }
-    final index = lower.indexWhere((tag) => tag.startsWith('${range.toLowerCase()}-'));
+  return [for (final (range, _, _) in sorted) range];
+}
+
+/// Gives the tag of [open] that the [range] matches, or `null`.
+///
+/// `*` matches the first tag. Else the range matches the first tag of this list that [open] has:
+///
+/// 1. A tag that is the same as the range.
+/// 2. A tag that is the same as the range with fewer subtags.
+/// 3. A tag that starts with the range and a `-`.
+String? _matchOf(List<String> open, String range) {
+  if (range == '*') return open.first;
+  final lower = [for (final tag in open) tag.toLowerCase()];
+  var candidate = range.toLowerCase();
+  while (true) {
+    final index = lower.indexOf(candidate);
     // The lists have the same length, so the index is always in the range.
     // ignore: avoid-unsafe-collection-methods
     if (index >= 0) return open[index];
+    final cut = candidate.lastIndexOf('-');
+    if (cut < 0) break;
+    candidate = candidate.substring(0, cut);
   }
-  return null;
+  final index = lower.indexWhere((tag) => tag.startsWith('${range.toLowerCase()}-'));
+  // The lists have the same length, so the index is always in the range.
+  // ignore: avoid-unsafe-collection-methods
+  return index >= 0 ? open[index] : null;
 }

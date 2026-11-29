@@ -53,13 +53,16 @@ String? _callerOf(Identity? identity) => switch (identity) {
 /// - The spelling of a number (`1.0` or `1`).
 /// - A header or a query parameter that the contract does not read.
 String idempotencyFingerprint(Endpoint<Object?> endpoint, RequestParts parts, {String? version}) {
+  final text = StringBuffer();
+  _write(text, _canonicalData(endpoint, parts, version: version));
+  return sha256.convert(utf8.encode(text.toString())).toString();
+}
+
+/// Gives the Data of the fingerprint of a request to the [endpoint], with only the parts that the contract reads.
+Map<String, Object?> _canonicalData(Endpoint<Object?> endpoint, RequestParts parts, {String? version}) {
   final (:queries, :headers) = _readsOf(endpoint);
-  // A header key is not part of the fingerprint. A body key is part of the body, so the body gives it.
-  final key = switch (endpoint.idempotency.key) {
-    HeaderKeySource(:final name) => name.toLowerCase(),
-    BodyKeySource() => null,
-  };
-  final data = {
+  final key = _keyHeaderOf(endpoint);
+  return {
     'method': endpoint.method.value,
     'endpoint': endpoint.name,
     'version': version,
@@ -74,10 +77,15 @@ String idempotencyFingerprint(Endpoint<Object?> endpoint, RequestParts parts, {S
     },
     'body': parts.body?.data,
   };
-  final text = StringBuffer();
-  _write(text, data);
-  return sha256.convert(utf8.encode(text.toString())).toString();
 }
+
+/// Gives the lower-case name of the header of the idempotency key, or `null` for a key in the body.
+///
+/// A header key is not part of the fingerprint. A body key is part of the body, so the body gives it.
+String? _keyHeaderOf(Endpoint<Object?> endpoint) => switch (endpoint.idempotency.key) {
+  HeaderKeySource(:final name) => name.toLowerCase(),
+  BodyKeySource() => null,
+};
 
 /// The names of the query parameters and the headers that the incoming contract of an endpoint reads.
 typedef _Reads = ({Set<String> queries, Set<String> headers});
@@ -104,9 +112,7 @@ void _write(StringBuffer out, Object? value) {
       out.write('n');
     case bool():
       out.write(value ? 't' : 'f');
-    case int():
-      out.write('i$value;');
-    case BigInt():
+    case int() || BigInt():
       out.write('i$value;');
     case double() when value.isFinite && value == value.truncateToDouble():
       out.write('i${BigInt.from(value)};');
@@ -121,26 +127,41 @@ void _write(StringBuffer out, Object? value) {
     case DataBytes():
       _text(out, 'b', base64.encode(value.bytes));
     case DataFile():
-      out.write('F');
-      _write(out, value.filename);
-      _write(out, value.declaredType);
-      _write(out, value.length);
-      _write(out, value.bytes == null ? null : DataBytes(value.bytes!));
+      _writeFile(out, value);
     case List<Object?>():
-      out.write('l${value.length}:');
-      for (final item in value) {
-        _write(out, item);
-      }
+      _writeList(out, value);
     case Map<String, Object?>():
-      final keys = value.keys.toList()..sort();
-      out.write('o${keys.length}:');
-      for (final key in keys) {
-        _text(out, 's', key);
-        _write(out, value[key]);
-      }
+      _writeMap(out, value);
     default:
       // The engine gives only Data. Write the type, so that the form is still the same on each run.
       _text(out, '?', '${value.runtimeType}');
+  }
+}
+
+/// Writes the canonical form of the [file]: its name, its declared type, its length and its bytes.
+void _writeFile(StringBuffer out, DataFile file) {
+  out.write('F');
+  _write(out, file.filename);
+  _write(out, file.declaredType);
+  _write(out, file.length);
+  _write(out, file.bytes == null ? null : DataBytes(file.bytes!));
+}
+
+/// Writes the canonical form of the [list]: its length, then each item.
+void _writeList(StringBuffer out, List<Object?> list) {
+  out.write('l${list.length}:');
+  for (final item in list) {
+    _write(out, item);
+  }
+}
+
+/// Writes the canonical form of the [map]: its length, then each key and its value, in the sorted order of the keys.
+void _writeMap(StringBuffer out, Map<String, Object?> map) {
+  final keys = map.keys.toList()..sort();
+  out.write('o${keys.length}:');
+  for (final key in keys) {
+    _text(out, 's', key);
+    _write(out, map[key]);
   }
 }
 

@@ -52,19 +52,26 @@ Checked<String?> idempotencyKeyFrom(Idempotency declaration, RequestParts parts,
         acceptBareToken: acceptBareToken,
       );
     case final BodyKeySource source:
-      final at = source.at;
-      final value = switch (parts.body?.data) {
-        final Map<String, Object?> map => map[source.field],
-        _ => null,
-      };
-      if (value == null) {
-        return declaration.mode == .required ? Fail(Issues.single(const Required(), at: at)) : const Pass(null);
-      }
-      return switch (IdempotencyRules.providerKey.parse(value)) {
-        Pass(:final value) => Pass(value),
-        Fail(:final issues) => Fail(issues.rehome(at)),
-      };
+      return _bodyKeyOf(declaration, source, parts.body?.data);
   }
+}
+
+/// Reads the idempotency key from the field of [source] in the Data of the [body].
+///
+/// A missing key is a `Required` issue only if the key is required.
+Checked<String?> _bodyKeyOf(Idempotency declaration, BodyKeySource source, Object? body) {
+  final at = source.at;
+  final value = switch (body) {
+    final Map<String, Object?> map => map[source.field],
+    _ => null,
+  };
+  if (value == null) {
+    return declaration.mode == .required ? Fail(Issues.single(const Required(), at: at)) : const Pass(null);
+  }
+  return switch (IdempotencyRules.providerKey.parse(value)) {
+    Pass(:final value) => Pass(value),
+    Fail(:final issues) => Fail(issues.rehome(at)),
+  };
 }
 
 /// Reads the idempotency key of a request from the [values] of the header of [declaration].

@@ -83,61 +83,64 @@ final class SetCookie {
     bool secure = true,
     SameSite sameSite = .lax,
   }) {
-    final issues = <Issue>[];
-    void add(IssueKind kind, String at) => issues.add(Issue(kind, at: IssuePath.root / at, source: .internal));
-
-    if (name.isEmpty) {
-      add(const Required(), 'name');
-    } else if (!name.codeUnits.every(_isTokenChar)) {
-      add(const InvalidFormat(Format.pattern('cookie name')), 'name');
-    }
-    final lower = name.toLowerCase();
-    if (lower.startsWith('__host-') || lower.startsWith('__secure-')) {
-      add(const Inconsistent(['name', 'prefix'], 'give the name without the prefix'), 'name');
-    }
-    if (!value.codeUnits.every(_isValueChar)) {
-      add(const InvalidFormat(Format.pattern('cookie value')), 'value');
-    }
-    final full = '${prefix.text}$name';
-    if (utf8.encode(full).length + utf8.encode(value).length > maxBytes) {
-      add(const TooLarge(Bound(measure: .bytes, limit: maxBytes)), 'value');
-    }
-    if (!path.startsWith('/') || !path.codeUnits.every(_isPathChar)) {
-      add(const InvalidFormat(Format.pattern('cookie path')), 'path');
-    }
-    if (domain != null && (domain.isEmpty || !domain.codeUnits.every(_isDomainChar))) {
-      add(const InvalidFormat(Format.pattern('cookie domain')), 'domain');
-    }
-    if (maxAge != null && maxAge.isNegative) {
-      add(const TooSmall(Bound(measure: .value, limit: 0)), 'maxAge');
-    }
-    if (prefix != .none && !secure) {
-      add(Inconsistent(const ['prefix', 'secure'], 'the prefix ${prefix.text} needs Secure'), 'secure');
-    }
-    if (prefix == .host && path != '/') {
-      add(const Inconsistent(['prefix', 'path'], 'the prefix __Host- needs Path=/'), 'path');
-    }
-    if (prefix == .host && domain != null) {
-      add(const Inconsistent(['prefix', 'domain'], 'the prefix __Host- does not allow Domain'), 'domain');
-    }
-    if (sameSite == .none && !secure) {
-      add(const Inconsistent(['sameSite', 'secure'], 'SameSite=None needs Secure'), 'sameSite');
-    }
+    final cookie = SetCookie._(
+      name: '${prefix.text}$name',
+      value: value,
+      path: path,
+      domain: domain,
+      maxAge: maxAge,
+      httpOnly: httpOnly,
+      secure: secure,
+      sameSite: sameSite,
+    );
+    final issues = [..._nameIssues(name), ...cookie._valueIssues(), ...cookie._attributeIssues(prefix)];
     if (Issues.tryOf(issues) case final causes?) {
       return Fail(Issues.of(Issue(const ContractViolation('Set-Cookie', direction: .outgoing), causes: causes)));
     }
-    return Pass(
-      SetCookie._(
-        name: full,
-        value: value,
-        path: path,
-        domain: domain,
-        maxAge: maxAge,
-        httpOnly: httpOnly,
-        secure: secure,
-        sameSite: sameSite,
-      ),
-    );
+    return Pass(cookie);
+  }
+
+  /// Gives the issue of the [kind] at the field [at].
+  static Issue _issue(IssueKind kind, String at) => Issue(kind, at: IssuePath.root / at, source: .internal);
+
+  /// Gives the issues of the [name] without its prefix: it must be a token, and it must not have a prefix.
+  static List<Issue> _nameIssues(String name) {
+    final lower = name.toLowerCase();
+    return [
+      if (name.isEmpty)
+        _issue(const Required(), 'name')
+      else if (!name.codeUnits.every(_isTokenChar))
+        _issue(const InvalidFormat(Format.pattern('cookie name')), 'name'),
+      if (lower.startsWith('__host-') || lower.startsWith('__secure-'))
+        _issue(const Inconsistent(['name', 'prefix'], 'give the name without the prefix'), 'name'),
+    ];
+  }
+
+  /// Gives the issues of the value: its characters, and the size of the name and the value.
+  List<Issue> _valueIssues() => [
+    if (!value.codeUnits.every(_isValueChar)) _issue(const InvalidFormat(Format.pattern('cookie value')), 'value'),
+    if (utf8.encode(name).length + utf8.encode(value).length > maxBytes)
+      _issue(const TooLarge(Bound(measure: .bytes, limit: maxBytes)), 'value'),
+  ];
+
+  /// Gives the issues of the attributes, and of the attributes that the [prefix] and `SameSite=None` need.
+  List<Issue> _attributeIssues(CookiePrefix prefix) {
+    final domain = this.domain;
+    return [
+      if (!path.startsWith('/') || !path.codeUnits.every(_isPathChar))
+        _issue(const InvalidFormat(Format.pattern('cookie path')), 'path'),
+      if (domain != null && (domain.isEmpty || !domain.codeUnits.every(_isDomainChar)))
+        _issue(const InvalidFormat(Format.pattern('cookie domain')), 'domain'),
+      if (maxAge?.isNegative ?? false) _issue(const TooSmall(Bound(measure: .value, limit: 0)), 'maxAge'),
+      if (prefix != .none && !secure)
+        _issue(Inconsistent(const ['prefix', 'secure'], 'the prefix ${prefix.text} needs Secure'), 'secure'),
+      if (prefix == .host && path != '/')
+        _issue(const Inconsistent(['prefix', 'path'], 'the prefix __Host- needs Path=/'), 'path'),
+      if (prefix == .host && domain != null)
+        _issue(const Inconsistent(['prefix', 'domain'], 'the prefix __Host- does not allow Domain'), 'domain'),
+      if (sameSite == .none && !secure)
+        _issue(const Inconsistent(['sameSite', 'secure'], 'SameSite=None needs Secure'), 'sameSite'),
+    ];
   }
 
   /// Makes a cookie that removes the cookie [name] from the browser. This method does not throw.
