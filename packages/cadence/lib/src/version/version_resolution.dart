@@ -37,6 +37,9 @@ Checked<ResolvedVersion> resolveVersionWith(
   required DateTime now,
 }) => policy._resolve(request, now, accept);
 
+/// A version that a source of the request gave: the source, the text and the parsed version.
+typedef _Given = (VersionSource, String, ApiVersion);
+
 /// The resolution of the version of a request with a [VersionPolicy].
 extension VersionResolution on VersionPolicy {
   /// Finds the version of the [request] at the time [now].
@@ -59,71 +62,83 @@ extension VersionResolution on VersionPolicy {
   ///
   /// If [accept] is not `null`, a media type source reads it and does not parse the `Accept` header again.
   Checked<ResolvedVersion> _resolve(RawRequest request, DateTime now, AcceptHeader? accept) {
-    final path = request.routePath;
-    if (isSingle) return Pass(ResolvedVersion(const ApiVersion.major(1), path: path));
+    if (isSingle) return Pass(ResolvedVersion(const ApiVersion.major(1), path: request.routePath));
+    final given = _given(request, accept);
+    return given.andThen(
+      (given) => _requested(request, now, given).andThen((requested) {
+        final (source, version) = requested;
+        // Put the issue at the source that gave the version. A version of `whenMissing` has no source.
+        final at = source?.at ?? .root;
+        return _supported(version, now, at: at).map(
+          (supported) => ResolvedVersion(
+            supported,
+            path: _restOf(request, given) ?? request.routePath,
+            source: source,
+            requested: version,
+          ),
+        );
+      }),
+    );
+  }
 
-    final invalid = <Issue>[];
-    final given = <(VersionSource, String, ApiVersion)>[];
-    for (final source in sources) {
-      final raw = accept == null ? source.read(request) : readVersion(source, accept, request);
-      if (raw == null) continue;
-      switch (ApiVersion.parse(scheme, raw)) {
-        case Pass(:final value):
-          given.add((source, raw, value));
-        case Fail():
-          invalid.add(
-            Issue(
-              const InvalidFormat(.apiVersion),
-              source: source.at.source,
-              at: source.at,
-              received: Recorded(raw),
-            ),
-          );
-      }
-    }
+  /// Reads the version of each source of the [request]. A text that is not a version gives `InvalidFormat`, and
+  /// two different versions give `VersionConflict`.
+  Checked<List<_Given>> _given(RawRequest request, AcceptHeader? accept) {
+    final read = [
+      for (final source in sources)
+        if (accept == null ? source.read(request) : readVersion(source, accept, request) case final raw?)
+          (source, raw, ApiVersion.parse(scheme, raw)),
+    ];
+    final invalid = [
+      for (final (source, raw, parsed) in read)
+        if (parsed is Fail)
+          Issue(const InvalidFormat(.apiVersion), source: source.at.source, at: source.at, received: Recorded(raw)),
+    ];
     if (Issues.tryOf(invalid) case final found?) return Fail(found);
-    if ({for (final (_, _, version) in given) version}.length > 1) {
-      final values = {for (final (source, raw, _) in given) source.label: raw};
-      return Fail(Issues.single(VersionConflict(values), source: .header));
-    }
+    final given = [
+      for (final (source, raw, parsed) in read)
+        if (parsed case Pass(:final value)) (source, raw, value),
+    ];
+    if ({for (final (_, _, version) in given) version}.length <= 1) return Pass(given);
+    final values = {for (final (source, raw, _) in given) source.label: raw};
+    return Fail(Issues.single(VersionConflict(values), source: .header));
+  }
 
-    final VersionSource? source;
-    final ApiVersion requested;
-    if (given.firstOrNull case (final first, _, final version)) {
-      source = first;
-      requested = version;
-    } else {
-      source = null;
-      switch (_missing(request, now)) {
-        case final version?:
-          requested = version;
-        case null:
-          return Fail(Issues.single(VersionRequired([for (final source in sources) source.label])));
-      }
-    }
+  /// Gives the source and the version that the request asks for: the first version that a source gave, else the
+  /// version of [VersionPolicy.whenMissing]. If the app requires a version, gives `VersionRequired`.
+  Checked<(VersionSource?, ApiVersion)> _requested(RawRequest request, DateTime now, List<_Given> given) {
+    if (given.firstOrNull case (final source, _, final version)) return Pass((source, version));
+    return switch (_missing(request, now)) {
+      final version? => Pass((null, version)),
+      null => Fail(Issues.single(VersionRequired([for (final source in sources) source.label]))),
+    };
+  }
 
+  /// Gives the known version for the [requested] version. The issue is at [at].
+  ///
+  /// For the scheme `dated`, the known version is the latest on or before the date. A version that is not known
+  /// gives `UnsupportedVersion`, and a version that is retired at [now] gives `VersionRetired`.
+  Checked<ApiVersion> _supported(ApiVersion requested, DateTime now, {required IssuePath at}) {
     final known = this.known;
     final ApiVersion? version = switch (scheme) {
       .major => known.contains(requested) ? requested : null,
       .dated => known.where((candidate) => !(requested < candidate)).lastOrNull,
     };
-    // Put the issue at the source that gave the version. A version of `whenMissing` has no source.
-    final at = source?.at ?? .root;
     if (version == null) {
       return Fail(Issues.single(UnsupportedVersion(requested, known), source: at.source, at: at));
     }
     if (infoOf(version) case VersionInfo(:final sunset?) when !now.isBefore(sunset)) {
       return Fail(Issues.single(VersionRetired(version, sunset), source: at.source, at: at));
     }
-
-    // Remove the segment of a path version that matched, also if another source comes first in the list. All the
-    // sources agree on the version, because a conflict gave a `Fail` above.
-    final rest = [
-      for (final (given, _, _) in given)
-        if (given is PathVersion) given.split(request.routePath)?.rest,
-    ].nonNulls.firstOrNull;
-    return Pass(ResolvedVersion(version, path: rest ?? path, source: source, requested: requested));
+    return Pass(version);
   }
+
+  /// Gives the path of the [request] without the segment of a path version that matched, also if another source
+  /// comes first in the list. All the sources agree on the version, because a conflict gave a `Fail` before.
+  static String? _restOf(RawRequest request, List<_Given> given) => [
+    for (final (source, _, _) in given)
+      if (source is PathVersion) source.split(request.routePath)?.rest,
+  ].nonNulls.firstOrNull;
 
   /// The version for a request that gives no version, or `null` if the app requires a version.
   ApiVersion? _missing(RawRequest request, DateTime now) => switch (whenMissing) {

@@ -256,11 +256,6 @@
       "function-length": 58
     }
   },
-  "packages/cadence/lib/src/paging/paging_checks.dart": {
-    "checkPaging": {
-      "function-length": 46
-    }
-  },
   "packages/cadence/lib/src/rate_limit/concurrency_limits.dart": {
     "ConcurrencyLease._isClosed": {
       "mutable-field": 1
@@ -278,14 +273,6 @@
     },
     "RateLimitCounting._sliding": {
       "function-length": 21
-    }
-  },
-  "packages/cadence/lib/src/rate_limit/rate_limits.dart": {
-    "_checkHooks": {
-      "function-length": 22
-    },
-    "checkRateLimits": {
-      "function-length": 53
     }
   },
   "packages/cadence/lib/src/reply/byte_ranges.dart": {
@@ -420,11 +407,6 @@
   "packages/cadence/lib/src/version/deprecation.dart": {
     "_walk": {
       "function-length": 30
-    }
-  },
-  "packages/cadence/lib/src/version/version_resolution.dart": {
-    "VersionResolution._resolve": {
-      "function-length": 64
     }
   },
   "packages/cadence/lib/src/work/unit_of_work.dart": {

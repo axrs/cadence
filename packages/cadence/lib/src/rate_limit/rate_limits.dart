@@ -120,87 +120,117 @@ const _invalid = Inconsistent(['rateLimits'], 'invalid_rate_limit');
 /// Gives an issue for each problem of the limits of the app and of the [routes].
 List<Issue> checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes) => collectStartupIssues((startup) {
   if (limits.isOff) return;
+  void setting(IssueKind kind, String reason) => startup.setting('rateLimits', kind, reason);
   for (final limit in limits.defaults) {
-    if (limit.isExempt) {
-      startup.setting(
-        'rateLimits',
-        const Inconsistent(['defaults'], 'exempt_in_defaults'),
-        'RateLimit.exempt is for an endpoint. Remove it from the defaults.',
-      );
-      continue;
-    }
-    for (final problem in limit.problems()) {
-      startup.setting('rateLimits', _invalid, problem);
-    }
-    _checkHooks(limit, limits.hooks, (kind, reason) => startup.setting('rateLimits', kind, reason));
+    _checkDefault(limit, limits.hooks, setting);
   }
-  final all = [...limits.defaults, for (final route in routes) ...route.endpoint.rateLimits];
-  final keyed = all.where((limit) => limit.key == .apiKeyId);
-  if (keyed.isNotEmpty && limits.apiKeyIdOf == null) {
-    startup.setting(
-      'rateLimits',
-      const Required(),
-      'the limit ${keyed.first.name ?? 'with no name'} counts by API key id, but the app cannot read the id. Give '
-          'RateLimits(apiKeyIdOf:).',
-    );
-  }
-  _checkNames(limits.defaults, (kind, reason) => startup.setting('rateLimits', kind, reason));
+  _checkApiKeyId(limits, routes, setting);
+  _checkNames(limits.defaults, setting);
   for (final route in routes) {
     final endpoint = route.endpoint;
-    void add(IssueKind kind, String reason) => startup.route(endpoint.name, kind, reason);
-    final own = endpoint.rateLimits;
-    if (own.any((limit) => limit.isExempt) && own.length > 1) {
-      add(
-        const Inconsistent(['rateLimits'], 'exempt_with_limits'),
-        'RateLimit.exempt removes the limits of the endpoint. Do not put other limits with it.',
-      );
-    }
-    for (final limit in own) {
-      for (final problem in limit.problems()) {
-        add(_invalid, problem);
-      }
-      if (limit.isExempt) continue;
-      _checkHooks(limit, limits.hooks, add);
-      if (limit.key!.afterAuthentication && endpoint.authentication == .none) {
-        add(
-          const Inconsistent(['authentication', 'rateLimits'], 'rate_limit_needs_identity'),
-          'the limit ${limit.name ?? 'with no name'} counts by ${limit.key!.name}, which needs an identity, but the endpoint does '
-          'not authenticate the caller.',
-        );
-      }
-    }
-    _checkNames(limits.of(endpoint), add);
+    _checkEndpoint(limits, endpoint, (kind, reason) => startup.route(endpoint.name, kind, reason));
   }
 });
 
-/// Adds an issue for each hook of [limit] that has no function, or a function of the wrong kind.
-void _checkHooks(RateLimit limit, Map<String, RateLimitHook> hooks, void Function(IssueKind, String) add) {
-  void check(LimitHook? hook, {required bool key}) {
-    if (hook == null) return;
-    final kind = key ? 'key' : 'size';
-    switch (hooks[hook.name]) {
-      case null:
-        add(
-          const Required(),
-          'the limit ${limit.name ?? 'with no name'} uses the $kind hook ${hook.name}, but the app has no function for it. Give it in '
-          'RateLimits(hooks:).',
-        );
-      case KeyHook() when !key:
-      case SizeHook() when key:
-        add(
-          const Inconsistent(['rateLimits', 'hooks'], 'wrong_hook_kind'),
-          'the limit ${limit.name ?? 'with no name'} uses ${hook.name} as a $kind hook. Give RateLimitHook.$kind for it.',
-        );
-      case KeyHook() || SizeHook():
-    }
-  }
+/// A function that adds a startup issue of the [kind], with the [reason].
+typedef _AddIssue = void Function(IssueKind kind, String reason);
 
-  check(limit.hook, key: true);
-  check(limit.sizedBy, key: false);
+/// Adds the issues of a default [limit]: it cannot be exempt, and its values and hooks must be correct.
+void _checkDefault(RateLimit limit, Map<String, RateLimitHook> hooks, _AddIssue add) {
+  if (limit.isExempt) {
+    return add(
+      const Inconsistent(['defaults'], 'exempt_in_defaults'),
+      'RateLimit.exempt is for an endpoint. Remove it from the defaults.',
+    );
+  }
+  for (final problem in limit.problems()) {
+    add(_invalid, problem);
+  }
+  _checkHooks(limit, hooks, add);
+}
+
+/// Adds an issue if a limit counts by API key id, but the app cannot read the id.
+void _checkApiKeyId(RateLimits limits, List<Route<Object?, Object?>> routes, _AddIssue add) {
+  final all = [...limits.defaults, for (final route in routes) ...route.endpoint.rateLimits];
+  final keyed = all.where((limit) => limit.key == .apiKeyId);
+  if (keyed.isEmpty || limits.apiKeyIdOf != null) return;
+  add(
+    const Required(),
+    'the limit ${keyed.first.name ?? 'with no name'} counts by API key id, but the app cannot read the id. Give '
+    'RateLimits(apiKeyIdOf:).',
+  );
+}
+
+/// Adds the issues of the limits of the [endpoint], and of the names of all its limits.
+void _checkEndpoint(RateLimits limits, Endpoint<Object?> endpoint, _AddIssue add) {
+  final own = endpoint.rateLimits;
+  if (own.any((limit) => limit.isExempt) && own.length > 1) {
+    add(
+      const Inconsistent(['rateLimits'], 'exempt_with_limits'),
+      'RateLimit.exempt removes the limits of the endpoint. Do not put other limits with it.',
+    );
+  }
+  for (final limit in own) {
+    _checkOwn(endpoint, limit, (hooks: limits.hooks, add: add));
+  }
+  _checkNames(limits.of(endpoint), add);
+}
+
+/// Adds the issues of one [limit] of the [endpoint]: its values, its hooks, and the identity that its key needs.
+void _checkOwn(
+  Endpoint<Object?> endpoint,
+  RateLimit limit,
+  ({Map<String, RateLimitHook> hooks, _AddIssue add}) to,
+) {
+  for (final problem in limit.problems()) {
+    to.add(_invalid, problem);
+  }
+  if (limit.isExempt) return;
+  _checkHooks(limit, to.hooks, to.add);
+  if (!limit.key!.afterAuthentication || endpoint.authentication != .none) return;
+  to.add(
+    const Inconsistent(['authentication', 'rateLimits'], 'rate_limit_needs_identity'),
+    'the limit ${limit.name ?? 'with no name'} counts by ${limit.key!.name}, which needs an identity, but the endpoint does '
+    'not authenticate the caller.',
+  );
+}
+
+/// Adds an issue for each hook of [limit] that has no function, or a function of the wrong kind.
+void _checkHooks(RateLimit limit, Map<String, RateLimitHook> hooks, _AddIssue add) {
+  _checkHook(limit, hooks, add, hook: limit.hook, key: true);
+  _checkHook(limit, hooks, add, hook: limit.sizedBy, key: false);
+}
+
+/// Adds an issue if the [hook] of [limit] has no function in [hooks], or a function of the wrong kind. The [key]
+/// hook needs a `KeyHook`, and a size hook needs a `SizeHook`.
+void _checkHook(
+  RateLimit limit,
+  Map<String, RateLimitHook> hooks,
+  _AddIssue add, {
+  required LimitHook? hook,
+  required bool key,
+}) {
+  if (hook == null) return;
+  final kind = key ? 'key' : 'size';
+  switch (hooks[hook.name]) {
+    case null:
+      add(
+        const Required(),
+        'the limit ${limit.name ?? 'with no name'} uses the $kind hook ${hook.name}, but the app has no function for it. Give it in '
+        'RateLimits(hooks:).',
+      );
+    case KeyHook() when !key:
+    case SizeHook() when key:
+      add(
+        const Inconsistent(['rateLimits', 'hooks'], 'wrong_hook_kind'),
+        'the limit ${limit.name ?? 'with no name'} uses ${hook.name} as a $kind hook. Give RateLimitHook.$kind for it.',
+      );
+    case KeyHook() || SizeHook():
+  }
 }
 
 /// Adds an issue for each limit in [limits] with the name of an earlier limit.
-void _checkNames(List<RateLimit> limits, void Function(IssueKind, String) add) {
+void _checkNames(List<RateLimit> limits, _AddIssue add) {
   final seen = <String, int>{};
   for (final (index, limit) in limits.indexed) {
     final name = limit.name;
