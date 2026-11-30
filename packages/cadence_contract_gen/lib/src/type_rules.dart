@@ -45,30 +45,31 @@ final class TypeRules {
           : 'Choice(${element.displayName}.values, wire: $wire)';
     }
     if (element is ClassElement && isContract(element)) return '${element.displayName}.contract.schema';
-    final core = element.library.isDartCore;
-    final collection = switch (element.name) {
-      'List' || 'Set' when core => element.name,
-      _ => null,
-    };
-    if (collection != null) {
-      final item = ruleOf(type.typeArguments.single);
-      if (item == null) return null;
-      return 'Many($item${collection == 'Set' ? ', unique: true' : ''}${csv ? ', csv: true' : ''})';
-    }
-    if (core && element.name == 'Map' && type.typeArguments.first.isDartCoreString) {
+    if (type.isDartCoreList || type.isDartCoreSet) return _manyRuleOf(type, csv: csv);
+    if (type.isDartCoreMap && type.typeArguments.first.isDartCoreString) {
       final value = ruleOf(type.typeArguments.last);
       return value == null ? null : 'MapOf($value)';
     }
-    return switch ((element.name, core)) {
-      ('String', true) => 'TextRule()',
-      ('int', true) => 'Integer()',
-      ('double' || 'num', true) => 'Number()',
-      ('bool', true) => 'Flag()',
-      ('DateTime', true) => 'Timestamp()',
-      ('Uint8List', false) when element.library.uri.toString() == 'dart:typed_data' => 'Bytes()',
-      _ => null,
-    };
+    return _scalarRuleOf(element);
   }
+
+  /// Gives the source of the rule of the list or the set [type], or `null` if its items have no rule.
+  String? _manyRuleOf(InterfaceType type, {required bool csv}) {
+    final item = ruleOf(type.typeArguments.single);
+    if (item == null) return null;
+    return 'Many($item${type.isDartCoreSet ? ', unique: true' : ''}${csv ? ', csv: true' : ''})';
+  }
+
+  /// Gives the source of the rule of a scalar type of the [element], or `null` if it is not a scalar type.
+  static String? _scalarRuleOf(InterfaceElement element) => switch ((element.name, element.library.isDartCore)) {
+    ('String', true) => 'TextRule()',
+    ('int', true) => 'Integer()',
+    ('double' || 'num', true) => 'Number()',
+    ('bool', true) => 'Flag()',
+    ('DateTime', true) => 'Timestamp()',
+    ('Uint8List', false) when element.library.uri.toString() == 'dart:typed_data' => 'Bytes()',
+    _ => null,
+  };
 
   /// Gives `true` if [type] is a `Set`. The rule of a set gives a list, so the reader makes the set.
   static bool isSet(DartType type) => type is InterfaceType && type.isDartCoreSet;
@@ -90,23 +91,26 @@ final class TypeRules {
       return wire == null ? '$value.name' : '$wire($value)';
     }
     if (element is ClassElement && isContract(element)) return '${element.displayName}.contract.toData($value)';
-    final item = depth == 0 ? 'item' : 'item$depth';
-    if (type.isDartCoreList || type.isDartCoreSet) {
-      final data = dataOf(type.typeArguments.single, item, depth: depth + 1);
-      if (data == null) return null;
-      if (data == item) return type.isDartCoreSet ? '$value.toList()' : value;
-      return '$value.map(($item) => $data).toList()';
-    }
-    if (type.isDartCoreMap && type.typeArguments.first.isDartCoreString) {
-      final data = dataOf(type.typeArguments.last, item, depth: depth + 1);
-      if (data == null) return null;
-      return data == item ? value : '$value.map((key, $item) => MapEntry(key, $data))';
+    if (type.isDartCoreList ||
+        type.isDartCoreSet ||
+        (type.isDartCoreMap && type.typeArguments.first.isDartCoreString)) {
+      return _collectionDataOf(type, value, depth: depth);
     }
     if (type.isDartCoreString || type.isDartCoreInt || type.isDartCoreDouble || type.isDartCoreNum) return value;
     if (type.isDartCoreBool) return value;
     if (element.library.isDartCore && element.name == 'DateTime') return 'DataTimestamp($value)';
     if (element.name == 'Uint8List' && element.library.uri.toString() == 'dart:typed_data') return 'DataBytes($value)';
     return null;
+  }
+
+  /// Gives the expression that makes the Data of the list, the set or the map [value], or `null` if there is none.
+  String? _collectionDataOf(InterfaceType type, String value, {required int depth}) {
+    final item = depth == 0 ? 'item' : 'item$depth';
+    final data = dataOf(type.typeArguments.last, item, depth: depth + 1);
+    if (data == null) return null;
+    if (type.isDartCoreMap) return data == item ? value : '$value.map((key, $item) => MapEntry(key, $data))';
+    if (data == item) return type.isDartCoreSet ? '$value.toList()' : value;
+    return '$value.map(($item) => $data).toList()';
   }
 
   /// Gives the name of the function of the wire names of [element], or `null` if no value has a `@WireName`.

@@ -630,15 +630,6 @@
     "_ClassWriter._object": {
       "function-length": 25
     },
-    "_ClassWriter._read": {
-      "function-length": 66
-    },
-    "_ClassWriter._requestRead": {
-      "function-length": 28
-    },
-    "_ClassWriter._ruleFits": {
-      "function-length": 21
-    },
     "_ClassWriter._toRequest": {
       "function-length": 38
     },
@@ -653,14 +644,6 @@
     },
     "generateContracts": {
       "function-length": 35
-    }
-  },
-  "packages/cadence_contract_gen/lib/src/type_rules.dart": {
-    "TypeRules.dataOf": {
-      "function-length": 24
-    },
-    "TypeRules.ruleOf": {
-      "function-length": 32
     }
   },
   "packages/cadence_dart_frog/lib/src/cadence_host.dart": {

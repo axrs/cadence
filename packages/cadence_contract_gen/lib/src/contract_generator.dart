@@ -625,64 +625,109 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       return null;
     }
     final annotations = _annotationsOf(field);
-    final ruleAnnotation = annotations['Rule'];
     final patch = _patchValue(field.type);
     final nullable = patch == null && field.type.nullabilitySuffix == .question;
     final valueType = types.promoteToNonNull(patch ?? field.type);
-    if (TypeRules.hasNestedSet(valueType) || (patch != null && TypeRules.isSet(valueType))) {
+    final base = _baseRule(annotations, valueType, name: name, patched: patch != null);
+    if (base == null) return null;
+    final rule = _wrapRule(field, annotations, base);
+    _checkPresence(annotations, name, nullable: nullable);
+    if (kind == .incomingRequest && patch == null) return _requestRead(annotations, field, rule, nullable: nullable);
+    if (patch != null) return _patchRead(field, annotations, (rule: rule, patch: patch));
+    return _plainRead(field, annotations, rule, nullable: nullable);
+  }
+
+  /// Whether the class reads an incoming value.
+  bool get _incoming => kind == .incomingBody || kind == .incomingRequest || kind == .variant || kind == .issue;
+
+  /// Gives the rule of the field [name] of the type [valueType], before the wrappers. If it has a problem, gives `null`.
+  ///
+  /// The [patched] value is `true` if the field is a `Patch`.
+  String? _baseRule(
+    Map<String, (DartObject, String)> annotations,
+    DartType valueType, {
+    required String name,
+    required bool patched,
+  }) {
+    if (TypeRules.hasNestedSet(valueType) || (patched && TypeRules.isSet(valueType))) {
       _error('the field `$name` has a `Set` inside another type. The generator makes only a field of the type `Set`.');
       return null;
     }
-    final String rule0;
-    if (ruleAnnotation != null) {
-      if (!_ruleFits(ruleAnnotation.$1, valueType, name)) return null;
-      if (TypeRules.isSet(valueType)) _sets.add(name);
-      rule0 = ruleAnnotation.$2;
-    } else {
-      final csv = annotations['Query']?.$1.getField('csv')?.toBoolValue() ?? false;
-      final inferred = rules.ruleOf(valueType, csv: csv);
-      if (inferred == null) {
-        _error('the generator finds no rule for the type `${valueType.getDisplayString()}` of `$name`. Add a `@Rule`.');
-        return null;
-      }
-      if (TypeRules.isSet(valueType)) _sets.add(name);
-      rule0 = inferred;
-    }
+    final rule = _declaredOrInferred(annotations, valueType, name);
+    if (rule == null) return null;
+    if (TypeRules.isSet(valueType)) _sets.add(name);
     if (kind != .incomingRequest && rules.dataOf(valueType, 'value') == null) {
       _error('the field `$name` has the type `${valueType.getDisplayString()}`. The generator cannot make its Data.');
       return null;
     }
-    var rule = rule0;
-    if (annotations.containsKey('Sensitive')) rule = 'SensitiveField($rule)';
-    if (field.metadata.hasDeprecated) rule = 'DeprecatedField($rule)';
-    if (_documentation(field) case final text?) rule = 'Described($rule, ${dartLiteral(text)})';
-    rule = _constant(rule);
-    final fallback = annotations['Default'];
-    final present = annotations.containsKey('Present');
-    final incoming = kind == .incomingBody || kind == .incomingRequest || kind == .variant || kind == .issue;
-    if (present && (!incoming || !nullable)) {
+    return rule;
+  }
+
+  /// Gives the rule of the `@Rule` of the field [name], or else the rule of its type. If none fits, gives `null`.
+  String? _declaredOrInferred(Map<String, (DartObject, String)> annotations, DartType valueType, String name) {
+    if (annotations['Rule'] case final declared?) return _ruleFits(declared.$1, valueType, name) ? declared.$2 : null;
+    final csv = annotations['Query']?.$1.getField('csv')?.toBoolValue() ?? false;
+    final inferred = rules.ruleOf(valueType, csv: csv);
+    if (inferred == null) {
+      _error('the generator finds no rule for the type `${valueType.getDisplayString()}` of `$name`. Add a `@Rule`.');
+    }
+    return inferred;
+  }
+
+  /// Puts the [rule] in the wrappers of the annotations of the [field]: sensitive, deprecated and described.
+  String _wrapRule(FieldElement field, Map<String, (DartObject, String)> annotations, String rule) {
+    var wrapped = rule;
+    if (annotations.containsKey('Sensitive')) wrapped = 'SensitiveField($wrapped)';
+    if (field.metadata.hasDeprecated) wrapped = 'DeprecatedField($wrapped)';
+    if (_documentation(field) case final text?) wrapped = 'Described($wrapped, ${dartLiteral(text)})';
+    return _constant(wrapped);
+  }
+
+  /// Reports an error if `@Present()` or `@Default` of the field [name] is not correct for the class.
+  void _checkPresence(Map<String, (DartObject, String)> annotations, String name, {required bool nullable}) {
+    if (annotations.containsKey('Present') && (!_incoming || !nullable)) {
       _error('`@Present()` on `$name` needs an incoming field of a nullable type.');
     }
-    if (fallback != null && kind == .outgoing) _error('`@Default` on `$name`: an outgoing contract has each key.');
-    if (kind == .incomingRequest && patch == null) return _requestRead(annotations, field, rule, nullable: nullable);
-    final key = _key(field);
-    if (patch != null) {
-      if (kind != .incomingBody && kind != .variant) {
-        _error('the `Patch` field `$name` needs an `@IncomingBody` class or a variant of an incoming union.');
-        return null;
-      }
-      if (field.type.nullabilitySuffix == .question || fallback != null || present) {
-        _error('the `Patch` field `$name` must not be nullable, and must not have `@Default` or `@Present()`.');
-        return null;
-      }
-      final clearable = patch.nullabilitySuffix == .question ? ', clearable: true' : '';
-      return 'final $name = \$reader.patch(${dartLiteral(key)}, $rule$clearable);';
+    if (annotations.containsKey('Default') && kind == .outgoing) {
+      _error('`@Default` on `$name`: an outgoing contract has each key.');
     }
-    final method = switch ((fallback, nullable)) {
-      (final fallback?, _) => 'withDefault(${dartLiteral(key)}, $rule, ${_fallback(name, fallback.$2)})',
-      (null, false) => 'required(${dartLiteral(key)}, $rule)',
-      (null, true) when present || !incoming => 'nullable(${dartLiteral(key)}, $rule)',
-      (null, true) => 'optional(${dartLiteral(key)}, $rule)',
+  }
+
+  /// Gives the line that reads the `Patch` [field] with the rule of the [read], or `null` if the field has a problem.
+  String? _patchRead(
+    FieldElement field,
+    Map<String, (DartObject, String)> annotations,
+    ({String rule, DartType patch}) read,
+  ) {
+    final name = field.name ?? '';
+    if (kind != .incomingBody && kind != .variant) {
+      _error('the `Patch` field `$name` needs an `@IncomingBody` class or a variant of an incoming union.');
+      return null;
+    }
+    if (field.type.nullabilitySuffix == .question ||
+        annotations.containsKey('Default') ||
+        annotations.containsKey('Present')) {
+      _error('the `Patch` field `$name` must not be nullable, and must not have `@Default` or `@Present()`.');
+      return null;
+    }
+    final clearable = read.patch.nullabilitySuffix == .question ? ', clearable: true' : '';
+    return 'final $name = \$reader.patch(${dartLiteral(_key(field))}, ${read.rule}$clearable);';
+  }
+
+  /// Gives the line that reads the [field] with the [rule]: required, nullable, optional, or with a default.
+  String _plainRead(
+    FieldElement field,
+    Map<String, (DartObject, String)> annotations,
+    String rule, {
+    required bool nullable,
+  }) {
+    final name = field.name ?? '';
+    final key = dartLiteral(_key(field));
+    final method = switch ((annotations['Default'], nullable)) {
+      (final fallback?, _) => 'withDefault($key, $rule, ${_fallback(name, fallback.$2)})',
+      (null, false) => 'required($key, $rule)',
+      (null, true) when annotations.containsKey('Present') || !_incoming => 'nullable($key, $rule)',
+      (null, true) => 'optional($key, $rule)',
     };
     return 'final $name = \$reader.$method;';
   }
@@ -711,10 +756,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     required bool nullable,
   }) {
     final name = field.name ?? '';
-    final sources = [
-      for (final source in const ['Path', 'Query', 'Header', 'CookieParam', 'Body'])
-        if (annotations[source] case final annotation?) (source, annotation),
-    ];
+    final sources = _sourcesOf(annotations);
     if (sources.length != 1) {
       _error('the field `$name` needs one of `@Path`, `@Query`, `@Header`, `@CookieParam` or `@Body`.');
       return null;
@@ -723,16 +765,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     final parameter = source == 'Body' ? '' : "${dartLiteral(_string(value, 'name'))}, ";
     final fallback = annotations['Default'];
     final defaultValue = fallback == null ? '' : ', ${_fallback(name, fallback.$2)}';
-    final method = switch ((source, fallback != null, nullable)) {
-      ('Path', false, false) => 'path',
-      ('Query', true, _) => 'queryOr',
-      ('Query', false, true) => 'query',
-      ('Header', false, true) => 'header',
-      ('CookieParam', false, true) => 'cookie',
-      ('Body', true, _) => 'bodyOr',
-      ('Body', false, false) => 'body',
-      _ => null,
-    };
+    final method = _requestMethod(source, hasDefault: fallback != null, nullable: nullable);
     if (method == null) {
       _error('the field `$name` of `@$source` has a type or a `@Default` that the request reader does not accept.');
       return null;
@@ -740,30 +773,50 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     return 'final $name = \$reader.$method($parameter$rule$defaultValue);';
   }
 
+  /// Gives each annotation of the [annotations] that tells the part of the request, with its name.
+  static List<(String, (DartObject, String))> _sourcesOf(Map<String, (DartObject, String)> annotations) => [
+    for (final source in const ['Path', 'Query', 'Header', 'CookieParam', 'Body'])
+      if (annotations[source] case final annotation?) (source, annotation),
+  ];
+
+  /// Gives the method of the request reader for a field of the [source], or `null` if no method fits.
+  static String? _requestMethod(String source, {required bool hasDefault, required bool nullable}) =>
+      switch ((source, hasDefault, nullable)) {
+        ('Path', false, false) => 'path',
+        ('Query', true, _) => 'queryOr',
+        ('Query', false, true) => 'query',
+        ('Header', false, true) => 'header',
+        ('CookieParam', false, true) => 'cookie',
+        ('Body', true, _) => 'bodyOr',
+        ('Body', false, false) => 'body',
+        _ => null,
+      };
+
   /// Gives `true` if the rule of [rule] gives a value of the type [valueType].
   ///
   /// A rule that gives a `List<E>` also fits a field of the type `Set<E>`, because the reader makes the set.
   bool _ruleFits(DartObject rule, DartType valueType, String name) {
-    final ruleType = rule.getField('rule')?.type;
-    final schema = ruleType is InterfaceType
-        ? <InterfaceType>[
-            ruleType,
-            ...ruleType.allSupertypes,
-          ].where((type) => type.element.name == 'Schema').firstOrNull
-        : null;
-    final output = schema?.typeArguments.single;
-    final listForSet =
-        output is InterfaceType &&
-        output.isDartCoreList &&
-        valueType is InterfaceType &&
-        valueType.isDartCoreSet &&
-        types.isAssignableTo(output.typeArguments.single, valueType.typeArguments.single);
-    if (output == null || !(listForSet || types.isAssignableTo(output, valueType))) {
-      _error(
-        'the `@Rule` of `$name` gives `${output ?? 'nothing'}`, but the field has the type `${valueType.getDisplayString()}`.',
-      );
-      return false;
-    }
-    return true;
+    final output = _outputOf(rule);
+    if (output != null && (_listForSet(output, valueType) || types.isAssignableTo(output, valueType))) return true;
+    _error(
+      'the `@Rule` of `$name` gives `${output ?? 'nothing'}`, but the field has the type `${valueType.getDisplayString()}`.',
+    );
+    return false;
   }
+
+  /// Gives the type of the value that the [rule] gives: the type argument of its `Schema`, or `null`.
+  static DartType? _outputOf(DartObject rule) {
+    final ruleType = rule.getField('rule')?.type;
+    if (ruleType is! InterfaceType) return null;
+    final schema = [ruleType, ...ruleType.allSupertypes].where((type) => type.element.name == 'Schema').firstOrNull;
+    return schema?.typeArguments.single;
+  }
+
+  /// Gives `true` if the [output] is a `List<E>` and the [valueType] is a `Set<E>`.
+  bool _listForSet(DartType output, DartType valueType) =>
+      output is InterfaceType &&
+      output.isDartCoreList &&
+      valueType is InterfaceType &&
+      valueType.isDartCoreSet &&
+      types.isAssignableTo(output.typeArguments.single, valueType.typeArguments.single);
 }
