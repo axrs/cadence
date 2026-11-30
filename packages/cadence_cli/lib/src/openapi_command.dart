@@ -50,42 +50,58 @@ Future<int> openApi(
 }) async {
   final (export, code) = await runExport(config, 'openapi', directory: directory, runner: runner, err: err);
   if (export == null) return code;
-  const encoder = JsonEncoder.withIndent('  ');
-  if (asyncApi) {
-    final document = asyncApiDocument(
-      export.events,
-      title: config.app.package,
-      version: version ?? export.versions.keys.lastOrNull ?? '1',
-      namespace: export.namespace,
-    );
-    return _write(encoder.convert(document), file: file, out: out, err: err);
-  }
-  final names = version == null ? export.versions.keys.toList() : [version];
+  if (asyncApi) return _write(_asyncApiOf(config, export, version), file: file, out: out, err: err);
   if (version != null && !export.versions.containsKey(version)) {
     err.writeln('The app has no version $version. The versions are: ${export.versions.keys.join(', ')}.');
     return exitProblem;
   }
-  final documents = {
-    for (final name in names)
-      name: openApiDocument(
-        export.versions[name]!,
-        title: config.app.package,
-        version: name,
-        mediaTypes: export.mediaTypes,
-        routes: export.routes,
-        servers: [server ?? '/'],
-        namespace: export.namespace,
-        versioning: export.versioning[name] ?? const {},
-      ),
-  };
+  final documents = _openApiOf(config, export, (version: version, server: server));
   if (file == null) {
-    out.writeln(encoder.convert(documents.length == 1 ? documents.values.single : documents));
+    out.writeln(_encoder.convert(documents.length == 1 ? documents.values.single : documents));
     return exitOk;
   }
+  return _writeAll(documents, file: file, out: out, err: err);
+}
+
+/// The encoder of the documents.
+const _encoder = JsonEncoder.withIndent('  ');
+
+/// Gives the text of the AsyncAPI document of the events of the [export].
+String _asyncApiOf(CadenceConfig config, Export export, String? version) => _encoder.convert(
+  asyncApiDocument(
+    export.events,
+    title: config.app.package,
+    version: version ?? export.versions.keys.lastOrNull ?? '1',
+    namespace: export.namespace,
+  ),
+);
+
+/// Gives the OpenAPI document of each version of the [export], or of the version that the [options] give.
+Map<String, Object?> _openApiOf(CadenceConfig config, Export export, ({String? version, String? server}) options) => {
+  for (final name in options.version == null ? export.versions.keys.toList() : [options.version!])
+    name: openApiDocument(
+      export.versions[name]!,
+      title: config.app.package,
+      version: name,
+      mediaTypes: export.mediaTypes,
+      routes: export.routes,
+      servers: [options.server ?? '/'],
+      namespace: export.namespace,
+      versioning: export.versioning[name] ?? const {},
+    ),
+};
+
+/// Writes each of the [documents] to the [file]. If there are two or more, each version gets a path of its own.
+Future<int> _writeAll(
+  Map<String, Object?> documents, {
+  required String file,
+  required StringSink out,
+  required StringSink err,
+}) async {
   for (final MapEntry(key: name, value: document) in documents.entries) {
     final path = documents.length == 1 ? file : versionedPath(file, name);
     try {
-      await File(path).writeAsString('${encoder.convert(document)}\n');
+      await File(path).writeAsString('${_encoder.convert(document)}\n');
     } on Object catch (error) {
       err.writeln('cadence openapi did not write $path: $error');
       return exitProblem;

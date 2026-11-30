@@ -26,45 +26,38 @@ final _snapshotFile = RegExp(r'^test/contracts/v([^/]+)\.snapshot\.json$');
 ///
 /// If [ref] starts with `-`, gives `Fail`: it is not a reference. This method does not throw.
 Future<Checked<Map<String, String>>> gitSnapshots(Directory directory, String ref) async {
-  Checked<Map<String, String>> failed(String reason) =>
-      Fail(Issues.of(Issue(const Unavailable(), hint: Because(reason))));
-  if (ref.isEmpty || ref.startsWith('-')) return failed('$ref is not a git reference');
+  if (ref.isEmpty || ref.startsWith('-')) return _gitFailed('$ref is not a git reference');
   try {
-    final list = await Process.run(
-      'git',
-      [
-        'ls-tree',
-        '--name-only',
-        ref,
-        '--',
-        'test/contracts/',
-      ],
-      workingDirectory: directory.path,
-      stdoutEncoding: utf8,
-      stderrEncoding: utf8,
-    );
-    if (list.exitCode != 0) return failed('git ls-tree $ref: ${'${list.stderr}'.trim()}');
+    final list = await _git(directory, ['ls-tree', '--name-only', ref, '--', 'test/contracts/']);
+    if (list.exitCode != 0) return _gitFailed('git ls-tree $ref: ${'${list.stderr}'.trim()}');
     final snapshots = <String, String>{};
-    for (final line in '${list.stdout}'.split('\n')) {
-      final name = line.trim();
+    for (final name in '${list.stdout}'.split('\n').map((line) => line.trim())) {
       final version = _snapshotFile.firstMatch(name)?[1];
       if (version == null) continue;
-      // Git writes UTF-8. The default is the code page of the system, which changes each other character on Windows.
-      final show = await Process.run(
-        'git',
-        ['show', '$ref:./$name'],
-        workingDirectory: directory.path,
-        stdoutEncoding: utf8,
-        stderrEncoding: utf8,
-      );
-      if (show.exitCode != 0) return failed('git show $ref:./$name: ${'${show.stderr}'.trim()}');
+      final show = await _git(directory, ['show', '$ref:./$name']);
+      if (show.exitCode != 0) return _gitFailed('git show $ref:./$name: ${'${show.stderr}'.trim()}');
       snapshots[version] = '${show.stdout}';
     }
     return Pass(snapshots);
   } on Object catch (error) {
-    return failed('git did not run: $error');
+    return _gitFailed('git did not run: $error');
   }
 }
+
+/// Gives a `Fail` with the [reason] as the hint of its issue.
+Checked<Map<String, String>> _gitFailed(String reason) =>
+    Fail(Issues.of(Issue(const Unavailable(), hint: Because(reason))));
+
+/// Runs git with the [arguments] in the [directory].
+///
+/// Git writes UTF-8. The default is the code page of the system, which changes each other character on Windows.
+Future<ProcessResult> _git(Directory directory, List<String> arguments) => Process.run(
+  'git',
+  arguments,
+  workingDirectory: directory.path,
+  stdoutEncoding: utf8,
+  stderrEncoding: utf8,
+);
 
 /// Runs `cadence diff <ref>` for the [config] of the service in [directory], and gives the exit code.
 ///
@@ -90,29 +83,10 @@ Future<int> diff(
   required StringSink err,
   SnapshotReader read = gitSnapshots,
 }) async {
-  final Map<String, String> old;
-  switch (await read(directory, ref)) {
-    case Fail(:final issues):
-      err.writeln('cadence diff could not read the contract snapshots at $ref.');
-      for (final issue in issues) {
-        if (issue.hint case Because(:final reason)) err.writeln(reason);
-      }
-      return exitProblem;
-    case Pass(:final value):
-      old = value;
-  }
+  final old = await _oldSnapshots(read, directory, ref, err: err);
+  if (old == null) return exitProblem;
   final folder = Directory('${directory.path}/$_folder');
-  try {
-    if (await folder.exists()) await folder.delete(recursive: true);
-    await folder.create(recursive: true);
-    for (final MapEntry(key: version, value: text) in old.entries) {
-      await File('${folder.path}/v$version.snapshot.json').writeAsString(text);
-    }
-  } on Object catch (error) {
-    err.writeln('cadence diff did not write the old snapshots to ${folder.path}: $error');
-    return exitProblem;
-  }
-
+  if (!await _writeOld(folder, old, err)) return exitProblem;
   final (result, code) = await runRunner(
     config,
     'diff',
@@ -128,28 +102,51 @@ Future<int> diff(
     writeIssues(err, issues);
     return exitProblem;
   }
+  return _report(out, ref, objectsOf(result['versions']));
+}
+
+/// Reads the contract snapshots at the git [ref] with [read]. If it fails, writes why to [err] and gives `null`.
+Future<Map<String, String>?> _oldSnapshots(
+  SnapshotReader read,
+  Directory directory,
+  String ref, {
+  required StringSink err,
+}) async {
+  switch (await read(directory, ref)) {
+    case Fail(:final issues):
+      err.writeln('cadence diff could not read the contract snapshots at $ref.');
+      for (final issue in issues) {
+        if (issue.hint case Because(:final reason)) err.writeln(reason);
+      }
+      return null;
+    case Pass(:final value):
+      return value;
+  }
+}
+
+/// Writes the [old] snapshots to a new, empty [folder]. If a write fails, writes why to [err] and gives `false`.
+Future<bool> _writeOld(Directory folder, Map<String, String> old, StringSink err) async {
+  try {
+    if (await folder.exists()) await folder.delete(recursive: true);
+    await folder.create(recursive: true);
+    for (final MapEntry(key: version, value: text) in old.entries) {
+      await File('${folder.path}/v$version.snapshot.json').writeAsString(text);
+    }
+    return true;
+  } on Object catch (error) {
+    err.writeln('cadence diff did not write the old snapshots to ${folder.path}: $error');
+    return false;
+  }
+}
+
+/// Writes the changes of each of the [versions] since the [ref], and gives the exit code.
+int _report(StringSink out, String ref, List<Map<String, Object?>> versions) {
   var breakingCount = 0;
   var otherCount = 0;
-  for (final version in objectsOf(result['versions'])) {
-    final breaking = textsOf(version['breaking']);
-    final nonBreaking = textsOf(version['nonBreaking']);
-    breakingCount += breaking.length;
-    otherCount += nonBreaking.length;
-    final name = 'Contract v${version['version'] ?? '?'}';
-    out.writeln(switch (version['state']) {
-      'same' => '$name: no changes since $ref.',
-      'added' => '$name: added since $ref.',
-      'removed' => '$name: removed since $ref.',
-      _ =>
-        '$name: changed since $ref. Breaking changes: ${breaking.length}. '
-            'Changes that are not breaking: ${nonBreaking.length}.',
-    });
-    for (final change in breaking) {
-      out.writeln('  - breaking: $change');
-    }
-    for (final change in nonBreaking) {
-      out.writeln('  - $change');
-    }
+  for (final version in versions) {
+    final (breaking, other) = _writeVersion(out, ref, version);
+    breakingCount += breaking;
+    otherCount += other;
   }
   if (breakingCount == 0) {
     out.writeln('cadence diff: no breaking changes since $ref. Changes that are not breaking: $otherCount.');
@@ -157,4 +154,26 @@ Future<int> diff(
   }
   out.writeln('cadence diff: $breakingCount breaking change(s) since $ref.');
   return exitProblem;
+}
+
+/// Writes the changes of the [version] since the [ref]. Gives the numbers of the breaking and of the other changes.
+(int, int) _writeVersion(StringSink out, String ref, Map<String, Object?> version) {
+  final breaking = textsOf(version['breaking']);
+  final nonBreaking = textsOf(version['nonBreaking']);
+  final name = 'Contract v${version['version'] ?? '?'}';
+  out.writeln(switch (version['state']) {
+    'same' => '$name: no changes since $ref.',
+    'added' => '$name: added since $ref.',
+    'removed' => '$name: removed since $ref.',
+    _ =>
+      '$name: changed since $ref. Breaking changes: ${breaking.length}. '
+          'Changes that are not breaking: ${nonBreaking.length}.',
+  });
+  for (final change in breaking) {
+    out.writeln('  - breaking: $change');
+  }
+  for (final change in nonBreaking) {
+    out.writeln('  - $change');
+  }
+  return (breaking.length, nonBreaking.length);
 }

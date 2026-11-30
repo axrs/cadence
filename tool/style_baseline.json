@@ -415,28 +415,9 @@
       "function-length": 25
     }
   },
-  "packages/cadence_cli/lib/src/check_command.dart": {
-    "_issues": {
-      "function-length": 40
-    },
-    "_suggest": {
-      "function-length": 26
-    },
-    "check": {
-      "function-length": 103
-    }
-  },
   "packages/cadence_cli/lib/src/config_command.dart": {
     "configVariables": {
       "function-length": 52
-    }
-  },
-  "packages/cadence_cli/lib/src/contracts_command.dart": {
-    "contractUses": {
-      "function-length": 31
-    },
-    "contracts": {
-      "function-length": 28
     }
   },
   "packages/cadence_cli/lib/src/create_command.dart": {
@@ -488,14 +469,6 @@
     },
     "DevServer._timer": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_cli/lib/src/diff_command.dart": {
-    "diff": {
-      "function-length": 67
-    },
-    "gitSnapshots": {
-      "function-length": 38
     }
   },
   "packages/cadence_cli/lib/src/env_command.dart": {
@@ -570,11 +543,6 @@
     },
     "messagesInit": {
       "function-length": 59
-    }
-  },
-  "packages/cadence_cli/lib/src/openapi_command.dart": {
-    "openApi": {
-      "function-length": 45
     }
   },
   "packages/cadence_cli/lib/src/outbox_env_command.dart": {

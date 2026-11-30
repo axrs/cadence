@@ -71,100 +71,153 @@ Future<int> check(
     err: err,
   );
   if (result == null) return code;
+  final run = _CheckRun(out, result, directory: directory);
+  final counts = (
+    build: run.build(config.namespace),
+    lints: await run.lints(lints),
+    stale: run.snapshots(),
+    samples: checkSamples && run.builds ? _samples(out, result['samples']) : 0,
+    findings: await run.findings(finder, (check: checkIssues, suggest: suggestIssues, fail: failOnIssues)),
+  );
+  return _summary(out, counts);
+}
 
-  final issues = objectsOf(result['issues']);
-  final warnings = objectsOf(result['warnings']);
-  final snapshots = objectsOf(result['snapshots']);
-  if (issues.isNotEmpty) {
-    out.writeln('App.build found ${issues.length} issue(s):');
-    writeIssues(out, issues);
-    out.writeln('The app does not build, so the check did not compare the contract snapshots.');
-  } else {
-    out.writeln('App.build: the app builds.');
-  }
-  final built = result['namespace'];
-  final given = config.namespace;
-  final namespaceProblem = issues.isEmpty && built is String && given != null && built != given;
-  if (namespaceProblem) {
-    out.writeln(
-      'The namespace of App.build is "$built", but the namespace of ${CadenceConfig.fileName} is '
-      '"$given". Give the same value to App.build(namespace:) and to the key namespace, or remove the key.',
-    );
-  }
-  if (warnings.isNotEmpty) {
-    out.writeln('App.build gave ${warnings.length} warning(s):');
-    writeIssues(out, warnings);
-  }
+/// The numbers of the problems that `cadence check` found, for each part of the check.
+typedef _Counts = ({int build, int lints, int stale, int samples, int findings});
 
-  var lintProblems = 0;
-  switch (await lints(lintFolders(directory))) {
-    case Pass(value: final findings) when findings.isEmpty:
-      out.writeln('cadence_lints: no findings.');
-    case Pass(value: final findings):
-      lintProblems = findings.length;
-      out.writeln('cadence_lints found ${findings.length} problem(s):');
-      for (final finding in findings) {
-        out.writeln('  - $finding');
-      }
-    case Fail(:final issues):
-      lintProblems = 1;
-      out.writeln('cadence_lints could not run: ${issues.first.kind.code}.');
-  }
-
-  var stale = 0;
-  for (final snapshot in snapshots) {
-    final file = snapshot['file'];
-    switch (snapshot['state']) {
-      case 'current':
-        out.writeln('Contract snapshot v${snapshot['version'] ?? '?'}: current (${file ?? 'no file'}).');
-      case 'missing':
-        stale++;
-        out.writeln(
-          'Contract snapshot v${snapshot['version'] ?? '?'}: there is no ${file ?? 'file'}. Run the contract tests to write it.',
-        );
-      default:
-        stale++;
-        final breaking = textsOf(snapshot['breaking']);
-        final nonBreaking = textsOf(snapshot['nonBreaking']);
-        out.writeln(
-          'Contract snapshot v${snapshot['version'] ?? '?'}: ${file ?? 'the file'} is not current. '
-          'Breaking changes: ${breaking.length}. Changes that are not breaking: ${nonBreaking.length}.',
-        );
-        for (final change in breaking) {
-          out.writeln('  - breaking: $change');
-        }
-        for (final change in nonBreaking) {
-          out.writeln('  - $change');
-        }
-    }
-  }
-
-  final sampleProblems = checkSamples && issues.isEmpty ? _samples(out, result['samples']) : 0;
-
-  var issueFindings = 0;
-  if (checkIssues && issues.isEmpty) {
-    issueFindings = await _issues(finder, out, result, directory: directory);
-    if (!failOnIssues) issueFindings = 0;
-  } else if (suggestIssues && issues.isEmpty) {
-    await _suggest(finder, out, result['documented'], directory: directory);
-  }
-
-  if (issues.isEmpty &&
-      !namespaceProblem &&
-      lintProblems == 0 &&
-      stale == 0 &&
-      issueFindings == 0 &&
-      sampleProblems == 0) {
+/// Writes the last line of `cadence check` from the [counts], and gives the exit code.
+int _summary(StringSink out, _Counts counts) {
+  if ([counts.build, counts.lints, counts.stale, counts.samples, counts.findings].every((count) => count == 0)) {
     out.writeln('cadence check: no issues.');
     return exitOk;
   }
   out.writeln(
-    'cadence check: ${issues.length + (namespaceProblem ? 1 : 0)} build issue(s), $lintProblems lint problem(s), '
-    '$stale snapshot(s) not current'
-    '${issueFindings == 0 ? '' : ', $issueFindings issue finding(s)'}'
-    '${sampleProblems == 0 ? '' : ', $sampleProblems sample problem(s)'}.',
+    'cadence check: ${counts.build} build issue(s), ${counts.lints} lint problem(s), '
+    '${counts.stale} snapshot(s) not current'
+    '${counts.findings == 0 ? '' : ', ${counts.findings} issue finding(s)'}'
+    '${counts.samples == 0 ? '' : ', ${counts.samples} sample problem(s)'}.',
   );
   return exitProblem;
+}
+
+/// The parts of one `cadence check`. Each part writes its report, and gives the number of its problems.
+final class _CheckRun {
+  _CheckRun(this.out, this.result, {required this.directory}) : issues = objectsOf(result['issues']);
+
+  /// The output of the report.
+  final StringSink out;
+
+  /// The result of the runner.
+  final Map<String, Object?> result;
+
+  /// The folder of the service.
+  final Directory directory;
+
+  /// The issues of `App.build`.
+  final List<Map<String, Object?>> issues;
+
+  /// Whether the app builds.
+  bool get builds => issues.isEmpty;
+
+  /// Writes the issues and the warnings of `App.build`. Compares the namespace of the app with the [given] namespace.
+  int build(String? given) {
+    _writeBuild();
+    final built = result['namespace'];
+    final namespaceProblem = builds && built is String && given != null && built != given;
+    if (namespaceProblem) {
+      out.writeln(
+        'The namespace of App.build is "$built", but the namespace of ${CadenceConfig.fileName} is '
+        '"$given". Give the same value to App.build(namespace:) and to the key namespace, or remove the key.',
+      );
+    }
+    final warnings = objectsOf(result['warnings']);
+    if (warnings.isNotEmpty) {
+      out.writeln('App.build gave ${warnings.length} warning(s):');
+      writeIssues(out, warnings);
+    }
+    return issues.length + (namespaceProblem ? 1 : 0);
+  }
+
+  /// Writes whether the app builds, with its issues.
+  void _writeBuild() {
+    if (builds) {
+      out.writeln('App.build: the app builds.');
+      return;
+    }
+    out.writeln('App.build found ${issues.length} issue(s):');
+    writeIssues(out, issues);
+    out.writeln('The app does not build, so the check did not compare the contract snapshots.');
+  }
+
+  /// Runs the [runLints] on the folders of the service, and writes the findings.
+  Future<int> lints(LintRunner runLints) async {
+    switch (await runLints(lintFolders(directory))) {
+      case Pass(value: final findings) when findings.isEmpty:
+        out.writeln('cadence_lints: no findings.');
+        return 0;
+      case Pass(value: final findings):
+        out.writeln('cadence_lints found ${findings.length} problem(s):');
+        for (final finding in findings) {
+          out.writeln('  - $finding');
+        }
+        return findings.length;
+      case Fail(:final issues):
+        out.writeln('cadence_lints could not run: ${issues.first.kind.code}.');
+        return 1;
+    }
+  }
+
+  /// Writes the state of each contract snapshot, and gives the number of snapshots that are not current.
+  int snapshots() {
+    var stale = 0;
+    for (final snapshot in objectsOf(result['snapshots'])) {
+      if (!_snapshot(snapshot)) stale++;
+    }
+    return stale;
+  }
+
+  /// Writes the state of the [snapshot], and gives whether it is current.
+  bool _snapshot(Map<String, Object?> snapshot) {
+    final file = snapshot['file'];
+    final version = 'Contract snapshot v${snapshot['version'] ?? '?'}';
+    switch (snapshot['state']) {
+      case 'current':
+        out.writeln('$version: current (${file ?? 'no file'}).');
+        return true;
+      case 'missing':
+        out.writeln('$version: there is no ${file ?? 'file'}. Run the contract tests to write it.');
+        return false;
+      default:
+        _writeChanges('$version: ${file ?? 'the file'} is not current.', snapshot);
+        return false;
+    }
+  }
+
+  /// Writes the [title], and then the changes of the [snapshot] that is not current.
+  void _writeChanges(String title, Map<String, Object?> snapshot) {
+    final breaking = textsOf(snapshot['breaking']);
+    final nonBreaking = textsOf(snapshot['nonBreaking']);
+    out.writeln(
+      '$title Breaking changes: ${breaking.length}. Changes that are not breaking: ${nonBreaking.length}.',
+    );
+    for (final change in breaking) {
+      out.writeln('  - breaking: $change');
+    }
+    for (final change in nonBreaking) {
+      out.writeln('  - $change');
+    }
+  }
+
+  /// Runs `--issues` or `--suggest-issues`, as the [options] ask. Gives the number of findings that fail the check.
+  Future<int> findings(IssueFinder finder, ({bool check, bool suggest, bool fail}) options) async {
+    if (!builds) return 0;
+    if (options.check) {
+      final found = await _issues(finder, out, result, directory: directory);
+      return options.fail ? found : 0;
+    }
+    if (options.suggest) await _suggest(finder, out, result['documented'], directory: directory);
+    return 0;
+  }
 }
 
 /// Writes the result of `--samples` from the [samples] of the runner, and gives the number of problems.
@@ -196,27 +249,65 @@ Future<void> _suggest(IssueFinder finder, StringSink out, Object? documented, {r
     case Fail(:final issues):
       out.writeln('--suggest-issues could not run: ${issues.first.kind.code}.');
     case Pass(value: final found):
-      final codes = <String, Set<String>>{
-        if (documented is Map<String, Object?>)
-          for (final MapEntry(:key, :value) in documented.entries)
-            key: {if (value is List<Object?>) ...value.whereType<String>()},
-      };
-      final missing = <String, FoundIssue>{
-        for (final issue in found)
-          if (codes[issue.endpoint] case final known? when !known.contains(issue.code))
-            '${issue.endpoint} ${issue.code}': issue,
-      };
+      final missing = _undocumentedKinds(documented, found);
       if (missing.isEmpty) {
         out.writeln('--suggest-issues: each endpoint documents the kinds that its handler can give.');
         return;
       }
       out.writeln('--suggest-issues found ${missing.length} kind(s) that an endpoint does not document:');
-      for (final issue in missing.values) {
+      for (final issue in missing) {
         final path = p.relative(issue.path, from: p.absolute(directory.path));
         out.writeln(
           '  - add ${issue.kind}.info to ${issue.endpoint}.issues (${issue.code}, made at $path:${issue.line})',
         );
       }
+  }
+}
+
+/// Gives the [found] issues whose kinds their endpoint does not document. The [documented] codes come from the runner.
+Iterable<FoundIssue> _undocumentedKinds(Object? documented, List<FoundIssue> found) {
+  final codes = <String, Set<String>>{
+    if (documented is Map<String, Object?>)
+      for (final MapEntry(:key, :value) in documented.entries)
+        key: {if (value is List<Object?>) ...value.whereType<String>()},
+  };
+  return <String, FoundIssue>{
+    for (final issue in found)
+      if (codes[issue.endpoint] case final known? when !known.contains(issue.code))
+        '${issue.endpoint} ${issue.code}': issue,
+  }.values;
+}
+
+/// Gives the declared, the documented and the untested issues of each endpoint, from the [result] of the runner.
+Map<String, DeclaredIssues> _endpointsOf(Map<String, Object?> result) {
+  final declared = _names(result['declared']);
+  final untested = _names(result['untested']);
+  return {
+    for (final MapEntry(:key, :value) in _codes(result['documented']).entries)
+      key: DeclaredIssues(declared: declared[key] ?? const {}, documented: value, untested: untested[key] ?? const {}),
+  };
+}
+
+/// Gives the issues that the [finder] found in the handlers, with paths relative to the [directory].
+///
+/// If the analysis cannot run, writes why and gives an empty list.
+Future<List<FoundIssue>> _foundIssues(IssueFinder finder, StringSink out, Directory directory) async {
+  switch (await finder(lintFolders(directory))) {
+    case Fail(:final issues):
+      out.writeln('--issues: the analysis of the handlers could not run: ${issues.first.kind.code}.');
+      return const [];
+    case Pass(:final value):
+      final base = p.absolute(directory.path);
+      return [
+        for (final issue in value)
+          FoundIssue(
+            endpoint: issue.endpoint,
+            kind: issue.kind,
+            code: issue.code,
+            path: p.relative(issue.path, from: base),
+            line: issue.line,
+          ),
+      ];
   }
 }
 
@@ -234,32 +325,8 @@ Future<int> _issues(
     out.writeln('--issues: there are no records of issue coverage in $coverageFolder. Run dart test first.');
     return 1;
   }
-  final documented = _codes(result['documented']);
-  final declared = _names(result['declared']);
-  final untested = _names(result['untested']);
-  final endpoints = {
-    for (final MapEntry(:key, :value) in documented.entries)
-      key: DeclaredIssues(declared: declared[key] ?? const {}, documented: value, untested: untested[key] ?? const {}),
-  };
-  final found = <FoundIssue>[];
-  switch (await finder(lintFolders(directory))) {
-    case Fail(:final issues):
-      out.writeln('--issues: the analysis of the handlers could not run: ${issues.first.kind.code}.');
-    case Pass(:final value):
-      final base = p.absolute(directory.path);
-      for (final issue in value) {
-        found.add(
-          FoundIssue(
-            endpoint: issue.endpoint,
-            kind: issue.kind,
-            code: issue.code,
-            path: p.relative(issue.path, from: base),
-            line: issue.line,
-          ),
-        );
-      }
-  }
-  final lines = issueReport(endpoints, coverage, found);
+  final found = await _foundIssues(finder, out, directory);
+  final lines = issueReport(_endpointsOf(result), coverage, found);
   if (lines.isEmpty) {
     out.writeln('--issues: the issues of each endpoint agree with the tests and the handlers.');
     return 0;

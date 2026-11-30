@@ -30,37 +30,53 @@ final class ContractUse {
 /// A contract is a schema description with a name that is not a `Lazy` rule. It is the request of an endpoint, a
 /// body with a name, or an event. The [snapshots] are by the name of the version.
 Map<String, ContractUse> contractUses(Map<String, Map<String, Object?>> snapshots) {
-  final found = <String, (SchemaDescription, List<String>)>{};
-  void visit(SchemaDescription description, String use) {
-    if (description.name case final name? when description.type != 'ref') {
-      final (_, uses) = found[name] ??= (description, []);
-      if (!uses.contains(use)) uses.add(use);
+  final found = _ContractFinder();
+  for (final MapEntry(key: version, value: snapshot) in snapshots.entries) {
+    for (final MapEntry(key: name, value: endpoint) in snapshot.entries) {
+      found.endpoint('v$version', name, endpoint! as Map<String, Object?>);
     }
-    for (final child in description.children.values) {
-      visit(child, use);
+  }
+  return found.uses();
+}
+
+/// Finds each named contract of the snapshots, and the places that use it.
+final class _ContractFinder {
+  /// The description and the uses of each contract, by its name.
+  final _found = <String, (SchemaDescription, List<String>)>{};
+
+  /// Visits the contracts of the [endpoint] with the [name], in the [version].
+  ///
+  /// The entry `@events` holds the events. The other entries that start with `@` are not endpoints.
+  void endpoint(String version, String name, Map<String, Object?> endpoint) {
+    if (name == '@events') {
+      for (final event in endpoint.values) {
+        _visit('$version event', descriptionOf(event));
+      }
+      return;
+    }
+    if (name.startsWith('@')) return;
+    _visit('$version $name request', descriptionOf(endpoint['incoming']));
+    for (final MapEntry(key: status, value: response) in (endpoint['responses']! as Map<String, Object?>).entries) {
+      if ((response! as Map)['body'] case final body?) _visit('$version $name $status', descriptionOf(body));
     }
   }
 
-  for (final MapEntry(key: version, value: snapshot) in snapshots.entries) {
-    for (final MapEntry(key: name, value: endpoint) in snapshot.entries) {
-      if (name == '@events') {
-        for (final event in (endpoint! as Map<String, Object?>).values) {
-          visit(descriptionOf(event), 'v$version event');
-        }
-        continue;
-      }
-      if (name.startsWith('@')) continue;
-      final map = endpoint! as Map<String, Object?>;
-      visit(descriptionOf(map['incoming']), 'v$version $name request');
-      for (final MapEntry(key: status, value: response) in (map['responses']! as Map<String, Object?>).entries) {
-        if ((response! as Map)['body'] case final body?) visit(descriptionOf(body), 'v$version $name $status');
-      }
+  /// Records the [use] of the [description] and of each of its children that has a name.
+  void _visit(String use, SchemaDescription description) {
+    if (description.name case final name? when description.type != 'ref') {
+      final (_, uses) = _found[name] ??= (description, []);
+      if (!uses.contains(use)) uses.add(use);
+    }
+    for (final child in description.children.values) {
+      _visit(use, child);
     }
   }
-  final names = found.keys.toList()..sort();
-  return {
-    for (final name in names) name: ContractUse(found[name]!.$1, List.unmodifiable(found[name]!.$2)),
-  };
+
+  /// Gives the contracts that this finder found, sorted by name.
+  Map<String, ContractUse> uses() {
+    final names = _found.keys.toList()..sort();
+    return {for (final name in names) name: ContractUse(_found[name]!.$1, List.unmodifiable(_found[name]!.$2))};
+  }
 }
 
 /// Runs `cadence contracts` for the [config] of the service in [directory], and gives the exit code.
@@ -90,10 +106,7 @@ Future<int> contracts(
   if (export == null) return code;
   final all = contractUses(export.versions);
   if (name == null) {
-    final width = all.keys.fold(0, (width, name) => name.length > width ? name.length : width);
-    for (final MapEntry(key: name, value: contract) in all.entries) {
-      out.writeln('${name.padRight(width)}  ${contract.uses.join(', ')}');
-    }
+    _writeList(out, all);
     return exitOk;
   }
   final contract = all[name];
@@ -101,6 +114,20 @@ Future<int> contracts(
     err.writeln('The app has no contract $name. The contracts are: ${all.keys.join(', ')}.');
     return exitProblem;
   }
+  _writeContract(out, name, contract);
+  return exitOk;
+}
+
+/// Writes each contract of [all] with its uses, one contract on each line.
+void _writeList(StringSink out, Map<String, ContractUse> all) {
+  final width = all.keys.fold(0, (width, name) => name.length > width ? name.length : width);
+  for (final MapEntry(key: name, value: contract) in all.entries) {
+    out.writeln('${name.padRight(width)}  ${contract.uses.join(', ')}');
+  }
+}
+
+/// Writes the [contract] with the [name]: its uses, its JSON Schema and its CDDL.
+void _writeContract(StringSink out, String name, ContractUse contract) {
   final cddl = CddlWriter()..rule(contract.description);
   out
     ..writeln('$name (${contract.description.type})')
@@ -113,5 +140,4 @@ Future<int> contracts(
     ..writeln()
     ..writeln('CDDL:')
     ..write(cddl.text);
-  return exitOk;
 }
