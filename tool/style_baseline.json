@@ -745,14 +745,6 @@
       "function-length": 37
     }
   },
-  "packages/cadence_lints/lib/src/contract_conversion.dart": {
-    "_reads": {
-      "function-length": 46
-    },
-    "convertRequestContract": {
-      "function-length": 73
-    }
-  },
   "packages/cadence_otel/lib/src/otlp_spans.dart": {
     "OtlpSpanExport._dropped": {
       "mutable-field": 1
@@ -1299,26 +1291,6 @@
   "packages/cadence_test/lib/src/webhooks/webhook_store_conformance.dart": {
     "runWebhookStoreConformance": {
       "function-length": 145
-    }
-  },
-  "packages/cadence_test_gen/lib/src/mk_generator.dart": {
-    "_Interface.of": {
-      "function-length": 41
-    },
-    "_Interface.writeFake": {
-      "function-length": 25
-    },
-    "_Interface.writeMk": {
-      "function-length": 46
-    },
-    "_Method.signature": {
-      "function-length": 26
-    },
-    "_Method.writeCall": {
-      "function-length": 25
-    },
-    "generateMk": {
-      "function-length": 31
     }
   },
   "packages/cadence_treble/lib/src/endpoint_client.dart": {

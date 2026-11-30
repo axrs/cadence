@@ -29,30 +29,39 @@ GeneratedMk generateMk(LibraryElement library, {required String partOf}) {
   for (final type in interfaces) {
     final interface = _Interface.of(type, errors);
     if (interface == null) continue;
-    for (final method in interface.methods) {
-      if (calls[method.callName] case final other?) {
-        errors.add(
-          '${interface.name}.${method.name}: $other also has a method `${method.name}`. Put the two interfaces in '
-          'two libraries.',
-        );
-      }
-      calls[method.callName] = interface.name;
-    }
+    _addCallNames(interface, calls, errors);
     parts
       ..add(interface.writeCalls())
       ..add(interface.writeMk())
       ..add(interface.writeFake());
   }
   if (errors.isNotEmpty) return GeneratedMk._(null, errors);
-  final source = [
-    '// GENERATED CODE. Do not change this file. Run build_runner to write it again.',
-    '',
-    "part of '$partOf';",
-    '',
-    ...parts,
-  ].join('\n');
-  return _formatted(library, source);
+  return _formatted(library, _partSource(partOf, parts));
 }
+
+/// Adds the name of the call class of each method of the [interface] to [calls], with the name of the interface.
+///
+/// If a different interface has a call class with the same name, adds an error to [errors].
+void _addCallNames(_Interface interface, Map<String, String> calls, List<String> errors) {
+  for (final method in interface.methods) {
+    if (calls[method.callName] case final other?) {
+      errors.add(
+        '${interface.name}.${method.name}: $other also has a method `${method.name}`. Put the two interfaces in '
+        'two libraries.',
+      );
+    }
+    calls[method.callName] = interface.name;
+  }
+}
+
+/// Gives the text of the part file of the library [partOf], with the [parts].
+String _partSource(String partOf, List<String> parts) => [
+  '// GENERATED CODE. Do not change this file. Run build_runner to write it again.',
+  '',
+  "part of '$partOf';",
+  '',
+  ...parts,
+].join('\n');
 
 /// Formats [source], the text of the part file for [library].
 ///
@@ -92,46 +101,44 @@ final class _Interface {
   /// and gives `null`.
   static _Interface? of(InterfaceType type, List<String> errors) {
     final name = type.element.name ?? '';
-    final problems = <String>[];
-    if (type.element.typeParameters.isNotEmpty) problems.add('$name: a generic interface is not supported.');
+    final problems = [if (type.element.typeParameters.isNotEmpty) '$name: a generic interface is not supported.'];
     final methods = <String, _Method>{};
-    for (final candidate in [type, ...type.allSupertypes]) {
-      if (candidate.isDartCoreObject) continue;
-      for (final getter in candidate.getters) {
-        if (!getter.isStatic) {
-          problems.add('$name.${getter.name ?? ''}: a getter is not supported. Use a method.');
-        }
-      }
-      for (final setter in candidate.setters) {
-        if (!setter.isStatic) {
-          problems.add('$name.${setter.name ?? ''}: a setter is not supported. Use a method.');
-        }
-      }
+    for (final candidate in [type, ...type.allSupertypes].where((candidate) => !candidate.isDartCoreObject)) {
+      problems.addAll(_accessorProblems(name, candidate));
       for (final method in candidate.methods) {
         final methodName = method.name ?? '';
         if (method.isStatic || methodName.startsWith('_') || methods.containsKey(methodName)) continue;
-        if (method.typeParameters.isNotEmpty) {
-          problems.add('$name.$methodName: a generic method is not supported.');
-          continue;
+        if (_methodProblem(name, method) case final problem?) {
+          problems.add(problem);
+        } else {
+          methods[methodName] = _Method(method);
         }
-        if (!method.returnType.isDartAsyncFuture) {
-          problems.add('$name.$methodName: the method must give a `Future`.');
-          continue;
-        }
-        if (_reserved.contains(methodName)) {
-          problems.add('$name.$methodName: the name is a member of the test classes. Use a different name.');
-          continue;
-        }
-        methods[methodName] = _Method(method);
       }
     }
     // With no method, the test classes have nothing to answer, and the source does not compile.
     if (methods.isEmpty && problems.isEmpty) problems.add('$name: the interface has no method that gives a `Future`.');
-    if (problems.isNotEmpty) {
-      errors.addAll(problems);
-      return null;
+    if (problems.isEmpty) return _Interface(name, [...methods.values]);
+    errors.addAll(problems);
+    return null;
+  }
+
+  /// Gives a problem for each getter and each setter of the [candidate] that is not static.
+  static List<String> _accessorProblems(String name, InterfaceType candidate) => [
+    for (final getter in candidate.getters)
+      if (!getter.isStatic) '$name.${getter.name ?? ''}: a getter is not supported. Use a method.',
+    for (final setter in candidate.setters)
+      if (!setter.isStatic) '$name.${setter.name ?? ''}: a setter is not supported. Use a method.',
+  ];
+
+  /// Gives the problem of the [method] of the interface [name], or `null` if the generator can write it.
+  static String? _methodProblem(String name, MethodElement method) {
+    final methodName = method.name ?? '';
+    if (method.typeParameters.isNotEmpty) return '$name.$methodName: a generic method is not supported.';
+    if (!method.returnType.isDartAsyncFuture) return '$name.$methodName: the method must give a `Future`.';
+    if (_reserved.contains(methodName)) {
+      return '$name.$methodName: the name is a member of the test classes. Use a different name.';
     }
-    return _Interface(name, [for (final method in methods.values) method]);
+    return null;
   }
 
   final String name;
@@ -153,8 +160,41 @@ final class _Interface {
 
   /// The recording mock: one `MkQueue` for each answer type.
   String writeMk() {
+    final queues = _queues();
+    final out = StringBuffer()
+      ..writeln('/// A [$name] that gives the answers of its queues, and records each call.')
+      ..writeln('final class Mk$name implements $name {');
+    for (final MapEntry(key: answer, value: queue) in queues.entries) {
+      _writeQueue(out, queues.length == 1 ? name : '$name.$queue', (answer: answer, queue: queue));
+    }
+    _writeTotals(out, queues.values);
+    for (final method in methods) {
+      out
+        ..writeln('  @override')
+        ..writeln(
+          '  Future<${method.answer.text}> ${method.name}(${method.signature}) => '
+          '${method.member(queues[method.answer.text] ?? 'mk')}.reply(${method.newCall});',
+        )
+        ..writeln();
+    }
+    out.writeln('}');
+    return out.toString();
+  }
+
+  /// Writes the members `unused` and `describe` of the mock, from all its [queues].
+  static void _writeTotals(StringBuffer out, Iterable<String> queues) => out
+    ..writeln('  /// The number of answers of all queues that no call used.')
+    ..writeln('  int get unused => ${queues.map((queue) => '$queue.unused').join(' + ')};')
+    ..writeln()
+    ..writeln('  /// The report of all queues: each answer and each call.')
+    ..writeln("  String describe() => [${queues.map((queue) => '$queue.describe()').join(', ')}].join('\\n');")
+    ..writeln();
+
+  /// Gives the name of the queue of each answer type. A queue does not get the name of a method.
+  ///
+  /// If there is one queue only, its name is `mk`.
+  Map<String, String> _queues() {
     final queues = <String, String>{};
-    // A queue does not get the name of a method.
     final names = {for (final method in methods) method.name};
     for (final method in methods) {
       final answer = method.answer;
@@ -167,38 +207,19 @@ final class _Interface {
       queues[answer.text] = queue;
     }
     if (queues.length == 1) queues[queues.keys.single] = 'mk';
-    final out = StringBuffer()
-      ..writeln('/// A [$name] that gives the answers of its queues, and records each call.')
-      ..writeln('final class Mk$name implements $name {');
-    for (final MapEntry(key: answer, value: queue) in queues.entries) {
-      final users = [
-        for (final method in methods)
-          if (method.answer.text == answer) '`${method.name}`',
-      ];
-      final label = queues.length == 1 ? name : '$name.$queue';
-      out
-        ..writeln('  /// The answers and the calls of the methods that give `$answer`: ${users.join(', ')}.')
-        ..writeln("  final $queue = MkQueue<${name}Call, $answer>(name: '$label');")
-        ..writeln();
-    }
+    return queues;
+  }
+
+  /// Writes the field of the [entry] queue, with the [label] of its reports.
+  void _writeQueue(StringBuffer out, String label, ({String answer, String queue}) entry) {
+    final users = [
+      for (final method in methods)
+        if (method.answer.text == entry.answer) '`${method.name}`',
+    ];
     out
-      ..writeln('  /// The number of answers of all queues that no call used.')
-      ..writeln('  int get unused => ${queues.values.map((queue) => '$queue.unused').join(' + ')};')
-      ..writeln()
-      ..writeln('  /// The report of all queues: each answer and each call.')
-      ..writeln("  String describe() => [${queues.values.map((queue) => '$queue.describe()').join(', ')}].join('\\n');")
+      ..writeln('  /// The answers and the calls of the methods that give `${entry.answer}`: ${users.join(', ')}.')
+      ..writeln("  final ${entry.queue} = MkQueue<${name}Call, ${entry.answer}>(name: '$label');")
       ..writeln();
-    for (final method in methods) {
-      out
-        ..writeln('  @override')
-        ..writeln(
-          '  Future<${method.answer.text}> ${method.name}(${method.signature}) => '
-          '${method.member(queues[method.answer.text] ?? 'mk')}.reply(${method.newCall});',
-        )
-        ..writeln();
-    }
-    out.writeln('}');
-    return out.toString();
   }
 
   /// The fake that gives each call to a function, and records nothing.
@@ -214,21 +235,25 @@ final class _Interface {
       ..writeln('  final Future<Object?> Function(${name}Call call) answer;')
       ..writeln();
     for (final method in methods) {
-      final answer = method.answer.text;
       out
         ..writeln('  @override')
-        ..writeln(
-          answer == 'void'
-              ? '  Future<void> ${method.name}(${method.signature}) async {\n'
-                    '    await ${method.member('answer')}(${method.newCall});\n  }'
-              : '  Future<$answer> ${method.name}(${method.signature}) async => '
-                    '(await ${method.member('answer')}(${method.newCall})) as $answer;',
-        )
+        ..writeln(_fakeMethod(method))
         ..writeln();
     }
     out.writeln('}');
     return out.toString();
   }
+}
+
+/// Gives the source of the [method] of a fake. It gives the call to the function `answer`.
+String _fakeMethod(_Method method) {
+  final answer = method.answer.text;
+  if (answer == 'void') {
+    return '  Future<void> ${method.name}(${method.signature}) async {\n'
+        '    await ${method.member('answer')}(${method.newCall});\n  }';
+  }
+  return '  Future<$answer> ${method.name}(${method.signature}) async => '
+      '(await ${method.member('answer')}(${method.newCall})) as $answer;';
 }
 
 /// The names of the members of `Mk<I>` and `Fake<I>`. A method of the interface cannot have one of these names.
@@ -288,32 +313,24 @@ final class _Method {
 
   /// The parameters of the method as source, with their default values.
   String get signature {
-    String one(FormalParameterElement parameter) {
-      final value = parameter.defaultValueCode;
-      return [
-        if (parameter.isRequiredNamed) 'required ',
-        '${parameter.type.getDisplayString()} ${parameter.name ?? ''}',
-        if (value != null) ' = $value',
-      ].join();
-    }
-
-    final required = [
-      for (final parameter in parameters)
-        if (parameter.isRequiredPositional) one(parameter),
-    ];
-    final optional = [
-      for (final parameter in parameters)
-        if (parameter.isOptionalPositional) one(parameter),
-    ];
-    final named = [
-      for (final parameter in parameters)
-        if (parameter.isNamed) one(parameter),
-    ];
+    final required = [for (final parameter in parameters.where((p) => p.isRequiredPositional)) _source(parameter)];
+    final optional = [for (final parameter in parameters.where((p) => p.isOptionalPositional)) _source(parameter)];
+    final named = [for (final parameter in parameters.where((p) => p.isNamed)) _source(parameter)];
     return [
       ...required,
       if (optional.isNotEmpty) '[${optional.join(', ')}]',
       if (named.isNotEmpty) '{${named.join(', ')}}',
     ].join(', ');
+  }
+
+  /// Gives the source of the [parameter]: its type, its name and its default value.
+  static String _source(FormalParameterElement parameter) {
+    final value = parameter.defaultValueCode;
+    return [
+      if (parameter.isRequiredNamed) 'required ',
+      '${parameter.type.getDisplayString()} ${parameter.name ?? ''}',
+      if (value != null) ' = $value',
+    ].join();
   }
 
   /// The source that makes the call of this method from its parameters.
@@ -327,30 +344,27 @@ final class _Method {
 
   /// The call class, with one field for each parameter.
   String writeCall(String interface) {
-    final positional = [
-      for (final parameter in parameters)
-        if (parameter.isPositional) 'this.${parameter.name ?? ''}',
-    ];
-    final named = [
-      for (final parameter in parameters)
-        if (parameter.isNamed) 'required this.${parameter.name ?? ''}',
-    ];
-    final arguments = [...positional, if (named.isNotEmpty) '{${named.join(', ')}}'].join(', ');
-    final fields = [
-      for (final parameter in parameters)
-        '  /// The argument `${parameter.name ?? ''}`.\n  final ${parameter.type.getDisplayString()} ${parameter.name ?? ''};\n',
-    ];
     final text = [for (final parameter in parameters) '${parameter.name ?? ''}: \$${parameter.name ?? ''}'].join(', ');
     return [
       '/// A call of [$interface.$name].',
       'final class $callName extends ${interface}Call {',
       '  /// Makes the call with the arguments of the method.',
-      '  $callName($arguments);',
+      '  $callName(${_callArguments()});',
       '',
-      ...fields,
+      for (final parameter in parameters)
+        '  /// The argument `${parameter.name ?? ''}`.\n  final ${parameter.type.getDisplayString()} ${parameter.name ?? ''};\n',
       '  @override',
       "  String toString() => '$callName($text)';",
       '}',
     ].join('\n');
+  }
+
+  /// Gives the parameters of the constructor of the call class: a field for each parameter of the method.
+  String _callArguments() {
+    final positional = [
+      for (final parameter in parameters.where((p) => p.isPositional)) 'this.${parameter.name ?? ''}',
+    ];
+    final named = [for (final parameter in parameters.where((p) => p.isNamed)) 'required this.${parameter.name ?? ''}'];
+    return [...positional, if (named.isNotEmpty) '{${named.join(', ')}}'].join(', ');
   }
 }

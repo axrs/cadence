@@ -68,86 +68,138 @@ List<SourceChange>? convertRequestContract(
   final element = declaration?.declaredFragment?.element;
   final unit = creation.thisOrAncestorOfType<CompilationUnit>();
   if (field == null || !field.isStatic || declaration == null || element == null || unit == null) return null;
-  final className = declaration.namePart.typeName.lexeme;
-  final members = declaration.body.members;
-
-  String? name;
-  String? body;
-  MethodDeclaration? read;
-  MethodDeclaration? toRequest;
-  for (final argument in creation.argumentList.arguments) {
-    if (argument is! NamedArgument) return null;
-    final value = argument.argumentExpression;
-    switch (argument.name.lexeme) {
-      case 'name' when value is StringLiteral:
-        name = value.stringValue;
-      case 'body':
-        body = content.substring(value.offset, value.end);
-      case 'read' when value is SimpleIdentifier:
-        read = _staticMethod(members, value.name);
-      case 'toRequest' when value is SimpleIdentifier:
-        toRequest = _staticMethod(members, value.name);
-      default:
-        return null;
-    }
-  }
-  if (name == null || read == null) return null;
-  final reads = _reads(read, element);
+  final conversion = _Conversion(content, element, declaration);
+  final found = conversion.argumentsOf(creation);
+  if (found == null) return null;
+  final reads = _reads(found.read, element);
   if (reads == null) return null;
+  final fieldChanges = conversion.fieldChanges(reads);
+  if (fieldChanges == null) return null;
+  return [...fieldChanges, ...conversion.classChanges(creation, found), ?_partChange(unit, fileName)];
+}
 
-  final changes = <SourceChange>[];
-  for (final MapEntry(key: fieldName, value: (method, arguments, toSet)) in reads.entries) {
-    final target = _instanceField(members, fieldName);
-    if (target == null) return null;
-    final annotation = _sources[method]!;
-    final isBody = annotation == 'Body';
-    final rule = arguments[isBody ? 0 : 1];
-    final fallback = method.endsWith('Or') ? arguments.last : null;
-    final indent = _indent(target.firstTokenAfterCommentAndMetadata.offset, content);
-    final lines = [
-      if (isBody) '@Body()' else '@$annotation(${content.substring(arguments[0].offset, arguments[0].end)})',
-      '@Rule(${_qualified(element, content, rule, className: className)})',
-      if (fallback != null)
-        '@Default(${_defaultSource(element, content, fallback, className: className, toSet: toSet, field: target.fields.type?.type)})',
-    ];
-    changes.add(
-      SourceChange(target.firstTokenAfterCommentAndMetadata.offset, 0, '${lines.join('\n$indent')}\n$indent'),
+/// The arguments of a `RequestContract`: its name, the source of its body, and its `read` and `toRequest` methods.
+typedef _Arguments = ({String name, String? body, MethodDeclaration read, MethodDeclaration? toRequest});
+
+/// The read of a field: the method of the reader, its arguments, and whether the value is a set.
+typedef _Read = (String, List<Expression>, bool);
+
+/// The steps that convert one `RequestContract` of the class [declaration] in the file [content].
+final class _Conversion {
+  _Conversion(this.content, this.element, this.declaration);
+
+  /// The text of the file.
+  final String content;
+
+  /// The element of the class.
+  final ClassElement element;
+
+  /// The declaration of the class.
+  final ClassDeclaration declaration;
+
+  /// The name of the class.
+  String get className => declaration.namePart.typeName.lexeme;
+
+  /// The members of the class.
+  List<ClassMember> get members => declaration.body.members;
+
+  /// Gives the arguments of the [creation], or `null` if the conversion does not know their form.
+  _Arguments? argumentsOf(InstanceCreationExpression creation) {
+    final found = <String, Expression>{};
+    for (final argument in creation.argumentList.arguments) {
+      if (argument is! NamedArgument || !_creationArguments.contains(argument.name.lexeme)) return null;
+      found[argument.name.lexeme] = argument.argumentExpression;
+    }
+    final (name, read, toRequest, body) = (found['name'], found['read'], found['toRequest'], found['body']);
+    if (name is! StringLiteral || read is! SimpleIdentifier) return null;
+    if (toRequest != null && toRequest is! SimpleIdentifier) return null;
+    final nameValue = name.stringValue;
+    final readMethod = _staticMethod(members, read.name);
+    if (nameValue == null || readMethod == null) return null;
+    return (
+      name: nameValue,
+      body: body == null ? null : content.substring(body.offset, body.end),
+      read: readMethod,
+      toRequest: toRequest is SimpleIdentifier ? _staticMethod(members, toRequest.name) : null,
     );
   }
 
-  final arguments = ["name: '$name'", if (body != null) 'body: $body'];
-  changes
-    ..add(
+  /// Gives the change of the annotations of each field of the [reads], or `null` if a field is not in the class.
+  List<SourceChange>? fieldChanges(Map<String, _Read> reads) {
+    final changes = <SourceChange>[];
+    for (final MapEntry(key: fieldName, value: read) in reads.entries) {
+      final target = _instanceField(members, fieldName);
+      if (target == null) return null;
+      changes.add(_fieldChange(target, read));
+    }
+    return changes;
+  }
+
+  /// Gives the change that adds the source, the `@Rule` and the `@Default` of the [read] to the [target] field.
+  SourceChange _fieldChange(FieldDeclaration target, _Read read) {
+    final (method, arguments, toSet) = read;
+    final annotation = _sources[method]!;
+    final isBody = annotation == 'Body';
+    final fallback = method.endsWith('Or') ? arguments.last : null;
+    final offset = target.firstTokenAfterCommentAndMetadata.offset;
+    final indent = _indent(offset, content);
+    final lines = [
+      if (isBody) '@Body()' else '@$annotation(${content.substring(arguments[0].offset, arguments[0].end)})',
+      '@Rule(${_qualified(element, content, arguments[isBody ? 0 : 1], className: className)})',
+      if (fallback != null)
+        '@Default(${_defaultSource(element, content, fallback, className: className, toSet: toSet, field: target.fields.type?.type)})',
+    ];
+    return SourceChange(offset, 0, '${lines.join('\n$indent')}\n$indent');
+  }
+
+  /// Gives the changes of the class: the `@IncomingRequest`, the new value of the contract, and the removed methods.
+  List<SourceChange> classChanges(InstanceCreationExpression creation, _Arguments found) {
+    final arguments = ["name: '${found.name}'", if (found.body case final body?) 'body: $body'];
+    return [
       SourceChange(
         declaration.firstTokenAfterCommentAndMetadata.offset,
         0,
         '@IncomingRequest(${arguments.join(', ')})\n',
       ),
-    )
-    ..add(SourceChange(creation.offset, creation.length, '_\$${className}Contract'))
-    ..add(_removal(members, read));
-  if (toRequest != null) changes.add(_removal(members, toRequest));
+      SourceChange(creation.offset, creation.length, '_\$${className}Contract'),
+      _removal(members, found.read),
+      if (found.toRequest case final toRequest?) _removal(members, toRequest),
+    ];
+  }
+}
 
+/// The named arguments of a `RequestContract` that the conversion knows.
+const _creationArguments = {'name', 'body', 'read', 'toRequest'};
+
+/// Gives the change that adds the `part` directive of the file [fileName] to the [unit], or `null` if it has it.
+SourceChange? _partChange(CompilationUnit unit, String fileName) {
   final base = fileName.endsWith('.dart') ? fileName.substring(0, fileName.length - 5) : fileName;
   final part = "part '$base.g.dart';";
-  if (!unit.directives.any((directive) => directive is PartDirective && directive.toSource() == part)) {
-    final last = unit.directives.lastOrNull;
-    changes.add(last == null ? SourceChange(0, 0, '$part\n\n') : SourceChange(last.end, 0, '\n\n$part'));
-  }
-  return changes;
+  if (unit.directives.any((directive) => directive is PartDirective && directive.toSource() == part)) return null;
+  final last = unit.directives.lastOrNull;
+  return last == null ? SourceChange(0, 0, '$part\n\n') : SourceChange(last.end, 0, '\n\n$part');
 }
 
 /// Gives each field that [read] reads: the method of the reader, its arguments, and if the value is a set.
-Map<String, (String, List<Expression>, bool)>? _reads(MethodDeclaration read, ClassElement element) {
+Map<String, _Read>? _reads(MethodDeclaration read, ClassElement element) {
   final parameters = read.parameters?.parameters;
   final body = read.body;
   if (parameters == null || parameters.length != 1 || body is! BlockFunctionBody) return null;
   final reader = parameters.single.name?.lexeme;
   final statements = body.block.statements;
   if (reader == null || statements.isEmpty) return null;
+  final locals = _locals(reader, statements.take(statements.length - 1));
+  final made = _made(reader, statements.last, element);
+  if (locals == null || made == null) return null;
+  return _fieldReads(made, locals);
+}
 
+/// Gives the method of the reader and its arguments of each local of the [statements], by the name of the local.
+///
+/// Each statement must be `final x = r.m(…)`, where `r` is the [reader]. Else the function gives `null`.
+Map<String, (String, List<Expression>)>? _locals(String reader, Iterable<Statement> statements) {
   final locals = <String, (String, List<Expression>)>{};
-  for (final statement in statements.take(statements.length - 1)) {
+  for (final statement in statements) {
     if (statement is! VariableDeclarationStatement || statement.variables.variables.length != 1) return null;
     final variable = statement.variables.variables.single;
     final value = variable.initializer;
@@ -157,8 +209,11 @@ Map<String, (String, List<Expression>, bool)>? _reads(MethodDeclaration read, Cl
     if (!_sources.containsKey(method) || arguments.any((argument) => argument is NamedArgument)) return null;
     locals[variable.name.lexeme] = (method, [for (final argument in arguments) argument as Expression]);
   }
+  return locals;
+}
 
-  final last = statements.last;
+/// Gives the creation of the class [element] in the [last] statement `return r.build(() => C(…))`, or `null`.
+InstanceCreationExpression? _made(String reader, Statement last, ClassElement element) {
   if (last is! ReturnStatement) return null;
   final build = last.expression;
   if (build is! MethodInvocation || !_isTarget(reader, build.target) || build.methodName.name != 'build') return null;
@@ -168,23 +223,29 @@ Map<String, (String, List<Expression>, bool)>? _reads(MethodDeclaration read, Cl
   if (functionBody is! ExpressionFunctionBody) return null;
   final made = functionBody.expression;
   if (made is! InstanceCreationExpression || made.constructorName.element?.enclosingElement != element) return null;
+  return made;
+}
 
-  final reads = <String, (String, List<Expression>, bool)>{};
+/// Gives the read of each field that the [made] class gets from the [locals]. Each local must go to one field.
+Map<String, _Read>? _fieldReads(InstanceCreationExpression made, Map<String, (String, List<Expression>)> locals) {
+  final unused = {...locals};
+  final reads = <String, _Read>{};
   for (final argument in made.argumentList.arguments) {
     if (argument is! NamedArgument) return null;
-    var value = argument.argumentExpression;
-    var toSet = false;
-    if (value is MethodInvocation && value.methodName.name == 'toSet' && value.argumentList.arguments.isEmpty) {
-      value = value.target ?? value;
-      toSet = true;
-    }
-    final local = _fieldOf(value);
-    if (local == null) return null;
-    final (method, arguments) = locals.remove(local) ?? (null, null);
+    final (value, toSet) = _withoutToSet(argument.argumentExpression);
+    final (method, arguments) = unused.remove(_fieldOf(value)) ?? (null, null);
     if (method == null || arguments == null) return null;
     reads[argument.name.lexeme] = (method, arguments, toSet);
   }
-  return locals.isEmpty ? reads : null;
+  return unused.isEmpty ? reads : null;
+}
+
+/// Gives the [value] without a last call of `toSet()`, and whether it had the call.
+(Expression, bool) _withoutToSet(Expression value) {
+  if (value is MethodInvocation && value.methodName.name == 'toSet' && value.argumentList.arguments.isEmpty) {
+    return (value.target ?? value, true);
+  }
+  return (value, false);
 }
 
 /// The name of the local field that [value] reads: `x` for `x.value`. Else `null`.
