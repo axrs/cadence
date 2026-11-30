@@ -94,47 +94,59 @@ Future<int> enqueueJob(
     err: err,
   );
   if (result == null) return code;
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so the job was not enqueued:');
-    writeIssues(err, issues);
-    return exitProblem;
-  }
-  if (result['refused'] case final List<Object?> refused) {
-    err.writeln('cadence job: the job $job was not enqueued:');
-    writeIssues(err, objectsOf(refused));
-    return exitProblem;
-  }
+  if (buildFailed(err, result, 'the job was not enqueued')) return exitProblem;
+  if (_refused(err, job, result)) return exitProblem;
   final checked = result['job']! as Map<String, Object?>;
   final queue = '$prefix-${checked['queue'] ?? ''}';
-  final at = now().toUtc();
-  final bits = random ?? Random.secure();
-  final jobId = 'job_cli_${List.generate(8, (_) => bits.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
-  final body = SqsJobMessage.encode(
-    QueuedJob(
-      jobId: jobId,
-      name: job,
-      input: checked['input'],
-      enqueuedAt: at,
-      dueAt: at,
-      queue: '${checked['queue'] ?? ''}',
-    ),
-  );
-  final sent = await client
-      .queueUrl(queue)
-      .then(
-        (url) async => switch (url) {
-          Pass(:final value) => client.send(value, body),
-          Fail(:final issues) => Fail<String>(issues),
-        },
-      );
-  if (sent case Fail(:final issues)) {
+  final jobId = _jobId(random ?? Random.secure());
+  final body = _messageOf(jobId, job, checked, at: now().toUtc());
+  if (await _send(client, queue, body) case Fail(:final issues)) {
     err.writeln('cadence job: the queue $queue of $environment did not take the job $job.');
-    for (final issue in issues) {
-      if (issue.kind case UpstreamFailed(:final cause?)) err.writeln('  - ${issue.code}: $cause');
-    }
+    _writeCauses(err, issues);
     return exitProblem;
   }
   out.writeln('cadence job: the job $job is in the queue $queue with the id $jobId.');
   return exitOk;
 }
+
+/// Gives whether the app refused the input of the [job] in the [result]. If it did, writes the issues to [err].
+bool _refused(StringSink err, String job, Map<String, Object?> result) {
+  if (result['refused'] case final List<Object?> refused) {
+    err.writeln('cadence job: the job $job was not enqueued:');
+    writeIssues(err, objectsOf(refused));
+    return true;
+  }
+  return false;
+}
+
+/// Writes the code and the cause of each of the [issues] that has a cause from the queue.
+void _writeCauses(StringSink err, Issues issues) {
+  for (final issue in issues) {
+    if (issue.kind case UpstreamFailed(:final cause?)) err.writeln('  - ${issue.code}: $cause');
+  }
+}
+
+/// Gives a new id of a job from eight random bytes of [bits].
+String _jobId(Random bits) =>
+    'job_cli_${List.generate(8, (_) => bits.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+
+/// Gives the body of the SQS message of the [job] with the [jobId]. The [checked] job comes from the runner, and [at] is the time of the enqueue.
+String _messageOf(String jobId, String job, Map<String, Object?> checked, {required DateTime at}) =>
+    SqsJobMessage.encode(
+      QueuedJob(
+        jobId: jobId,
+        name: job,
+        input: checked['input'],
+        enqueuedAt: at,
+        dueAt: at,
+        queue: '${checked['queue'] ?? ''}',
+      ),
+    );
+
+/// Finds the URL of the [queue] with the [client], and sends the [body] to it.
+Future<Checked<String>> _send(SqsClient client, String queue, String body) async => switch (await client.queueUrl(
+  queue,
+)) {
+  Pass(:final value) => client.send(value, body),
+  Fail(:final issues) => Fail<String>(issues),
+};

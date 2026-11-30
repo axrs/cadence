@@ -93,17 +93,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
 List<String>? schedulerExpressions(Map<String, Object?> schedule) {
   switch (schedule) {
     case {'cron': final String cron}:
-      final fields = cron.trim().split(RegExp(r'\s+'));
-      if (fields.length != 5) return null;
-      var [minute, hour, day, month, weekday] = fields;
-      if (weekday == '*') {
-        weekday = '?';
-      } else if (day == '*') {
-        day = '?';
-      } else {
-        return null;
-      }
-      return ['cron($minute $hour $day $month ${_weekdays(weekday)} *)'];
+      return _cronExpression(cron);
     case {'every': final int seconds}:
       if (seconds < 60 || seconds % 60 != 0) return null;
       final minutes = seconds ~/ 60;
@@ -116,6 +106,21 @@ List<String>? schedulerExpressions(Map<String, Object?> schedule) {
     default:
       return null;
   }
+}
+
+/// Gives the expression of EventBridge Scheduler for the [cron] expression, or `null` if it cannot express it.
+List<String>? _cronExpression(String cron) {
+  final fields = cron.trim().split(RegExp(r'\s+'));
+  if (fields.length != 5) return null;
+  var [minute, hour, day, month, weekday] = fields;
+  if (weekday == '*') {
+    weekday = '?';
+  } else if (day == '*') {
+    day = '?';
+  } else {
+    return null;
+  }
+  return ['cron($minute $hour $day $month ${_weekdays(weekday)} *)'];
 }
 
 const _days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -184,12 +189,23 @@ Future<int> infraExport(
     err: err,
   );
   if (result == null) return code;
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so there is no export:');
-    writeIssues(err, issues);
-    return exitProblem;
+  if (buildFailed(err, result, 'there is no export')) return exitProblem;
+  final export = _exportOf(config, result, err);
+  if (export == null) return exitProblem;
+  final text = const JsonEncoder.withIndent('  ').convert(export);
+  if (format == .json && outDirectory == null) {
+    out.writeln(text);
+    return exitOk;
   }
+  if (format != .json && !_expressed(export, err)) return exitProblem;
+  final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
+  return _writeExport(folder, _filesOf(format, text), out: out, err: err);
+}
+
+/// Gives the export of the [result]: the functions, the queues and the schedules.
+///
+/// If the functions of the [config] do not agree with the routes, writes the problems to [err] and gives `null`.
+Map<String, Object?>? _exportOf(CadenceConfig config, Map<String, Object?> result, StringSink err) {
   final routes = objectsOf(result['routes']);
   final problems = <String>[];
   final functions = layout(config.lambdaFunctions, [
@@ -200,62 +216,77 @@ Future<int> infraExport(
     for (final problem in problems) {
       err.writeln('  - $problem');
     }
-    return exitProblem;
+    return null;
   }
   final jobs = objectsOf(result['jobs']);
-  final export = {
-    'functions': [
-      for (final MapEntry(:key, :value) in functions.entries)
-        {
-          'name': key,
-          'routes': [
-            for (final route in routes)
-              if (value.contains(route['endpoint'])) route,
-          ],
-        },
-    ],
-    'queues': [
-      for (final queue in objectsOf(result['queues']))
-        {
-          'name': queue['name'],
-          'concurrency': queue['concurrency'],
-          'visibilityTimeoutSeconds': _most(jobs, queue['name'], 'timeoutSeconds'),
-          'maxReceiveCount': _most(jobs, queue['name'], 'maxAttempts'),
-        },
-    ],
-    'schedules': [
-      for (final job in jobs)
-        if (job['schedule'] case final Map<String, Object?> schedule)
-          {
-            'job': job['name'],
-            'queue': job['queue'],
-            'zone': schedule['zone'],
-            'expressions': schedulerExpressions(schedule),
-            'declared': schedule,
-          },
-    ],
+  return {
+    'functions': _functionsOf(functions, routes),
+    'queues': _queuesOf(objectsOf(result['queues']), jobs),
+    'schedules': _schedulesOf(jobs),
   };
-  final text = const JsonEncoder.withIndent('  ').convert(export);
-  if (format == .json && outDirectory == null) {
-    out.writeln(text);
-    return exitOk;
-  }
-  if (format != .json) {
-    final unexpressed = [
-      for (final schedule in objectsOf(export['schedules']))
-        if (schedule['expressions'] == null) schedule['job'],
-    ];
-    if (unexpressed.isNotEmpty) {
-      err.writeln('EventBridge Scheduler cannot express the schedules of these jobs: ${unexpressed.join(', ')}.');
-      return exitProblem;
-    }
-  }
-  final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
-  final files = {
-    infraJsonFile: '$text\n',
-    if (format == .cdk) 'cadence_infra.ts': cdkTemplate.trimLeft(),
-    if (format == .terraform) 'cadence_infra.tf': terraformTemplate.trimLeft(),
-  };
+}
+
+/// Gives each of the [functions] with its [routes].
+List<Map<String, Object?>> _functionsOf(Map<String, Set<String>> functions, List<Map<String, Object?>> routes) => [
+  for (final MapEntry(:key, :value) in functions.entries)
+    {
+      'name': key,
+      'routes': [
+        for (final route in routes)
+          if (value.contains(route['endpoint'])) route,
+      ],
+    },
+];
+
+/// Gives each of the [queues], with the longest timeout and the most attempts of its [jobs].
+List<Map<String, Object?>> _queuesOf(List<Map<String, Object?>> queues, List<Map<String, Object?>> jobs) => [
+  for (final queue in queues)
+    {
+      'name': queue['name'],
+      'concurrency': queue['concurrency'],
+      'visibilityTimeoutSeconds': _most(jobs, queue['name'], 'timeoutSeconds'),
+      'maxReceiveCount': _most(jobs, queue['name'], 'maxAttempts'),
+    },
+];
+
+/// Gives the schedule of each of the [jobs] that has a schedule, with its expressions of EventBridge Scheduler.
+List<Map<String, Object?>> _schedulesOf(List<Map<String, Object?>> jobs) => [
+  for (final job in jobs)
+    if (job['schedule'] case final Map<String, Object?> schedule)
+      {
+        'job': job['name'],
+        'queue': job['queue'],
+        'zone': schedule['zone'],
+        'expressions': schedulerExpressions(schedule),
+        'declared': schedule,
+      },
+];
+
+/// Gives whether EventBridge Scheduler can express each schedule of the [export]. If not, writes the jobs to [err].
+bool _expressed(Map<String, Object?> export, StringSink err) {
+  final unexpressed = [
+    for (final schedule in objectsOf(export['schedules']))
+      if (schedule['expressions'] == null) schedule['job'],
+  ];
+  if (unexpressed.isEmpty) return true;
+  err.writeln('EventBridge Scheduler cannot express the schedules of these jobs: ${unexpressed.join(', ')}.');
+  return false;
+}
+
+/// Gives the files of the export in the [format]: the JSON [text], and the template of the format.
+Map<String, String> _filesOf(InfraFormat format, String text) => {
+  infraJsonFile: '$text\n',
+  if (format == .cdk) 'cadence_infra.ts': cdkTemplate.trimLeft(),
+  if (format == .terraform) 'cadence_infra.tf': terraformTemplate.trimLeft(),
+};
+
+/// Writes the [files] to the [folder], and gives the exit code.
+Future<int> _writeExport(
+  Directory folder,
+  Map<String, String> files, {
+  required StringSink out,
+  required StringSink err,
+}) async {
   try {
     await folder.create(recursive: true);
     for (final MapEntry(:key, :value) in files.entries) {
@@ -284,33 +315,58 @@ int? _most(List<Map<String, Object?>> jobs, Object? queue, String field) {
 /// not a route, an endpoint in two functions, or a route in no function.
 Map<String, Set<String>> layout(Map<String, List<String>> declared, List<String> endpoints, List<String> problems) {
   if (declared.isEmpty) return {'app': endpoints.toSet()};
-  final known = endpoints.toSet();
-  final owner = <String, String>{};
-  final functions = <String, Set<String>>{};
-  String? rest;
+  final plan = _Layout(endpoints.toSet(), problems);
   for (final MapEntry(:key, :value) in declared.entries) {
-    functions[key] = {};
-    if (value case ['*']) {
-      rest = key;
-      continue;
-    }
-    for (final name in value) {
-      if (!known.contains(name)) {
-        problems.add('the function $key names $name, which is not an endpoint of the app');
-      } else if (owner[name] case final other?) {
-        problems.add('the endpoint $name is in the functions $other and $key');
+    plan.declare(key, value);
+  }
+  final rest = [
+    for (final MapEntry(:key, :value) in declared.entries)
+      if (value case ['*']) key,
+  ].lastOrNull;
+  plan.placeRest(endpoints, rest);
+  return plan.functions;
+}
+
+/// The endpoints of each function of a layout, while [layout] makes it.
+final class _Layout {
+  _Layout(this.known, this.problems);
+
+  /// The endpoints of the app.
+  final Set<String> known;
+
+  /// The problems of the layout.
+  final List<String> problems;
+
+  /// The function of each endpoint that a function names.
+  final owner = <String, String>{};
+
+  /// The endpoints of each function.
+  final functions = <String, Set<String>>{};
+
+  /// Adds the function [name] with the endpoints that it [names]. The name `*` gives the function no endpoint here.
+  void declare(String name, List<String> names) {
+    final endpoints = functions[name] = {};
+    if (names case ['*']) return;
+    for (final endpoint in names) {
+      if (!known.contains(endpoint)) {
+        problems.add('the function $name names $endpoint, which is not an endpoint of the app');
+      } else if (owner[endpoint] case final other?) {
+        problems.add('the endpoint $endpoint is in the functions $other and $name');
       } else {
-        owner[name] = key;
-        functions[key]!.add(name);
+        owner[endpoint] = name;
+        endpoints.add(endpoint);
       }
     }
   }
-  for (final name in endpoints.where((name) => !owner.containsKey(name))) {
-    if (rest == null) {
-      problems.add("the endpoint $name is in no function. Add it to a function, or give a function '*'");
-    } else {
-      functions[rest]!.add(name);
+
+  /// Adds each of the [endpoints] that no function names to the function [rest]. If [rest] is `null`, adds a problem.
+  void placeRest(List<String> endpoints, String? rest) {
+    for (final name in endpoints.where((name) => !owner.containsKey(name))) {
+      if (rest == null) {
+        problems.add("the endpoint $name is in no function. Add it to a function, or give a function '*'");
+      } else {
+        functions[rest]!.add(name);
+      }
     }
   }
-  return functions;
 }

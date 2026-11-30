@@ -482,22 +482,6 @@
       "function-length": 61
     }
   },
-  "packages/cadence_cli/lib/src/infra_command.dart": {
-    "infraExport": {
-      "function-length": 92
-    },
-    "layout": {
-      "function-length": 30
-    },
-    "schedulerExpressions": {
-      "function-length": 25
-    }
-  },
-  "packages/cadence_cli/lib/src/invoke_command.dart": {
-    "invoke": {
-      "function-length": 32
-    }
-  },
   "packages/cadence_cli/lib/src/issue_report.dart": {
     "issueReport": {
       "function-length": 36
@@ -508,20 +492,12 @@
   },
   "packages/cadence_cli/lib/src/job_enqueue_command.dart": {
     "enqueueJob": {
-      "function-length": 52
+      "function-length": 22
     }
   },
   "packages/cadence_cli/lib/src/job_env_command.dart": {
     "JobEnvOptions.parse": {
       "function-length": 47
-    },
-    "moveDeadJob": {
-      "function-length": 56
-    }
-  },
-  "packages/cadence_cli/lib/src/jobs_command.dart": {
-    "jobs": {
-      "function-length": 58
     }
   },
   "packages/cadence_cli/lib/src/lints.dart": {

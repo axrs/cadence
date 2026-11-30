@@ -54,6 +54,17 @@ List<String> textsOf(Object? value) => [
     for (final item in value) '${item ?? ''}',
 ];
 
+/// Gives whether `App.build` found issues in the [result] of a runner.
+///
+/// If it found issues, writes them to [err] after the text "App.build found N issue(s), so" and the [outcome].
+bool buildFailed(StringSink err, Map<String, Object?> result, String outcome) {
+  final issues = objectsOf(result['issues']);
+  if (issues.isEmpty) return false;
+  err.writeln('App.build found ${issues.length} issue(s), so $outcome:');
+  writeIssues(err, issues);
+  return true;
+}
+
 /// Writes the [issues] of a runner to [out], each on one line: the code, the pointer and the reason.
 void writeIssues(StringSink out, List<Map<String, Object?>> issues) {
   for (final issue in issues) {

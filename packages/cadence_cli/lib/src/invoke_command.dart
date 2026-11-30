@@ -92,15 +92,7 @@ Future<int> invoke(
   required StringSink err,
 }) async {
   final file = File(event).absolute;
-  try {
-    if (jsonDecode(await file.readAsString()) is! Map<String, Object?>) {
-      err.writeln('The event in $event is not a JSON object.');
-      return exitProblem;
-    }
-  } on Object catch (error) {
-    err.writeln('The event in $event cannot be read as JSON: $error');
-    return exitProblem;
-  }
+  if (!await _isObject(file, event, err)) return exitProblem;
   final (result, code) = await runRunner(
     config,
     'invoke',
@@ -110,12 +102,7 @@ Future<int> invoke(
     err: err,
   );
   if (result == null) return code;
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so the event was not invoked:');
-    writeIssues(err, issues);
-    return exitProblem;
-  }
+  if (buildFailed(err, result, 'the event was not invoked')) return exitProblem;
   if (result['refused'] case final List<Object?> refused) {
     err.writeln('The Lambda adapter refused the event:');
     writeIssues(err, objectsOf(refused));
@@ -123,4 +110,15 @@ Future<int> invoke(
   }
   out.writeln(const JsonEncoder.withIndent('  ').convert(result['reply']));
   return exitOk;
+}
+
+/// Gives whether the [file] of the [event] holds a JSON object. If not, writes why to [err].
+Future<bool> _isObject(File file, String event, StringSink err) async {
+  try {
+    if (jsonDecode(await file.readAsString()) is Map<String, Object?>) return true;
+    err.writeln('The event in $event is not a JSON object.');
+  } on Object catch (error) {
+    err.writeln('The event in $event cannot be read as JSON: $error');
+  }
+  return false;
 }

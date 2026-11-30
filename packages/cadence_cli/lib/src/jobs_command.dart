@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'app_runner.dart';
 import 'cadence_config.dart';
@@ -42,36 +43,31 @@ Future<int> jobs(
     err: err,
   );
   if (result == null) return code;
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so there is no listing of the jobs:');
-    writeIssues(err, issues);
-    return exitProblem;
-  }
+  if (buildFailed(err, result, 'there is no listing of the jobs')) return exitProblem;
   if (json) {
-    out.writeln(
-      const JsonEncoder.withIndent('  ').convert({
-        'now': result['now'],
-        'queues': result['queues'],
-        'jobs': result['jobs'],
-      }),
-    );
+    _writeJson(out, result);
     return exitOk;
   }
-  final all = objectsOf(result['jobs']);
+  _writeList(out, objectsOf(result['queues']), objectsOf(result['jobs']));
+  return exitOk;
+}
+
+/// Writes the time, the queues and the jobs of the [result] as one JSON object.
+void _writeJson(StringSink out, Map<String, Object?> result) => out.writeln(
+  const JsonEncoder.withIndent(
+    '  ',
+  ).convert({'now': result['now'], 'queues': result['queues'], 'jobs': result['jobs']}),
+);
+
+/// Writes the [queues], and then each of the [all] jobs on one line, with its schedule.
+void _writeList(StringSink out, List<Map<String, Object?>> queues, List<Map<String, Object?>> all) {
   if (all.isEmpty) {
     out.writeln('The app has no jobs.');
-    return exitOk;
+    return;
   }
-  out.writeln('Queues:');
-  for (final queue in objectsOf(result['queues'])) {
-    out.writeln('  ${queue['name'] ?? ''}  concurrency ${queue['concurrency'] ?? '-'}');
-  }
+  _writeQueues(out, queues);
   out.writeln('Jobs:');
-  final width = all.fold(
-    0,
-    (width, job) => '${job['name'] ?? ''}'.length > width ? '${job['name'] ?? ''}'.length : width,
-  );
+  final width = all.fold(0, (width, job) => max(width, '${job['name'] ?? ''}'.length));
   for (final job in all) {
     out.writeln(
       [
@@ -81,16 +77,28 @@ Future<int> jobs(
         'attempts ${job['maxAttempts'] ?? '-'}',
       ].join('  '),
     );
-    if (job['schedule'] case final String schedule) {
-      out.writeln('    $schedule, overlap ${job['overlap'] ?? '-'}, catch up ${job['catchUp'] ?? '-'}');
-      final next = objectsOf(job['next']);
-      if (next.isEmpty) out.writeln('    no slot in the next five years');
-      for (final slot in next) {
-        out.writeln('    next ${slot['local'] ?? '-'} ${job['zone'] ?? '-'} (${slot['utc'] ?? '-'})');
-      }
+    _writeSchedule(out, job);
+  }
+}
+
+/// Writes each of the [queues] on one line, with its concurrency.
+void _writeQueues(StringSink out, List<Map<String, Object?>> queues) {
+  out.writeln('Queues:');
+  for (final queue in queues) {
+    out.writeln('  ${queue['name'] ?? ''}  concurrency ${queue['concurrency'] ?? '-'}');
+  }
+}
+
+/// Writes the schedule of the [job] and its next slots, if the job has a schedule.
+void _writeSchedule(StringSink out, Map<String, Object?> job) {
+  if (job['schedule'] case final String schedule) {
+    out.writeln('    $schedule, overlap ${job['overlap'] ?? '-'}, catch up ${job['catchUp'] ?? '-'}');
+    final next = objectsOf(job['next']);
+    if (next.isEmpty) out.writeln('    no slot in the next five years');
+    for (final slot in next) {
+      out.writeln('    next ${slot['local'] ?? '-'} ${job['zone'] ?? '-'} (${slot['utc'] ?? '-'})');
     }
   }
-  return exitOk;
 }
 
 /// Gives the text of a time in [milliseconds], with the largest unit that divides it.

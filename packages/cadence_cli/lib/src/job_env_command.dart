@@ -134,58 +134,91 @@ Future<int> moveDeadJob(
   if (listed case Fail(:final issues)) {
     return _failed(err, 'the queues of ${options.environment} cannot be read', issues);
   }
-  final deadQueues = [
-    for (final url in (listed.valueOrNull?['QueueUrls'] as List<Object?>?) ?? const [])
-      if (url is String && url.endsWith('-dead') && Uri.parse(url).pathSegments.last.startsWith('$prefix-')) url,
-  ];
-  for (final dead in deadQueues) {
+  final move = _DeadMove(options, client, out: out, err: err);
+  for (final dead in _deadQueues(listed.valueOrNull, prefix)) {
+    if (await move.inQueue(dead) case final code?) return code;
+  }
+  err.writeln('cadence job: no dead-letter queue of ${options.environment} has the job ${options.jobId}.');
+  return exitProblem;
+}
+
+/// Gives the URLs of the dead-letter queues with the [prefix] in the [listed] queues.
+List<String> _deadQueues(Map<String, Object?>? listed, String prefix) => [
+  for (final url in (listed?['QueueUrls'] as List<Object?>?) ?? const [])
+    if (url is String && url.endsWith('-dead') && Uri.parse(url).pathSegments.last.startsWith('$prefix-')) url,
+];
+
+/// The steps that move one dead job: find it in a dead-letter queue, then retry it or discard it.
+final class _DeadMove {
+  _DeadMove(this.options, this.client, {required this.out, required this.err});
+
+  /// The options of the command.
+  final JobEnvOptions options;
+
+  /// The client of the queues.
+  final SqsClient client;
+
+  /// The normal output.
+  final StringSink out;
+
+  /// The output of the errors.
+  final StringSink err;
+
+  /// Moves the job if the queue [dead] has it, and gives the exit code. If the queue does not have it, gives `null`.
+  ///
+  /// The function releases each other message that it read.
+  Future<int?> inQueue(String dead) async {
     final read = <SqsMessage>[];
-    SqsMessage? found;
     try {
-      while (found == null) {
-        // Wait for one second, so SQS reads all its servers. Else an empty result does not tell that the queue is
-        // empty.
-        final received = await client.receive(
-          dead,
-          visibility: const Duration(seconds: 60),
-          wait: const Duration(seconds: 1),
-        );
-        if (received case Fail(:final issues)) return _failed(err, 'the queue $dead cannot be read', issues);
-        final messages = received.valueOrNull!;
-        if (messages.isEmpty) break;
-        for (final message in messages) {
-          if (found == null && _jobIdOf(message.body) == options.jobId) {
-            found = message;
-          } else {
-            read.add(message);
-          }
-        }
-      }
-      if (found == null) continue;
-      if (options.action == 'retry') {
-        final queue = dead.substring(0, dead.length - '-dead'.length);
-        if (await client.send(queue, found.body) case Fail(:final issues)) {
-          await client.release(dead, found.receiptHandle);
-          return _failed(err, 'the job ${options.jobId} did not go back to $queue', issues);
-        }
-      }
-      if (await client.delete(dead, found.receiptHandle) case Fail(:final issues)) {
-        return _failed(err, 'the job ${options.jobId} is still in $dead', issues);
-      }
-      out.writeln(
-        options.action == 'retry'
-            ? 'cadence job: the job ${options.jobId} is in the queue again, with a new count of attempts.'
-            : 'cadence job: the job ${options.jobId} is discarded. Reason: ${options.reason ?? 'none given'}',
-      );
-      return exitOk;
+      return switch (await _find(dead, read)) {
+        Fail(:final issues) => _failed(err, 'the queue $dead cannot be read', issues),
+        Pass(value: null) => null,
+        Pass(value: final found?) => await _move(dead, found),
+      };
     } finally {
       for (final message in read) {
         await client.release(dead, message.receiptHandle);
       }
     }
   }
-  err.writeln('cadence job: no dead-letter queue of ${options.environment} has the job ${options.jobId}.');
-  return exitProblem;
+
+  /// Reads the queue [dead] until it finds the job, or the queue is empty. Adds each other message to [read].
+  Future<Checked<SqsMessage?>> _find(String dead, List<SqsMessage> read) async {
+    while (true) {
+      // Wait for one second, so SQS reads all its servers. Else an empty result does not tell that the queue is empty.
+      final received = await client.receive(
+        dead,
+        visibility: const Duration(seconds: 60),
+        wait: const Duration(seconds: 1),
+      );
+      if (received case Fail(:final issues)) return Fail(issues);
+      final messages = received.valueOrNull!;
+      if (messages.isEmpty) return const Pass(null);
+      final found = messages.where((message) => _jobIdOf(message.body) == options.jobId).firstOrNull;
+      read.addAll(messages.where((message) => !identical(message, found)));
+      if (found != null) return Pass(found);
+    }
+  }
+
+  /// Retries or discards the [found] job of the queue [dead], as the options ask, and gives the exit code.
+  Future<int> _move(String dead, SqsMessage found) async {
+    if (options.action == 'retry') {
+      final queue = dead.substring(0, dead.length - '-dead'.length);
+      if (await client.send(queue, found.body) case Fail(:final issues)) {
+        await client.release(dead, found.receiptHandle);
+        return _failed(err, 'the job ${options.jobId} did not go back to $queue', issues);
+      }
+    }
+    if (await client.delete(dead, found.receiptHandle) case Fail(:final issues)) {
+      return _failed(err, 'the job ${options.jobId} is still in $dead', issues);
+    }
+    out.writeln(
+      options.action == 'retry'
+          ? 'cadence job: the job ${options.jobId} is in the queue again, with a new count of attempts.'
+          : 'cadence job: the job ${options.jobId} is discarded. Reason: ${options.reason ?? 'none given'}',
+    );
+    return exitOk;
+  }
 }
 
 /// Gives the `jobId` of the message [body], or `null`.
