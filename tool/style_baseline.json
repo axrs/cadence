@@ -647,11 +647,6 @@
       "function-length": 28
     }
   },
-  "packages/cadence_cli/lib/src/run_cli.dart": {
-    "runCli": {
-      "function-length": 258
-    }
-  },
   "packages/cadence_cli/lib/src/runner_result.dart": {
     "runExport": {
       "function-length": 47

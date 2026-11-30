@@ -306,261 +306,44 @@ Future<int> runCli(
   final output = out ?? stdout;
   final errors = err ?? stderr;
   final current = _currentSpelling(errors, arguments);
-  final command = current.firstOrNull;
-  if (command == null || command == 'help' || command == '--help' || command == '-h') {
-    final topic = command == 'help' ? current.elementAtOrNull(1) : null;
-    if (topic != null) return _helpOf(output, errors, topic);
-    output.writeln(usage);
-    return exitOk;
-  }
-  if (command == '--version') {
-    output.writeln(versionText(lockedVersions(directory ?? .current)));
-    return exitOk;
-  }
-  if (!_commands.contains(command)) {
-    errors.writeln('cadence: there is no command $command. Run cadence --help to see the commands.');
-    return exitUsage;
-  }
-  if (current.skip(1).any((argument) => argument == '--help' || argument == '-h')) {
-    return _helpOf(output, errors, command);
-  }
-  var rest = current.skip(1).toList();
+  if (_answerAtOnce(current, out: output, err: errors, directory: directory) case final code?) return code;
+  final command = current.first;
+  final rest = current.skip(1).toList();
   final cli = _Cli(
     out: output,
     err: errors,
     given: directory,
-    runner: runner,
-    api: api,
+    parts: (runner: runner, read: read, post: post, lints: lints, finder: finder, api: api),
     environment: environment,
   );
   if (_standalone(command, rest) case final run?) return run(cli, command, rest);
-  num? clockSpeed;
-  String? auth;
-  TokenOptions? tokenOptions;
-  WebhookSendOptions? webhookOptions;
-  String? apiVersion;
-  String? outFile;
-  String? server;
-  String? contractName;
-  String? ref;
-  String? uses;
-  String? eventFile;
-  InfraFormat? infraFormat;
-  String? infraOut;
-  String? messagesOut;
-  String? messagesDir;
-  String? messagesBase;
-  var messagesCheckMode = false;
-  String? sqlFile;
-  int? port;
-  int? mockSeed;
-  String? mockCors;
-  var wrong = false;
-  if (command == 'dev') {
-    final String? speed;
-    (speed, rest) = _value(rest, '--clock-speed');
-    if (speed != null) {
-      clockSpeed = num.tryParse(speed);
-      wrong = clockSpeed == null || clockSpeed <= 0 || clockSpeed.isNaN || clockSpeed.isInfinite;
-    }
-    (auth, rest) = _value(rest, '--auth');
-    final bool wrongPort;
-    (port, wrongPort, rest) = _port(rest);
-    if ((auth != null && auth != 'local') || wrongPort) wrong = true;
-  } else if (command == 'mock') {
-    final String? seed;
-    final bool wrongPort;
-    (port, wrongPort, rest) = _port(rest);
-    (seed, rest) = _value(rest, '--seed');
-    (mockCors, rest) = _value(rest, '--cors');
-    mockSeed = seed == null ? null : int.tryParse(seed);
-    wrong = wrongPort || (seed != null && mockSeed == null) || (mockCors != null && !_isOrigin(mockCors));
-  } else if (command == 'job') {
-    // The command is job list. The other actions of job return above.
-    rest = rest.skip(1).toList();
-  } else if (command == 'openapi') {
-    (apiVersion, rest) = _value(rest, '--api-version');
-    (outFile, rest) = _value(rest, '--out');
-    (server, rest) = _value(rest, '--server');
-    wrong = apiVersion == '' || outFile == '' || server == '';
-  } else if (command == 'routes') {
-    (uses, rest) = _value(rest, '--uses');
-    (sqlFile, rest) = _value(rest, '--sql');
-    final indexes = rest.contains('--indexes');
-    // The options --uses and --indexes take no other option. --sql goes only with --indexes.
-    wrong =
-        uses == '' ||
-        sqlFile == '' ||
-        (sqlFile != null && !indexes) ||
-        (uses != null || indexes) && rest.length != (indexes ? 1 : 0) ||
-        uses != null && indexes;
-  } else if (command == 'diff') {
-    if (rest case [final value] when !value.startsWith('-')) ref = value;
-    wrong = ref == null;
-    rest = const [];
-  } else if (command == 'infra') {
-    String? format;
-    if (rest case ['export', ...final more]) {
-      (format, rest) = _value(more, '--format');
-      (infraOut, rest) = _value(rest, '--out');
-      infraFormat = InfraFormat.values.where((value) => value.name == format).firstOrNull;
-      wrong = infraFormat == null || infraOut == '' || rest.isNotEmpty;
-    } else {
-      wrong = true;
-    }
-    rest = const [];
-  } else if (command == 'messages') {
-    if (rest case ['init', ...final more]) {
-      (messagesOut, rest) = _value(more, '--out');
-      wrong = messagesOut == '';
-    } else if (rest case ['check', ...final more]) {
-      messagesCheckMode = true;
-      (messagesDir, rest) = _value(more, '--dir');
-      (messagesBase, rest) = _value(rest, '--base');
-      wrong = messagesDir == '' || messagesBase == '' || rest.contains('--force');
-    } else {
-      wrong = true;
-    }
-  } else if (command == 'invoke') {
-    if (rest case [final value] when !value.startsWith('-')) eventFile = value;
-    wrong = eventFile == null;
-    rest = const [];
-  } else if (command == 'contracts') {
-    if (rest case [final name] when !name.startsWith('-')) {
-      contractName = name;
-      rest = const [];
-    }
-  } else if (command == 'webhook') {
-    webhookOptions = WebhookSendOptions.parse(rest);
-    wrong = webhookOptions == null;
-    rest = const [];
-  } else if (command == 'token') {
-    tokenOptions = TokenOptions.parse(rest);
-    wrong = tokenOptions == null;
-    rest = const [];
-  }
-  final options = rest.toSet();
-  final known = _options[command];
-  if (wrong || known == null || !known.containsAll(options) || options.length != rest.length) {
-    _wrongArguments(errors, command, current.skip(1).toList());
-    return exitUsage;
-  }
-
+  final run = (_parsers[command] ?? _parseCheck)(cli, rest);
+  if (run == null) return cli.wrong(command, rest);
   final config = await cli.config();
   if (config == null) return exitConfig;
-  final service = cli.directory;
-  return switch (command) {
-    'dev' => dev(
-      config,
-      directory: service,
-      runner: runner,
-      err: errors,
-      clockSpeed: clockSpeed,
-      localAuth: auth == 'local',
-      port: port,
-    ),
-    'mock' => mock(config, directory: service, runner: runner, port: port, seed: mockSeed ?? 0, cors: mockCors),
-    'openapi' => openApi(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      version: apiVersion,
-      file: outFile,
-      server: server,
-      asyncApi: options.contains('--asyncapi'),
-    ),
-    'contracts' => contracts(config, directory: service, runner: runner, out: output, err: errors, name: contractName),
-    'diff' => diff(config, ref!, directory: service, runner: runner, out: output, err: errors, read: read),
-    'upgrade' => upgrade(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      offline: options.contains('--offline'),
-      lints: lints,
-      finder: finder,
-    ),
-    'webhook' => webhookSend(webhookOptions!, out: output, err: errors, post: post),
-    'token' => token(tokenOptions!, directory: service, out: output, err: errors),
-    'config' => configVariables(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      json: options.contains('--json'),
-    ),
-    'job' => jobs(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      json: options.contains('--json'),
-    ),
-    'infra' => infraExport(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      format: infraFormat!,
-      outDirectory: infraOut,
-    ),
-    'messages' when messagesCheckMode => messagesCheck(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      folder: messagesDir,
-      base: messagesBase,
-    ),
-    'messages' => messagesInit(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      path: messagesOut,
-      force: options.contains('--force'),
-    ),
-    'invoke' => invoke(config, eventFile!, directory: service, runner: runner, out: output, err: errors),
-    'routes' when uses != null => routeUses(config, uses, directory: service, runner: runner, out: output, err: errors),
-    'routes' when options.contains('--indexes') => routeIndexes(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      sqlFile: sqlFile,
-    ),
-    'routes' => routes(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      json: options.contains('--json'),
-      anonymous: options.contains('--anonymous'),
-    ),
-    _ => check(
-      config,
-      directory: service,
-      runner: runner,
-      out: output,
-      err: errors,
-      lints: lints,
-      suggestIssues: options.contains('--suggest-issues'),
-      checkIssues: options.contains('--issues'),
-      failOnIssues: options.contains('--fail'),
-      checkSamples: options.contains('--samples'),
-      finder: finder,
-    ),
-  };
+  return run(config);
+}
+
+/// Gives the exit code of the arguments [current] that need no command: the help, the version, or a command
+/// that is not known. Else gives `null`.
+int? _answerAtOnce(List<String> current, {required StringSink out, required StringSink err, Directory? directory}) {
+  final command = current.firstOrNull;
+  if (command == null || command == 'help' || command == '--help' || command == '-h') {
+    final topic = command == 'help' ? current.elementAtOrNull(1) : null;
+    if (topic != null) return _helpOf(out, err, topic);
+    out.writeln(usage);
+    return exitOk;
+  }
+  if (command == '--version') {
+    out.writeln(versionText(lockedVersions(directory ?? .current)));
+    return exitOk;
+  }
+  if (!_commands.contains(command)) {
+    err.writeln('cadence: there is no command $command. Run cadence --help to see the commands.');
+    return exitUsage;
+  }
+  if (current.skip(1).any((argument) => argument == '--help' || argument == '-h')) return _helpOf(out, err, command);
+  return null;
 }
 
 /// The context of one run of the CLI: the output, the folder of the service, and the parts that a test can replace.
@@ -569,8 +352,7 @@ final class _Cli {
     required this.out,
     required this.err,
     required this.given,
-    required this.runner,
-    required this.api,
+    required this.parts,
     required this.environment,
   });
 
@@ -583,11 +365,20 @@ final class _Cli {
   /// The folder of the service that the caller gave, or `null` for the current folder.
   final Directory? given;
 
+  /// The parts that a test can replace:
+  ///
+  /// - the runner of the Dart programs of the app
+  /// - the reader of the snapshots
+  /// - the post of a webhook
+  /// - the lints and the finder of the issues
+  /// - the dev API
+  final _Parts parts;
+
   /// Runs the Dart programs of the app.
-  final AppRunner runner;
+  AppRunner get runner => parts.runner;
 
   /// Calls the dev API of a running app.
-  final DevApi api;
+  DevApi get api => parts.api;
 
   /// The environment variables that replace the variables of the process, or `null`.
   final Map<String, String>? environment;
@@ -624,6 +415,347 @@ final class _Cli {
   /// [err], and gives `null`.
   T? fromEnvironment<T>(Checked<T> result, String message) => _valueOr(result, message);
 }
+
+/// The parts of [runCli] that a test can replace.
+typedef _Parts = ({
+  AppRunner runner,
+  SnapshotReader read,
+  WebhookPost post,
+  LintRunner lints,
+  IssueFinder finder,
+  DevApi api,
+});
+
+/// The steps of a command that reads `cadence.yaml`, after the parse of its options.
+typedef _Run = Future<int> Function(CadenceConfig config);
+
+/// Parses the options [rest] of a command that reads `cadence.yaml`. Gives its steps, or `null` if an option is
+/// wrong.
+typedef _Parse = _Run? Function(_Cli cli, List<String> rest);
+
+/// The parse of the options of each command that reads `cadence.yaml`. The other commands use [_parseCheck].
+const _parsers = <String, _Parse>{
+  'dev': _parseDev,
+  'mock': _parseMock,
+  'openapi': _parseOpenApi,
+  'routes': _parseRoutes,
+  'diff': _parseDiff,
+  'infra': _parseInfra,
+  'messages': _parseMessages,
+  'invoke': _parseInvoke,
+  'contracts': _parseContracts,
+  'webhook': _parseWebhook,
+  'token': _parseToken,
+  'job': _parseJobList,
+  'upgrade': _parseUpgrade,
+  'config': _parseConfig,
+};
+
+/// Gives [run] if each option of [rest] is an option of the [command], with no option two times. Else gives `null`.
+_Run? _known(String command, List<String> rest, _Run run) {
+  final known = _options[command];
+  final options = rest.toSet();
+  return known != null && known.containsAll(options) && options.length == rest.length ? run : null;
+}
+
+/// Gives the clock speed of the [value] of `--clock-speed`, or `null` if it is not a positive, finite number.
+num? _clockSpeed(String value) => switch (num.tryParse(value)) {
+  final speed? when speed > 0 && speed.isFinite => speed,
+  _ => null,
+};
+
+/// Parses the options of `cadence dev`.
+_Run? _parseDev(_Cli cli, List<String> rest) {
+  final (speed, afterSpeed) = _value(rest, '--clock-speed');
+  final clockSpeed = speed == null ? null : _clockSpeed(speed);
+  final (auth, afterAuth) = _value(afterSpeed, '--auth');
+  final (port, wrongPort, left) = _port(afterAuth);
+  if ((speed != null && clockSpeed == null) || (auth != null && auth != 'local') || wrongPort) return null;
+  return _known(
+    'dev',
+    left,
+    (config) => dev(
+      config,
+      directory: cli.directory,
+      runner: cli.runner,
+      err: cli.err,
+      clockSpeed: clockSpeed,
+      localAuth: auth == 'local',
+      port: port,
+    ),
+  );
+}
+
+/// Parses the options of `cadence mock`.
+_Run? _parseMock(_Cli cli, List<String> rest) {
+  final (port, wrongPort, afterPort) = _port(rest);
+  final (seed, afterSeed) = _value(afterPort, '--seed');
+  final (cors, left) = _value(afterSeed, '--cors');
+  final mockSeed = seed == null ? null : int.tryParse(seed);
+  if (wrongPort || (seed != null && mockSeed == null) || (cors != null && !_isOrigin(cors))) return null;
+  return _known(
+    'mock',
+    left,
+    (config) => mock(config, directory: cli.directory, runner: cli.runner, port: port, seed: mockSeed ?? 0, cors: cors),
+  );
+}
+
+/// Parses the options of `cadence openapi`.
+_Run? _parseOpenApi(_Cli cli, List<String> rest) {
+  final (version, afterVersion) = _value(rest, '--api-version');
+  final (file, afterFile) = _value(afterVersion, '--out');
+  final (server, left) = _value(afterFile, '--server');
+  if (version == '' || file == '' || server == '') return null;
+  return _known(
+    'openapi',
+    left,
+    (config) => openApi(
+      config,
+      directory: cli.directory,
+      runner: cli.runner,
+      out: cli.out,
+      err: cli.err,
+      version: version,
+      file: file,
+      server: server,
+      asyncApi: left.contains('--asyncapi'),
+    ),
+  );
+}
+
+/// Parses the options of `cadence routes`: `--uses`, `--indexes` with `--sql`, or the options of the list.
+_Run? _parseRoutes(_Cli cli, List<String> rest) {
+  final (uses, afterUses) = _value(rest, '--uses');
+  final (sqlFile, left) = _value(afterUses, '--sql');
+  final indexes = left.contains('--indexes');
+  // The options --uses and --indexes take no other option. --sql goes only with --indexes.
+  if (uses == '' || sqlFile == '' || (sqlFile != null && !indexes) || (uses != null && indexes)) return null;
+  if ((uses != null || indexes) && left.length != (indexes ? 1 : 0)) return null;
+  return _known('routes', left, switch (uses) {
+    final uses? => (config) => routeUses(
+      config,
+      uses,
+      directory: cli.directory,
+      runner: cli.runner,
+      out: cli.out,
+      err: cli.err,
+    ),
+    null when indexes => (config) => _routeIndexes(cli, config, sqlFile: sqlFile),
+    null => (config) => _routeList(cli, config, left),
+  });
+}
+
+/// Runs `cadence routes --indexes`.
+Future<int> _routeIndexes(_Cli cli, CadenceConfig config, {required String? sqlFile}) =>
+    routeIndexes(config, directory: cli.directory, runner: cli.runner, out: cli.out, err: cli.err, sqlFile: sqlFile);
+
+/// Runs `cadence routes` with the options [left]: the list of the routes.
+Future<int> _routeList(_Cli cli, CadenceConfig config, List<String> left) => routes(
+  config,
+  directory: cli.directory,
+  runner: cli.runner,
+  out: cli.out,
+  err: cli.err,
+  json: left.contains('--json'),
+  anonymous: left.contains('--anonymous'),
+);
+
+/// Parses the argument of `cadence diff`: one git reference.
+_Run? _parseDiff(_Cli cli, List<String> rest) => switch (rest) {
+  [final ref] when !ref.startsWith('-') => _known(
+    'diff',
+    const [],
+    (config) => diff(
+      config,
+      ref,
+      directory: cli.directory,
+      runner: cli.runner,
+      out: cli.out,
+      err: cli.err,
+      read: cli.parts.read,
+    ),
+  ),
+  _ => null,
+};
+
+/// Parses the options of `cadence infra export`.
+_Run? _parseInfra(_Cli cli, List<String> rest) {
+  if (rest case ['export', ...final more]) {
+    final (format, afterFormat) = _value(more, '--format');
+    final (outDirectory, left) = _value(afterFormat, '--out');
+    final infraFormat = InfraFormat.values.where((value) => value.name == format).firstOrNull;
+    if (infraFormat == null || outDirectory == '' || left.isNotEmpty) return null;
+    return _known(
+      'infra',
+      const [],
+      (config) => infraExport(
+        config,
+        directory: cli.directory,
+        runner: cli.runner,
+        out: cli.out,
+        err: cli.err,
+        format: infraFormat,
+        outDirectory: outDirectory,
+      ),
+    );
+  }
+  return null;
+}
+
+/// Parses the options of `cadence messages init` and `cadence messages check`.
+_Run? _parseMessages(_Cli cli, List<String> rest) => switch (rest) {
+  ['init', ...final more] => _parseMessagesInit(cli, more),
+  ['check', ...final more] => _parseMessagesCheck(cli, more),
+  _ => null,
+};
+
+/// Parses the options of `cadence messages init`.
+_Run? _parseMessagesInit(_Cli cli, List<String> more) {
+  final (path, left) = _value(more, '--out');
+  if (path == '') return null;
+  return _known(
+    'messages',
+    left,
+    (config) => messagesInit(
+      config,
+      directory: cli.directory,
+      runner: cli.runner,
+      out: cli.out,
+      err: cli.err,
+      path: path,
+      force: left.contains('--force'),
+    ),
+  );
+}
+
+/// Parses the options of `cadence messages check`.
+_Run? _parseMessagesCheck(_Cli cli, List<String> more) {
+  final (folder, afterFolder) = _value(more, '--dir');
+  final (base, left) = _value(afterFolder, '--base');
+  if (folder == '' || base == '' || left.contains('--force')) return null;
+  return _known(
+    'messages',
+    left,
+    (config) => messagesCheck(
+      config,
+      directory: cli.directory,
+      runner: cli.runner,
+      out: cli.out,
+      err: cli.err,
+      folder: folder,
+      base: base,
+    ),
+  );
+}
+
+/// Parses the argument of `cadence invoke`: the file of an event.
+_Run? _parseInvoke(_Cli cli, List<String> rest) => switch (rest) {
+  [final file] when !file.startsWith('-') => _known(
+    'invoke',
+    const [],
+    (config) => invoke(config, file, directory: cli.directory, runner: cli.runner, out: cli.out, err: cli.err),
+  ),
+  _ => null,
+};
+
+/// Parses the argument of `cadence contracts`: the name of one contract, or no name.
+_Run? _parseContracts(_Cli cli, List<String> rest) {
+  final name = switch (rest) {
+    [final name] when !name.startsWith('-') => name,
+    _ => null,
+  };
+  return _known(
+    'contracts',
+    name == null ? rest : const [],
+    (config) => contracts(config, directory: cli.directory, runner: cli.runner, out: cli.out, err: cli.err, name: name),
+  );
+}
+
+/// Parses the options of `cadence webhook send`.
+_Run? _parseWebhook(_Cli cli, List<String> rest) => switch (WebhookSendOptions.parse(rest)) {
+  final options? => _known(
+    'webhook',
+    const [],
+    (_) => webhookSend(options, out: cli.out, err: cli.err, post: cli.parts.post),
+  ),
+  null => null,
+};
+
+/// Parses the options of `cadence token`.
+_Run? _parseToken(_Cli cli, List<String> rest) => switch (TokenOptions.parse(rest)) {
+  final options? => _known(
+    'token',
+    const [],
+    (_) => token(options, directory: cli.directory, out: cli.out, err: cli.err),
+  ),
+  null => null,
+};
+
+/// Parses the options of `cadence job list`. The other actions of `job` have their own parse.
+_Run? _parseJobList(_Cli cli, List<String> rest) {
+  final left = rest.skip(1).toList();
+  return _known(
+    'job',
+    left,
+    (config) => jobs(
+      config,
+      directory: cli.directory,
+      runner: cli.runner,
+      out: cli.out,
+      err: cli.err,
+      json: left.contains('--json'),
+    ),
+  );
+}
+
+/// Parses the options of `cadence upgrade`.
+_Run? _parseUpgrade(_Cli cli, List<String> rest) => _known(
+  'upgrade',
+  rest,
+  (config) => upgrade(
+    config,
+    directory: cli.directory,
+    runner: cli.runner,
+    out: cli.out,
+    err: cli.err,
+    offline: rest.contains('--offline'),
+    lints: cli.parts.lints,
+    finder: cli.parts.finder,
+  ),
+);
+
+/// Parses the options of `cadence config`.
+_Run? _parseConfig(_Cli cli, List<String> rest) => _known(
+  'config',
+  rest,
+  (config) => configVariables(
+    config,
+    directory: cli.directory,
+    runner: cli.runner,
+    out: cli.out,
+    err: cli.err,
+    json: rest.contains('--json'),
+  ),
+);
+
+/// Parses the options of `cadence check`.
+_Run? _parseCheck(_Cli cli, List<String> rest) => _known(
+  'check',
+  rest,
+  (config) => check(
+    config,
+    directory: cli.directory,
+    runner: cli.runner,
+    out: cli.out,
+    err: cli.err,
+    lints: cli.parts.lints,
+    suggestIssues: rest.contains('--suggest-issues'),
+    checkIssues: rest.contains('--issues'),
+    failOnIssues: rest.contains('--fail'),
+    checkSamples: rest.contains('--samples'),
+    finder: cli.parts.finder,
+  ),
+);
 
 /// The steps of a command: they parse the arguments [rest] of the [command], run it, and give the exit code.
 typedef _Command = Future<int> Function(_Cli cli, String command, List<String> rest);
