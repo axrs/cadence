@@ -46,24 +46,33 @@ Future<int> dev(
   }
   File? seedFile;
   if (localAuth) {
-    if (config.localAuth == null) {
-      err.writeln(
-        '  - cadence.required at /auth/local: cadence dev --auth local needs auth.local in ${CadenceConfig.fileName}',
-      );
-      return exitConfig;
-    }
-    switch (await localIssuerSeed(directory)) {
-      case Fail(:final issues):
-        err.writeln('cadence dev did not get the key of the local issuer.');
-        for (final issue in issues) {
-          if (issue.hint case Because(:final reason)) err.writeln(reason);
-        }
-        return exitProblem;
-      case Pass():
-        // The runner reads the seed from the file. Thus its source does not hold the seed.
-        seedFile = localIssuerFile(directory);
-    }
+    final (code, file) = await _localSeed(config, directory, err);
+    if (code != null) return code;
+    seedFile = file;
   }
   final source = devRunnerSource(config, clockSpeed: clockSpeed, localSeedFile: seedFile);
   return runner.serve(directory, 'dev', source, environment: {if (port != null) 'PORT': '$port'});
+}
+
+/// Makes the key of the local issuer for `cadence dev --auth local`, and gives the file that holds it.
+///
+/// If the config has no `auth.local`, or the key cannot be made, writes why to [err] and gives the exit code.
+Future<(int?, File?)> _localSeed(CadenceConfig config, Directory directory, StringSink err) async {
+  if (config.localAuth == null) {
+    err.writeln(
+      '  - cadence.required at /auth/local: cadence dev --auth local needs auth.local in ${CadenceConfig.fileName}',
+    );
+    return (exitConfig, null);
+  }
+  switch (await localIssuerSeed(directory)) {
+    case Fail(:final issues):
+      err.writeln('cadence dev did not get the key of the local issuer.');
+      for (final issue in issues) {
+        if (issue.hint case Because(:final reason)) err.writeln(reason);
+      }
+      return (exitProblem, null);
+    case Pass():
+      // The runner reads the seed from the file. Thus its source does not hold the seed.
+      return (null, localIssuerFile(directory));
+  }
 }

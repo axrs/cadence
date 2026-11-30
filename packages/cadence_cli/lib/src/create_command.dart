@@ -280,69 +280,115 @@ Future<int> create(
     return exitProblem;
   }
   final template = _templates[(options.runtime, options.db)];
-  if (template == null) {
-    final known = [for (final (runtime, db) in _templates.keys) db == null ? runtime : '$runtime with --db $db'];
-    err.writeln(
-      'cadence create: no template for the runtime ${options.runtime}${options.db == null ? '' : ' with --db '
-                '${options.db}'}. The templates are: ${known.join(', ')}.',
-    );
-    return exitUsage;
-  }
-  var paths = overrides;
-  if (options.cadencePath case final checkout?) {
-    switch (checkoutPackages(checkout)) {
-      case Fail(:final issues):
-        final hint = issues.first.hint;
-        err.writeln('cadence create: ${_sentence(hint is Because ? hint.reason : issues.first.code)}');
-        return exitUsage;
-      case Pass(:final value):
-        paths = {...value, ...overrides};
-    }
-  }
-  if (paths.isNotEmpty) {
-    // Override only the packages that the project uses. An unused package could make `pub get` fail.
-    if (renderTemplate(template, options.name) case Pass(:final value)) paths = neededPackages(value, paths);
-  }
-  final Map<String, String> files;
-  final ref = switch (options.cadencePath) {
-    final checkout? => await _commitOf(checkout),
-    null => null,
-  };
-  switch (renderTemplate(template, options.name, overrides: paths, cadenceRef: ref)) {
-    case Fail(:final issues):
-      final hint = issues.first.hint;
-      err.writeln('cadence create: ${_sentence(hint is Because ? hint.reason : issues.first.code)}');
-      return exitUsage;
-    case Pass(:final value):
-      files = value;
-  }
+  if (template == null) return _noTemplate(err, options);
+  final creation = _Creation(options, out: out, err: err, tools: (step: step, offline: offline, runner: runner));
+  final files = await creation.files(template, overrides);
+  if (files == null) return exitUsage;
   final root = Directory('${directory.path}${Platform.pathSeparator}${options.name}');
-  try {
-    if (root.existsSync() && root.listSync().isNotEmpty) {
-      err.writeln('cadence create: the folder ${root.path} is not empty.');
+  if (creation.write(root, files) case final code?) return code;
+  if (await creation.runDart(root) case final code?) return code;
+  if (await creation.exportInfra(root) case final code?) return code;
+  creation.showNext();
+  return exitOk;
+}
+
+/// Writes that no template agrees with the runtime and the database of the [options], and gives the exit code.
+int _noTemplate(StringSink err, CreateOptions options) {
+  final known = [for (final (runtime, db) in _templates.keys) db == null ? runtime : '$runtime with --db $db'];
+  err.writeln(
+    'cadence create: no template for the runtime ${options.runtime}${options.db == null ? '' : ' with --db '
+              '${options.db}'}. The templates are: ${known.join(', ')}.',
+  );
+  return exitUsage;
+}
+
+/// The steps of one `cadence create`. A step that fails writes why to [err], and gives the exit code.
+final class _Creation {
+  _Creation(this.options, {required this.out, required this.err, required this.tools});
+
+  /// The options of the command.
+  final CreateOptions options;
+
+  /// The normal output.
+  final StringSink out;
+
+  /// The output of the errors.
+  final StringSink err;
+
+  /// The step that runs `dart`, whether `pub get` is offline, and the runner of `cadence infra export`.
+  final ({CreateStep step, bool offline, AppRunner runner}) tools;
+
+  /// Gives the files of the project from the [template], or `null` if the checkout or the template has a problem.
+  Future<Map<String, String>?> files(ProjectTemplate template, Map<String, String> overrides) async {
+    final paths = _paths(template, overrides);
+    if (paths == null) return null;
+    final ref = switch (options.cadencePath) {
+      final checkout? => await _commitOf(checkout),
+      null => null,
+    };
+    return _valueOr(renderTemplate(template, options.name, overrides: paths, cadenceRef: ref));
+  }
+
+  /// Gives the paths of the packages that the project overrides, or `null` if the checkout has a problem.
+  Map<String, String>? _paths(ProjectTemplate template, Map<String, String> overrides) {
+    var paths = overrides;
+    if (options.cadencePath case final checkout?) {
+      final found = _valueOr(checkoutPackages(checkout));
+      if (found == null) return null;
+      paths = {...found, ...overrides};
+    }
+    if (paths.isEmpty) return paths;
+    // Override only the packages that the project uses. An unused package could make `pub get` fail.
+    return switch (renderTemplate(template, options.name)) {
+      Pass(:final value) => neededPackages(value, paths),
+      Fail() => paths,
+    };
+  }
+
+  /// Gives the value of the [result]. If it is a `Fail`, writes the reason of its first issue, and gives `null`.
+  T? _valueOr<T>(Checked<T> result) {
+    if (result case Pass(:final value)) return value;
+    err.writeln('cadence create: ${_reasonOf(result.issuesOrNull!)}');
+    return null;
+  }
+
+  /// Writes the [files] to the folder [root]. Gives the exit code if the folder is not empty or a write fails.
+  int? write(Directory root, Map<String, String> files) {
+    try {
+      if (root.existsSync() && root.listSync().isNotEmpty) {
+        err.writeln('cadence create: the folder ${root.path} is not empty.');
+        return exitProblem;
+      }
+      for (final MapEntry(key: path, value: text) in files.entries) {
+        File('${root.path}/$path')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(text);
+      }
+    } on Object catch (error) {
+      err.writeln('cadence create: the files cannot be written: $error');
       return exitProblem;
     }
-    for (final MapEntry(key: path, value: text) in files.entries) {
-      File('${root.path}/$path')
-        ..createSync(recursive: true)
-        ..writeAsStringSync(text);
-    }
-  } on Object catch (error) {
-    err.writeln('cadence create: the files cannot be written: $error');
-    return exitProblem;
+    out.writeln('Wrote ${files.length} files to ${root.path}.');
+    return null;
   }
-  out.writeln('Wrote ${files.length} files to ${root.path}.');
-  for (final arguments in [
-    ['pub', 'get', if (offline) '--offline'],
-    ['format', '.'],
-  ]) {
+
+  /// Runs `dart pub get` and `dart format .` in the folder [root]. Gives the exit code of the first that fails.
+  Future<int?> runDart(Directory root) async {
+    for (final arguments in [
+      ['pub', 'get', if (tools.offline) '--offline'],
+      ['format', '.'],
+    ]) {
+      if (await _runOne(root, arguments) case final code?) return code;
+    }
+    return null;
+  }
+
+  /// Runs `dart` with the [arguments] in the folder [root]. Gives the exit code if it does not start or fails.
+  Future<int?> _runOne(Directory root, List<String> arguments) async {
     final command = 'dart ${arguments.join(' ')}';
-    switch (await step(root.path, arguments)) {
+    switch (await tools.step(root.path, arguments)) {
       case Fail(:final issues):
-        final hint = issues.first.hint;
-        err.writeln(
-          'cadence create: $command did not start. ${_sentence(hint is Because ? hint.reason : issues.first.code)}',
-        );
+        err.writeln('cadence create: $command did not start. ${_reasonOf(issues)}');
         return exitProblem;
       case Pass(value: (final code, final output)) when code != 0:
         err
@@ -351,35 +397,46 @@ Future<int> create(
         return exitProblem;
       case Pass():
         out.writeln('Ran `$command`.');
+        return null;
     }
   }
-  if (options.infra case final infra?) {
+
+  /// Runs `cadence infra export` in the service of the project, if the options ask for it.
+  Future<int?> exportInfra(Directory root) async {
+    final infra = options.infra;
+    if (infra == null) return null;
     final service = Directory('${root.path}${Platform.pathSeparator}${options.name}_service');
     final format = InfraFormat.values.byName(infra);
     final exported = switch (await CadenceConfig.load(directory: service)) {
       Pass(value: final config) => await infraExport(
         config,
         directory: service,
-        runner: runner,
+        runner: tools.runner,
         out: out,
         err: err,
         format: format,
       ),
       Fail() => exitConfig,
     };
-    if (exported != exitOk) {
-      err.writeln('cadence create: cadence infra export --format $infra gave $exported.');
-      return exitProblem;
-    }
+    if (exported == exitOk) return null;
+    err.writeln('cadence create: cadence infra export --format $infra gave $exported.');
+    return exitProblem;
   }
-  out
+
+  /// Writes the next steps for the new service.
+  void showNext() => out
     ..writeln()
     ..writeln('The service ${options.name} is ready. Next:')
     ..writeln('  cd ${options.name}/${options.name}_service')
     ..writeln('  cadence check')
     ..writeln('  dart test')
     ..writeln('  cadence dev');
-  return exitOk;
+}
+
+/// Gives the reason of the first of the [issues], as a sentence.
+String _reasonOf(Issues issues) {
+  final hint = issues.first.hint;
+  return _sentence(hint is Because ? hint.reason : issues.first.code);
 }
 
 /// Gives the commit of the git checkout at [path], or `null` if git cannot give it.

@@ -51,61 +51,93 @@ Future<int> add(
   required StringSink out,
   required StringSink err,
 }) async {
-  final Map<String, String> files;
-  final List<String> next;
-  final deps = await dependenciesType(directory, package) ?? 'YourDeps';
-  final needs = [
-    'The jobs also need a unit of work and an outbox store. Give App.build a work, and',
-    '  effects: EffectHandling(outbox: (deps) => <the outbox store>),',
-    'See the guide documentation/guides/jobs.md. In a test, MkApp gives a fake job store, outbox store and work.',
-  ];
-  if (options.kind == 'job') {
-    if (!_pascal.hasMatch(options.name)) {
-      err.writeln('cadence add: the name ${options.name} is not Pascal case, for example SendReminder.');
+  final target = (package: package, deps: await dependenciesType(directory, package) ?? 'YourDeps');
+  final addition = switch (options.kind) {
+    'job' => _jobAddition(options.name, target),
+    _ => _webhookAddition(options.name, target),
+  };
+  switch (addition) {
+    case Fail(:final issues):
+      err.writeln('cadence add: ${(issues.first.hint! as Because).reason}');
       return exitUsage;
-    }
-    if (cadenceHandlerClasses.contains('${options.name}Handler')) {
-      err.writeln(
-        'cadence add: the job ${options.name} gets the class ${options.name}Handler, which cadence also exports. '
-        'Use a different name, for example Send${options.name}.',
-      );
-      return exitUsage;
-    }
-    final pascal = options.name;
-    final snake = pascal.replaceAllMapped(RegExp('(?<=[a-z0-9])[A-Z]'), (match) => '_${match[0] ?? ''}').toLowerCase();
-    final camel = '${pascal[0].toLowerCase()}${pascal.substring(1)}';
-    String fill(String text) => text
-        .replaceAll('__package__', package)
-        .replaceAll('__jobCamel__', camel)
-        .replaceAll('__Job__', pascal)
-        .replaceAll('__job__', snake)
-        .replaceAll('YourDeps', deps);
-    files = {'lib/jobs/${snake}_job.dart': fill(_jobFile), 'test/jobs/${snake}_job_test.dart': fill(_jobTest)};
-    next = [
+    case Pass(value: (:final files, :final next)):
+      if (_writeFiles(directory, files, out: out, err: err) case final code?) return code;
+      out
+        ..writeln()
+        ..writeln(next.join('\n'));
+      return exitOk;
+  }
+}
+
+/// The package of the service, and the type of the dependencies of its app.
+typedef _Target = ({String package, String deps});
+
+/// The files that `cadence add` writes, and the next steps that it shows.
+typedef _Addition = ({Map<String, String> files, List<String> next});
+
+/// The next steps of each job: the work and the outbox store.
+const _jobNeeds = [
+  'The jobs also need a unit of work and an outbox store. Give App.build a work, and',
+  '  effects: EffectHandling(outbox: (deps) => <the outbox store>),',
+  'See the guide documentation/guides/jobs.md. In a test, MkApp gives a fake job store, outbox store and work.',
+];
+
+/// Gives a `Fail` with the [reason] as the hint of its issue.
+Checked<_Addition> _refused(String reason) =>
+    Fail(Issues.single(const InvalidFormat(Format.pattern('name')), hint: Because(reason)));
+
+/// Gives the files and the next steps of the job [name], or a `Fail` if the name is not correct.
+Checked<_Addition> _jobAddition(String name, _Target target) {
+  if (_jobNameProblem(name) case final problem?) return _refused(problem);
+  final snake = name.replaceAllMapped(RegExp('(?<=[a-z0-9])[A-Z]'), (match) => '_${match[0] ?? ''}').toLowerCase();
+  final camel = '${name[0].toLowerCase()}${name.substring(1)}';
+  String fill(String text) => text
+      .replaceAll('__package__', target.package)
+      .replaceAll('__jobCamel__', camel)
+      .replaceAll('__Job__', name)
+      .replaceAll('__job__', snake)
+      .replaceAll('YourDeps', target.deps);
+  return Pass((
+    files: {'lib/jobs/${snake}_job.dart': fill(_jobFile), 'test/jobs/${snake}_job_test.dart': fill(_jobTest)},
+    next: [
       'Add the job to the jobs of the app, in App.build:',
-      '  jobs: Jobs(registry: JobRegistry([${camel}Job<$deps>()]), store: (deps) => <the job store>),',
-      ...needs,
-    ];
-  } else {
-    if (!_providers.contains(options.name)) {
-      err.writeln(
-        'cadence add: no webhook for the provider ${options.name}. The providers are: ${_providers.join(', ')}.',
-      );
-      return exitUsage;
-    }
-    files = {
-      'lib/webhooks/stripe_webhook.dart': _stripeFile.replaceAll('YourDeps', deps),
-      'test/webhooks/stripe_webhook_test.dart': _stripeTest.replaceAll('__package__', package),
-    };
-    next = [
+      '  jobs: Jobs(registry: JobRegistry([${camel}Job<${target.deps}>()]), store: (deps) => <the job store>),',
+      ..._jobNeeds,
+    ],
+  ));
+}
+
+/// Gives why the job [name] is not correct, or `null` if it is correct.
+String? _jobNameProblem(String name) {
+  if (!_pascal.hasMatch(name)) return 'the name $name is not Pascal case, for example SendReminder.';
+  if (!cadenceHandlerClasses.contains('${name}Handler')) return null;
+  return 'the job $name gets the class ${name}Handler, which cadence also exports. '
+      'Use a different name, for example Send$name.';
+}
+
+/// Gives the files and the next steps of the webhook of the provider [name], or a `Fail` if no provider has the name.
+Checked<_Addition> _webhookAddition(String name, _Target target) {
+  if (!_providers.contains(name)) {
+    return _refused('no webhook for the provider $name. The providers are: ${_providers.join(', ')}.');
+  }
+  return Pass((
+    files: {
+      'lib/webhooks/stripe_webhook.dart': _stripeFile.replaceAll('YourDeps', target.deps),
+      'test/webhooks/stripe_webhook_test.dart': _stripeTest.replaceAll('__package__', target.package),
+    },
+    next: [
       'Add the package, if the service does not have it: dart pub add cadence_webhooks',
       'Add the route to the routes of the app, with the signing secrets of the endpoint:',
-      '  stripeWebhookRoute<$deps>((deps) => deps.stripeWebhookSecrets),',
+      '  stripeWebhookRoute<${target.deps}>((deps) => deps.stripeWebhookSecrets),',
       'Add the job of the events to the jobs of the app, in App.build:',
-      '  jobs: Jobs(registry: JobRegistry([processStripeEventJob<$deps>()]), store: (deps) => <the job store>),',
-      ...needs,
-    ];
-  }
+      '  jobs: Jobs(registry: JobRegistry([processStripeEventJob<${target.deps}>()]), store: (deps) => <the job store>),',
+      ..._jobNeeds,
+    ],
+  ));
+}
+
+/// Writes the [files] to the service in [directory]. Gives the exit code if a file is there already or a write fails.
+int? _writeFiles(Directory directory, Map<String, String> files, {required StringSink out, required StringSink err}) {
   try {
     for (final path in files.keys) {
       if (File('${directory.path}/$path').existsSync()) {
@@ -123,10 +155,7 @@ Future<int> add(
     err.writeln('cadence add: the files cannot be written: $error');
     return exitProblem;
   }
-  out
-    ..writeln()
-    ..writeln(next.join('\n'));
-  return exitOk;
+  return null;
 }
 
 /// Gives the type of the dependencies of the app of the service in [directory], or `null` if it is not clear.

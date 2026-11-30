@@ -389,11 +389,6 @@
       "function-length": 40
     }
   },
-  "packages/cadence_cli/lib/src/add_command.dart": {
-    "add": {
-      "function-length": 76
-    }
-  },
   "packages/cadence_cli/lib/src/app_runner.dart": {
     "DartAppRunner.run": {
       "function-length": 33
@@ -451,9 +446,6 @@
     "checkoutPackages": {
       "function-length": 30
     },
-    "create": {
-      "function-length": 105
-    },
     "neededPackages": {
       "function-length": 29
     }
@@ -461,11 +453,6 @@
   "packages/cadence_cli/lib/src/dart_program.dart": {
     "findDart": {
       "function-length": 32
-    }
-  },
-  "packages/cadence_cli/lib/src/dev_command.dart": {
-    "dev": {
-      "function-length": 28
     }
   },
   "packages/cadence_cli/lib/src/dev_server.dart": {
