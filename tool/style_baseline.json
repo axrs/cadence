@@ -401,23 +401,8 @@
     "DartAppRunner.serve": {
       "function-length": 24
     },
-    "checkRunnerSource": {
-      "function-length": 88
-    },
     "devRunnerSource": {
-      "function-length": 299
-    },
-    "diffRunnerSource": {
-      "function-length": 46
-    },
-    "exportRunnerSource": {
-      "function-length": 29
-    },
-    "jobsRunnerSource": {
-      "function-length": 69
-    },
-    "runnerSource": {
-      "function-length": 59
+      "function-length": 56
     }
   },
   "packages/cadence_cli/lib/src/asyncapi.dart": {
@@ -447,9 +432,6 @@
     }
   },
   "packages/cadence_cli/lib/src/config_command.dart": {
-    "configRunnerSource": {
-      "function-length": 55
-    },
     "configVariables": {
       "function-length": 52
     }
@@ -544,9 +526,6 @@
     "infraExport": {
       "function-length": 92
     },
-    "infraRunnerSource": {
-      "function-length": 58
-    },
     "layout": {
       "function-length": 30
     },
@@ -557,9 +536,6 @@
   "packages/cadence_cli/lib/src/invoke_command.dart": {
     "invoke": {
       "function-length": 32
-    },
-    "invokeRunnerSource": {
-      "function-length": 34
     }
   },
   "packages/cadence_cli/lib/src/issue_report.dart": {
@@ -573,9 +549,6 @@
   "packages/cadence_cli/lib/src/job_enqueue_command.dart": {
     "enqueueJob": {
       "function-length": 52
-    },
-    "enqueueRunnerSource": {
-      "function-length": 36
     }
   },
   "packages/cadence_cli/lib/src/job_env_command.dart": {
@@ -610,11 +583,6 @@
     },
     "messagesInit": {
       "function-length": 59
-    }
-  },
-  "packages/cadence_cli/lib/src/mock_command.dart": {
-    "mockRunnerSource": {
-      "function-length": 90
     }
   },
   "packages/cadence_cli/lib/src/openapi_command.dart": {

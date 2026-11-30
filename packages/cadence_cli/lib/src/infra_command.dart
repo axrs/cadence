@@ -22,7 +22,11 @@ import 'templates/infra_templates.dart';
 ///   `cron` expression, the `every` seconds or the `at` times, and the `zone`.
 String infraRunnerSource(CadenceConfig config) => runnerSource(
   config,
-  body: r'''
+  body: _infraRunnerSourceText,
+);
+
+/// The text of [infraRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _infraRunnerSourceText = r'''
 Map<String, Object?> _run(App<Object?, Object?> app) {
   final registry = app.jobRegistry;
   final queues = <String, int>{
@@ -77,8 +81,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
     ],
   };
 }
-''',
-);
+''';
 
 /// Gives the EventBridge Scheduler expressions of a [schedule] of the infra runner, or `null` if the scheduler cannot
 /// express it.

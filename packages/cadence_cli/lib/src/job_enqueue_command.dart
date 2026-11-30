@@ -21,10 +21,13 @@ import 'runner_result.dart';
 /// `input` as the contract encodes it, or `refused`, with the issues.
 String enqueueRunnerSource(CadenceConfig config, String name, String input) => runnerSource(
   config,
-  body:
-      '''
+  body: _enqueueRunnerSourceText.replaceAll('{{name}}', _literal(name)).replaceAll('{{input}}', _literal(input)),
+);
+
+/// The text of [enqueueRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _enqueueRunnerSourceText = '''
 Map<String, Object?> _run(App<Object?, Object?> app) {
-  const name = ${_literal(name)};
+  const name = {{name}};
   final job = [for (final job in app.jobRegistry.jobs) if (job.name == name) job].firstOrNull;
   if (job == null || job is ScheduledJob<Object?>) {
     final names = [for (final job in app.jobRegistry.jobs) if (job is! ScheduledJob<Object?>) job.name];
@@ -34,7 +37,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
   }
   final Object? data;
   try {
-    data = jsonDecode(${_literal(input)});
+    data = jsonDecode({{input}});
   } on FormatException catch (error) {
     return _refused('cadence.malformed', '/json', 'The input is not JSON: \${error.message}');
   }
@@ -54,8 +57,7 @@ Map<String, Object?> _refused(String code, String pointer, String reason) => {
     {'code': code, 'pointer': pointer, 'reason': reason},
   ],
 };
-''',
-);
+''';
 
 /// Gives a Dart string literal of [text].
 String _literal(String text) => jsonEncode(text).replaceAll(r'$', r'\$');

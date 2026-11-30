@@ -23,10 +23,13 @@ import 'runner_result.dart';
 String invokeRunnerSource(CadenceConfig config, String eventPath) => runnerSource(
   config,
   imports: const ['package:cadence_lambda/cadence_lambda.dart as lambda'],
-  body:
-      '''
+  body: _invokeRunnerSourceText.replaceAll('{{eventPath}}', _literal(eventPath)),
+);
+
+/// The text of [invokeRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _invokeRunnerSourceText = '''
 Future<Map<String, Object?>> _run(App<Object?, Object?> app) async {
-  final event = jsonDecode(File(${_literal(eventPath)}).readAsStringSync());
+  final event = jsonDecode(File({{eventPath}}).readAsStringSync());
   final invocation = lambda.Invocation(
     requestId: 'cadence-invoke',
     deadline: DateTime.now().toUtc().add(const Duration(minutes: 15)),
@@ -53,8 +56,7 @@ Future<Map<String, Object?>> _run(App<Object?, Object?> app) async {
       return {'issues': const <Object?>[], 'reply': value.payload};
   }
 }
-''',
-);
+''';
 
 /// Gives a Dart string literal of [text].
 String _literal(String text) => jsonEncode(text).replaceAll(r'$', r'\$');

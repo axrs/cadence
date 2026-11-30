@@ -18,62 +18,10 @@ import 'runner_result.dart';
 /// `package:shop_service/shop_config.dart#ShopConfig.contract`. The runner does not build the app. The result has
 /// `name` and `variables`. Each variable has `name`, `type`, `required`, `secret`, `rules` and, if it has one,
 /// `default` and `description`. If the reference is not a `ConfigContract`, the result has the text `error`.
-String configRunnerSource(FunctionRef reference) =>
-    '''
-// The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:cadence_contract/cadence_contract.dart';
-import '${reference.library}' as config_library;
-
-Future<void> main(List<String> arguments) async {
-  Map<String, Object?> result;
-  try {
-    final Object? found = config_library.${reference.name};
-    final Object? contract = found is Function ? Function.apply(found, const []) : found;
-    result = contract is ConfigContract<Object?>
-        ? _describe(contract)
-        : {'error': '$reference is \${contract.runtimeType}, not a ConfigContract'};
-  } on Object catch (error) {
-    result = {'error': '\$error'};
-  }
-  await File(arguments.single).writeAsString(jsonEncode(result));
-  exit(0);
-}
-
-const _shown = {'default', 'sensitive', 'nullable'};
-
-Map<String, Object?> _describe(ConfigContract<Object?> contract) {
-  final description = contract.describe();
-  final required = {...?(description.constraints['required'] as List<Object?>?)};
-  return {
-    'name': contract.name,
-    'variables': [
-      for (final MapEntry(key: name, value: field) in description.children.entries)
-        {
-          'name': name,
-          'type': field.type,
-          'required': required.contains(name),
-          'secret': field.constraints['sensitive'] == true,
-          if (field.constraints.containsKey('default')) 'default': _plain(field.constraints['default']),
-          if (field.description case final String text) 'description': text,
-          'rules': {
-            for (final MapEntry(:key, :value) in field.constraints.entries)
-              if (!_shown.contains(key)) key: _plain(value),
-          },
-        },
-    ],
-  };
-}
-
-Object? _plain(Object? value) => switch (value) {
-  null || num() || bool() || String() => value,
-  final List<Object?> list => [for (final item in list) _plain(item)],
-  final Enum item => item.name,
-  _ => '\$value',
-};
-''';
+String configRunnerSource(FunctionRef reference) => _configRunnerSourceText
+    .replaceAll('{{library}}', '${reference.library}')
+    .replaceAll('{{name}}', reference.name)
+    .replaceAll('{{reference}}', '$reference');
 
 /// Runs `cadence config` for the [config] of the service in [directory], and gives the exit code.
 ///
@@ -150,6 +98,63 @@ Future<int> configVariables(
     );
   return exitOk;
 }
+
+/// The text of [configRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _configRunnerSourceText = '''
+// The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence_contract/cadence_contract.dart';
+import '{{library}}' as config_library;
+
+Future<void> main(List<String> arguments) async {
+  Map<String, Object?> result;
+  try {
+    final Object? found = config_library.{{name}};
+    final Object? contract = found is Function ? Function.apply(found, const []) : found;
+    result = contract is ConfigContract<Object?>
+        ? _describe(contract)
+        : {'error': '{{reference}} is \${contract.runtimeType}, not a ConfigContract'};
+  } on Object catch (error) {
+    result = {'error': '\$error'};
+  }
+  await File(arguments.single).writeAsString(jsonEncode(result));
+  exit(0);
+}
+
+const _shown = {'default', 'sensitive', 'nullable'};
+
+Map<String, Object?> _describe(ConfigContract<Object?> contract) {
+  final description = contract.describe();
+  final required = {...?(description.constraints['required'] as List<Object?>?)};
+  return {
+    'name': contract.name,
+    'variables': [
+      for (final MapEntry(key: name, value: field) in description.children.entries)
+        {
+          'name': name,
+          'type': field.type,
+          'required': required.contains(name),
+          'secret': field.constraints['sensitive'] == true,
+          if (field.constraints.containsKey('default')) 'default': _plain(field.constraints['default']),
+          if (field.description case final String text) 'description': text,
+          'rules': {
+            for (final MapEntry(:key, :value) in field.constraints.entries)
+              if (!_shown.contains(key)) key: _plain(value),
+          },
+        },
+    ],
+  };
+}
+
+Object? _plain(Object? value) => switch (value) {
+  null || num() || bool() || String() => value,
+  final List<Object?> list => [for (final item in list) _plain(item)],
+  final Enum item => item.name,
+  _ => '\$value',
+};
+''';
 
 /// Gives the [value] as a short text: a list with commas, and a text with no quotes.
 String _text(Object? value) => switch (value) {

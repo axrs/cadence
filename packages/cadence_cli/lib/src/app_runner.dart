@@ -145,12 +145,11 @@ final class DartAppRunner implements AppRunner {
 String checkRunnerSource(CadenceConfig config, {bool samples = false}) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],
-  body:
-      '''
-const _withSamples = $samples;
+  body: 'const _withSamples = $samples;\n\n$_checkRunnerSourceText',
+);
 
-'''
-      r'''
+/// The text of [checkRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _checkRunnerSourceText = r'''
 Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
   'namespace': app.namespace,
@@ -229,8 +228,7 @@ Map<String, Object?> _snapshot(App<Object?, Object?> app, ApiVersion version) {
     'nonBreaking': [for (final change in diff.nonBreaking) '$change'],
   };
 }
-''',
-);
+''';
 
 /// Gives the source of the runner of `cadence routes` for the [config].
 ///
@@ -261,7 +259,11 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
 String exportRunnerSource(CadenceConfig config) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],
-  body: r'''
+  body: _exportRunnerSourceText,
+);
+
+/// The text of [exportRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _exportRunnerSourceText = r'''
 Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
   'namespace': app.namespace,
@@ -286,8 +288,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
         },
   ],
 };
-''',
-);
+''';
 
 /// Gives the source of the runner of `cadence job list` for the [config].
 ///
@@ -301,9 +302,12 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
 String jobsRunnerSource(CadenceConfig config, {int count = 3}) => runnerSource(
   config,
   imports: const ['package:timezone/data/latest_all.dart as tz_data', 'package:timezone/timezone.dart as tz'],
-  body:
-      '''
-const _count = $count;
+  body: _jobsRunnerSourceText.replaceAll('{{count}}', '$count'),
+);
+
+/// The text of [jobsRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _jobsRunnerSourceText = '''
+const _count = {{count}};
 
 Map<String, Object?> _run(App<Object?, Object?> app) {
   tz_data.initializeTimeZones();
@@ -366,8 +370,7 @@ String _local(DateTime slot, String zone) {
     return slot.toIso8601String();
   }
 }
-''',
-);
+''';
 
 /// Gives the source of the runner of `cadence diff` for the [config].
 ///
@@ -386,9 +389,12 @@ String _local(DateTime slot, String zone) {
 String diffRunnerSource(CadenceConfig config, {required String folder}) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],
-  body:
-      '''
-const _folder = ${jsonEncode(folder)};
+  body: _diffRunnerSourceText.replaceAll('{{folder}}', jsonEncode(folder)),
+);
+
+/// The text of [diffRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _diffRunnerSourceText = '''
+const _folder = {{folder}};
 
 Map<String, Object?> _run(App<Object?, Object?> app) {
   final before = <String, Object?>{};
@@ -428,8 +434,7 @@ Map<String, Object?> _compare(String version, Object? before, Object? after) {
     'nonBreaking': [for (final change in diff.nonBreaking) '\$change'],
   };
 }
-''',
-);
+''';
 
 /// Gives the source of a runner for the [config]: the code that builds the app, and the [body] of the command.
 ///
@@ -443,16 +448,25 @@ Map<String, Object?> _compare(String version, Object? before, Object? after) {
 /// The runner writes a JSON object to the file of its first argument. If the root or the build fails, the object has
 /// the `issues`. Each issue has `code`, `pointer` and `reason`. If a function of the configuration does not agree
 /// with its contract or throws, the object has the text `error`. Else the object is the result of `_run`.
-String runnerSource(CadenceConfig config, {required String body, List<String> imports = const []}) =>
-    '''
+String runnerSource(CadenceConfig config, {required String body, List<String> imports = const []}) => _runnerSourceText
+    .replaceAll('{{imports}}', [for (final library in imports) _import(library)].join())
+    .replaceAll('{{appLibrary}}', '${config.app.library}')
+    .replaceAll('{{toolingLibrary}}', '${config.tooling.library}')
+    .replaceAll('{{toolingName}}', config.tooling.name)
+    .replaceAll('{{appName}}', config.app.name)
+    .replaceAll('{{app}}', '${config.app}')
+    .replaceAll('{{body}}', body);
+
+/// The text of [runnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _runnerSourceText = '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-${[for (final library in imports) _import(library)].join()}import '${config.app.library}' as app_library;
-import '${config.tooling.library}' as root_library;
+{{imports}}import '{{appLibrary}}' as app_library;
+import '{{toolingLibrary}}' as root_library;
 
 Future<void> main(List<String> arguments) async {
   Map<String, Object?> result;
@@ -467,7 +481,7 @@ Future<void> main(List<String> arguments) async {
 }
 
 Future<Object> _build() async {
-  final Object? made = await root_library.${config.tooling.name}();
+  final Object? made = await root_library.{{toolingName}}();
   var root = made;
   if (made is Checked<Object?>) {
     switch (made) {
@@ -477,12 +491,12 @@ Future<Object> _build() async {
         root = value;
     }
   }
-  final Function build = app_library.${config.app.name};
+  final Function build = app_library.{{appName}};
   final Object? built = await Function.apply(build, [root], {#auth: const _Anonymous()});
   return switch (built) {
     Fail(:final issues) => {'issues': _issues(issues)},
     Pass(value: final App<Object?, Object?> app) => app,
-    _ => {'error': '${config.app} gave \${built.runtimeType}, not a Checked<App>'},
+    _ => {'error': '{{app}} gave \${built.runtimeType}, not a Checked<App>'},
   };
 }
 
@@ -502,7 +516,7 @@ final class _Anonymous implements Authenticator<Never> {
   Future<AuthOutcome> authenticate(RawRequest request, Never deps) async => const Anonymous();
 }
 
-$body''';
+{{body}}''';
 
 /// The name of the service extension that builds the app again in the runner of `cadence dev`.
 ///
@@ -549,22 +563,10 @@ String devRunnerSource(CadenceConfig config, {num? clockSpeed, File? localSeedFi
   };
   final issuer = local == null
       ? ''
-      : '''
-
-final _issuer = cadence_auth.LocalIssuer(issuer: '$localIssuerUrl', audience: '$localAudience', seed: _localSeed());
-
-/// Reads the seed of the local issuer from the file that cadence dev wrote. This source does not hold the seed.
-List<int> _localSeed() {
-  try {
-    final data = jsonDecode(File(${_dartString(localSeedFile?.absolute.path ?? '')}).readAsStringSync());
-    if (data case {'seed': final String text}) return base64Url.decode(text);
-    stderr.writeln('The file of the local issuer has no seed.');
-  } on Object catch (error) {
-    stderr.writeln('The runner did not read the key of the local issuer: \$error');
-  }
-  exit(1);
-}
-''';
+      : _devIssuerText
+            .replaceAll('{{localIssuerUrl}}', localIssuerUrl)
+            .replaceAll('{{localAudience}}', localAudience)
+            .replaceAll('{{path}}', _dartString(localSeedFile?.absolute.path ?? ''));
   final issuerLine = local == null
       ? ''
       : "\n  stdout.writeln('Local issuer: $localIssuerUrl, audience $localAudience. "
@@ -579,9 +581,56 @@ List<int> _localSeed() {
   final maxSleepLine = clockSpeed == null
       ? ''
       : '\n    maxSleep: Duration(microseconds: (60000000 / $clockSpeed).round()),';
-  final speedClock = clockSpeed == null
-      ? ''
-      : '''
+  final speedClock = clockSpeed == null ? '' : _devSpeedClockText;
+  return _devRunnerText
+      .replaceAll('{{appLibrary}}', '${config.app.library}')
+      .replaceAll('{{devLibrary}}', '${dev.library}')
+      .replaceAll(
+        '{{authKitImport}}',
+        local == null ? '' : "import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;\n",
+      )
+      .replaceAll('{{authImport}}', auth == null ? '' : "import '${auth.library}' as auth_library;\n")
+      .replaceAll(
+        '{{clockSpeed}}',
+        clockSpeed == null ? 'const Clock _clock = Clock.system();' : 'final Clock _clock = _SpeedClock($clockSpeed);',
+      )
+      .replaceAll('{{issuer}}', issuer)
+      .replaceAll('{{appName}}', config.app.name)
+      .replaceAll('{{authArgument}}', authArgument)
+      .replaceAll('{{clockLine}}', clockLine)
+      .replaceAll('{{issuerLine}}', issuerLine)
+      .replaceAll('{{rebuildExtension}}', rebuildExtension)
+      .replaceAll('{{namespaceRecordPath}}', namespaceRecordPath)
+      .replaceAll('{{maxSleepLine}}', maxSleepLine)
+      .replaceAll('{{makeRoot}}', makeRoot)
+      .replaceAll('{{dev}}', '$dev')
+      .replaceAll('{{app}}', '${config.app}')
+      .replaceAll('{{explorerHtml}}', base64Encode(utf8.encode(explorerHtml)))
+      .replaceAll('{{explorerScript}}', base64Encode(utf8.encode(explorerScript)))
+      .replaceAll('{{explorerStyle}}', base64Encode(utf8.encode(explorerStyle)))
+      .replaceAll('{{speedClock}}', speedClock);
+}
+
+/// The text of [devRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _devIssuerText = '''
+
+final _issuer = cadence_auth.LocalIssuer(issuer: '{{localIssuerUrl}}', audience: '{{localAudience}}', seed: _localSeed());
+
+/// Reads the seed of the local issuer from the file that cadence dev wrote. This source does not hold the seed.
+List<int> _localSeed() {
+  try {
+    final data = jsonDecode(File({{path}}).readAsStringSync());
+    if (data case {'seed': final String text}) return base64Url.decode(text);
+    stderr.writeln('The file of the local issuer has no seed.');
+  } on Object catch (error) {
+    stderr.writeln('The runner did not read the key of the local issuer: \$error');
+  }
+  exit(1);
+}
+''';
+
+/// The text of [devRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _devSpeedClockText = '''
 
 final class _SpeedClock implements Clock {
   _SpeedClock(this.speed);
@@ -594,7 +643,9 @@ final class _SpeedClock implements Clock {
   DateTime now() => _start.add(Duration(microseconds: (_watch.elapsedMicroseconds * speed).round()));
 }
 ''';
-  return '''
+
+/// The text of [devRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _devRunnerText = '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
 import 'dart:async';
 import 'dart:convert';
@@ -605,13 +656,13 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:shelf/shelf.dart' as shelf;
-import '${config.app.library}' as app_library;
-import '${dev.library}' as root_library;
-${local == null ? '' : "import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;\n"}${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
-${clockSpeed == null ? 'const Clock _clock = Clock.system();' : 'final Clock _clock = _SpeedClock($clockSpeed);'}
-$issuer
+import '{{appLibrary}}' as app_library;
+import '{{devLibrary}}' as root_library;
+{{authKitImport}}{{authImport}}
+{{clockSpeed}}
+{{issuer}}
 // The static types of the functions give the type arguments R and D.
-Future<void> main() => _serve(app_library.${config.app.name}$authArgument);
+Future<void> main() => _serve(app_library.{{appName}}{{authArgument}});
 
 Future<void> _serve<R, D>(
   FutureOr<Checked<App<R, D>>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build, {
@@ -631,12 +682,12 @@ Future<void> _serve<R, D>(
     ..writeln();
   if (build is! _BuildWithLogs<R, D>) {
     stdout
-      ..writeln('The logs of the app are in its own format. For text logs, give ${config.app.name} the argument LogPolicy? logs.')
+      ..writeln('The logs of the app are in its own format. For text logs, give {{appName}} the argument LogPolicy? logs.')
       ..writeln();
   }
   final queue = AfterResponseQueue();
   var handler = _handlerOf(app, queue);
-  var workers = _work(app);$clockLine$issuerLine
+  var workers = _work(app);{{clockLine}}{{issuerLine}}
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final HttpServer server;
   try {
@@ -647,7 +698,7 @@ Future<void> _serve<R, D>(
   }
   _port = server.port;
   server.listen((request) => handleHttpRequest((shelfRequest) => handler(shelfRequest), request));
-  registerExtension('$rebuildExtension', (method, parameters) async {
+  registerExtension('{{rebuildExtension}}', (method, parameters) async {
     switch (await _build(build, auth)) {
       case Fail(:final issues):
         _writeIssues(issues);
@@ -665,10 +716,10 @@ Future<void> _serve<R, D>(
     ..writeln('Explorer: http://localhost:\${server.port}/_\${app.namespace}');
 }
 
-/// Writes the [namespace] of the app to `$namespaceRecordPath`, for `cadence trace` and `cadence explain`.
+/// Writes the [namespace] of the app to `{{namespaceRecordPath}}`, for `cadence trace` and `cadence explain`.
 void _recordNamespace(String namespace) {
   try {
-    File('$namespaceRecordPath')
+    File('{{namespaceRecordPath}}')
       ..createSync(recursive: true)
       ..writeAsStringSync(namespace);
   } on Object catch (_) {
@@ -681,7 +732,7 @@ JobWorkers<R, D>? _work<R, D>(App<R, D> app) {
   final runner = _activity.observe(JobRunner.of(app, clock: _clock));
   if (app.jobRegistry.jobs.isEmpty) return null;
   final workers = JobWorkers<R, D>(
-    runner,$maxSleepLine
+    runner,{{maxSleepLine}}
     onFail: (where, issues) {
       stderr.writeln('A job \$where failed. Issues: \${issues.length}.');
       for (final issue in issues) {
@@ -700,7 +751,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
   Authenticator<D> Function(R root)? auth,
 ) async {
   try {
-    final Object? made = await $makeRoot;
+    final Object? made = await {{makeRoot}};
     var root = made;
     if (made is Checked<Object?>) {
       switch (made) {
@@ -711,7 +762,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
       }
     }
     if (root is! R) {
-      stderr.writeln('$dev gave \${root.runtimeType}, not the root of ${config.app}.');
+      stderr.writeln('{{dev}} gave \${root.runtimeType}, not the root of {{app}}.');
       return Fail(Issues.single(Unexpected(root.runtimeType, StackTrace.current)));
     }
     const security = SecurityPolicy.relaxed(environment: Environment.local);
@@ -720,7 +771,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
     if (build is _BuildWithLogs<R, D>) return await build(root, auth: authenticator, security: security, logs: _devLogs);
     return await build(root, auth: authenticator, security: security);
   } on Object catch (error, stackTrace) {
-    stderr.writeln('cadence dev could not build the app with ${config.app} and $dev: \$error');
+    stderr.writeln('cadence dev could not build the app with {{app}} and {{dev}}: \$error');
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
 }
@@ -749,9 +800,9 @@ var _port = 0;
 /// The files of the explorer, with their content types, by their path after `/_<namespace>`. The paths in the files
 /// are at `/_cadence`. `_explore` changes them to the namespace of the app.
 final _assets = <String, (String, String)>{
-  '': ('text/html; charset=utf-8', utf8.decode(base64Decode('${base64Encode(utf8.encode(explorerHtml))}'))),
-  '/explorer.js': ('text/javascript; charset=utf-8', utf8.decode(base64Decode('${base64Encode(utf8.encode(explorerScript))}'))),
-  '/explorer.css': ('text/css; charset=utf-8', utf8.decode(base64Decode('${base64Encode(utf8.encode(explorerStyle))}'))),
+  '': ('text/html; charset=utf-8', utf8.decode(base64Decode('{{explorerHtml}}'))),
+  '/explorer.js': ('text/javascript; charset=utf-8', utf8.decode(base64Decode('{{explorerScript}}'))),
+  '/explorer.css': ('text/css; charset=utf-8', utf8.decode(base64Decode('{{explorerStyle}}'))),
 };
 
 /// The paths of the views of the explorer after `/_<namespace>`. Each view is the same page.
@@ -837,8 +888,7 @@ final class _Anonymous implements Authenticator<Never> {
   @override
   Future<AuthOutcome> authenticate(RawRequest request, Never deps) async => const Anonymous();
 }
-$speedClock''';
-}
+{{speedClock}}''';
 
 /// Gives the import line of the [library]: a URI, with a prefix after ` as ` if there is one.
 String _import(String library) {

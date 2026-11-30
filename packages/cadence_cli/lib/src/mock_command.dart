@@ -44,7 +44,21 @@ String mockRunnerSource(CadenceConfig config, {int seed = 0, String? cors}) {
   final corsArgument = cors == null
       ? ''
       : ", cors: Cors.allow(origins: {'${cors.replaceAll("'", '')}'}, allowHeaders: {...Cors.defaultAllowHeaders, 'prefer'})";
-  return '''
+  return _mockRunnerSourceText
+      .replaceAll('{{appLibrary}}', '${config.app.library}')
+      .replaceAll('{{toolingLibrary}}', '${config.tooling.library}')
+      .replaceAll('{{authImport}}', auth == null ? '' : "import '${auth.library}' as auth_library;\n")
+      .replaceAll('{{appName}}', config.app.name)
+      .replaceAll('{{authArgument}}', auth == null ? '' : ', auth: auth_library.${auth.name}')
+      .replaceAll('{{seed}}', '$seed')
+      .replaceAll('{{toolingName}}', config.tooling.name)
+      .replaceAll('{{tooling}}', '${config.tooling}')
+      .replaceAll('{{app}}', '${config.app}')
+      .replaceAll('{{corsArgument}}', corsArgument);
+}
+
+/// The text of [mockRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
+const _mockRunnerSourceText = '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
 import 'dart:io';
 
@@ -52,11 +66,11 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:cadence_test/cadence_test.dart' show mockApp;
-import '${config.app.library}' as app_library;
-import '${config.tooling.library}' as root_library;
-${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
+import '{{appLibrary}}' as app_library;
+import '{{toolingLibrary}}' as root_library;
+{{authImport}}
 // The static types of the functions give the type arguments R and D.
-Future<void> main() => _serve(app_library.${config.app.name}${auth == null ? '' : ', auth: auth_library.${auth.name}'});
+Future<void> main() => _serve(app_library.{{appName}}{{authArgument}});
 
 Future<void> _serve<R, D>(
   Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build, {
@@ -87,7 +101,7 @@ Future<void> _serve<R, D>(
   final handler = toShelf(app);
   server.listen((request) => handleHttpRequest(handler, request));
   stdout
-    ..writeln('Each handler gives a documented response, with the seed $seed.')
+    ..writeln('Each handler gives a documented response, with the seed {{seed}}.')
     ..writeln('Choose a response with the header Prefer: code=<status> or Prefer: example=<name>.')
     ..writeln('Listening on http://localhost:\${server.port}');
 }
@@ -97,7 +111,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
   Authenticator<D> Function(R root)? auth,
 ) async {
   try {
-    final Object? made = await root_library.${config.tooling.name}();
+    final Object? made = await root_library.{{toolingName}}();
     var root = made;
     if (made is Checked<Object?>) {
       switch (made) {
@@ -108,17 +122,17 @@ Future<Checked<App<R, D>>> _build<R, D>(
       }
     }
     if (root is! R) {
-      stderr.writeln('${config.tooling} gave \${root.runtimeType}, not the root of ${config.app}.');
+      stderr.writeln('{{tooling}} gave \${root.runtimeType}, not the root of {{app}}.');
       return Fail(Issues.single(Unexpected(root.runtimeType, StackTrace.current)));
     }
-    const security = SecurityPolicy.relaxed(environment: Environment.local$corsArgument);
+    const security = SecurityPolicy.relaxed(environment: Environment.local{{corsArgument}});
     final authenticator = auth?.call(root) ?? const _Anonymous();
     return switch (build(root, auth: authenticator, security: security)) {
       Fail(:final issues) => Fail(issues),
-      Pass(value: final app) => mockApp(app, seed: $seed),
+      Pass(value: final app) => mockApp(app, seed: {{seed}}),
     };
   } on Object catch (error, stackTrace) {
-    stderr.writeln('cadence mock could not build the app with ${config.app} and ${config.tooling}: \$error');
+    stderr.writeln('cadence mock could not build the app with {{app}} and {{tooling}}: \$error');
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
 }
@@ -130,4 +144,3 @@ final class _Anonymous implements Authenticator<Never> {
   Future<AuthOutcome> authenticate(RawRequest request, Never deps) async => const Anonymous();
 }
 ''';
-}
