@@ -621,24 +621,6 @@
     }
   },
   "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
-    "_ClassWriter._issue": {
-      "function-length": 48
-    },
-    "_ClassWriter._members": {
-      "function-length": 58
-    },
-    "_ClassWriter._object": {
-      "function-length": 25
-    },
-    "_ClassWriter._toRequest": {
-      "function-length": 38
-    },
-    "_ClassWriter._union": {
-      "function-length": 56
-    },
-    "_ClassWriter.write": {
-      "function-length": 33
-    },
     "_namedArguments": {
       "function-length": 24
     },

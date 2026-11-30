@@ -71,6 +71,127 @@ const _keep = r'_$keep';
 /// The name of the getter of a members mixin that gives the value as its class.
 const _value = r'_$value';
 
+/// Puts the value of each placeholder `{{name}}` of the [text] in it, from the [values].
+///
+/// The function reads the text one time. Thus it does not fill a placeholder in a value again.
+String _fill(String text, Map<String, String> values) =>
+    text.replaceAllMapped(RegExp(r'\{\{(\w+)\}\}'), (match) => values[match[1]]!);
+
+/// The case lists of a union: the variants by their type, the parts of the variants, and the cases of `toData`.
+typedef _Union = ({Map<String, ClassElement> variants, List<String> parts, List<String> cases});
+
+/// The text of the contract of a union. The method `_union` puts the value of each placeholder `{{name}}` in it.
+const _unionText = r'''
+/// The contract of the union [{{className}}].
+const _${{className}}Contract = Contract<{{className}}>(
+  name: '{{className}}',
+  schema: Union<{{className}}>({{discriminator}}, {
+{{variantRules}}
+  }{{options}}),
+  toData: _${{className}}ToData,
+);
+
+Object? _${{className}}ToData({{className}} value) => switch (value) {
+{{cases}}
+};
+
+{{parts}}''';
+
+/// The text of an issue kind. The method `_issue` puts the value of each placeholder `{{name}}` in it.
+const _issueText = r'''
+/// The description of the issue kind [{{className}}]: its code, its status and its `fromParams`.
+const _${{className}}Info = IssueInfo<{{className}}>({{code}}, status: {{status}}, fromParams: _${{className}}FromParams);
+
+/// Makes a [{{className}}] from the params of a problem. If a param is missing or not correct, gives a `Fail`.
+///
+/// A param that the kind does not know is not an issue, because a later version of the server can add params.
+Checked<{{className}}> _${{className}}FromParams(Map<String, Object?> params) =>
+    const ObjectRule(_${{className}}Read, strict: false).parse(params);
+
+Checked<{{className}}> _${{className}}Read(ObjectReader {{f}}) {
+{{reads}}
+  {{build}}
+}
+
+/// The members of the issue kind [{{className}}]: `descriptor` and `params`. Only [{{className}}] mixes in this mixin.
+base mixin _${{className}}Issue on DomainIssue {
+  @override
+  IssueInfo<{{className}}> get descriptor => _${{className}}Info;
+
+  @override
+{{params}}
+}
+''';
+
+/// The text of the getter `params` of an issue kind. The method `_paramsOf` puts the value of each placeholder
+/// `{{name}}` in it.
+const _paramsText = r'''
+  Map<String, Object?> get params {
+    final value = this as {{className}};
+    return {
+{{entries}}
+    };
+  }''';
+
+/// The parts of a request of a client: the path, the query, the headers, the cookies and the body.
+typedef _RequestParts = ({
+  List<String> path,
+  List<String> query,
+  List<String> headers,
+  List<String> cookies,
+  List<String> body,
+});
+
+/// The text of the read and the Data of an object. The method `_object` puts the value of each placeholder
+/// `{{name}}` in it.
+const _objectText = r'''
+{{contract}}{{readDoc}}Checked<{{className}}> _${{className}}Read(ObjectReader {{f}}) {
+{{reads}}
+  {{build}}
+}
+
+{{dataType}} _${{className}}ToData({{className}} value) => {
+{{data}}
+};
+''';
+
+/// The text of the contract of an object. The method `_object` puts the value of each placeholder `{{name}}` in it.
+const _contractText = r'''
+/// The contract `{{contractName}}` of [{{className}}].
+const _${{className}}Contract = Contract<{{className}}>(name: {{nameLiteral}}, schema: {{schema}}, toData: _${{className}}ToData);
+
+''';
+
+/// The text of the parts of a request for a client. The method `_toRequest` puts the value of each placeholder
+/// `{{name}}` in it.
+const _toRequestText = r'''
+
+/// Gives the parts of a request for [value], for a client.
+ClientRequestParts _${{className}}ToRequest({{className}} value) => {{const}}ClientRequestParts({{parts}});
+''';
+
+/// The text of the mixin of the members of a class. The method `_members` puts the value of each placeholder
+/// `{{name}}` in it.
+const _membersText = r'''
+/// The members of [{{className}}]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _${{className}}Members {
+  /// The value as a [{{className}}]. Only [{{className}}] mixes in this mixin.
+  {{className}} get {{value}} => this as {{className}};
+
+  @override
+  bool operator ==(Object other) => identical(this, other) || {{equal}};
+
+  @override
+  int get hashCode => {{hash}};
+
+  @override
+  String toString() => '{{className}}({{texts}})';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  {{className}} copyWith({{named}}) => {{copy}};
+}
+''';
+
 /// The kinds of contract that the generator writes.
 enum _Kind {
   incomingRequest('IncomingRequest'),
@@ -193,30 +314,44 @@ final class _ClassWriter {
       _error('the class has no unnamed constructor.');
       return null;
     }
+    _checkParameters(fields, constructor);
+    final reads = [for (final field in fields) ?_read(field)];
+    final groups = _together(fields);
+    if (kind == .incomingRequest) _checkBody(fields);
+    if (reads.length != fields.length) return null;
+    final shape = (reads: reads, arguments: _arguments(constructor), fields: fields);
+    if (kind == .issue) return _issue(shape);
+    final contract = _contractOf(shape, groups);
+    if (contract == null || kind == .union) return contract;
+    return '$contract\n${_members(fields, constructor)}';
+  }
+
+  /// Reports an error for each parameter of the [constructor] that is not one of the [fields].
+  void _checkParameters(List<FieldElement> fields, ConstructorElement constructor) {
     final names = {for (final field in fields) field.name};
     for (final parameter in constructor.formalParameters) {
       if (!names.contains(parameter.name)) {
         _error('the constructor parameter `${parameter.displayName}` is not a field.');
       }
     }
-    final reads = [for (final field in fields) ?_read(field)];
-    final groups = _together(fields);
-    final arguments = [
-      for (final parameter in constructor.formalParameters)
-        '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${parameter.displayName}.value${_toSet(parameter.name)}',
-    ];
-    if (kind == .incomingRequest) _checkBody(fields);
-    if (reads.length != fields.length) return null;
-    final shape = (reads: reads, arguments: arguments, fields: fields);
-    if (kind == .issue) return _issue(shape);
+  }
+
+  /// Gives the arguments of the [constructor] in the function that reads the class: the value of each field.
+  List<String> _arguments(ConstructorElement constructor) => [
+    for (final parameter in constructor.formalParameters)
+      '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${parameter.displayName}.value${_toSet(parameter.name)}',
+  ];
+
+  /// Gives the contract of the class of the [shape] for its kind, or `null` if it has a problem.
+  ///
+  /// The [groups] are the fields that must be present together.
+  String? _contractOf(_Shape shape, List<String> groups) {
     final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
-    final contract = switch (kind) {
+    return switch (kind) {
       .incomingRequest => _request(contractName, shape),
       .union => _union(),
       .incomingBody || .outgoing || .row || .variant || .issue => _object(contractName, _grouped(groups, shape)),
     };
-    if (contract == null || kind == .union) return contract;
-    return '$contract\n${_members(fields, constructor)}';
   }
 
   /// Writes the mixin `_$<Name>Members` with `==`, `hashCode`, `toString` and `copyWith` of the class.
@@ -224,64 +359,67 @@ final class _ClassWriter {
   /// The class uses the members if it mixes in the mixin. The `==` and the `hashCode` compare the items of a
   /// collection with `ValueEquality`. The `toString` does not show the value of a field with `@Sensitive()`.
   String _members(List<FieldElement> fields, ConstructorElement constructor) {
-    String typeOf(FieldElement field) => field.type.getDisplayString();
-    bool nullable(FieldElement field) => field.type.nullabilitySuffix == .question;
-    bool collection(FieldElement field) => switch (types.promoteToNonNull(field.type)) {
-      // A `Uint8List` is a list too.
-      final InterfaceType type => [
-        type,
-        ...type.allSupertypes,
-      ].any((type) => type.isDartCoreList || type.isDartCoreSet || type.isDartCoreMap),
-      _ => false,
-    };
-    final byName = {for (final field in fields) field.name: field};
-    String own(FieldElement field) => '$_value.${field.displayName}';
-    final equal = [
-      'other is $className',
-      for (final field in fields)
-        collection(field)
-            ? 'ValueEquality.equals(other.${field.displayName}, ${own(field)})'
-            : 'other.${field.displayName} == ${own(field)}',
-    ];
+    final equal = ['other is $className', for (final field in fields) _equalOf(field)];
     final hashes = [
-      for (final field in fields) collection(field) ? 'ValueEquality.hash(${own(field)})' : own(field),
+      for (final field in fields) _isCollection(field) ? 'ValueEquality.hash(${_own(field)})' : _own(field),
     ];
-    final texts = [
-      for (final field in fields)
-        _annotationsOf(field).containsKey('Sensitive')
-            ? '${field.displayName}: <redacted>'
-            : '${field.displayName}: \${${own(field)}}',
-    ];
+    final texts = [for (final field in fields) _textOf(field)];
+    final (named, copy) = _copyWith(fields, constructor);
+    return _fill(_membersText, {
+      'equal': equal.join(' && '),
+      'hash': fields.isEmpty ? '($className).hashCode' : 'Object.hashAll([${hashes.join(', ')}])',
+      'texts': texts.join(', '),
+      'named': named,
+      'copy': copy,
+      'value': _value,
+      'className': className,
+    });
+  }
+
+  /// Gives the type of the [field] as source.
+  String _typeOf(FieldElement field) => field.type.getDisplayString();
+
+  /// Gives whether the type of the [field] is nullable.
+  bool _isNullable(FieldElement field) => field.type.nullabilitySuffix == .question;
+
+  /// Gives whether the [field] is a list, a set or a map. A `Uint8List` is a list too.
+  bool _isCollection(FieldElement field) => switch (types.promoteToNonNull(field.type)) {
+    final InterfaceType type => [
+      type,
+      ...type.allSupertypes,
+    ].any((type) => type.isDartCoreList || type.isDartCoreSet || type.isDartCoreMap),
+    _ => false,
+  };
+
+  /// Gives the expression of the value of the [field] in the mixin.
+  String _own(FieldElement field) => '$_value.${field.displayName}';
+
+  /// Gives the condition of `==` for the [field]. A collection compares its items with `ValueEquality`.
+  String _equalOf(FieldElement field) => _isCollection(field)
+      ? 'ValueEquality.equals(other.${field.displayName}, ${_own(field)})'
+      : 'other.${field.displayName} == ${_own(field)}';
+
+  /// Gives the text of the [field] in `toString`. A field with `@Sensitive()` shows no value.
+  String _textOf(FieldElement field) => _annotationsOf(field).containsKey('Sensitive')
+      ? '${field.displayName}: <redacted>'
+      : '${field.displayName}: \${${_own(field)}}';
+
+  /// Gives the named parameters of `copyWith`, and the expression that makes the copy with the [constructor].
+  (String, String) _copyWith(List<FieldElement> fields, ConstructorElement constructor) {
+    final byName = {for (final field in fields) field.name: field};
     final parameters = [
       for (final field in fields)
-        nullable(field) ? 'Object? ${field.displayName} = $_keep,' : '${typeOf(field)}? ${field.displayName},',
+        _isNullable(field) ? 'Object? ${field.displayName} = $_keep,' : '${_typeOf(field)}? ${field.displayName},',
     ];
     final values = [
       for (final parameter in constructor.formalParameters)
         if (byName[parameter.name] case final field?)
-          '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${_copied(field, typeOf(field), nullable(field))},',
+          '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${_copied(field, _typeOf(field), _isNullable(field))},',
     ];
-    final hash = fields.isEmpty ? '($className).hashCode' : 'Object.hashAll([${hashes.join(', ')}])';
-    final named = parameters.isEmpty ? '' : '{${parameters.join(' ')}}';
-    return '''
-/// The members of [$className]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
-mixin _\$${className}Members {
-  /// The value as a [$className]. Only [$className] mixes in this mixin.
-  $className get $_value => this as $className;
-
-  @override
-  bool operator ==(Object other) => identical(this, other) || ${equal.join(' && ')};
-
-  @override
-  int get hashCode => $hash;
-
-  @override
-  String toString() => '$className(${texts.join(', ')})';
-
-  /// Gives a copy of the value. Each value that you give replaces the value of its field.
-  $className copyWith($named) => ${values.isEmpty && constructor.isConst ? 'const ' : ''}$className(${values.join(' ')});
-}
-''';
+    return (
+      parameters.isEmpty ? '' : '{${parameters.join(' ')}}',
+      '${values.isEmpty && constructor.isConst ? 'const ' : ''}$className(${values.join(' ')})',
+    );
   }
 
   /// Gives the value of the [field] in `copyWith`: the parameter, or the value of the field.
@@ -297,56 +435,52 @@ mixin _\$${className}Members {
     }
     final annotation = classAnnotations['UnionContract']!;
     final discriminator = _string(annotation.$1, 'discriminator');
-    final subclasses = [
-      for (final subclass in type.library.classes)
-        if (subclass.supertype?.element == type) subclass,
-    ];
-    final variants = <String, ClassElement>{};
-    final parts = <String>[];
-    final cases = <String>[];
-    for (final subclass in subclasses) {
-      final variant = _annotationsOf(subclass)['Variant'];
-      final name = subclass.name ?? '';
-      if (variant == null) {
-        if (!subclass.methods.any((method) => method.name == 'toData') &&
-            !type.methods.any((method) => method.name == 'toData')) {
-          _error('the subclass `$name` has no `@Variant`, so it needs a method `toData`.');
-        }
-        cases.add('final $name variant => variant.toData(),');
-        continue;
-      }
-      final value = _string(variant.$1, 'type');
-      variants[value] = subclass;
-      final written = _ClassWriter(types, rules, errors, type: subclass, kind: .variant).write();
-      if (written != null) parts.add(written);
-      cases.add(
-        'final $name variant => {${dartLiteral(discriminator)}: ${dartLiteral(value)}, ..._\$${name}ToData(variant)},',
-      );
+    final union = (variants: <String, ClassElement>{}, parts: <String>[], cases: <String>[]);
+    for (final subclass in type.library.classes) {
+      if (subclass.supertype?.element == type) _addCase(subclass, discriminator, union);
     }
-    if (variants.isEmpty) _error('a union needs a subclass with `@Variant`.');
-    final options = [
-      for (final MapEntry(:key, :value) in _namedArguments(annotation.$2).entries)
-        if (key != 'discriminator') '$key: $value',
-    ];
-    final variantRules = [
-      for (final MapEntry(:key, :value) in variants.entries)
-        '${dartLiteral(key)}: ObjectRule<$className>(_\$${value.displayName}Read),',
-    ];
-    return '''
-/// The contract of the union [$className].
-const _\$${className}Contract = Contract<$className>(
-  name: '$className',
-  schema: Union<$className>(${dartLiteral(discriminator)}, {
-${variantRules.join('\n')}
-  }${options.map((option) => ', $option').join()}),
-  toData: _\$${className}ToData,
-);
+    if (union.variants.isEmpty) _error('a union needs a subclass with `@Variant`.');
+    return _fill(_unionText, {
+      'className': className,
+      'discriminator': dartLiteral(discriminator),
+      'variantRules': _variantRules(union.variants),
+      'options': _unionOptions(annotation.$2),
+      'cases': union.cases.join('\n'),
+      'parts': union.parts.join('\n'),
+    });
+  }
 
-Object? _\$${className}ToData($className value) => switch (value) {
-${cases.join('\n')}
-};
+  /// Gives the rule of each of the [variants], by its type.
+  String _variantRules(Map<String, ClassElement> variants) => [
+    for (final MapEntry(:key, :value) in variants.entries)
+      '${dartLiteral(key)}: ObjectRule<$className>(_\$${value.displayName}Read),',
+  ].join('\n');
 
-${parts.join('\n')}''';
+  /// Gives the named arguments of the `@UnionContract` in its [source], except the discriminator.
+  static String _unionOptions(String source) => [
+    for (final MapEntry(:key, :value) in _namedArguments(source).entries)
+      if (key != 'discriminator') ', $key: $value',
+  ].join();
+
+  /// Adds the case of the [subclass] to the [union]. A subclass with `@Variant` also adds its variant and its part.
+  void _addCase(ClassElement subclass, String discriminator, _Union union) {
+    final variant = _annotationsOf(subclass)['Variant'];
+    final name = subclass.name ?? '';
+    if (variant == null) {
+      if (!subclass.methods.any((method) => method.name == 'toData') &&
+          !type.methods.any((method) => method.name == 'toData')) {
+        _error('the subclass `$name` has no `@Variant`, so it needs a method `toData`.');
+      }
+      union.cases.add('final $name variant => variant.toData(),');
+      return;
+    }
+    final value = _string(variant.$1, 'type');
+    union.variants[value] = subclass;
+    final written = _ClassWriter(types, rules, errors, type: subclass, kind: .variant).write();
+    if (written != null) union.parts.add(written);
+    union.cases.add(
+      'final $name variant => {${dartLiteral(discriminator)}: ${dartLiteral(value)}, ..._\$${name}ToData(variant)},',
+    );
   }
 
   String _string(DartObject value, String field) => value.getField(field)?.toStringValue() ?? '';
@@ -357,31 +491,41 @@ ${parts.join('\n')}''';
 
   String _object(String contractName, _Shape shape) {
     final f = _reader(shape.fields, 'f');
+    final variant = kind == .variant;
+    return _fill(_objectText, {
+      'contract': variant ? '' : _objectContract(contractName),
+      'readDoc': variant ? '/// Reads the variant [$className] of a union.\n' : '',
+      'className': className,
+      'f': f,
+      'reads': _readLines(shape, f),
+      'build': _build(f, shape),
+      'dataType': variant
+          ? '/// Gives the Data of the variant [$className], with no discriminator.\nMap<String, Object?>'
+          : 'Object?',
+      'data': [for (final field in shape.fields) _entry(field)].join('\n'),
+    });
+  }
+
+  /// Gives the contract `_$<Name>Contract` of the class, with the name [contractName].
+  String _objectContract(String contractName) => _fill(_contractText, {
+    'className': className,
+    'contractName': contractName,
+    'nameLiteral': dartLiteral(contractName),
+    'schema': _objectSchema(),
+  });
+
+  /// Gives the schema of the class: an `ObjectRule`. An `@IncomingBody(strict: false)` or a row is not strict.
+  String _objectSchema() {
     final strict = switch (kind) {
       .incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
       .incomingRequest || .outgoing || .row || .union || .variant || .issue => kind != .row,
     };
-    final schema = strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
-    final data = [for (final field in shape.fields) _entry(field)];
-    final variant = kind == .variant;
-    final contract = variant
-        ? ''
-        : '''
-/// The contract `$contractName` of [$className].
-const _\$${className}Contract = Contract<$className>(name: ${dartLiteral(contractName)}, schema: $schema, toData: _\$${className}ToData);
-
-''';
-    return '''
-$contract${variant ? '/// Reads the variant [$className] of a union.\n' : ''}Checked<$className> _\$${className}Read(ObjectReader $f) {
-${shape.reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
-  ${_build(f, shape)}
-}
-
-${variant ? '/// Gives the Data of the variant [$className], with no discriminator.\nMap<String, Object?>' : 'Object?'} _\$${className}ToData($className value) => {
-${data.join('\n')}
-};
-''';
+    return strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
   }
+
+  /// Gives the lines that read the fields of the [shape] with the reader [f].
+  static String _readLines(_Shape shape, String f) =>
+      shape.reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n');
 
   /// Writes the `IssueInfo` of an issue kind, its `fromParams`, and the mixin `_$<Name>Issue` with `descriptor`
   /// and `params`.
@@ -392,51 +536,43 @@ ${data.join('\n')}
     final annotation = classAnnotations[kind.annotation]!.$1;
     final code = _string(annotation, 'code');
     final status = annotation.getField('status')?.toIntValue() ?? 0;
+    if (!_validIssue(code, status)) return null;
+    final f = _reader(shape.fields, 'f');
+    return _fill(_issueText, {
+      'className': className,
+      'code': dartLiteral(code),
+      'status': '$status',
+      'f': f,
+      'reads': _readLines(shape, f),
+      'build': _build(f, shape),
+      'params': _paramsOf(shape.fields),
+    });
+  }
+
+  /// Gives whether the class of the issue kind extends `DomainIssue`, and the [code] and the [status] are correct.
+  ///
+  /// The function reports an error for each problem.
+  bool _validIssue(String code, int status) {
     final domain = type.allSupertypes.any(
       (supertype) =>
           supertype.element.name == 'DomainIssue' &&
           supertype.element.library.uri.toString().startsWith('package:cadence_contract/'),
     );
     if (!domain) _error('a class with `@IssueCode` must extend `DomainIssue`.');
-    if (code.isEmpty || code.startsWith('cadence.')) {
-      _error('the code "$code" is empty or has the prefix `cadence.` of the framework.');
-    }
-    if (status < 400 || status > 599) _error('the status $status of an issue kind must be from 400 to 599.');
-    if (!domain || code.isEmpty || code.startsWith('cadence.') || status < 400 || status > 599) return null;
-    final f = _reader(shape.fields, 'f');
-    final params = shape.fields.isEmpty
-        ? '  Map<String, Object?> get params => const {};'
-        : '''
-  Map<String, Object?> get params {
-    final value = this as $className;
-    return {
-${[for (final field in shape.fields) "      ${dartLiteral(_key(field))}: ${_param(field)},"].join('\n')}
-    };
-  }''';
-    return '''
-/// The description of the issue kind [$className]: its code, its status and its `fromParams`.
-const _\$${className}Info = IssueInfo<$className>(${dartLiteral(code)}, status: $status, fromParams: _\$${className}FromParams);
+    final codeValid = code.isNotEmpty && !code.startsWith('cadence.');
+    if (!codeValid) _error('the code "$code" is empty or has the prefix `cadence.` of the framework.');
+    final statusValid = status >= 400 && status <= 599;
+    if (!statusValid) _error('the status $status of an issue kind must be from 400 to 599.');
+    return domain && codeValid && statusValid;
+  }
 
-/// Makes a [$className] from the params of a problem. If a param is missing or not correct, gives a `Fail`.
-///
-/// A param that the kind does not know is not an issue, because a later version of the server can add params.
-Checked<$className> _\$${className}FromParams(Map<String, Object?> params) =>
-    const ObjectRule(_\$${className}Read, strict: false).parse(params);
-
-Checked<$className> _\$${className}Read(ObjectReader $f) {
-${shape.reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
-  ${_build(f, shape)}
-}
-
-/// The members of the issue kind [$className]: `descriptor` and `params`. Only [$className] mixes in this mixin.
-base mixin _\$${className}Issue on DomainIssue {
-  @override
-  IssueInfo<$className> get descriptor => _\$${className}Info;
-
-  @override
-$params
-}
-''';
+  /// Gives the getter `params` of the issue kind with the [fields].
+  String _paramsOf(List<FieldElement> fields) {
+    if (fields.isEmpty) return '  Map<String, Object?> get params => const {};';
+    return _fill(_paramsText, {
+      'className': className,
+      'entries': [for (final field in fields) '      ${dartLiteral(_key(field))}: ${_param(field)},'].join('\n'),
+    });
   }
 
   /// Gives the param of the [field] of `value`. A `null` value is absent from the params.
@@ -468,44 +604,48 @@ ${toRequest ?? ''}''';
   /// The function puts each field in its part of the request with `RequestText`. A `null` value, and an empty list
   /// in the query, are absent. The cookies go in the header `cookie`.
   String? _toRequest(List<FieldElement> fields) {
-    final path = <String>[];
-    final query = <String>[];
-    final headers = <String>[];
-    final cookies = <String>[];
-    String? body;
+    if (fields.any((field) => rules.dataOf(types.promoteToNonNull(field.type), 'value') == null)) return null;
+    final parts = (path: <String>[], query: <String>[], headers: <String>[], cookies: <String>[], body: <String>[]);
     for (final field in fields) {
-      if (rules.dataOf(types.promoteToNonNull(field.type), 'value') == null) return null;
-      final data = _data(field);
-      final annotations = _annotationsOf(field);
-      String nameOf(String source) => _string(annotations[source]!.$1, 'name');
-      if (annotations.containsKey('Path')) {
-        path.add("${dartLiteral(nameOf('Path'))}: RequestText.of($data)!,");
-      } else if (annotations.containsKey('Query')) {
-        final rule = annotations['Rule']?.$1.getField('rule');
-        final csv =
-            (annotations['Query']!.$1.getField('csv')?.toBoolValue() ?? false) ||
-            (rule?.getField('csv')?.toBoolValue() ?? false);
-        query.add("${dartLiteral(nameOf('Query'))}: ?RequestText.query($data${csv ? ', csv: true' : ''}),");
-      } else if (annotations.containsKey('Header')) {
-        headers.add("${dartLiteral(nameOf('Header'))}: ?RequestText.of($data),");
-      } else if (annotations.containsKey('CookieParam')) {
-        cookies.add("${dartLiteral(nameOf('CookieParam'))}: $data,");
-      } else {
-        body = data;
-      }
+      _addRequestPart(field, parts);
     }
-    if (cookies.isNotEmpty) headers.add("'cookie': ?RequestText.cookies({${cookies.join(' ')}}),");
-    final parts = [
-      if (path.isNotEmpty) 'path: {${path.join(' ')}},',
-      if (query.isNotEmpty) 'query: {${query.join(' ')}},',
-      if (headers.isNotEmpty) 'headers: {${headers.join(' ')}},',
-      if (body != null) 'body: $body,',
+    if (parts.cookies.isNotEmpty) parts.headers.add("'cookie': ?RequestText.cookies({${parts.cookies.join(' ')}}),");
+    final written = [
+      if (parts.path.isNotEmpty) 'path: {${parts.path.join(' ')}},',
+      if (parts.query.isNotEmpty) 'query: {${parts.query.join(' ')}},',
+      if (parts.headers.isNotEmpty) 'headers: {${parts.headers.join(' ')}},',
+      if (parts.body.lastOrNull case final body?) 'body: $body,',
     ];
-    return '''
+    return _fill(_toRequestText, {
+      'className': className,
+      'const': written.isEmpty ? 'const ' : '',
+      'parts': written.join(' '),
+    });
+  }
 
-/// Gives the parts of a request for [value], for a client.
-ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty ? 'const ' : ''}ClientRequestParts(${parts.join(' ')});
-''';
+  /// Adds the value of the [field] to its part of the request in the [parts]: path, query, headers, cookies or body.
+  void _addRequestPart(FieldElement field, _RequestParts parts) {
+    final data = _data(field);
+    final annotations = _annotationsOf(field);
+    String nameOf(String source) => dartLiteral(_string(annotations[source]!.$1, 'name'));
+    if (annotations.containsKey('Path')) {
+      parts.path.add('${nameOf('Path')}: RequestText.of($data)!,');
+    } else if (annotations.containsKey('Query')) {
+      parts.query.add('${nameOf('Query')}: ?RequestText.query($data${_isCsv(annotations) ? ', csv: true' : ''}),');
+    } else if (annotations.containsKey('Header')) {
+      parts.headers.add('${nameOf('Header')}: ?RequestText.of($data),');
+    } else if (annotations.containsKey('CookieParam')) {
+      parts.cookies.add('${nameOf('CookieParam')}: $data,');
+    } else {
+      parts.body.add(data);
+    }
+  }
+
+  /// Gives whether the query parameter of the [annotations] has its items in one text, with a comma between them.
+  static bool _isCsv(Map<String, (DartObject, String)> annotations) {
+    final rule = annotations['Rule']?.$1.getField('rule');
+    return (annotations['Query']!.$1.getField('csv')?.toBoolValue() ?? false) ||
+        (rule?.getField('csv')?.toBoolValue() ?? false);
   }
 
   /// The name of the `BodyRule` of the request, for example `required`.
