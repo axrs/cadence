@@ -25,23 +25,11 @@ Checked<TraceStore> environmentTraces(CadenceConfig config, String name, {Map<St
   final at = IssuePath.root / 'environments' / name;
   final settings = config.environments[name];
   if (settings == null) {
-    return Fail(
-      Issues.single(
-        const Required(),
-        at: at,
-        hint: Because('${CadenceConfig.fileName} has no environment $name. Add it under environments.'),
-      ),
-    );
+    return _required(at, '${CadenceConfig.fileName} has no environment $name. Add it under environments.');
   }
   final traces = Uri.tryParse(settings['traces'] ?? '');
   if (traces == null || traces.scheme != 's3' || traces.host.isEmpty) {
-    return Fail(
-      Issues.single(
-        const Required(),
-        at: at / 'traces',
-        hint: const Because('The environment needs traces: an S3 location, for example s3://shop-traces/prod.'),
-      ),
-    );
+    return _required(at / 'traces', 'The environment needs traces: an S3 location, for example s3://shop-traces/prod.');
   }
   final values = {...(environment ?? Platform.environment), 'AWS_REGION': ?settings['region']};
   return switch (S3Client.fromEnvironment(environment: values)) {
@@ -49,6 +37,10 @@ Checked<TraceStore> environmentTraces(CadenceConfig config, String name, {Map<St
     Fail(:final issues) => Fail(issues),
   };
 }
+
+/// Gives a `Fail` with an issue `Required` at the place [at], with the [reason] as its hint.
+Checked<TraceStore> _required(IssuePath at, String reason) =>
+    Fail(Issues.single(const Required(), at: at, hint: Because(reason)));
 
 /// Gives the key prefix of the [path] of an S3 location: no leading `/`, and a trailing `/` if it is not empty.
 String _prefix(String path) {
@@ -99,6 +91,23 @@ Future<int> explorerFromEnvironment(
   void Function(Uri explorer)? listening,
   String namespace = 'cadence',
 }) async {
+  final app = _explorerApp(traces, namespace, err);
+  if (app == null) return exitProblem;
+  final server = await _bind(port, err);
+  if (server == null) return exitProblem;
+  _serve(server, app, namespace);
+  final explorer = Uri.parse('http://localhost:${server.port}/_$namespace');
+  out
+    ..writeln('The explorer reads the traces of $name. It shows the requests and the traces only.')
+    ..writeln('Explorer: $explorer');
+  listening?.call(explorer);
+  await _stopped(stop);
+  await server.close(force: true);
+  return exitOk;
+}
+
+/// Builds the app of the explorer for the [traces]. If it does not build, writes why to [err] and gives `null`.
+App<Object?, Object?>? _explorerApp(TraceStore traces, String namespace, StringSink err) {
   final built = App.build<Object?, Object?>(
     routes: devToolRoutes<Object?>(const [], traces: traces, namespace: namespace),
     root: null,
@@ -106,22 +115,28 @@ Future<int> explorerFromEnvironment(
     security: const SecurityPolicy.strict(environment: .local),
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   );
-  final App<Object?, Object?> app;
   switch (built) {
     case Fail(:final issues):
       err.writeln('cadence explorer: the explorer did not build.');
       _writeReasons(err, issues);
-      return exitProblem;
+      return null;
     case Pass(:final value):
-      app = value;
+      return value;
   }
-  final HttpServer server;
+}
+
+/// Opens a server on the [port] of localhost. If it does not open, writes why to [err] and gives `null`.
+Future<HttpServer?> _bind(int port, StringSink err) async {
   try {
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    return await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   } on Object catch (error) {
     err.writeln('cadence explorer: the server did not open localhost:$port: $error');
-    return exitProblem;
+    return null;
   }
+}
+
+/// Serves each request of the [server]: an asset of the explorer, or else a request to the [app].
+void _serve(HttpServer server, App<Object?, Object?> app, String namespace) {
   final handler = toShelf(app);
   server.listen((request) {
     final asset = _asset(namespace, request.uri.path);
@@ -136,30 +151,22 @@ Future<int> explorerFromEnvironment(
       ..write(asset.$2);
     unawaited(request.response.close());
   });
-  final explorer = Uri.parse('http://localhost:${server.port}/_$namespace');
-  out
-    ..writeln('The explorer reads the traces of $name. It shows the requests and the traces only.')
-    ..writeln('Explorer: $explorer');
-  listening?.call(explorer);
-  final signals = <StreamSubscription<ProcessSignal>>[];
-  final stopped = Completer<void>();
-  void finish() {
-    if (!stopped.isCompleted) stopped.complete();
-  }
+}
 
-  if (stop == null) {
-    for (final signal in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm]) {
-      signals.add(signal.watch().listen((_) => finish()));
-    }
-  } else {
-    unawaited(stop.then((_) => finish()));
-  }
+/// Completes when the [stop] completes. If [stop] is `null`, completes at the first signal to stop the process.
+Future<void> _stopped(Future<void>? stop) async {
+  if (stop != null) return stop.then((_) {}, onError: (Object _) {});
+  final stopped = Completer<void>();
+  final signals = [
+    for (final signal in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm])
+      signal.watch().listen((_) {
+        if (!stopped.isCompleted) stopped.complete();
+      }),
+  ];
   await stopped.future;
   for (final signal in signals) {
     await signal.cancel();
   }
-  await server.close(force: true);
-  return exitOk;
 }
 
 /// Gives the content type and the text of the explorer file at [path], or `null` for an API route.

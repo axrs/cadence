@@ -61,6 +61,36 @@ Future<int> messagesInit(
     err.writeln('The file ${path ?? messagesFilePath} exists. Give --force to write it again.');
     return exitProblem;
   }
+  final (kinds, code) = await _kinds(config, directory, runner, err: err, outcome: 'there is no file');
+  if (kinds == null) return code;
+  final entries = <String, Object>{...englishMessageTemplates};
+  final problems = _putKinds(entries, kinds);
+  if (problems.isNotEmpty) {
+    problems.forEach(err.writeln);
+    return exitProblem;
+  }
+  final shown = path ?? messagesFilePath;
+  if (!await _writeEntries(file, entries, shown: shown, err: err)) return exitProblem;
+  _writeInitDone(out, shown, kinds.length);
+  return exitOk;
+}
+
+/// Writes that `cadence messages init` wrote the file [shown] with the keys of cadence and of the [kinds].
+void _writeInitDone(StringSink out, String shown, int kinds) => out
+  ..writeln('Wrote $shown: ${englishMessageTemplates.length} keys of cadence and $kinds domain kind(s).')
+  ..writeln('Change the text, and add a file for each other locale, for example cadence_de.i18n.json.')
+  ..writeln('Slang reads the file with namespaces: true and string_interpolation: braces in slang.yaml.');
+
+/// Runs the runner of `cadence messages`, and gives the status of each domain kind of the app, by its code.
+///
+/// If the runner fails or `App.build` finds issues, gives `null` and the exit code. The [outcome] tells what fails.
+Future<(Map<String, Object?>?, int)> _kinds(
+  CadenceConfig config,
+  Directory directory,
+  AppRunner runner, {
+  required StringSink err,
+  required String outcome,
+}) async {
   final (result, code) = await runRunner(
     config,
     'messages',
@@ -69,51 +99,50 @@ Future<int> messagesInit(
     runner: runner,
     err: err,
   );
-  if (result == null) return code;
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so there is no file:');
-    writeIssues(err, issues);
-    return exitProblem;
+  if (result == null) return (null, code);
+  if (buildFailed(err, result, outcome)) return (null, exitProblem);
+  return (
+    switch (result['kinds']) {
+      final Map<String, Object?> kinds => kinds,
+      _ => const <String, Object?>{},
+    },
+    exitOk,
+  );
+}
+
+/// Puts the title of the status of each of the [kinds] in the [entries], and gives the problems.
+List<String> _putKinds(Map<String, Object> entries, Map<String, Object?> kinds) => [
+  for (final MapEntry(key: kindCode, :value) in kinds.entries) ?_putKind(entries, kindCode, value is int ? value : 500),
+];
+
+/// Puts the title of the [status] at the code [kindCode] in the [entries]. Gives the problem, or `null`.
+String? _putKind(Map<String, Object> entries, String kindCode, int status) {
+  final title = englishMessageTemplates[MessageKey.title(status).key]! as String;
+  final parts = kindCode.split('.');
+  // Slang reads a map of plural forms as one plural entry. Then `check` does not find the key of the code.
+  if (parts.length > 1 && _pluralForms.contains(parts.last)) {
+    return 'The code $kindCode ends with the plural form "${parts.last}", and Slang reads it as a plural. '
+        'Use a different code.';
   }
-  final entries = <String, Object>{...englishMessageTemplates};
-  final problems = <String>[];
-  final kinds = switch (result['kinds']) {
-    final Map<String, Object?> kinds => kinds,
-    _ => const <String, Object?>{},
-  };
-  for (final MapEntry(key: kindCode, :value) in kinds.entries) {
-    final status = value is int ? value : 500;
-    final title = englishMessageTemplates[MessageKey.title(status).key]! as String;
-    final parts = kindCode.split('.');
-    // Slang reads a map of plural forms as one plural entry. Then `check` does not find the key of the code.
-    if (parts.length > 1 && _pluralForms.contains(parts.last)) {
-      problems.add(
-        'The code $kindCode ends with the plural form "${parts.last}", and Slang reads it as a plural. '
-        'Use a different code.',
-      );
-    } else if (!_put(entries, parts, title)) {
-      problems.add('The code $kindCode is the same as a key of cadence or of another kind.');
-    }
-  }
-  if (problems.isNotEmpty) {
-    problems.forEach(err.writeln);
-    return exitProblem;
-  }
+  if (_put(entries, parts, title)) return null;
+  return 'The code $kindCode is the same as a key of cadence or of another kind.';
+}
+
+/// Writes the [entries] as JSON to the [file], and gives whether it wrote them. The [shown] path is in the error.
+Future<bool> _writeEntries(
+  File file,
+  Map<String, Object> entries, {
+  required String shown,
+  required StringSink err,
+}) async {
   try {
     await file.parent.create(recursive: true);
     await file.writeAsString('${const JsonEncoder.withIndent('  ').convert(entries)}\n');
+    return true;
   } on FileSystemException catch (error) {
-    err.writeln('The file ${path ?? messagesFilePath} cannot be written: ${error.message}.');
-    return exitProblem;
+    err.writeln('The file $shown cannot be written: ${error.message}.');
+    return false;
   }
-  out
-    ..writeln(
-      'Wrote ${path ?? messagesFilePath}: ${englishMessageTemplates.length} keys of cadence and ${kinds.length} domain kind(s).',
-    )
-    ..writeln('Change the text, and add a file for each other locale, for example cadence_de.i18n.json.')
-    ..writeln('Slang reads the file with namespaces: true and string_interpolation: braces in slang.yaml.');
-  return exitOk;
 }
 
 /// Puts [text] at the [parts] of a code in [entries], and gives `false` if a value is there.
@@ -171,7 +200,28 @@ Future<int> messagesCheck(
 }) async {
   final folderPath = folder ?? 'lib/i18n';
   final baseLocale = base ?? 'en';
-  final files = <String, Set<String>>{};
+  final files = await _localeFiles(directory, folderPath, err);
+  if (files == null) return exitProblem;
+  final baseKeys = files[baseLocale];
+  if (baseKeys == null) {
+    err.writeln('There is no file $folderPath/cadence_$baseLocale.i18n.json. Run cadence messages init.');
+    return exitProblem;
+  }
+  final (kinds, code) = await _kinds(config, directory, runner, err: err, outcome: 'there is no check');
+  if (kinds == null) return code;
+  final used = {...englishMessageTemplates.keys, ...kinds.keys};
+  final fallsBack = _writeFallBacks(out, files, (locale: baseLocale, keys: baseKeys), used: used);
+  _writeUnused(out, files, used);
+  return fallsBack ? exitProblem : exitOk;
+}
+
+/// The base locale and the keys of its file.
+typedef _Base = ({String locale, Set<String> keys});
+
+/// Gives the keys of each file `cadence_<locale>.i18n.json` in the [folderPath] of the [directory], by locale.
+///
+/// If a file is not a JSON object, writes why to [err] and gives `null`.
+Future<Map<String, Set<String>>?> _localeFiles(Directory directory, String folderPath, StringSink err) async {
   final source = Directory(p.join(directory.path, folderPath));
   final names = source.existsSync()
       ? [
@@ -179,95 +229,86 @@ Future<int> messagesCheck(
             if (entity is File) p.basename(entity.path),
         ]
       : <String>[];
+  final files = <String, Set<String>>{};
   for (final name in names..sort()) {
-    final match = RegExp(r'^cadence_(.+)\.i18n\.json$').firstMatch(name);
-    if (match == null) continue;
-    final locale = match[1] ?? '';
-    try {
-      final decoded = jsonDecode(await File(p.join(source.path, name)).readAsString());
-      if (decoded is! Map<String, Object?>) {
-        err.writeln('The file $folderPath/$name is not a JSON object.');
-        return exitProblem;
-      }
-      files[locale] = _keysOf(decoded, '');
-    } on FormatException catch (error) {
-      err.writeln('The file $folderPath/$name is not JSON: ${error.message}.');
-      return exitProblem;
-    } on FileSystemException catch (error) {
-      err.writeln('The file $folderPath/$name cannot be read: ${error.message}.');
-      return exitProblem;
-    }
+    final locale = RegExp(r'^cadence_(.+)\.i18n\.json$').firstMatch(name)?[1];
+    if (locale == null) continue;
+    final keys = await _readKeys(File(p.join(source.path, name)), '$folderPath/$name', err);
+    if (keys == null) return null;
+    files[locale] = keys;
   }
-  final baseKeys = files[baseLocale];
-  if (baseKeys == null) {
-    err.writeln('There is no file $folderPath/cadence_$baseLocale.i18n.json. Run cadence messages init.');
-    return exitProblem;
+  return files;
+}
+
+/// Gives the keys of the JSON object in the [file]. If it is not a JSON object, writes why to [err] and gives `null`.
+Future<Set<String>?> _readKeys(File file, String shown, StringSink err) async {
+  try {
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is Map<String, Object?>) return _keysOf(decoded, '');
+    err.writeln('The file $shown is not a JSON object.');
+  } on FormatException catch (error) {
+    err.writeln('The file $shown is not JSON: ${error.message}.');
+  } on FileSystemException catch (error) {
+    err.writeln('The file $shown cannot be read: ${error.message}.');
   }
-  final (result, code) = await runRunner(
-    config,
-    'messages',
-    messagesRunnerSource(config),
-    directory: directory,
-    runner: runner,
-    err: err,
-  );
-  if (result == null) return code;
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so there is no check:');
-    writeIssues(err, issues);
-    return exitProblem;
-  }
-  final kinds = switch (result['kinds']) {
-    final Map<String, Object?> kinds => kinds.keys,
-    _ => const <String>[],
-  };
-  final used = {...englishMessageTemplates.keys, ...kinds};
-  var fallsBack = false;
-  final missing = [
-    for (final key in used)
-      if (!baseKeys.contains(key)) key,
-  ]..sort();
-  if (missing.isEmpty) {
-    out.writeln('$baseLocale: each of the ${used.length} messages has an entry.');
-  } else {
-    fallsBack = true;
-    out.writeln(
-      '$baseLocale: ${missing.length} message(s) have no entry, so they use the text of cadence or the title of '
-      'their status:',
-    );
-    for (final key in missing) {
-      out.writeln('  - $key');
-    }
-  }
+  return null;
+}
+
+/// Writes the [used] messages that each locale of the [files] does not have. Gives whether a message falls back.
+bool _writeFallBacks(StringSink out, Map<String, Set<String>> files, _Base base, {required Set<String> used}) {
+  var fallsBack = _baseMissing(out, base, used);
   for (final MapEntry(key: locale, value: keys) in files.entries) {
-    if (locale == baseLocale) continue;
+    if (locale == base.locale) continue;
     final falling = [
-      for (final key in baseKeys)
+      for (final key in base.keys)
         if (used.contains(key) && !keys.contains(key)) key,
     ]..sort();
     if (falling.isEmpty) {
-      out.writeln('$locale: each message of $baseLocale has an entry.');
-    } else {
-      fallsBack = true;
-      out.writeln('$locale: ${falling.length} message(s) fall back to $baseLocale:');
-      for (final key in falling) {
-        out.writeln('  - $key');
-      }
+      out.writeln('$locale: each message of ${base.locale} has an entry.');
+      continue;
     }
+    fallsBack = true;
+    _writeKeys(out, '$locale: ${falling.length} message(s) fall back to ${base.locale}:', falling);
   }
+  return fallsBack;
+}
+
+/// Writes the [used] messages that the [base] locale does not have, and gives whether there are such messages.
+bool _baseMissing(StringSink out, _Base base, Set<String> used) {
+  final missing = [
+    for (final key in used)
+      if (!base.keys.contains(key)) key,
+  ]..sort();
+  if (missing.isEmpty) {
+    out.writeln('${base.locale}: each of the ${used.length} messages has an entry.');
+    return false;
+  }
+  _writeKeys(
+    out,
+    '${base.locale}: ${missing.length} message(s) have no entry, so they use the text of cadence or the title of '
+    'their status:',
+    missing,
+  );
+  return true;
+}
+
+/// Writes the keys of each locale of the [files] that no message of the [used] messages uses.
+void _writeUnused(StringSink out, Map<String, Set<String>> files, Set<String> used) {
   for (final MapEntry(key: locale, value: keys) in files.entries) {
     final unused = [
       for (final key in keys)
         if (!used.contains(key)) key,
     ]..sort();
-    if (unused.isEmpty) continue;
-    out.writeln('$locale: ${unused.length} key(s) that no message uses:');
-    for (final key in unused) {
-      out.writeln('  - $key');
-    }
+    if (unused.isNotEmpty) _writeKeys(out, '$locale: ${unused.length} key(s) that no message uses:', unused);
   }
-  return fallsBack ? exitProblem : exitOk;
+}
+
+/// Writes the [title], and then each of the [keys] on one line.
+void _writeKeys(StringSink out, String title, List<String> keys) {
+  out.writeln(title);
+  for (final key in keys) {
+    out.writeln('  - $key');
+  }
 }
 
 /// Gives the path of each entry of [map], with the parts that the dots join. A map of plural forms is one entry.

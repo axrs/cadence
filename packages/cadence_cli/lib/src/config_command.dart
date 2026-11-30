@@ -53,23 +53,8 @@ Future<int> configVariables(
     );
     return exitConfig;
   }
-  final Map<String, Object?> result;
-  switch (await runner.run('config', configRunnerSource(reference), directory)) {
-    case Fail(:final issues):
-      err.writeln('cadence config could not read $reference.');
-      for (final issue in issues) {
-        if (issue.hint case Because(:final reason)) err.writeln(reason);
-      }
-      return exitProblem;
-    case Pass(:final value):
-      result = value;
-  }
-  if (result['error'] case final String error) {
-    err
-      ..writeln('cadence config could not read $reference.')
-      ..writeln(error);
-    return exitConfig;
-  }
+  final (result, code) = await _readConfig(runner, directory, reference, err: err);
+  if (result == null) return code;
   final variables = objectsOf(result['variables']);
   if (json) {
     out.writeln(const JsonEncoder.withIndent('  ').convert(variables));
@@ -77,27 +62,48 @@ Future<int> configVariables(
   }
   out
     ..writeln('${result['name'] ?? 'The app'}: ${variables.length} variable(s).')
-    ..writeln(
-      textTable(
-        ['NAME', 'TYPE', 'REQUIRED', 'DEFAULT', 'SECRET', 'RULES'],
-        [
-          for (final variable in variables)
-            [
-              '${variable['name'] ?? ''}',
-              '${variable['type'] ?? ''}',
-              variable['required'] == true ? 'yes' : 'no',
-              if (variable['secret'] == true || !variable.containsKey('default')) '' else _text(variable['default']),
-              variable['secret'] == true ? 'yes' : 'no',
-              [
-                for (final MapEntry(:key, :value) in ((variable['rules'] as Map<String, Object?>?) ?? const {}).entries)
-                  '$key ${_text(value)}',
-              ].join(', '),
-            ],
-        ],
-      ),
-    );
+    ..writeln(textTable(['NAME', 'TYPE', 'REQUIRED', 'DEFAULT', 'SECRET', 'RULES'], [...variables.map(_row)]));
   return exitOk;
 }
+
+/// Runs the runner of `cadence config` for the [reference] in the [directory].
+///
+/// Gives the result of the runner. If the runner fails, writes why to [err], and gives `null` and the exit code.
+Future<(Map<String, Object?>?, int)> _readConfig(
+  AppRunner runner,
+  Directory directory,
+  FunctionRef reference, {
+  required StringSink err,
+}) async {
+  switch (await runner.run('config', configRunnerSource(reference), directory)) {
+    case Fail(:final issues):
+      err.writeln('cadence config could not read $reference.');
+      for (final issue in issues) {
+        if (issue.hint case Because(:final reason)) err.writeln(reason);
+      }
+      return (null, exitProblem);
+    case Pass(value: {'error': final String error}):
+      err
+        ..writeln('cadence config could not read $reference.')
+        ..writeln(error);
+      return (null, exitConfig);
+    case Pass(:final value):
+      return (value, exitOk);
+  }
+}
+
+/// Gives the cells of the row of the [variable] in the table.
+List<String> _row(Map<String, Object?> variable) => [
+  '${variable['name'] ?? ''}',
+  '${variable['type'] ?? ''}',
+  variable['required'] == true ? 'yes' : 'no',
+  if (variable['secret'] == true || !variable.containsKey('default')) '' else _text(variable['default']),
+  variable['secret'] == true ? 'yes' : 'no',
+  [
+    for (final MapEntry(:key, :value) in ((variable['rules'] as Map<String, Object?>?) ?? const {}).entries)
+      '$key ${_text(value)}',
+  ].join(', '),
+];
 
 /// The text of [configRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
 const _configRunnerSourceText = '''

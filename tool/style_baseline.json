@@ -415,11 +415,6 @@
       "function-length": 25
     }
   },
-  "packages/cadence_cli/lib/src/config_command.dart": {
-    "configVariables": {
-      "function-length": 52
-    }
-  },
   "packages/cadence_cli/lib/src/create_command.dart": {
     "CreateOptions.parse": {
       "function-length": 38
@@ -474,12 +469,6 @@
   "packages/cadence_cli/lib/src/env_command.dart": {
     "EnvOptions.parse": {
       "function-length": 30
-    },
-    "environmentTraces": {
-      "function-length": 26
-    },
-    "explorerFromEnvironment": {
-      "function-length": 61
     }
   },
   "packages/cadence_cli/lib/src/issue_report.dart": {
@@ -511,14 +500,6 @@
   "packages/cadence_cli/lib/src/local_issuer_seed.dart": {
     "localIssuerSeed": {
       "function-length": 31
-    }
-  },
-  "packages/cadence_cli/lib/src/messages_command.dart": {
-    "messagesCheck": {
-      "function-length": 99
-    },
-    "messagesInit": {
-      "function-length": 59
     }
   },
   "packages/cadence_cli/lib/src/outbox_env_command.dart": {
