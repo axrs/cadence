@@ -1008,19 +1008,6 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence_test/lib/src/expect_idempotent.dart": {
-    "expectIdempotent": {
-      "function-length": 85
-    }
-  },
-  "packages/cadence_test/lib/src/expect_pagination.dart": {
-    "_walk": {
-      "function-length": 22
-    },
-    "expectPagination": {
-      "function-length": 85
-    }
-  },
   "packages/cadence_test/lib/src/fake_event_publisher.dart": {
     "FakeEventPublisher.calls": {
       "mutable-field": 1
