@@ -428,18 +428,6 @@
   "packages/cadence_cli/lib/src/cadence_config.dart": {
     "CadenceConfig._functions": {
       "function-length": 58
-    },
-    "CadenceConfig._indexes": {
-      "function-length": 62
-    },
-    "CadenceConfig._namespace": {
-      "function-length": 26
-    },
-    "CadenceConfig.parse": {
-      "function-length": 140
-    },
-    "CadenceConfig.parse.ref": {
-      "function-length": 21
     }
   },
   "packages/cadence_cli/lib/src/cddl.dart": {

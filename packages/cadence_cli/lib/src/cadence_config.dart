@@ -182,7 +182,10 @@ final class CadenceConfig {
   /// The result lists every problem, each at its path, for example `/roots/tooling`. The problems are a YAML
   /// syntax error, a missing `app` or `roots.tooling`, a wrong type, a wrong function reference, and an unknown key.
   /// This method does not throw.
-  static Checked<CadenceConfig> parse(String text) {
+  static Checked<CadenceConfig> parse(String text) => _load(text).andThen(_read);
+
+  /// Gives the YAML document of the [text], if it is a map.
+  static Checked<Map<Object?, Object?>> _load(String text) {
     final Object? document;
     try {
       document = loadYaml(text);
@@ -191,235 +194,47 @@ final class CadenceConfig {
         Issues.of(Issue(Malformed('yaml', offset: error.span?.start.offset), hint: Because(error.message))),
       );
     }
-    final issues = <Issue>[];
-    if (document is! Map) {
-      return Fail(Issues.of(Issue(TypeMismatch(expected: .object, received: _typeOf(document)))));
-    }
-    for (final key in document.keys) {
-      if (!_keys.contains(key)) issues.add(Issue(UnknownField('$key'), at: IssuePath.root / '$key', atKey: true));
-    }
+    if (document is Map<Object?, Object?>) return Pass(document);
+    return Fail(Issues.of(Issue(TypeMismatch(expected: .object, received: _typeOf(document)))));
+  }
 
-    FunctionRef? ref(IssuePath at, Object? value, {required bool required}) {
-      switch (value) {
-        case null:
-          if (required) issues.add(Issue(const Required(), at: at));
-          return null;
-        case final String text:
-          switch (FunctionRef.parse(text, at: at)) {
-            case Fail(issues: final found):
-              issues.addAll(found);
-              return null;
-            case Pass(:final value):
-              return value;
-          }
-        default:
-          issues.add(
-            Issue(
-              TypeMismatch(expected: .string, received: _typeOf(value)),
-              at: at,
-            ),
-          );
-          return null;
-      }
-    }
-
-    final app = ref(IssuePath.root / 'app', document['app'], required: true);
-    final roots = document['roots'];
-    FunctionRef? tooling;
-    FunctionRef? dev;
-    final rootsAt = IssuePath.root / 'roots';
-    if (roots == null) {
-      issues.add(Issue(const Required(), at: rootsAt));
-    } else if (roots is! Map) {
-      issues.add(
-        Issue(
-          TypeMismatch(expected: .object, received: _typeOf(roots)),
-          at: rootsAt,
-        ),
-      );
-    } else {
-      for (final key in roots.keys) {
-        if (!_roots.contains(key)) issues.add(Issue(UnknownField('$key'), at: rootsAt / '$key', atKey: true));
-      }
-      tooling = ref(rootsAt / 'tooling', roots['tooling'], required: true);
-      dev = ref(rootsAt / 'dev', roots['dev'], required: false);
-    }
-
-    FunctionRef? devAuth;
-    FunctionRef? localAuth;
-    final authAt = IssuePath.root / 'auth';
-    switch (document['auth']) {
-      case null:
-        break;
-      case final Map<Object?, Object?> auth:
-        for (final key in auth.keys) {
-          if (!_auth.contains(key)) {
-            issues.add(Issue(UnknownField('${key ?? ''}'), at: authAt / '${key ?? ''}', atKey: true));
-          }
-        }
-        devAuth = ref(authAt / 'dev', auth['dev'], required: false);
-        localAuth = ref(authAt / 'local', auth['local'], required: false);
-      case final other:
-        issues.add(
-          Issue(
-            TypeMismatch(expected: .object, received: _typeOf(other)),
-            at: authAt,
-          ),
-        );
-    }
-
-    final environments = <String, Map<String, String>>{};
-    final environmentsAt = IssuePath.root / 'environments';
-    switch (document['environments']) {
-      case null:
-        break;
-      case final Map<Object?, Object?> found:
-        for (final MapEntry(:key, :value) in found.entries) {
-          final at = environmentsAt / '${key ?? ''}';
-          if (value is! Map) {
-            issues.add(
-              Issue(
-                TypeMismatch(expected: .object, received: _typeOf(value)),
-                at: at,
-              ),
-            );
-            continue;
-          }
-          environments['${key ?? ''}'] = {
-            for (final MapEntry(key: name, value: setting) in value.entries)
-              // An empty setting is `null` in YAML. Do not write it as the text `null`.
-              if (setting == null || setting is Map || setting is List)
-                ..._wrong(issues, at / '$name', setting)
-              else
-                '$name': '$setting',
-          };
-        }
-      case final other:
-        issues.add(
-          Issue(
-            TypeMismatch(expected: .object, received: _typeOf(other)),
-            at: environmentsAt,
-          ),
-        );
-    }
-
-    final lambdaFunctions = _functions(document['lambda'], issues);
-    final indexes = _indexes(document['indexes'], issues);
-    final namespace = _namespace(issues, document['namespace']);
-    final contract = ref(IssuePath.root / 'config', document['config'], required: false);
-
-    if (Issues.tryOf(issues) case final found?) return Fail(found);
-    return Pass(
-      CadenceConfig(
-        app: app!,
-        tooling: tooling!,
-        dev: dev,
-        devAuth: devAuth,
-        localAuth: localAuth,
-        environments: environments,
-        lambdaFunctions: lambdaFunctions,
-        indexes: indexes,
-        namespace: namespace,
-        config: contract,
+  /// Reads each setting of the [document], and collects every issue.
+  static Checked<CadenceConfig> _read(Map<Object?, Object?> document) {
+    final reader = _Reader();
+    final refs = _refsOf(reader, document);
+    final rest = _restOf(reader, document);
+    return reader.finish(
+      () => CadenceConfig(
+        app: refs.app!,
+        tooling: refs.tooling!,
+        dev: refs.dev,
+        devAuth: refs.devAuth,
+        localAuth: refs.localAuth,
+        environments: rest.environments,
+        lambdaFunctions: rest.lambdaFunctions,
+        indexes: rest.indexes,
+        namespace: rest.namespace,
+        config: rest.config,
       ),
     );
   }
 
-  /// Reads `namespace`, and adds an issue if it is not a lowercase name. If there is no value, gives `null`.
-  static String? _namespace(List<Issue> issues, Object? value) {
-    const at = IssuePath.root;
-    switch (value) {
-      case null:
-        return null;
-      case final String text when Problem.namespacePattern.hasMatch(text):
-        return text;
-      case String _:
-        issues.add(
-          Issue(
-            const InvalidFormat(Format.pattern('namespace')),
-            at: at / 'namespace',
-            received: Recorded(value),
-            hint: const Because(
-              'The namespace is not correct. Use a lowercase letter, then lowercase letters, digits or _.',
-            ),
-          ),
-        );
-      default:
-        issues.add(
-          Issue(
-            TypeMismatch(expected: .string, received: _typeOf(value)),
-            at: at / 'namespace',
-          ),
-        );
-    }
-    return null;
-  }
+  /// Reads the environments, the Lambda functions, the indexes, the namespace and the `config` function.
+  static _Rest _restOf(_Reader reader, Map<Object?, Object?> document) => (
+    environments: reader.environments(document['environments']),
+    lambdaFunctions: _functions(document['lambda'], reader.issues),
+    indexes: reader.indexes(document['indexes']),
+    namespace: reader.namespace(document['namespace']),
+    config: reader.ref(IssuePath.root / 'config', document['config'], required: false),
+  );
 
-  /// Reads `indexes: {<endpoint>: {table: <name>, columns: {<field>: <column>}}}`, and adds an issue for each
-  /// problem.
-  static Map<String, IndexTable> _indexes(Object? found, List<Issue> issues) {
-    final at = IssuePath.root / 'indexes';
-    if (found == null) return const {};
-    if (found is! Map) {
-      issues.add(
-        Issue(
-          TypeMismatch(expected: .object, received: _typeOf(found)),
-          at: at,
-        ),
-      );
-      return const {};
-    }
-    final name = RegExp(r'^[A-Za-z_][A-Za-z0-9_.]*$');
-    final tables = <String, IndexTable>{};
-    for (final MapEntry(:key, :value) in found.entries) {
-      final endpointAt = at / '$key';
-      if (value is! Map) {
-        issues.add(
-          Issue(
-            TypeMismatch(expected: .object, received: _typeOf(value)),
-            at: endpointAt,
-          ),
-        );
-        continue;
-      }
-      for (final extra in value.keys.where((field) => field != 'table' && field != 'columns')) {
-        issues.add(Issue(UnknownField('$extra'), at: endpointAt / '$extra', atKey: true));
-      }
-      final table = value['table'];
-      if (table is! String || !name.hasMatch(table)) {
-        issues.add(
-          Issue(
-            table == null ? const Required() : const InvalidFormat(Format.pattern('SQL name')),
-            at: endpointAt / 'table',
-            hint: const Because('Give the name of the table, for example products or shop.products.'),
-          ),
-        );
-      }
-      final columns = <String, String>{};
-      switch (value['columns']) {
-        case null:
-          break;
-        case final Map<Object?, Object?> map:
-          for (final MapEntry(key: field, value: column) in map.entries) {
-            if (column is String && name.hasMatch(column) && !column.contains('.')) {
-              columns['${field ?? ''}'] = column;
-            } else {
-              issues.add(
-                Issue(const InvalidFormat(Format.pattern('SQL name')), at: endpointAt / 'columns' / '${field ?? ''}'),
-              );
-            }
-          }
-        case final other:
-          issues.add(
-            Issue(
-              TypeMismatch(expected: .object, received: _typeOf(other)),
-              at: endpointAt / 'columns',
-            ),
-          );
-      }
-      if (table is String) tables['$key'] = IndexTable(table: table, columns: columns);
-    }
-    return tables;
+  /// Checks the keys of the [document], and reads the functions of `app`, `roots` and `auth`.
+  static _Refs _refsOf(_Reader reader, Map<Object?, Object?> document) {
+    reader.unknownKeys(document, _keys, IssuePath.root);
+    final app = reader.ref(IssuePath.root / 'app', document['app'], required: true);
+    final (tooling, dev) = reader.roots(document['roots']);
+    final (devAuth, localAuth) = reader.auth(document['auth']);
+    return (app: app, tooling: tooling, dev: dev, devAuth: devAuth, localAuth: localAuth);
   }
 
   /// Reads `lambda: {functions: {<name>: [<endpoint>, …] or '*'}}`, and adds an issue for each problem.
@@ -523,4 +338,197 @@ final class IndexTable {
   /// Gives the column of the [field]: the column in [columns], else the name of the field in snake case.
   String columnOf(String field) =>
       columns[field] ?? field.replaceAllMapped(RegExp('[A-Z]'), (match) => '_${match[0]!.toLowerCase()}');
+}
+
+/// The functions that `cadence.yaml` names in `app`, `roots` and `auth`.
+typedef _Refs = ({
+  FunctionRef? app,
+  FunctionRef? tooling,
+  FunctionRef? dev,
+  FunctionRef? devAuth,
+  FunctionRef? localAuth,
+});
+
+/// The name of a table or of a column in SQL, with an optional schema.
+final _sqlName = RegExp(r'^[A-Za-z_][A-Za-z0-9_.]*$');
+
+/// The other settings of `cadence.yaml`.
+typedef _Rest = ({
+  Map<String, Map<String, String>> environments,
+  Map<String, List<String>> lambdaFunctions,
+  Map<String, IndexTable> indexes,
+  String? namespace,
+  FunctionRef? config,
+});
+
+/// Reads the parts of `cadence.yaml`, and collects the issues of each part.
+final class _Reader {
+  /// The issues of the parts that the reader read.
+  final issues = <Issue>[];
+
+  /// If each part is correct, gives the config that [make] makes. Else gives a `Fail` with each issue.
+  Checked<CadenceConfig> finish(CadenceConfig Function() make) => switch (Issues.tryOf(issues)) {
+    final found? => Fail(found),
+    null => Pass(make()),
+  };
+
+  /// Adds an issue for each key of the [map] that is not in [keys].
+  void unknownKeys(Map<Object?, Object?> map, List<String> keys, IssuePath at) {
+    for (final key in map.keys) {
+      if (!keys.contains(key)) issues.add(Issue(UnknownField('${key ?? ''}'), at: at / '${key ?? ''}', atKey: true));
+    }
+  }
+
+  /// Gives the map at [at], or `null`. Adds an issue if the [value] is not a map, or if it is absent and [required].
+  Map<Object?, Object?>? mapAt(IssuePath at, Object? value, {required bool required}) {
+    if (value is Map<Object?, Object?>) return value;
+    if (value != null) {
+      issues.add(
+        Issue(
+          TypeMismatch(expected: .object, received: CadenceConfig._typeOf(value)),
+          at: at,
+        ),
+      );
+    } else if (required) {
+      issues.add(Issue(const Required(), at: at));
+    }
+    return null;
+  }
+
+  /// Reads the reference to a function at [at]. Adds an issue if it is wrong, or if it is absent and [required].
+  FunctionRef? ref(IssuePath at, Object? value, {required bool required}) {
+    if (value == null && required) issues.add(Issue(const Required(), at: at));
+    if (value == null) return null;
+    if (value is! String) {
+      issues.add(
+        Issue(
+          TypeMismatch(expected: .string, received: CadenceConfig._typeOf(value)),
+          at: at,
+        ),
+      );
+      return null;
+    }
+    return switch (FunctionRef.parse(value, at: at)) {
+      Fail(issues: final found) => _none(found),
+      Pass(:final value) => value,
+    };
+  }
+
+  /// Adds the issues [found], and gives `null`.
+  FunctionRef? _none(Issues found) {
+    issues.addAll(found);
+    return null;
+  }
+
+  /// Reads the `tooling` and the `dev` roots.
+  (FunctionRef?, FunctionRef?) roots(Object? value) {
+    final at = IssuePath.root / 'roots';
+    final roots = mapAt(at, value, required: true);
+    if (roots == null) return (null, null);
+    unknownKeys(roots, CadenceConfig._roots, at);
+    return (ref(at / 'tooling', roots['tooling'], required: true), ref(at / 'dev', roots['dev'], required: false));
+  }
+
+  /// Reads the `dev` and the `local` authenticators.
+  (FunctionRef?, FunctionRef?) auth(Object? value) {
+    final at = IssuePath.root / 'auth';
+    final auth = mapAt(at, value, required: false);
+    if (auth == null) return (null, null);
+    unknownKeys(auth, CadenceConfig._auth, at);
+    return (ref(at / 'dev', auth['dev'], required: false), ref(at / 'local', auth['local'], required: false));
+  }
+
+  /// Reads the settings of each environment.
+  Map<String, Map<String, String>> environments(Object? value) {
+    final at = IssuePath.root / 'environments';
+    final found = mapAt(at, value, required: false);
+    if (found == null) return const {};
+    return {
+      for (final MapEntry(:key, :value) in found.entries)
+        if (mapAt(at / '${key ?? ''}', value, required: true) case final settings?)
+          '${key ?? ''}': _settings(at / '${key ?? ''}', settings),
+    };
+  }
+
+  /// Reads the `namespace`. Adds an issue if it is not a text that agrees with `Problem.namespacePattern`.
+  String? namespace(Object? value) {
+    final at = IssuePath.root / 'namespace';
+    if (value == null) return null;
+    if (value is! String) {
+      issues.add(
+        Issue(
+          TypeMismatch(expected: .string, received: CadenceConfig._typeOf(value)),
+          at: at,
+        ),
+      );
+      return null;
+    }
+    if (Problem.namespacePattern.hasMatch(value)) return value;
+    issues.add(_badNamespace(at, value));
+    return null;
+  }
+
+  /// Gives the issue of a namespace [value] that does not agree with `Problem.namespacePattern`.
+  Issue _badNamespace(IssuePath at, String value) => Issue(
+    const InvalidFormat(Format.pattern('namespace')),
+    at: at,
+    received: Recorded(value),
+    hint: const Because('The namespace is not correct. Use a lowercase letter, then lowercase letters, digits or _.'),
+  );
+
+  /// Reads `indexes: {<endpoint>: {table: <name>, columns: {<field>: <column>}}}`, and adds an issue for each
+  /// problem.
+  Map<String, IndexTable> indexes(Object? value) {
+    final at = IssuePath.root / 'indexes';
+    final found = mapAt(at, value, required: false);
+    if (found == null) return const {};
+    return {
+      for (final MapEntry(:key, :value) in found.entries)
+        if (mapAt(at / '$key', value, required: true) case final endpoint?) '$key': ?_indexOf(at / '$key', endpoint),
+    };
+  }
+
+  /// Reads the table and the columns of the index of one endpoint, or gives `null` if the table is not a text.
+  IndexTable? _indexOf(IssuePath at, Map<Object?, Object?> endpoint) {
+    for (final extra in endpoint.keys.where((field) => field != 'table' && field != 'columns')) {
+      issues.add(Issue(UnknownField('$extra'), at: at / '$extra', atKey: true));
+    }
+    final table = endpoint['table'];
+    if (table is! String || !_sqlName.hasMatch(table)) {
+      issues.add(
+        Issue(
+          table == null ? const Required() : const InvalidFormat(Format.pattern('SQL name')),
+          at: at / 'table',
+          hint: const Because('Give the name of the table, for example products or shop.products.'),
+        ),
+      );
+    }
+    final columns = _columns(at / 'columns', endpoint['columns']);
+    return table is String ? IndexTable(table: table, columns: columns) : null;
+  }
+
+  /// Reads the column of each field. A column is an SQL name with no schema.
+  Map<String, String> _columns(IssuePath at, Object? value) {
+    final found = mapAt(at, value, required: false);
+    if (found == null) return {};
+    final columns = <String, String>{};
+    for (final MapEntry(key: field, value: column) in found.entries) {
+      if (column is String && _sqlName.hasMatch(column) && !column.contains('.')) {
+        columns['${field ?? ''}'] = column;
+      } else {
+        issues.add(Issue(const InvalidFormat(Format.pattern('SQL name')), at: at / '${field ?? ''}'));
+      }
+    }
+    return columns;
+  }
+
+  /// Reads the [settings] of one environment. Each setting is a text.
+  Map<String, String> _settings(IssuePath at, Map<Object?, Object?> settings) => {
+    for (final MapEntry(key: name, value: setting) in settings.entries)
+      // An empty setting is `null` in YAML. Do not write it as the text `null`.
+      if (setting == null || setting is Map || setting is List)
+        ...CadenceConfig._wrong(issues, at / '$name', setting)
+      else
+        '$name': '$setting',
+  };
 }
