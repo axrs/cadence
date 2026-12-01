@@ -1260,11 +1260,6 @@
       "function-length": 80
     }
   },
-  "packages/cadence_test/lib/src/outbox_store_conformance.dart": {
-    "runOutboxStoreConformance": {
-      "function-length": 212
-    }
-  },
   "packages/cadence_test/lib/src/response_matchers.dart": {
     "_Feature.describeMismatch": {
       "positional-parameters": 4
