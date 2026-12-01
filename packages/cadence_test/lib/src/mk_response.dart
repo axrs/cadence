@@ -138,23 +138,24 @@ final class MkResponse {
   ///
   /// For Server-Sent Events, the item is the data of each event, and the event `error` is the problem item
   /// `{"$problem": …}`. A body of another type, or an item that is not JSON, gives a `Fail`.
-  Checked<List<Object?>> get streamData {
-    if (contentType?.essence == 'text/event-stream') {
-      return events.map(
-        (all) => [
-          for (final MkServerEvent(:event, :data) in all) event == 'error' ? {SequenceCodec.problemKey: data} : data,
-        ],
-      );
-    }
-    if (contentType?.essence != 'application/x-ndjson') {
-      return Fail(
-        Issues.single(
-          Unexpected(StateError('The body is not NDJSON: ${response.body.contentType ?? 'no content type'}.')),
-        ),
-      );
-    }
+  Checked<List<Object?>> get streamData => switch (contentType?.essence) {
+    'text/event-stream' => events.map(
+      (all) => [
+        for (final MkServerEvent(:event, :data) in all) event == 'error' ? {SequenceCodec.problemKey: data} : data,
+      ],
+    ),
+    'application/x-ndjson' => _ndjsonItems(utf8.decode(bytes)),
+    _ => Fail(
+      Issues.single(
+        Unexpected(StateError('The body is not NDJSON: ${response.body.contentType ?? 'no content type'}.')),
+      ),
+    ),
+  };
+
+  /// Gives the JSON value of each line of the NDJSON [text]. If a line is not JSON, returns a `Fail`.
+  static Checked<List<Object?>> _ndjsonItems(String text) {
     final items = <Object?>[];
-    for (final line in const LineSplitter().convert(utf8.decode(bytes))) {
+    for (final line in const LineSplitter().convert(text)) {
       switch (const JsonCodec().decode(utf8.encode(line))) {
         case Pass(:final value):
           items.add(value);

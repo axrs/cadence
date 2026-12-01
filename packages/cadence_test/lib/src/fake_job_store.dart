@@ -98,30 +98,25 @@ final class FakeJobStore implements JobStore {
   Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease}) async {
     if (_failure() case final failure?) return failure;
     final now = _now();
-    final due =
-        jobs.values
-            .where(
-              (job) =>
-                  job.job.queue == queue &&
-                  ((job.state == .queued && !job.dueAt.isAfter(now)) ||
-                      (job.state == .claimed && job.leaseEnds!.isBefore(now))),
-            )
-            .toList()
-          ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
-    final claimed = [
-      for (final job in due.take(limit))
-        ClaimedJob(
-          (job
-                ..state = .claimed
-                ..leaseEnds = now.add(lease)
-                ..attempts += 1)
-              .job,
-          attempt: job.attempts,
-          issues: job.issues,
-        ),
-    ];
+    final due = jobs.values.where((job) => _isDue(job, queue, now)).toList()
+      ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+    final claimed = [for (final job in due.take(limit)) _claim(job, now, lease)];
     log.add('claim ${claimed.length}');
     return Pass(claimed);
+  }
+
+  /// `true` if the [job] of the [queue] can start at [now]: it is queued and due, or its lease ended.
+  static bool _isDue(FakeJob job, String queue, DateTime now) =>
+      job.job.queue == queue &&
+      ((job.state == .queued && !job.dueAt.isAfter(now)) || (job.state == .claimed && job.leaseEnds!.isBefore(now)));
+
+  /// Claims the [job] at [now] for the [lease], and gives the claimed job with its attempt.
+  static ClaimedJob _claim(FakeJob job, DateTime now, Duration lease) {
+    job
+      ..state = .claimed
+      ..leaseEnds = now.add(lease)
+      ..attempts += 1;
+    return ClaimedJob(job.job, attempt: job.attempts, issues: job.issues);
   }
 
   @override

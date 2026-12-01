@@ -40,20 +40,7 @@ final class FakeKeyset<T, S extends Enum> {
       final start = offset.clamp(0, end);
       return Page.offset(items: sorted.sublist(start, end), request: request, hasMore: end < sorted.length);
     }
-    var start = 0;
-    var end = sorted.length;
-    switch (request.cursor) {
-      case Cursor(direction: PageDirection.forward, :final keys):
-        start = sorted.indexWhere((item) => _compare(_keys(item, request), keys, request) > 0);
-        if (start < 0) start = sorted.length;
-        end = (start + limit).clamp(0, sorted.length);
-      case Cursor(direction: PageDirection.backward, :final keys):
-        end = sorted.indexWhere((item) => _compare(_keys(item, request), keys, request) >= 0);
-        if (end < 0) end = sorted.length;
-        start = (end - limit).clamp(0, end);
-      case null:
-        end = limit.clamp(0, sorted.length);
-    }
+    final (start, end) = _bounds(sorted, request);
     final found = sorted.sublist(start, end);
     return Page(
       items: found,
@@ -61,6 +48,28 @@ final class FakeKeyset<T, S extends Enum> {
       next: end < sorted.length ? _keysOrNull(found.lastOrNull, request) : null,
       prev: start > 0 ? _keysOrNull(found.firstOrNull, request) : null,
     );
+  }
+
+  /// Gives the start and the end of the cursor page of [request] in the [sorted] items.
+  ///
+  /// A forward cursor starts after its keys. A backward cursor stops before its keys. With no cursor, the page
+  /// starts at the first item.
+  (int, int) _bounds(List<T> sorted, PageRequest<S> request) {
+    final limit = request.limit;
+    switch (request.cursor) {
+      case Cursor(direction: PageDirection.forward, :final keys):
+        final after = sorted.indexWhere((item) => _compare(_keys(item, request), keys, request) > 0);
+        final start = after < 0 ? sorted.length : after;
+        return (start, (start + limit).clamp(0, sorted.length));
+      case Cursor(direction: PageDirection.backward, :final keys):
+        final at = sorted.indexWhere((item) => _compare(_keys(item, request), keys, request) >= 0);
+        final end = at < 0 ? sorted.length : at;
+        return ((end - limit).clamp(0, end), end);
+      case null:
+        return (0, limit.clamp(0, sorted.length));
+    }
+    // A different cursor keeps all the items, as before.
+    return (0, sorted.length);
   }
 
   /// The sort values of [item] for the sort of [request], with the tie-breaker last.

@@ -150,29 +150,38 @@ final class FakeRuntimeApiServer {
           _waiting.add(request);
           _deliver();
         case ('POST', ['invocation', final id, final kind]) when kind == 'response' || kind == 'error':
-          final body = await utf8.decodeStream(request);
-          final waiting = _results[id];
-          if (waiting == null || waiting.isCompleted) {
-            await _answer(request, HttpStatus.badRequest);
-            return;
-          }
-          waiting.complete(
-            kind == 'response'
-                ? MkInvocationResult(id, payload: _decode(body))
-                : MkInvocationResult(id, error: _error(body, request.headers)),
-          );
-          await _answer(request, HttpStatus.accepted);
+          await _onResult(id, request, isError: kind == 'error');
         case ('POST', ['init', 'error']):
-          _initErrors.add(_error(await utf8.decodeStream(request), request.headers));
-          _initSignal?.complete();
-          _initSignal = null;
-          await _answer(request, HttpStatus.accepted);
+          await _onInitError(request);
         default:
           await _answer(request, HttpStatus.notFound);
       }
     } on Object {
       // The client closed the connection. The server keeps its state.
     }
+  }
+
+  /// Completes the invocation [id] with the response or the error in the body of the [request].
+  ///
+  /// If the invocation is not open, answers `400`.
+  Future<void> _onResult(String id, HttpRequest request, {required bool isError}) async {
+    final body = await utf8.decodeStream(request);
+    final waiting = _results[id];
+    if (waiting == null || waiting.isCompleted) return _answer(request, HttpStatus.badRequest);
+    waiting.complete(
+      isError
+          ? MkInvocationResult(id, error: _error(body, request.headers))
+          : MkInvocationResult(id, payload: _decode(body)),
+    );
+    await _answer(request, HttpStatus.accepted);
+  }
+
+  /// Keeps the initialization error in the body of the [request], and tells the waiting test.
+  Future<void> _onInitError(HttpRequest request) async {
+    _initErrors.add(_error(await utf8.decodeStream(request), request.headers));
+    _initSignal?.complete();
+    _initSignal = null;
+    await _answer(request, HttpStatus.accepted);
   }
 
   /// Gives the first event of the queue to the first waiting `next`, while both have one.

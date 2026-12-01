@@ -120,6 +120,15 @@ final class FakeOutboxStore implements OutboxStore {
   }) async {
     if (_failure() case final failure?) return failure;
     final now = _clock.now();
+    final claimed = [for (final record in _free(now, eagerGrace).take(limit)) _claim(record, now, lease)];
+    _log.add('claim ${claimed.length}');
+    return Pass(claimed);
+  }
+
+  /// Gives each open record that a claim at [now] can take, in the sequence of the outbox.
+  ///
+  /// The [eagerGrace] applies to records that the eager relay can deliver.
+  List<FakeOutboxRecord> _free(DateTime now, Duration eagerGrace) {
     final sorted = _records.values.toList()..sort(_bySequence);
     // A key is blocked when its first open entry is not free now.
     final blocked = <String>{};
@@ -130,16 +139,16 @@ final class FakeOutboxStore implements OutboxStore {
       if (key != null && !blocked.add(key)) continue;
       if (_claimable(record, now, eagerGrace)) free.add(record);
     }
-    final claimed = <OutboxEntry>[];
-    for (final record in free.take(limit)) {
-      record
-        .._status = .claimed
-        .._leaseUntil = now.add(lease)
-        .._attempts += 1;
-      claimed.add(OutboxEntry(record.envelope, attempt: record._attempts, issues: record._issues));
-    }
-    _log.add('claim ${claimed.length}');
-    return Pass(claimed);
+    return free;
+  }
+
+  /// Claims the [record] at [now] for the [lease], and gives its entry with the attempt.
+  static OutboxEntry _claim(FakeOutboxRecord record, DateTime now, Duration lease) {
+    record
+      .._status = .claimed
+      .._leaseUntil = now.add(lease)
+      .._attempts += 1;
+    return OutboxEntry(record.envelope, attempt: record._attempts, issues: record._issues);
   }
 
   @override

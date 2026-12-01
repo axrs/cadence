@@ -91,21 +91,25 @@ final class MkRequest {
       );
     }
     final parts = toRequest(incoming);
-    final path = endpoint.path.replaceAllMapped(
-      RegExp(':([A-Za-z_][A-Za-z0-9_]*)'),
-      (match) => Uri.encodeComponent(parts.path[match[1]!] ?? ''),
-    );
-    var request = MkRequest(endpoint.method, path, data: parts.body);
-    for (final MapEntry(:key, :value) in parts.query.entries) {
-      for (final item in value is List ? value : [value]) {
-        request = request.query(key, item as Object);
-      }
-    }
-    for (final MapEntry(:key, :value) in parts.headers.entries) {
-      request = request.header(key, value);
-    }
-    return Pass(request);
+    final request = MkRequest(endpoint.method, _filledPath(parts.path, endpoint.path), data: parts.body);
+    return Pass(_withHeaders(parts.headers, _withQuery(parts.query, request)));
   }
+
+  /// Gives the [template] of a path with the value of each parameter `:name` of [values], encoded.
+  static String _filledPath(Map<String, String> values, String template) => template.replaceAllMapped(
+    RegExp(':([A-Za-z_][A-Za-z0-9_]*)'),
+    (match) => Uri.encodeComponent(values[match[1]!] ?? ''),
+  );
+
+  /// Gives the [request] with each parameter of [query]. A list value gives one parameter for each item.
+  static MkRequest _withQuery(Map<String, Object> query, MkRequest request) => [
+    for (final MapEntry(:key, :value) in query.entries)
+      for (final item in value is List ? value : [value]) (key, item as Object),
+  ].fold(request, (request, parameter) => request.query(parameter.$1, parameter.$2));
+
+  /// Gives the [request] with each header of [headers].
+  static MkRequest _withHeaders(Map<String, String> headers, MkRequest request) =>
+      headers.entries.fold(request, (request, header) => request.header(header.key, header.value));
 
   /// The method.
   final HttpMethod method;
@@ -197,15 +201,7 @@ final class MkRequest {
   ///
   /// If [via] is `null`, [toRaw] uses the first source of the `VersionPolicy` of the app.
   MkRequest version(ApiVersion version, {VersionSource? via}) {
-    final base = MkRequest._(
-      method: method,
-      uri: uri,
-      headers: headers,
-      data: data,
-      bytes: bytes,
-      principal: principal,
-      clientIp: clientIp,
-    );
+    final base = _pending(null);
     return switch (via) {
       null => base._pending(version),
       PathVersion(:final pattern) => base._with(
@@ -282,31 +278,27 @@ final class MkRequest {
     final type => registry.forContentType(type),
   };
 
-  static List<int> _multipart(Map<String, Object?> parts, String boundary) {
-    final body = <int>[];
-    void add(String name, Object? value) {
-      if (value == null) return;
-      final disposition = 'Content-Disposition: form-data; name="${_quote(name)}"';
-      final (headers, content) = switch (value) {
-        MkFile(:final filename, :final type, :final bytes) => (
-          '$disposition; filename="${_quote(filename)}"\r\nContent-Type: $type',
-          bytes,
-        ),
-        String() || num() || bool() => (disposition, utf8.encode('$value')),
-        _ => ('$disposition\r\nContent-Type: application/json', utf8.encode(jsonEncode(value))),
-      };
-      body
-        ..addAll(utf8.encode('--$boundary\r\n$headers\r\n\r\n'))
-        ..addAll(content)
-        ..addAll(const [0x0d, 0x0a]);
-    }
+  static List<int> _multipart(Map<String, Object?> parts, String boundary) => [
+    for (final MapEntry(:key, :value) in parts.entries)
+      for (final item in value is List<Object?> ? value : [value])
+        if (item != null) ..._part(boundary, key, item),
+    ...utf8.encode('--$boundary--\r\n'),
+  ];
 
-    for (final MapEntry(:key, :value) in parts.entries) {
-      for (final item in value is List<Object?> ? value : [value]) {
-        add(key, item);
-      }
-    }
-    return body..addAll(utf8.encode('--$boundary--\r\n'));
+  /// Gives the bytes of the part [name] with the [value], after the [boundary].
+  ///
+  /// A file has its name and its type. A string, a number or a bool is text. Another value is JSON.
+  static List<int> _part(String boundary, String name, Object value) {
+    final disposition = 'Content-Disposition: form-data; name="${_quote(name)}"';
+    final (headers, content) = switch (value) {
+      MkFile(:final filename, :final type, :final bytes) => (
+        '$disposition; filename="${_quote(filename)}"\r\nContent-Type: $type',
+        bytes,
+      ),
+      String() || num() || bool() => (disposition, utf8.encode('$value')),
+      _ => ('$disposition\r\nContent-Type: application/json', utf8.encode(jsonEncode(value))),
+    };
+    return [...utf8.encode('--$boundary\r\n$headers\r\n\r\n'), ...content, 0x0d, 0x0a];
   }
 
   /// Escapes the quotes and the backslashes of a parameter of `Content-Disposition`.
@@ -328,7 +320,9 @@ final class MkRequest {
   );
 
   /// Gives the request with the [version], which [toRaw] puts in the first source of the app.
-  MkRequest _pending(ApiVersion version) => ._(
+  ///
+  /// If [version] is `null`, the request has no version that waits for [toRaw].
+  MkRequest _pending(ApiVersion? version) => ._(
     method: method,
     uri: uri,
     headers: headers,

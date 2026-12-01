@@ -829,14 +829,6 @@
     },
     "FakeJob.state": {
       "mutable-field": 1
-    },
-    "FakeJobStore.claim": {
-      "function-length": 26
-    }
-  },
-  "packages/cadence_test/lib/src/fake_keyset.dart": {
-    "FakeKeyset.page": {
-      "function-length": 28
     }
   },
   "packages/cadence_test/lib/src/fake_outbox_store.dart": {
@@ -854,17 +846,11 @@
     },
     "FakeOutboxRecord._status": {
       "mutable-field": 1
-    },
-    "FakeOutboxStore.claim": {
-      "function-length": 22
     }
   },
   "packages/cadence_test/lib/src/fake_runtime_api_server.dart": {
     "FakeRuntimeApiServer._count": {
       "mutable-field": 1
-    },
-    "FakeRuntimeApiServer._handle": {
-      "function-length": 32
     },
     "FakeRuntimeApiServer._initSignal": {
       "mutable-field": 1
@@ -934,9 +920,6 @@
     },
     "LambdaEventAdapter._count": {
       "mutable-field": 1
-    },
-    "responseOf": {
-      "function-length": 42
     }
   },
   "packages/cadence_test/lib/src/mk_app.dart": {
@@ -1011,30 +994,9 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_test/lib/src/mk_request.dart": {
-    "MkRequest._multipart": {
-      "function-length": 24
-    },
-    "MkRequest.of": {
-      "function-length": 25
-    },
-    "MkRequest.version": {
-      "function-length": 23
-    }
-  },
-  "packages/cadence_test/lib/src/mk_response.dart": {
-    "MkResponse.streamData": {
-      "function-length": 24
-    }
-  },
   "packages/cadence_test/lib/src/mk_runtime_api.dart": {
     "MkRuntimeApi._count": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_test/lib/src/mk_server_event.dart": {
-    "MkServerEvent.parse": {
-      "function-length": 32
     }
   },
   "packages/cadence_test/lib/src/response_matchers.dart": {

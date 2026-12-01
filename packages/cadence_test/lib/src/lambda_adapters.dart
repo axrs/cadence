@@ -97,46 +97,48 @@ const conformanceListHeaders = {'vary', 'x-echo-x-repeat'};
 /// The response can give the headers in `multiValueHeaders`, in `headers` and in `cookies`. If `isBase64Encoded`
 /// is `true`, the body is base64. The headers in [listHeaders] are split at commas.
 RawResponse responseOf(Map<String, Object?> payload, {Set<String> listHeaders = const {}}) {
-  var headers = const Headers.empty();
-  String? contentType;
-  String? contentEncoding;
-  void add(String name, String value) {
-    switch (name.toLowerCase()) {
-      case 'content-type':
-        contentType = value;
-      case 'content-encoding':
-        contentEncoding = value;
-      case final lower when listHeaders.contains(lower):
-        for (final part in value.split(',')) {
-          headers = headers.add(lower, part.trim());
-        }
-      case final lower:
-        headers = headers.add(lower, value);
-    }
-  }
-
-  if (payload['multiValueHeaders'] case final Map<String, Object?> many) {
-    for (final MapEntry(:key, :value) in many.entries) {
-      for (final item in value! as List<Object?>) {
-        add(key, '${item ?? ''}');
-      }
-    }
-  }
-  if (payload['headers'] case final Map<String, Object?> single) {
-    for (final MapEntry(:key, :value) in single.entries) {
-      add(key, '${value ?? ''}');
-    }
-  }
-  if (payload['cookies'] case final List<Object?> cookies) {
-    for (final cookie in cookies) {
-      headers = headers.add('set-cookie', '${cookie ?? ''}');
-    }
-  }
+  final pairs = [for (final (name, value) in _headerPairs(payload)) (name.toLowerCase(), value)];
   final text = payload['body'] as String? ?? '';
   final bytes = payload['isBase64Encoded'] == true ? base64Decode(text) : utf8.encode(text);
   return RawResponse(
     status: payload['statusCode']! as int,
-    headers: headers,
-    body: EncodedBody.bytes(bytes, contentType: contentType, contentEncoding: contentEncoding),
+    headers: _headersOf(listHeaders, pairs, _cookiesOf(payload)),
+    body: EncodedBody.bytes(
+      bytes,
+      contentType: _lastValue('content-type', pairs),
+      contentEncoding: _lastValue('content-encoding', pairs),
+    ),
   );
 }
+
+/// Gives each header of the [payload]: first the headers in `multiValueHeaders`, then the headers in `headers`.
+List<(String, String)> _headerPairs(Map<String, Object?> payload) => [
+  if (payload['multiValueHeaders'] case final Map<String, Object?> many)
+    for (final MapEntry(:key, :value) in many.entries)
+      for (final item in value! as List<Object?>) (key, '${item ?? ''}'),
+  if (payload['headers'] case final Map<String, Object?> single)
+    for (final MapEntry(:key, :value) in single.entries) (key, '${value ?? ''}'),
+];
+
+/// Gives each cookie of the [payload], in `cookies`.
+List<String> _cookiesOf(Map<String, Object?> payload) => [
+  if (payload['cookies'] case final List<Object?> cookies)
+    for (final cookie in cookies) '${cookie ?? ''}',
+];
+
+/// Gives the last value of the header [name] of the [pairs], or `null`.
+String? _lastValue(String name, List<(String, String)> pairs) => [
+  for (final (header, value) in pairs)
+    if (header == name) value,
+].lastOrNull;
+
+/// Gives the headers of the [pairs] and the [cookies], apart from `Content-Type` and `Content-Encoding`.
+///
+/// The headers in [listHeaders] are split at commas.
+Headers _headersOf(Set<String> listHeaders, List<(String, String)> pairs, List<String> cookies) => [
+  for (final (name, value) in pairs)
+    if (name != 'content-type' && name != 'content-encoding')
+      for (final part in listHeaders.contains(name) ? value.split(',').map((part) => part.trim()) : [value])
+        (name, part),
+  for (final cookie in cookies) ('set-cookie', cookie),
+].fold(const Headers.empty(), (headers, header) => headers.add(header.$1, header.$2));

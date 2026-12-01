@@ -37,35 +37,50 @@ final class MkServerEvent {
     final events = <MkServerEvent>[];
     final blocks = text.replaceAll('\r\n', '\n').split('\n\n');
     for (final block in blocks.take(blocks.length - 1)) {
-      String? id;
-      var event = 'message';
-      Duration? retry;
-      final data = <String>[];
-      for (final line in const LineSplitter().convert(block)) {
-        if (line.startsWith(':')) continue;
-        final colon = line.indexOf(':');
-        final name = colon < 0 ? line : line.substring(0, colon);
-        final value = colon < 0 ? '' : line.substring(colon + 1).replaceFirst(RegExp('^ '), '');
-        switch (name) {
-          case 'id':
-            id = value;
-          case 'event':
-            event = value.isEmpty ? 'message' : value;
-          case 'data':
-            data.add(value);
-          case 'retry':
-            if (_digits.hasMatch(value)) retry = Duration(milliseconds: int.parse(value));
-        }
-      }
-      if (data.isEmpty) continue;
-      switch (const JsonCodec().decode(utf8.encode(data.join('\n')))) {
-        case Pass(:final value):
-          events.add(MkServerEvent(data: value, id: id, event: event, retry: retry));
+      switch (_eventOf(block)) {
+        case Pass(:final value?):
+          events.add(value);
+        case Pass():
+          break;
         case Fail(:final issues):
           return Fail(issues);
       }
     }
     return Pass(events);
+  }
+
+  /// Gives the event of the [block], or `null` if the block has no data. If the data is not JSON, returns a `Fail`.
+  static Checked<MkServerEvent?> _eventOf(String block) {
+    String? id;
+    var event = 'message';
+    Duration? retry;
+    final data = <String>[];
+    for (final line in const LineSplitter().convert(block)) {
+      switch (_fieldOf(line)) {
+        case ('id', final value):
+          id = value;
+        case ('event', final value):
+          event = value.isEmpty ? 'message' : value;
+        case ('data', final value):
+          data.add(value);
+        case ('retry', final value) when _digits.hasMatch(value):
+          retry = Duration(milliseconds: int.parse(value));
+      }
+    }
+    if (data.isEmpty) return const Pass(null);
+    return const JsonCodec()
+        .decode(utf8.encode(data.join('\n')))
+        .map((value) => MkServerEvent(data: value, id: id, event: event, retry: retry));
+  }
+
+  /// Gives the name and the value of the field of the [line], or `null` for a comment line.
+  ///
+  /// A line with no colon is a name with an empty value. The value does not start with the first space.
+  static (String, String)? _fieldOf(String line) {
+    if (line.startsWith(':')) return null;
+    final colon = line.indexOf(':');
+    if (colon < 0) return (line, '');
+    return (line.substring(0, colon), line.substring(colon + 1).replaceFirst(RegExp('^ '), ''));
   }
 
   /// A `retry` value: digits only.
