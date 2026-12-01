@@ -29,41 +29,50 @@ final class GeneratedContracts {
 /// problem in each class, and does not throw.
 GeneratedContracts generateContracts(LibraryElement library, {required String partOf}) {
   final errors = <String>[];
-  final parts = <String>[];
-  final rules = TypeRules(
-    (value) => _annotationsOf(value)['WireName']?.$1.getField('name')?.toStringValue(),
-    (type) => switch (_kindOf(type)) {
-      .incomingBody || .outgoing || .row || .union => true,
-      .incomingRequest || .variant || .issue || null => false,
-    },
-  );
-  for (final type in library.classes) {
-    final kind = _kindOf(type);
-    // The union writes the functions of each variant.
-    if (kind == null || kind == .variant) continue;
-    final generated = _ClassWriter(library.typeSystem, rules, errors, type: type, kind: kind).write();
-    if (generated != null) parts.add(generated);
-  }
-  parts.addAll(rules.wireFunctions.values);
+  final rules = _typeRules();
+  // The class writers add the wire functions to the rules. Thus write the classes first.
+  final parts = [..._classParts(rules, errors, library), ...rules.wireFunctions.values];
   if (errors.isNotEmpty || parts.isEmpty) return GeneratedContracts._(null, errors);
-  if (parts.any((part) => part.contains(_keep))) {
-    parts.add(
-      '/// The default value of a nullable parameter of `copyWith`: keep the value of the field.\n'
-      'const Object $_keep = Object();\n',
-    );
-  }
-  final source = [
-    generatedHeader,
-    '// A class that does not use its members mixin leaves the mixin unused.',
-    '// ignore_for_file: unused_element',
-    '',
-    "part of '$partOf';",
-    '',
-    ...parts,
-  ].join('\n');
-  final formatted = formatGenerated(source, library);
+  final formatted = formatGenerated(_contractSource(partOf, _withKeep(parts)), library);
   return GeneratedContracts._(formatted.text, [...errors, ?formatted.error]);
 }
+
+/// Gives the rules of the types of the fields: the wire name of a field, and the kinds of class with a schema.
+TypeRules _typeRules() => TypeRules(
+  (value) => _annotationsOf(value)['WireName']?.$1.getField('name')?.toStringValue(),
+  (type) => switch (_kindOf(type)) {
+    .incomingBody || .outgoing || .row || .union => true,
+    .incomingRequest || .variant || .issue || null => false,
+  },
+);
+
+/// Gives the source of each class of the [library] with a kind. Adds each problem to [errors].
+///
+/// A variant has no source of its own: the union writes the functions of each variant.
+List<String> _classParts(TypeRules rules, List<String> errors, LibraryElement library) => [
+  for (final type in library.classes)
+    if (_kindOf(type) case final kind? when kind != .variant)
+      ?_ClassWriter(library.typeSystem, rules, errors, type: type, kind: kind).write(),
+];
+
+/// Gives the [parts], with the value [_keep] if a part uses it.
+List<String> _withKeep(List<String> parts) => [
+  ...parts,
+  if (parts.any((part) => part.contains(_keep)))
+    '/// The default value of a nullable parameter of `copyWith`: keep the value of the field.\n'
+        'const Object $_keep = Object();\n',
+];
+
+/// Gives the source of the part file of [partOf] with the [parts].
+String _contractSource(String partOf, List<String> parts) => [
+  generatedHeader,
+  '// A class that does not use its members mixin leaves the mixin unused.',
+  '// ignore_for_file: unused_element',
+  '',
+  "part of '$partOf';",
+  '',
+  ...parts,
+].join('\n');
 
 /// The name of the value that tells `copyWith` to keep a nullable field.
 const _keep = r'_$keep';
@@ -252,7 +261,14 @@ String _constant(String source) {
 /// Gives the named arguments of the arguments [source] of an annotation, by name.
 ///
 /// The function splits the text at each comma that is not in brackets, parentheses, braces or a string.
-Map<String, String> _namedArguments(String source) {
+Map<String, String> _namedArguments(String source) => {
+  for (final argument in _splitArguments(source).map((argument) => argument.trim()))
+    if (RegExp(r'^([A-Za-z_$][\w$]*)\s*:\s*([\s\S]*)$').firstMatch(argument) case final match?) match[1]!: match[2]!,
+};
+
+/// Gives the arguments of the [source], split at each comma that is not in brackets, parentheses, braces or a
+/// string.
+List<String> _splitArguments(String source) {
   final arguments = <String>[];
   var depth = 0;
   var start = 0;
@@ -263,20 +279,24 @@ Map<String, String> _namedArguments(String source) {
       if (char == quote && source[i - 1] != '\\') quote = null;
     } else if (char == "'" || char == '"') {
       quote = char;
-    } else if ('([{<'.contains(char)) {
-      depth++;
-    } else if (')]}'.contains(char) || (char == '>' && source[i - 1] != '=')) {
-      depth--;
     } else if (char == ',' && depth == 0) {
       arguments.add(source.substring(start, i));
       start = i + 1;
+    } else {
+      depth += _depthChange(source, i);
     }
   }
-  arguments.add(source.substring(start));
-  return {
-    for (final argument in arguments.map((argument) => argument.trim()))
-      if (RegExp(r'^([A-Za-z_$][\w$]*)\s*:\s*([\s\S]*)$').firstMatch(argument) case final match?) match[1]!: match[2]!,
-  };
+  return [...arguments, source.substring(start)];
+}
+
+/// Gives the change of the depth of the brackets at the index [i] of the [source]: 1, -1 or 0.
+///
+/// The `>` of an arrow `=>` does not close a bracket.
+int _depthChange(String source, int i) {
+  final char = source[i];
+  if ('([{<'.contains(char)) return 1;
+  if (')]}'.contains(char) || (char == '>' && source[i - 1] != '=')) return -1;
+  return 0;
 }
 
 /// The parts of the read function of a contract. The fields are:

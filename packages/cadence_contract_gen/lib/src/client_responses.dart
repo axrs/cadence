@@ -35,19 +35,39 @@ final class GeneratedResponses {
 GeneratedResponses generateClientResponses(LibraryElement library, {required String source}) {
   final errors = <String>[];
   final imports = {source};
-  final parts = <String>[];
-  for (final variable in library.topLevelVariables) {
-    if (!variable.isConst || _endpointType(variable.type) == null) continue;
-    final value = variable.computeConstantValue();
-    final name = variable.name;
-    if (value == null || name == null) {
-      errors.add('${variable.displayName}: the value of the endpoint is not a constant.');
-      continue;
-    }
-    final written = _EndpointWriter(library, imports, errors, variable: name, value: value).write();
-    if (written != null) parts.add(written);
-  }
+  // The writers add the imports that the types need. Thus write the endpoints before the imports.
+  final parts = [
+    for (final variable in library.topLevelVariables)
+      if (variable.isConst && _endpointType(variable.type) != null)
+        ?_endpointOf(library, variable, imports: imports, errors: errors),
+  ];
   if (errors.isNotEmpty || parts.isEmpty) return GeneratedResponses._(null, errors);
+  final text = [generatedHeader, '', ..._importLines(imports), '', ...parts].join('\n');
+  final formatted = formatGenerated(text, library);
+  return GeneratedResponses._(formatted.text, [...errors, ?formatted.error]);
+}
+
+/// Gives the source of the endpoint [variable] of the [library], or `null` if it has a problem.
+///
+/// Adds the imports that the source needs to [imports], and each problem to [errors].
+String? _endpointOf(
+  LibraryElement library,
+  TopLevelVariableElement variable, {
+  required Set<String> imports,
+  required List<String> errors,
+}) {
+  final value = variable.computeConstantValue();
+  final name = variable.name;
+  if (value == null || name == null) {
+    errors.add('${variable.displayName}: the value of the endpoint is not a constant.');
+    return null;
+  }
+  return _EndpointWriter(library, imports, errors, variable: name, value: value).write();
+}
+
+/// Gives the import lines of the [imports]: `cadence_treble`, the packages, an empty line, and the relative files.
+List<String> _importLines(Set<String> imports) {
+  const treble = 'package:cadence_treble/cadence_treble.dart';
   final packages = [
     for (final uri in imports)
       if (uri.startsWith('package:')) uri,
@@ -56,19 +76,13 @@ GeneratedResponses generateClientResponses(LibraryElement library, {required Str
     for (final uri in imports)
       if (!uri.startsWith('package:')) uri,
   ]..sort();
-  final text = [
-    generatedHeader,
-    '',
-    "import 'package:cadence_treble/cadence_treble.dart';",
+  return [
+    "import '$treble';",
     for (final uri in packages)
-      if (uri != 'package:cadence_treble/cadence_treble.dart') "import '$uri';",
+      if (uri != treble) "import '$uri';",
     '',
     for (final uri in relative) "import '$uri';",
-    '',
-    ...parts,
-  ].join('\n');
-  final formatted = formatGenerated(text, library);
-  return GeneratedResponses._(formatted.text, [...errors, ?formatted.error]);
+  ];
 }
 
 /// Gives the `Endpoint` type of `cadence_contract` that [type] is, or `null`.
@@ -96,6 +110,36 @@ String _fieldOf(String header) {
 
 final _identifier = RegExp(r'^[A-Za-z_$][\w$]*$');
 
+/// Gives the [text] with the value of each placeholder `{{name}}` of the [values], in one pass.
+String _filled(String text, Map<String, String> values) =>
+    text.replaceAllMapped(RegExp(r'\{\{(\w+)\}\}'), (match) => values[match[1]] ?? match[0]!);
+
+/// The text of the result types and the typed call of an endpoint. [_EndpointWriter.write] fills it.
+const _endpointText = '''
+/// The typed result of `{{variable}}`: one class for each documented status.
+sealed class {{base}} {
+  const {{base}}({required this.meta});
+
+  /// The metadata of the response.
+  final ResponseMeta meta;
+}
+
+{{classes}}/// A status of 400 or more of `{{variable}}`, with the issues of the problem.
+final class {{problem}} extends {{base}} {
+  /// Makes the result from the [problem] response.
+  {{problem}}(this.problem) : super(meta: problem.meta);
+
+  /// The problem response.
+  final ProblemResponse problem;
+}
+
+/// The typed call of `{{variable}}`. Each documented status gives a value of [{{base}}].
+final TypedEndpoint<{{incoming}}, {{base}}> {{variable}}Typed = {{variable}}.typed<{{base}}>(
+  on: {{{mappers}}},
+  problem: {{problem}}.new,
+);
+''';
+
 /// One documented status of an endpoint. The fields are:
 ///
 /// - `name`: the name of the result class of the status.
@@ -117,81 +161,72 @@ final class _EndpointWriter {
   String? write() {
     final name = value.getField('name')?.toStringValue() ?? '';
     final incoming = _endpointType(value.type!)?.typeArguments.single;
-    final responses = value.getField('responses')?.toMapValue() ?? const {};
     if (!_identifier.hasMatch(name) || incoming == null) {
       errors.add('$variable: the name "$name" of the endpoint is not a Dart class name.');
       return null;
     }
     final base = '${name}Response';
     final problem = '${name}Problem';
-    final classes = <String>[];
-    final mappers = <String>[];
     final names = {base, problem};
-    final statuses = [
+    final variants = [for (final response in _statuses()) ?_variantOf(name, names, response)];
+    return _filled(_endpointText, {
+      'variable': variable,
+      'base': base,
+      'problem': problem,
+      'classes': [for (final variant in variants) '${_variant(base, variant)}\n'].join(),
+      'incoming': _typeName(incoming),
+      'mappers': [for (final variant in variants) _mapper(variant)].join(),
+    });
+  }
+
+  /// Gives each documented status of the endpoint with its response, in the sequence of the status codes.
+  List<(int, DartObject)> _statuses() {
+    final responses = value.getField('responses')?.toMapValue() ?? const {};
+    return [
       for (final MapEntry(:key, :value) in responses.entries)
         if ((key?.toIntValue(), value) case (final int status, final DartObject spec)) (status, spec),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
-    for (final (status, spec) in statuses) {
-      final isProblem = spec.getField('issues')?.toSetValue()?.isNotEmpty ?? false;
-      if (status >= 400 || isProblem) continue;
-      if (spec.getField('streams')?.toBoolValue() ?? false) continue;
-      final variant = spec.getField('name')?.toStringValue() ?? '$name$status';
-      if (!_identifier.hasMatch(variant)) {
-        errors.add('$variable: the name "$variant" of the status $status is not a Dart class name.');
-        continue;
-      }
-      if (!names.add(variant)) {
-        errors.add('$variable: the name "$variant" of the status $status is used two times.');
-        continue;
-      }
-      final headers = [
-        for (final header in spec.getField('headers')?.toSetValue() ?? const <DartObject>{}) ?header.toStringValue(),
-      ]..sort();
-      final fields = <(String, String, String, String)>[];
-      for (final header in headers) {
-        final field = _fieldOf(header);
-        if (!_identifier.hasMatch(field) || field == 'body' || field == 'meta') {
-          errors.add('$variable: the header "$header" of the status $status gives no usable field name.');
-          continue;
-        }
-        final (type, read) = switch (field) {
-          'location' => ('Uri', 'meta.location'),
-          'etag' => ('String', 'meta.etag'),
-          _ => ('String', 'meta.headers.first(${dartLiteral(header)})'),
-        };
-        fields.add((field, type, read, header));
-      }
-      final shape = (name: variant, status: status, body: _bodyOf(spec), fields: fields);
-      classes.add(_variant(base, shape));
-      mappers.add(_mapper(shape));
+  }
+
+  /// Gives the result class of the [response] of the endpoint [endpoint], or `null` if the status has no class.
+  ///
+  /// A status of 400 or more, a problem and a stream have no class. If the name of the class is not correct, or a
+  /// different status has the name in [names], adds a problem to [errors].
+  _Variant? _variantOf(String endpoint, Set<String> names, (int, DartObject) response) {
+    final (status, spec) = response;
+    final isProblem = spec.getField('issues')?.toSetValue()?.isNotEmpty ?? false;
+    if (status >= 400 || isProblem || (spec.getField('streams')?.toBoolValue() ?? false)) return null;
+    final variant = spec.getField('name')?.toStringValue() ?? '$endpoint$status';
+    if (!_identifier.hasMatch(variant)) {
+      errors.add('$variable: the name "$variant" of the status $status is not a Dart class name.');
+      return null;
     }
-    final incomingType = _typeName(incoming);
-    return [
-      '/// The typed result of `$variable`: one class for each documented status.',
-      'sealed class $base {',
-      '  const $base({required this.meta});',
-      '',
-      '  /// The metadata of the response.',
-      '  final ResponseMeta meta;',
-      '}',
-      '',
-      ...classes,
-      '/// A status of 400 or more of `$variable`, with the issues of the problem.',
-      'final class $problem extends $base {',
-      '  /// Makes the result from the [problem] response.',
-      '  $problem(this.problem) : super(meta: problem.meta);',
-      '',
-      '  /// The problem response.',
-      '  final ProblemResponse problem;',
-      '}',
-      '',
-      '/// The typed call of `$variable`. Each documented status gives a value of [$base].',
-      'final TypedEndpoint<$incomingType, $base> ${variable}Typed = $variable.typed<$base>(',
-      '  on: {${mappers.join()}},',
-      '  problem: $problem.new,',
-      ');',
-      '',
-    ].join('\n');
+    if (!names.add(variant)) {
+      errors.add('$variable: the name "$variant" of the status $status is used two times.');
+      return null;
+    }
+    final headers = [
+      for (final header in spec.getField('headers')?.toSetValue() ?? const <DartObject>{}) ?header.toStringValue(),
+    ]..sort();
+    final fields = [for (final header in headers) ?_headerField(status, header)];
+    return (name: variant, status: status, body: _bodyOf(spec), fields: fields);
+  }
+
+  /// Gives the field, the type, the read expression and the name of the [header] of the [status].
+  ///
+  /// If the header gives no usable name of a field, adds a problem to [errors] and gives `null`.
+  (String, String, String, String)? _headerField(int status, String header) {
+    final field = _fieldOf(header);
+    if (!_identifier.hasMatch(field) || field == 'body' || field == 'meta') {
+      errors.add('$variable: the header "$header" of the status $status gives no usable field name.');
+      return null;
+    }
+    final (type, read) = switch (field) {
+      'location' => ('Uri', 'meta.location'),
+      'etag' => ('String', 'meta.etag'),
+      _ => ('String', 'meta.headers.first(${dartLiteral(header)})'),
+    };
+    return (field, type, read, header);
   }
 
   /// Gives the Dart type of the body of [spec], or `null` if the status has no body.

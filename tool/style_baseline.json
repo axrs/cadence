@@ -494,22 +494,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_contract_gen/lib/src/client_responses.dart": {
-    "_EndpointWriter.write": {
-      "function-length": 77
-    },
-    "generateClientResponses": {
-      "function-length": 36
-    }
-  },
-  "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
-    "_namedArguments": {
-      "function-length": 24
-    },
-    "generateContracts": {
-      "function-length": 35
-    }
-  },
   "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
     "CadenceHost._app": {
       "mutable-field": 1
