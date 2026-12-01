@@ -87,12 +87,7 @@ String? _check(
     _write(file, text);
     return null;
   }
-  if (!file.existsSync()) {
-    _write(file, text);
-    if (accept) return null;
-    return 'expectContractSnapshots: there was no snapshot, so the check wrote ${file.path}. '
-        'Examine the file, and then commit it.';
-  }
+  if (!file.existsSync()) return _firstSnapshot(file, text, accept: accept);
   final kept = file.readAsStringSync().replaceAll('\r\n', '\n');
   if (kept == text) return null;
   final diff = ContractDiff.of(jsonDecode(kept), jsonDecode(text));
@@ -100,12 +95,28 @@ String? _check(
     _write(file, text);
     return null;
   }
-  String lines(Iterable<ContractChange> changes) => changes.map((change) => '  - $change\n').join();
   if (_otherNamespace(kept, namespace, text) case final other?) {
     return 'expectContractSnapshots: the snapshot ${file.path} has the codes of the namespace `$other`, but the '
         'check uses the namespace `$namespace`. Give the namespace of the app, or use expectAppSnapshots(app), which '
         'reads it from the app. cadence check uses the namespace of the app.';
   }
+  return _breakingMessage(file, diff, version: version, frozen: frozen);
+}
+
+/// Writes the first snapshot [text] to the [file]. If the check does not [accept] changes, gives the message.
+String? _firstSnapshot(File file, String text, {required bool accept}) {
+  _write(file, text);
+  if (accept) return null;
+  return 'expectContractSnapshots: there was no snapshot, so the check wrote ${file.path}. '
+      'Examine the file, and then commit it.';
+}
+
+/// Gives the message of the breaking changes of the [diff] from the snapshot [file] of the [version].
+///
+/// The message also lists the changes that are not breaking. It tells how to accept the breaking changes, or that
+/// the snapshot of a released version is [frozen].
+String _breakingMessage(File file, ContractDiff diff, {required ApiVersion version, required bool frozen}) {
+  String lines(Iterable<ContractChange> changes) => changes.map((change) => '  - $change\n').join();
   return 'expectContractSnapshots: ${diff.breaking.length} breaking change(s) from ${file.path}:\n'
       '${lines(diff.breaking)}'
       '${diff.nonBreaking.isEmpty ? '' : 'Changes that are not breaking:\n${lines(diff.nonBreaking)}'}'

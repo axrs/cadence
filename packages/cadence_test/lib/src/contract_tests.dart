@@ -58,60 +58,67 @@ void expectRoundTrip<T>(
 }
 
 List<String> _roundTrip<T>(Contract<T> contract, List<Codec> codecs, T sample, {required bool Function(T, T)? equals}) {
-  final Object? data;
   switch (contract.encode(sample)) {
     case Fail(:final issues):
       return ['does not encode: ${_codes(issues)}'];
-    case Pass(:final value):
-      data = value;
+    case Pass(value: final data):
+      return switch (contract.parse(data)) {
+        Fail(:final issues) => ['its Data does not parse: ${_codes(issues)}'],
+        Pass(value: final parsed) => _parsedProblems(contract, codecs, (
+          sample: sample,
+          data: data,
+          parsed: parsed,
+        ), equals: equals),
+      };
   }
-  final T parsed;
-  switch (contract.parse(data)) {
-    case Fail(:final issues):
-      return ['its Data does not parse: ${_codes(issues)}'];
-    case Pass(:final value):
-      parsed = value;
-  }
-  final problems = <String>[];
-  switch (contract.encode(parsed)) {
-    case Fail(:final issues):
-      problems.add('the parsed value does not encode: ${_codes(issues)}');
-    case Pass(:final value) when !Data.equals(value, data):
-      problems.add('the Data changed: ${Data.debug(data)} became ${Data.debug(value)}');
-    case Pass():
-  }
-  if (equals != null && !equals(parsed, sample)) problems.add('the parsed value is not equal to the sample: $parsed');
-  for (final codec in codecs) {
-    if (_throughCodec(contract, data, codec) case final problem?) problems.add('${codec.mediaType}: $problem');
-  }
-  return problems;
 }
 
+/// Gives the problems of a sample that encodes and parses: the [values] of the sample, its Data and the parsed value.
+///
+/// The parsed value must encode to the same Data, and be equal to the sample. The Data must go through each codec of
+/// [codecs].
+List<String> _parsedProblems<T>(
+  Contract<T> contract,
+  List<Codec> codecs,
+  ({T sample, Object? data, T parsed}) values, {
+  required bool Function(T, T)? equals,
+}) {
+  final (:sample, :data, :parsed) = values;
+  return [
+    ?_encodeAgain(contract, data, parsed),
+    if (equals != null && !equals(parsed, sample)) 'the parsed value is not equal to the sample: $parsed',
+    for (final codec in codecs)
+      if (_throughCodec(contract, data, codec) case final problem?) '${codec.mediaType}: $problem',
+  ];
+}
+
+/// Gives the problem if the [parsed] value does not encode to the [data], or `null` if there is none.
+String? _encodeAgain<T>(Contract<T> contract, Object? data, T parsed) => switch (contract.encode(parsed)) {
+  Pass(value: final again) when Data.equals(again, data) => null,
+  Pass(value: final again) => 'the Data changed: ${Data.debug(data)} became ${Data.debug(again)}',
+  Fail(:final issues) => 'the parsed value does not encode: ${_codes(issues)}',
+};
+
 /// The problem of the Data of a sample that goes through the bytes of [codec], or `null` if there is none.
-String? _throughCodec<T>(Contract<T> contract, Object? data, Codec codec) {
-  final Uint8List bytes;
-  switch (codec.encode(data)) {
-    case Fail(:final issues):
-      return 'does not encode: ${_codes(issues)}';
-    case Pass(value: EncodedBody(bytes: final encoded?)):
-      bytes = Uint8List.fromList(encoded);
-    case Pass():
-      return 'gave a stream, not bytes';
-  }
-  final Object? decoded;
-  switch (codec.decode(bytes)) {
-    case Fail(:final issues):
-      return 'does not decode its own bytes: ${_codes(issues)}';
-    case Pass(:final value):
-      decoded = value;
-  }
+String? _throughCodec<T>(Contract<T> contract, Object? data, Codec codec) => switch (codec.encode(data)) {
+  Fail(:final issues) => 'does not encode: ${_codes(issues)}',
+  Pass(value: EncodedBody(bytes: final encoded?)) => _decodedProblem(contract, codec, (
+    data: data,
+    bytes: Uint8List.fromList(encoded),
+  )),
+  Pass() => 'gave a stream, not bytes',
+};
+
+/// Gives the problem of the [encoded] bytes of the Data through the [codec], or `null` if there is none.
+///
+/// The bytes must decode, the decoded Data must parse, and the parsed value must encode to the Data.
+String? _decodedProblem<T>(Contract<T> contract, Codec codec, ({Object? data, Uint8List bytes}) encoded) {
   final context = ParseContext(coercion: Coercion.forSource(.body, textBody: codec.textOnly));
-  return switch (contract.parse(decoded, context: context)) {
-    Fail(:final issues) => 'the decoded Data does not parse: ${_codes(issues)}',
-    Pass(:final value) => switch (contract.encode(value)) {
-      Pass(value: final again) when Data.equals(again, data) => null,
-      Pass(value: final again) => 'the Data changed: ${Data.debug(data)} became ${Data.debug(again)}',
-      Fail(:final issues) => 'the parsed value does not encode: ${_codes(issues)}',
+  return switch (codec.decode(encoded.bytes)) {
+    Fail(:final issues) => 'does not decode its own bytes: ${_codes(issues)}',
+    Pass(value: final decoded) => switch (contract.parse(decoded, context: context)) {
+      Fail(:final issues) => 'the decoded Data does not parse: ${_codes(issues)}',
+      Pass(:final value) => _encodeAgain(contract, encoded.data, value),
     },
   };
 }

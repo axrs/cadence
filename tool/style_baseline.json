@@ -787,35 +787,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_test/lib/src/contract_diff.dart": {
-    "_change": {
-      "positional-parameters": 4
-    },
-    "_classify": {
-      "function-length": 72,
-      "positional-parameters": 4
-    },
-    "_classifyEvent": {
-      "positional-parameters": 4
-    },
-    "_walk": {
-      "function-length": 23,
-      "positional-parameters": 4
-    }
-  },
-  "packages/cadence_test/lib/src/contract_snapshots.dart": {
-    "_check": {
-      "function-length": 27
-    }
-  },
-  "packages/cadence_test/lib/src/contract_tests.dart": {
-    "_roundTrip": {
-      "function-length": 27
-    },
-    "_throughCodec": {
-      "function-length": 25
-    }
-  },
   "packages/cadence_test/lib/src/effect_matchers.dart": {
     "RecordedEffectMatcher.describeMismatch": {
       "positional-parameters": 4
