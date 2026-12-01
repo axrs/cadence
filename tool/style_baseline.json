@@ -921,14 +921,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_test/lib/src/adapter_conformance.dart": {
-    "_Echo.intercept": {
-      "function-length": 28
-    },
-    "runAdapterConformance": {
-      "function-length": 107
-    }
-  },
   "packages/cadence_test/lib/src/arbitrary.dart": {
     "_object": {
       "function-length": 32
@@ -1248,11 +1240,6 @@
   "packages/cadence_test/lib/src/mk_server_event.dart": {
     "MkServerEvent.parse": {
       "function-length": 32
-    }
-  },
-  "packages/cadence_test/lib/src/operation_store_conformance.dart": {
-    "runOperationStoreConformance": {
-      "function-length": 80
     }
   },
   "packages/cadence_test/lib/src/response_matchers.dart": {

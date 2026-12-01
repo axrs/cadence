@@ -216,105 +216,139 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
     });
     tearDownAll(() => adapter.stop());
 
-    test('the version headers come through the adapter', () async {
-      final through = await adapter.send(_raw(MkRequest.get('/v2/echo/plain'), 'req_adapter'));
-      expect(through.headers.first('api-version'), '2');
-      expect(through.headers.values('vary').join(', ').toLowerCase(), contains('api-version'));
-    });
-
-    test('the CORS headers come through the adapter', () async {
-      final preflight = await adapter.send(
-        _raw(
-          MkRequest(
-            HttpMethod.options,
-            '/echo/plain',
-          ).header('origin', conformanceOrigin).header('access-control-request-method', 'POST'),
-          'req_adapter',
-        ),
-      );
-      expect(preflight.headers.first('access-control-allow-origin'), conformanceOrigin);
-      expect(preflight.headers.first('access-control-allow-methods'), contains('POST'));
-      final simple = await adapter.send(
-        _raw(MkRequest.get('/echo/plain').header('origin', conformanceOrigin), 'req_adapter'),
-      );
-      expect(simple.headers.first('access-control-allow-origin'), conformanceOrigin);
-      expect(simple.headers.first('access-control-expose-headers'), contains('api-version'));
-    });
-
-    test('a forwarded header does not change the path that the app routes', () async {
-      // `dart:io` makes the URI from `X-Forwarded-Proto`, `X-Forwarded-Host` and the target. An adapter on
-      // `dart:io` refuses the request. Another adapter routes the path of the request line. The server of
-      // dart_frog gives 500 for a value that `dart:io` cannot parse, before the adapter gets the request.
-      for (final (name, value) in [
-        ('x-forwarded-host', 'x/echo/other?'),
-        ('x-forwarded-proto', 'http://x/echo/other?'),
-        ('x-forwarded-proto', '1x'),
-      ]) {
-        final through = await adapter.send(_raw(MkRequest.get('/echo/plain').header(name, value), 'req_adapter'));
-        final path = through.headers.first('x-echo-path');
-        expect(path, anyOf(isNull, '/echo/plain'), reason: '$name: $value');
-        if (path == null) expect(through.status, anyOf(400, 500), reason: '$name: $value');
-        if (value.contains('/')) expect(through.status, anyOf(400, 200), reason: '$name: $value');
-      }
-    });
-
-    test('a HEAD has no body, and a Content-Length is the length of the GET body', () async {
-      // A 404 has a problem body. Each adapter gives request ids of one length, so the length does not change.
-      final get = await adapter.send(_raw(MkRequest.get('/missing'), 'req_adapter'));
-      final head = await adapter.send(_raw(MkRequest(HttpMethod.head, '/missing'), 'req_adapter'));
-      final getBytes = await _bytesOf(get.body);
-      expect(getBytes, isNotEmpty);
-      expect(await _bytesOf(head.body), isEmpty);
-      // RFC 9110, section 8.6: a HEAD can omit Content-Length, but if it sends one, it is the length of the GET.
-      final length = head.headers.first('content-length');
-      if (length != null) expect(int.parse(length), getBytes.length);
-    });
-
-    test('the static files give their statuses through the adapter', () async {
-      Future<RawResponse> get(String path, {String? range}) {
-        var request = MkRequest.get(path);
-        if (range != null) request = request.header('range', range);
-        return adapter.send(_raw(request, 'req_adapter'));
-      }
-
-      for (final (path, range, status) in [
-        ('/files/notes/data.json', null, 200),
-        ('/files/notes/data.json', 'bytes=2-5', 206),
-        ('/files/notes/data.json', 'bytes=999-', 416),
-        ('/download/bytes', 'bytes=3-7', 206),
-        ('/download/stream', 'bytes=-5', 206),
-        ('/download/stream', 'bytes=64-', 416),
-        ('/download/bytes', 'bytes=0-4,20-', 206),
-        ('/files/.env', null, 404),
-        ('/files/notes/%2e%2e/%2e%2e/%2e%2e/secret.txt', null, 404),
-      ]) {
-        expect((await get(path, range: range)).status, status, reason: '$path ${range ?? 'with no range'}');
-      }
-      // If the path keeps `%2F..` and `%5C..`, the engine refuses the dot segment with 400. A platform can
-      // decode the path before the adapter, for example API Gateway REST APIs. Then `%2F..` and `%5C..` become dot
-      // segments, and the URI removes them. The path stays under the prefix of the files.
-      for (final path in ['/files/notes%2F..%2Findex.html', '/files/notes%5C..%5Cindex.html']) {
-        final through = await get(path);
-        if (through.status == 400 || through.status == 404) continue;
-        expect(through.status, 200, reason: path);
-        expect(utf8.decode(await _bytesOf(through.body)), contains('<h1>Files</h1>'), reason: path);
-      }
-    });
-
+    final suite = _AdapterSuite(app, () => adapter);
+    test('the version headers come through the adapter', () => suite.versionHeadersComeThrough());
+    test('the CORS headers come through the adapter', () => suite.corsHeadersComeThrough());
+    test('a forwarded header does not change the path that the app routes', () => suite.forwardedHeaderKeepsPath());
+    test('a HEAD has no body, and a Content-Length is the length of the GET body', () => suite.headHasNoBody());
+    test('the static files give their statuses through the adapter', () => suite.staticFileStatuses());
     for (final item in conformanceCases) {
-      test(item.name, () async {
-        final ignored = {..._alwaysIgnored, ...adapter.transportHeaders};
-        final direct = await app.handle(_raw(item.request, 'req_direct'));
-        final through = await adapter.send(_raw(item.request, 'req_adapter'));
-        expect(
-          await comparableResponse(through, ignored: ignored),
-          await comparableResponse(direct.response, ignored: ignored),
-          reason: '${item.request} gave a different response through $name',
-        );
-      });
+      test(item.name, () => suite.sameResponse(item, name));
     }
   });
 }
+
+/// The steps and the tests of [runAdapterConformance]. Each test gets the adapter of the group.
+final class _AdapterSuite {
+  _AdapterSuite(this.app, this._adapter);
+
+  /// The echo app.
+  final App<Object?, Object?> app;
+
+  final AdapterUnderTest Function() _adapter;
+
+  /// The adapter in front of the [app].
+  AdapterUnderTest get adapter => _adapter();
+
+  /// Sends the [request] through the adapter.
+  Future<RawResponse> send(MkRequest request) => adapter.send(_raw(request, 'req_adapter'));
+
+  /// The test: the version headers come through the adapter.
+  Future<void> versionHeadersComeThrough() async {
+    final through = await send(MkRequest.get('/v2/echo/plain'));
+    expect(through.headers.first('api-version'), '2');
+    expect(through.headers.values('vary').join(', ').toLowerCase(), contains('api-version'));
+  }
+
+  /// The test: the CORS headers come through the adapter.
+  Future<void> corsHeadersComeThrough() async {
+    final preflight = await send(
+      MkRequest(
+        HttpMethod.options,
+        '/echo/plain',
+      ).header('origin', conformanceOrigin).header('access-control-request-method', 'POST'),
+    );
+    expect(preflight.headers.first('access-control-allow-origin'), conformanceOrigin);
+    expect(preflight.headers.first('access-control-allow-methods'), contains('POST'));
+    final simple = await send(MkRequest.get('/echo/plain').header('origin', conformanceOrigin));
+    expect(simple.headers.first('access-control-allow-origin'), conformanceOrigin);
+    expect(simple.headers.first('access-control-expose-headers'), contains('api-version'));
+  }
+
+  /// The test: a forwarded header does not change the path that the app routes.
+  ///
+  /// `dart:io` makes the URI from `X-Forwarded-Proto`, `X-Forwarded-Host` and the target. An adapter on `dart:io`
+  /// refuses the request. A different adapter routes the path of the request line. The server of dart_frog gives
+  /// 500 for a value that `dart:io` cannot parse, before the adapter gets the request.
+  Future<void> forwardedHeaderKeepsPath() async {
+    for (final (name, value) in [
+      ('x-forwarded-host', 'x/echo/other?'),
+      ('x-forwarded-proto', 'http://x/echo/other?'),
+      ('x-forwarded-proto', '1x'),
+    ]) {
+      final through = await send(MkRequest.get('/echo/plain').header(name, value));
+      final path = through.headers.first('x-echo-path');
+      expect(path, anyOf(isNull, '/echo/plain'), reason: '$name: $value');
+      if (path == null) expect(through.status, anyOf(400, 500), reason: '$name: $value');
+      if (value.contains('/')) expect(through.status, anyOf(400, 200), reason: '$name: $value');
+    }
+  }
+
+  /// The test: a HEAD has no body, and a Content-Length is the length of the GET body.
+  Future<void> headHasNoBody() async {
+    // A 404 has a problem body. Each adapter gives request ids of one length, so the length does not change.
+    final get = await send(MkRequest.get('/missing'));
+    final head = await send(MkRequest(HttpMethod.head, '/missing'));
+    final getBytes = await _bytesOf(get.body);
+    expect(getBytes, isNotEmpty);
+    expect(await _bytesOf(head.body), isEmpty);
+    // RFC 9110, section 8.6: a HEAD can omit Content-Length, but if it sends one, it is the length of the GET.
+    final length = head.headers.first('content-length');
+    if (length != null) expect(int.parse(length), getBytes.length);
+  }
+
+  /// Sends a `GET` of the [path], with the [range] if it is not `null`.
+  Future<RawResponse> get(String path, {String? range}) {
+    final request = MkRequest.get(path);
+    return send(range == null ? request : request.header('range', range));
+  }
+
+  /// The test: the static files give their statuses through the adapter.
+  Future<void> staticFileStatuses() async {
+    for (final (path, range, status) in _fileStatuses) {
+      expect((await get(path, range: range)).status, status, reason: '$path ${range ?? 'with no range'}');
+    }
+    await encodedDotSegments();
+  }
+
+  /// Expects that a dot segment in `%2F..` or `%5C..` stays under the prefix of the files.
+  ///
+  /// If the path keeps `%2F..` and `%5C..`, the engine refuses the dot segment with 400. A platform can
+  /// decode the path before the adapter, for example API Gateway REST APIs. Then the URI removes the dot segments.
+  Future<void> encodedDotSegments() async {
+    for (final path in ['/files/notes%2F..%2Findex.html', '/files/notes%5C..%5Cindex.html']) {
+      final through = await get(path);
+      if (through.status == 400 || through.status == 404) continue;
+      expect(through.status, 200, reason: path);
+      expect(utf8.decode(await _bytesOf(through.body)), contains('<h1>Files</h1>'), reason: path);
+    }
+  }
+
+  /// The test of the [item]: the response through the adapter [name] is the response of the app.
+  Future<void> sameResponse(ConformanceCase item, String name) async {
+    final ignored = {..._alwaysIgnored, ...adapter.transportHeaders};
+    final direct = await app.handle(_raw(item.request, 'req_direct'));
+    final through = await adapter.send(_raw(item.request, 'req_adapter'));
+    expect(
+      await comparableResponse(through, ignored: ignored),
+      await comparableResponse(direct.response, ignored: ignored),
+      reason: '${item.request} gave a different response through $name',
+    );
+  }
+}
+
+/// The path, the range and the status of each request of the static files and the downloads.
+const _fileStatuses = [
+  ('/files/notes/data.json', null, 200),
+  ('/files/notes/data.json', 'bytes=2-5', 206),
+  ('/files/notes/data.json', 'bytes=999-', 416),
+  ('/download/bytes', 'bytes=3-7', 206),
+  ('/download/stream', 'bytes=-5', 206),
+  ('/download/stream', 'bytes=64-', 416),
+  ('/download/bytes', 'bytes=0-4,20-', 206),
+  ('/files/.env', null, 404),
+  ('/files/notes/%2e%2e/%2e%2e/%2e%2e/secret.txt', null, 404),
+];
 
 /// Gives the bytes of [body], from its list or its stream.
 Future<List<int>> _bytesOf(EncodedBody body) async => switch (body.stream) {
@@ -493,24 +527,29 @@ final class _Echo implements Interceptor<Object?> {
         path.startsWith('/zipped');
     if (routed) return next(exchange);
     final bytes = (await request.body.bytes(limit: 1 << 24)).valueOrNull ?? Uint8List(0);
+    final type = request.header('content-type') ?? 'application/octet-stream';
+    return RawResponse(
+      status: 200,
+      headers: _echoHeaders(request, bytes.length),
+      body: EncodedBody.bytes(bytes, contentType: type),
+    );
+  }
+
+  /// Gives the headers of the echo of the [request] with a body of [length] bytes.
+  ///
+  /// The path `/echo/cookies` also gives two `Set-Cookie` headers.
+  static Headers _echoHeaders(RawRequest request, int length) {
     var headers = const Headers.empty()
         .add('x-echo-method', request.method.value)
         .add('x-echo-path', request.uri.path)
         .add('x-echo-query', request.uri.query)
-        .add('x-echo-length', bytes.length);
+        .add('x-echo-length', length);
     for (final name in _echoed) {
       for (final value in request.headers.values(name)) {
         headers = headers.add('x-echo-$name', value);
       }
     }
-    if (request.uri.path == '/echo/cookies') {
-      headers = headers.add('set-cookie', 'a=1; Path=/').add('set-cookie', 'b=2; Path=/');
-    }
-    final type = request.header('content-type') ?? 'application/octet-stream';
-    return RawResponse(
-      status: 200,
-      headers: headers,
-      body: EncodedBody.bytes(bytes, contentType: type),
-    );
+    if (request.uri.path != '/echo/cookies') return headers;
+    return headers.add('set-cookie', 'a=1; Path=/').add('set-cookie', 'b=2; Path=/');
   }
 }
