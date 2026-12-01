@@ -405,11 +405,6 @@
       "function-length": 36
     }
   },
-  "packages/cadence_cli/lib/src/cddl.dart": {
-    "CddlWriter._type": {
-      "function-length": 25
-    }
-  },
   "packages/cadence_cli/lib/src/dart_program.dart": {
     "findDart": {
       "function-length": 32
@@ -483,23 +478,6 @@
     },
     "showOutbox": {
       "function-length": 44
-    }
-  },
-  "packages/cadence_cli/lib/src/routes_command.dart": {
-    "_writeIndexSql": {
-      "function-length": 47
-    },
-    "routeIndexes": {
-      "function-length": 22
-    },
-    "routeUses": {
-      "function-length": 30
-    },
-    "routes": {
-      "function-length": 21
-    },
-    "sortIndexes": {
-      "function-length": 28
     }
   },
   "packages/cadence_cli/lib/src/runner_result.dart": {

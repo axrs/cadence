@@ -60,14 +60,25 @@ final class CddlWriter {
       'boolean' => 'bool',
       'bytes' || 'file' => _sized('bstr', c),
       'list' => _list(d),
-      'map' =>
-        '{ ${c['maxKeys'] == null ? '*' : '0*${c['maxKeys'] ?? ''}'} '
-            '${d.children['key'] == null ? 'tstr' : type(d.children['key']!)} => ${_child(d, 'value')} }',
+      'map' => _map(d),
       'object' || 'request' => _object(d),
       'union' => _union(d),
       'ref' => _reference('${c['name'] ?? ''}', d.children['shape']),
       _ => 'any',
     };
+    return _withDefault(c, base);
+  }
+
+  /// Gives the CDDL type of the map [d]: the number of its keys, the type of a key and the type of a value.
+  String _map(SchemaDescription d) {
+    final c = d.constraints;
+    final count = c['maxKeys'] == null ? '*' : '0*${c['maxKeys'] ?? ''}';
+    final key = d.children['key'] == null ? 'tstr' : type(d.children['key']!);
+    return '{ $count $key => ${_child(d, 'value')} }';
+  }
+
+  /// Gives the type [base] with the default and the `null` of the constraints [c].
+  String _withDefault(Map<String, Object?> c, String base) {
     // The operator `.default` takes a value. A list or a map is not a value of CDDL, so it has no default here.
     // A type of CDDL takes one operator only (RFC 8610). Thus put a range or a control operator in parentheses.
     final operand = base.contains(' ') || base.contains('..') ? '($base)' : base;

@@ -44,17 +44,8 @@ Future<int> routes(
     err: err,
   );
   if (result == null) return code;
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so there is no listing of the routes:');
-    writeIssues(err, issues);
-    return exitProblem;
-  }
-  if (json) {
-    out.writeln(const JsonEncoder.withIndent('  ').convert(result['listing']));
-  } else {
-    out.writeln(result['text']);
-  }
+  if (buildFailed(err, result, 'there is no listing of the routes')) return exitProblem;
+  out.writeln(json ? const JsonEncoder.withIndent('  ').convert(result['listing']) : result['text']);
   return exitOk;
 }
 
@@ -87,30 +78,43 @@ Future<int> routeUses(
     err.writeln('There is no contract $contract. Run cadence contracts to list the contracts.');
     return exitProblem;
   }
-  // Each use is "v<version> <endpoint> <part>", or "v<version> event".
-  final parts = <String, List<String>>{};
-  for (final text in use.uses) {
-    final [version, ...rest] = text.split(' ');
-    final (key, part) = rest.length < 2 ? ('@event', version) : (rest.first, '$version ${rest.skip(1).join(' ')}');
-    (parts[key] ??= []).add(part);
-  }
-  final rows = [
-    for (final MapEntry(key: endpoint, value: found) in parts.entries)
-      if (endpoint == '@event')
-        ['EVENT', '', '', found.join(', ')]
-      else
-        [
-          '${export.routes[endpoint]?['method'] ?? ''}',
-          '${export.routes[endpoint]?['path'] ?? ''}',
-          endpoint,
-          found.join(', '),
-        ],
-  ];
+  final parts = _usesByEndpoint(use.uses);
   out
     ..writeln('$contract gets to ${parts.length} place(s):')
-    ..writeln(textTable(['METHOD', 'PATH', 'ENDPOINT', 'USES'], rows));
+    ..writeln(textTable(['METHOD', 'PATH', 'ENDPOINT', 'USES'], _useRows(export.routes, parts)));
   return exitOk;
 }
+
+/// The key of the uses of a contract by an event, in the result of [_usesByEndpoint].
+const _event = '@event';
+
+/// Gives the parts that use a contract, by the endpoint. The uses of an event have the key [_event].
+///
+/// Each of the [uses] is `v<version> <endpoint> <part>`, or `v<version> event`.
+Map<String, List<String>> _usesByEndpoint(Iterable<String> uses) {
+  final parts = <String, List<String>>{};
+  for (final text in uses) {
+    final [version, ...rest] = text.split(' ');
+    final (key, part) = rest.length < 2 ? (_event, version) : (rest.first, '$version ${rest.skip(1).join(' ')}');
+    (parts[key] ??= []).add(part);
+  }
+  return parts;
+}
+
+/// Gives a row for each endpoint of the [parts]: the method, the path, the endpoint and the parts that use the
+/// contract. An event has the method `EVENT`.
+List<List<String>> _useRows(Map<String, Map<String, Object?>> routes, Map<String, List<String>> parts) => [
+  for (final MapEntry(key: endpoint, value: found) in parts.entries)
+    if (endpoint == _event)
+      ['EVENT', '', '', found.join(', ')]
+    else
+      [
+        '${routes[endpoint]?['method'] ?? ''}',
+        '${routes[endpoint]?['path'] ?? ''}',
+        endpoint,
+        found.join(', '),
+      ],
+];
 
 /// Runs `cadence routes --indexes` for the [config] of the service in [directory], and gives the exit code.
 ///
@@ -144,21 +148,29 @@ Future<int> routeIndexes(
     return exitOk;
   }
   if (sqlFile != null) return _writeIndexSql(config, export.routes, found, path: sqlFile, out: out, err: err);
-  final rows = [
-    for (final (:endpoint, :columns, :versions) in found)
-      [
-        endpoint,
-        '${export.routes[endpoint]?['path'] ?? ''}',
-        [for (final version in versions) 'v$version'].join(', '),
-        '(${columns.join(', ')})',
-      ],
-  ];
   out
-    ..writeln(textTable(['ENDPOINT', 'PATH', 'VERSIONS', 'INDEX'], rows))
+    ..writeln(textTable(['ENDPOINT', 'PATH', 'VERSIONS', 'INDEX'], _indexRows(export.routes, found)))
     ..writeln()
     ..writeln('The names are fields of the contracts. Use the column of each field in the index.');
   return exitOk;
 }
+
+/// The index that a sort field of an endpoint needs, with the versions that declare the sort.
+typedef _SortIndex = ({String endpoint, List<String> columns, List<String> versions});
+
+/// A statement that makes an index, with the endpoints that need the index.
+typedef _IndexStatement = ({List<String> endpoints, String sql});
+
+/// Gives a row for each of the [found] indexes: the endpoint, the path, the versions and the fields of the index.
+List<List<String>> _indexRows(Map<String, Map<String, Object?>> routes, List<_SortIndex> found) => [
+  for (final (:endpoint, :columns, :versions) in found)
+    [
+      endpoint,
+      '${routes[endpoint]?['path'] ?? ''}',
+      [for (final version in versions) 'v$version'].join(', '),
+      '(${columns.join(', ')})',
+    ],
+];
 
 /// Writes the statements of the [found] indexes to the file [path], with the tables and the columns of
 /// `indexes` in the [config]. The command does not connect to the database.
@@ -168,58 +180,85 @@ Future<int> routeIndexes(
 Future<int> _writeIndexSql(
   CadenceConfig config,
   Map<String, Map<String, Object?>> routes,
-  List<({String endpoint, List<String> columns, List<String> versions})> found, {
+  List<_SortIndex> found, {
   required String path,
   required StringSink out,
   required StringSink err,
 }) async {
-  final statements = <String, ({List<String> endpoints, String sql})>{};
-  final missing = <String>{};
-  for (final (:endpoint, :columns, versions: _) in found) {
-    final table = config.indexes[endpoint];
-    if (table == null) {
-      missing.add(endpoint);
-      continue;
-    }
-    final names = [for (final field in columns) table.columnOf(field)];
-    final key = '${table.table}(${names.join(',')})';
-    final index = '${table.table.replaceAll('.', '_')}_${names.join('_')}_idx';
-    final shortened = _shortName(index);
-    final (:endpoints, sql: _) = statements[key] ??= (
-      endpoints: <String>[],
-      sql: 'create index if not exists $shortened on ${table.table} (${names.join(', ')});',
-    );
-    if (!endpoints.contains(endpoint)) endpoints.add(endpoint);
-  }
-  final text = StringBuffer()
-    ..writeln('-- The indexes of the sorts of the endpoints. cadence routes --indexes --sql wrote this file.')
-    ..writeln('-- Add the statements to a migration of the database. cadence does not connect to the database.');
-  for (final (:endpoints, :sql) in statements.values) {
-    final where = [for (final endpoint in endpoints) '$endpoint ${routes[endpoint]?['path'] ?? ''}'.trim()];
-    text
-      ..writeln()
-      ..writeln('-- ${where.join(', ')}')
-      ..writeln(sql);
-  }
-  for (final endpoint in missing) {
-    text
-      ..writeln()
-      ..writeln('-- $endpoint: no statement. Add indexes.$endpoint.table to ${CadenceConfig.fileName}.');
-  }
-  try {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    await file.writeAsString(text.toString());
-  } on Object catch (error) {
-    err.writeln('cadence routes: the file $path cannot be written: $error');
-    return exitProblem;
-  }
+  final statements = _indexStatements(config.indexes, found);
+  final missing = {
+    for (final (:endpoint, columns: _, versions: _) in found)
+      if (config.indexes[endpoint] == null) endpoint,
+  };
+  if (!await _writeFile(err, path, _indexSqlText(routes, statements.values, missing))) return exitProblem;
   out.writeln('cadence routes: ${statements.length} index statement(s) are in $path.');
   if (missing.isEmpty) return exitOk;
   err.writeln(
     'cadence routes: these endpoints have no table in indexes of ${CadenceConfig.fileName}: ${missing.join(', ')}.',
   );
   return exitProblem;
+}
+
+/// Gives the statement of each of the [found] indexes on the tables of the [indexes], by the table and the columns.
+///
+/// An endpoint with no table has no statement.
+Map<String, _IndexStatement> _indexStatements(Map<String, IndexTable> indexes, List<_SortIndex> found) {
+  final statements = <String, _IndexStatement>{};
+  for (final (:endpoint, :columns, versions: _) in found) {
+    final table = indexes[endpoint];
+    if (table == null) continue;
+    final (:key, :sql) = _indexStatement(table, columns);
+    final (:endpoints, sql: _) = statements[key] ??= (endpoints: <String>[], sql: sql);
+    if (!endpoints.contains(endpoint)) endpoints.add(endpoint);
+  }
+  return statements;
+}
+
+/// Gives the statement that makes an index on the [table] for the fields [columns], with the table and the columns
+/// as its key.
+({String key, String sql}) _indexStatement(IndexTable table, List<String> columns) {
+  final names = [for (final field in columns) table.columnOf(field)];
+  final index = _shortName('${table.table.replaceAll('.', '_')}_${names.join('_')}_idx');
+  return (
+    key: '${table.table}(${names.join(',')})',
+    sql: 'create index if not exists $index on ${table.table} (${names.join(', ')});',
+  );
+}
+
+/// Gives the text of the SQL file: the [statements] with the endpoints and paths of the [routes], then a comment for
+/// each endpoint of [missing].
+String _indexSqlText(
+  Map<String, Map<String, Object?>> routes,
+  Iterable<_IndexStatement> statements,
+  Set<String> missing,
+) => [
+  '-- The indexes of the sorts of the endpoints. cadence routes --indexes --sql wrote this file.',
+  '-- Add the statements to a migration of the database. cadence does not connect to the database.',
+  for (final (:endpoints, :sql) in statements) ...[
+    '',
+    '-- ${[for (final endpoint in endpoints) '$endpoint ${routes[endpoint]?['path'] ?? ''}'.trim()].join(', ')}',
+    sql,
+  ],
+  for (final endpoint in missing) ...[
+    '',
+    '-- $endpoint: no statement. Add indexes.$endpoint.table to ${CadenceConfig.fileName}.',
+  ],
+  '',
+].join('\n');
+
+/// Writes the [text] to the file [path], and makes its folder. Gives whether the write passed.
+///
+/// If the write fails, writes the error to [err].
+Future<bool> _writeFile(StringSink err, String path, String text) async {
+  try {
+    final file = File(path);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(text);
+    return true;
+  } on Object catch (error) {
+    err.writeln('cadence routes: the file $path cannot be written: $error');
+    return false;
+  }
 }
 
 /// Gives the index that each sort field of an endpoint needs, with the versions that declare it.
@@ -231,34 +270,45 @@ Future<int> _writeIndexSql(
 List<({String endpoint, List<String> columns, List<String> versions})> sortIndexes(
   Map<String, Map<String, Object?>> snapshots,
 ) {
-  final found = <String, ({String endpoint, List<String> columns, List<String> versions})>{};
-  void visit(Object? node, String endpoint, String version) {
-    if (node is! Map<String, Object?>) return;
-    if (node['constraints'] case {'sorts': final List<Object?> sorts, 'tieBreaker': final String tieBreaker}) {
-      for (final field in sorts.whereType<String>()) {
-        final columns = [field, if (field != tieBreaker) tieBreaker];
-        final (:versions, endpoint: _, columns: _) = found['$endpoint ${columns.join(',')}'] ??= (
-          endpoint: endpoint,
-          columns: columns,
-          versions: [],
-        );
-        if (!versions.contains(version)) versions.add(version);
-      }
-    }
-    if (node['children'] case final Map<String, Object?> children) {
-      for (final child in children.values) {
-        visit(child, endpoint, version);
-      }
-    }
+  final found = <String, _SortIndex>{};
+  for (final (:version, :endpoint, :columns) in _sorts(snapshots)) {
+    final (:versions, endpoint: _, columns: _) = found['$endpoint ${columns.join(',')}'] ??= (
+      endpoint: endpoint,
+      columns: columns,
+      versions: [],
+    );
+    if (!versions.contains(version)) versions.add(version);
   }
+  return found.values.toList();
+}
 
+/// Gives the fields of each index that a sort of an endpoint needs, in each version of the [snapshots].
+Iterable<({String version, String endpoint, List<String> columns})> _sorts(
+  Map<String, Map<String, Object?>> snapshots,
+) sync* {
   for (final MapEntry(key: version, value: snapshot) in snapshots.entries) {
     for (final MapEntry(key: name, value: endpoint) in snapshot.entries) {
       if (name.startsWith('@') || endpoint is! Map<String, Object?>) continue;
-      visit(endpoint['incoming'], name, version);
+      for (final columns in _sortColumns(endpoint['incoming'])) {
+        yield (version: version, endpoint: name, columns: columns);
+      }
     }
   }
-  return found.values.toList();
+}
+
+/// Gives the fields of the index of each sort field in the description [node], and in the descriptions in it.
+Iterable<List<String>> _sortColumns(Object? node) sync* {
+  if (node is! Map<String, Object?>) return;
+  if (node['constraints'] case {'sorts': final List<Object?> sorts, 'tieBreaker': final String tieBreaker}) {
+    for (final field in sorts.whereType<String>()) {
+      yield [field, if (field != tieBreaker) tieBreaker];
+    }
+  }
+  if (node['children'] case final Map<String, Object?> children) {
+    for (final child in children.values) {
+      yield* _sortColumns(child);
+    }
+  }
 }
 
 /// Gives the [rows] as a table with the [headers], with two spaces between the columns.
