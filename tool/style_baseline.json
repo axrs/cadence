@@ -389,27 +389,6 @@
       "function-length": 40
     }
   },
-  "packages/cadence_cli/lib/src/app_runner.dart": {
-    "DartAppRunner.run": {
-      "function-length": 33
-    },
-    "DartAppRunner.serve": {
-      "function-length": 24
-    },
-    "devRunnerSource": {
-      "function-length": 56
-    }
-  },
-  "packages/cadence_cli/lib/src/asyncapi.dart": {
-    "asyncApiDocument": {
-      "function-length": 36
-    }
-  },
-  "packages/cadence_cli/lib/src/dart_program.dart": {
-    "findDart": {
-      "function-length": 32
-    }
-  },
   "packages/cadence_cli/lib/src/dev_server.dart": {
     "DevServer._again": {
       "mutable-field": 1
@@ -460,11 +439,6 @@
   "packages/cadence_cli/lib/src/local_issuer_seed.dart": {
     "localIssuerSeed": {
       "function-length": 31
-    }
-  },
-  "packages/cadence_cli/lib/src/runner_result.dart": {
-    "runExport": {
-      "function-length": 47
     }
   },
   "packages/cadence_cli/lib/src/suggest_issues.dart": {

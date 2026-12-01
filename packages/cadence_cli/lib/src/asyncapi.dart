@@ -27,38 +27,45 @@ Map<String, Object?> asyncApiDocument(
 }) {
   final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/', extension: 'x-$namespace');
   final sorted = [...events]..sort((a, b) => '${a['name'] ?? ''}'.compareTo('${b['name'] ?? ''}'));
-  final messages = <String, Object?>{};
-  final channels = <String, Object?>{};
-  final operations = <String, Object?>{};
-  for (final event in sorted) {
-    final name = '${event['name'] ?? ''}';
-    final payload = writer.schema(descriptionOf(event['schema']));
-    messages[name] = {
-      'name': name,
-      'contentType': 'application/json',
-      'payload': payload,
-      'x-$namespace-delivery': event['delivery'],
-      'x-$namespace-analytics': event['analytics'] == true,
-    };
-    channels[name] = {
-      'address': event['topic'] ?? name,
-      'messages': {
-        name: {r'$ref': '#/components/messages/$name'},
-      },
-    };
-    operations['send$name'] = {
-      'action': 'send',
-      'channel': {r'$ref': '#/channels/$name'},
-      'messages': [
-        {r'$ref': '#/channels/$name/messages/$name'},
-      ],
-    };
-  }
+  // Each message adds the schemas of its payload to the writer. Thus make the messages before the schemas.
+  final messages = {for (final event in sorted) _nameOf(event): _message(writer, event, namespace: namespace)};
   return {
     'asyncapi': '3.0.0',
     'info': {'title': title, 'version': version},
-    'channels': channels,
-    'operations': operations,
+    'channels': {for (final event in sorted) _nameOf(event): _channel(event)},
+    'operations': {for (final event in sorted) 'send${_nameOf(event)}': _operation(_nameOf(event))},
     'components': {'messages': messages, 'schemas': writer.definitions},
   };
 }
+
+/// Gives the name of the [event].
+String _nameOf(Map<String, Object?> event) => '${event['name'] ?? ''}';
+
+/// Gives the message of the [event]: its payload as JSON Schema, its delivery and its analytics.
+Map<String, Object?> _message(JsonSchemaWriter writer, Map<String, Object?> event, {required String namespace}) => {
+  'name': _nameOf(event),
+  'contentType': 'application/json',
+  'payload': writer.schema(descriptionOf(event['schema'])),
+  'x-$namespace-delivery': event['delivery'],
+  'x-$namespace-analytics': event['analytics'] == true,
+};
+
+/// Gives the channel of the [event]: its topic, and its message.
+Map<String, Object?> _channel(Map<String, Object?> event) {
+  final name = _nameOf(event);
+  return {
+    'address': event['topic'] ?? name,
+    'messages': {
+      name: {r'$ref': '#/components/messages/$name'},
+    },
+  };
+}
+
+/// Gives the operation that sends the message [name] on its channel.
+Map<String, Object?> _operation(String name) => {
+  'action': 'send',
+  'channel': {r'$ref': '#/channels/$name'},
+  'messages': [
+    {r'$ref': '#/channels/$name/messages/$name'},
+  ],
+};

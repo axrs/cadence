@@ -120,42 +120,38 @@ Future<(Export?, int)> runExport(
     err: err,
   );
   if (result == null) return (null, code);
-  final issues = objectsOf(result['issues']);
-  if (issues.isNotEmpty) {
-    err.writeln('App.build found ${issues.length} issue(s), so there are no contracts:');
-    writeIssues(err, issues);
-    return (null, exitProblem);
-  }
-  final versions = <String, Map<String, Object?>>{
-    if (result['versions'] case final Map<String, Object?> versions)
-      for (final MapEntry(:key, :value) in versions.entries)
-        if (value case final Map<String, Object?> snapshot) key: snapshot,
-  };
+  if (buildFailed(err, result, 'there are no contracts')) return (null, exitProblem);
+  return (_exportOf(result), exitOk);
+}
+
+/// Gives the [Export] of the [result] of the runner of `exportRunnerSource`.
+///
+/// If the result has no media types, the export has `application/json`.
+Export _exportOf(Map<String, Object?> result) {
   final mediaTypes = [
     if (result['mediaTypes'] case final List<Object?> types)
       for (final type in types)
         if (type case final String type) type,
   ];
-  final routes = {
-    for (final route in objectsOf(result['routes']))
-      if (route['endpoint'] case final String endpoint) endpoint: route,
-  };
   return (
-    (
-      versions: versions,
-      mediaTypes: mediaTypes.isEmpty ? const ['application/json'] : mediaTypes,
-      routes: routes,
-      events: objectsOf(result['events']),
-      namespace: switch (result['namespace']) {
-        final String namespace => namespace,
-        _ => Problem.defaultNamespace,
-      },
-      versioning: <String, Map<String, Object?>>{
-        if (result['versioning'] case final Map<String, Object?> versioning)
-          for (final MapEntry(:key, :value) in versioning.entries)
-            if (value case final Map<String, Object?> data) key: data,
-      },
-    ),
-    exitOk,
+    versions: _objectsByKey(result['versions']),
+    mediaTypes: mediaTypes.isEmpty ? const ['application/json'] : mediaTypes,
+    routes: {
+      for (final route in objectsOf(result['routes']))
+        if (route['endpoint'] case final String endpoint) endpoint: route,
+    },
+    events: objectsOf(result['events']),
+    namespace: switch (result['namespace']) {
+      final String namespace => namespace,
+      _ => Problem.defaultNamespace,
+    },
+    versioning: _objectsByKey(result['versioning']),
   );
 }
+
+/// Gives each JSON object of the JSON object [value], by its key. A value that is not an object is not in the result.
+Map<String, Map<String, Object?>> _objectsByKey(Object? value) => {
+  if (value case final Map<String, Object?> map)
+    for (final MapEntry(:key, value: item) in map.entries)
+      if (item case final Map<String, Object?> data) key: data,
+};

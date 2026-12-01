@@ -57,30 +57,44 @@ final class DartAppRunner implements AppRunner {
       await script.writeAsString(source);
       if (await result.exists()) await result.delete();
       final arguments = ['run', script.path, result.path];
-      final DartProgram dart;
-      switch (findDart()) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          dart = value;
-      }
-      if (dart.check(arguments) case Fail(:final issues)) return Fail(issues);
-      // The runner must run before the check of the result.
-      // ignore: move-variable-closer-to-its-usage
-      final process = await Process.run(dart.path, arguments, workingDirectory: service.path, runInShell: dart.shell);
-      if (!await result.exists()) {
-        final output = '${process.stdout}${process.stderr}'.trim();
-        return _failed('the runner stopped with the exit code ${process.exitCode} and gave no result:\n$output');
-      }
-      final decoded = jsonDecode(await result.readAsString());
-      if (decoded is Map<String, Object?>) {
-        if (decoded['namespace'] case final String namespace) await recordNamespace(service, namespace);
-        return Pass(decoded);
-      }
-      return _failed('the result of the runner is not a JSON object');
+      return switch (_dartFor(arguments)) {
+        Fail(:final issues) => Fail(issues),
+        Pass(value: final dart) => await _runWith(dart, arguments, service: service, result: result),
+      };
     } on Object catch (error) {
       return _failed('the runner did not run: $error');
     }
+  }
+
+  /// Gives the Dart program, if it accepts the [arguments].
+  static Checked<DartProgram> _dartFor(List<String> arguments) => switch (findDart()) {
+    Pass(value: final dart) => switch (dart.check(arguments)) {
+      Fail(:final issues) => Fail(issues),
+      Pass() => Pass(dart),
+    },
+    Fail(:final issues) => Fail(issues),
+  };
+
+  /// Runs the [dart] program with the [arguments] in the [service], and gives the JSON object in the file [result].
+  static Future<Checked<Map<String, Object?>>> _runWith(
+    DartProgram dart,
+    List<String> arguments, {
+    required Directory service,
+    required File result,
+  }) async {
+    final process = await Process.run(dart.path, arguments, workingDirectory: service.path, runInShell: dart.shell);
+    if (!await result.exists()) {
+      final output = '${process.stdout}${process.stderr}'.trim();
+      return _failed('the runner stopped with the exit code ${process.exitCode} and gave no result:\n$output');
+    }
+    return _resultOf(service, jsonDecode(await result.readAsString()));
+  }
+
+  /// Gives the [decoded] result of a runner, if it is a JSON object, and records the namespace of the [service].
+  static Future<Checked<Map<String, Object?>>> _resultOf(Directory service, Object? decoded) async {
+    if (decoded is! Map<String, Object?>) return _failed('the result of the runner is not a JSON object');
+    if (decoded['namespace'] case final String namespace) await recordNamespace(service, namespace);
+    return Pass(decoded);
   }
 
   @override
@@ -93,28 +107,28 @@ final class DartAppRunner implements AppRunner {
   }) async {
     final service = directory.absolute;
     final script = File('${service.path}/.dart_tool/cadence/$name.dart');
-    try {
-      await script.parent.create(recursive: true);
-      await script.writeAsString(source);
-    } on Object catch (error) {
-      stderr.writeln('The runner was not written: $error');
-      return 1;
-    }
-    final DartProgram dart;
-    switch (findDart()) {
+    if (!await _writeScript(script, source)) return 1;
+    switch (_dartFor(DevServer.argumentsOf(script))) {
       case Fail(:final issues):
         stderr.writeln('The runner did not start. ${_reasonOf(issues)}');
         return 1;
-      case Pass(:final value):
-        dart = value;
+      case Pass(value: final dart):
+        final server = DevServer(script, service, dart: dart.path, shell: dart.shell, environment: environment);
+        unawaited(stop?.then((_) => server.stop()));
+        return server.run();
     }
-    if (dart.check(DevServer.argumentsOf(script)) case Fail(:final issues)) {
-      stderr.writeln('The runner did not start. ${_reasonOf(issues)}');
-      return 1;
+  }
+
+  /// Writes the [source] to the [script], and gives whether the write passed. If it failed, writes the reason.
+  static Future<bool> _writeScript(File script, String source) async {
+    try {
+      await script.parent.create(recursive: true);
+      await script.writeAsString(source);
+      return true;
+    } on Object catch (error) {
+      stderr.writeln('The runner was not written: $error');
+      return false;
     }
-    final server = DevServer(script, service, dart: dart.path, shell: dart.shell, environment: environment);
-    unawaited(stop?.then((_) => server.stop()));
-    return server.run();
   }
 
   /// The reasons of the [issues], for people.
@@ -553,63 +567,83 @@ String _dartString(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
 /// If the app does not build at the start, the runner writes each issue, and stops with 78. If the port does not
 /// open, the runner stops with 1.
 String devRunnerSource(CadenceConfig config, {num? clockSpeed, File? localSeedFile}) {
-  final dev = config.dev!;
   final local = localSeedFile == null ? null : config.localAuth!;
+  return _filled(_devRunnerText, {
+    ..._devAppValues(config, local),
+    ..._devIssuerValues(localSeedFile, local),
+    ..._devClockValues(config.dev!, clockSpeed),
+    ..._explorerValues(),
+  });
+}
+
+/// Gives the [text] with the value of each placeholder `{{name}}` of the [values], in the sequence of the values.
+String _filled(String text, Map<String, String> values) =>
+    values.entries.fold(text, (filled, entry) => filled.replaceAll('{{${entry.key}}}', entry.value));
+
+/// Gives the values of the libraries, the names and the authenticator of the dev runner.
+///
+/// The [local] function of `auth.local` takes the place of the function of `auth.dev`.
+Map<String, String> _devAppValues(CadenceConfig config, FunctionRef? local) {
+  final dev = config.dev!;
   final auth = local ?? config.devAuth;
-  final authArgument = switch ((local, auth)) {
-    (final local?, _) => ', auth: (root) => auth_library.${local.name}(root, _issuer)',
-    (null, final auth?) => ', auth: auth_library.${auth.name}',
-    (null, null) => '',
+  return {
+    'appLibrary': '${config.app.library}',
+    'devLibrary': '${dev.library}',
+    'authKitImport': local == null ? '' : "import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;\n",
+    'authImport': auth == null ? '' : "import '${auth.library}' as auth_library;\n",
+    'appName': config.app.name,
+    'authArgument': switch ((local, auth)) {
+      (final local?, _) => ', auth: (root) => auth_library.${local.name}(root, _issuer)',
+      (null, final auth?) => ', auth: auth_library.${auth.name}',
+      (null, null) => '',
+    },
+    'rebuildExtension': rebuildExtension,
+    'namespaceRecordPath': namespaceRecordPath,
+    'dev': '$dev',
+    'app': '${config.app}',
   };
-  final issuer = local == null
+}
+
+/// Gives the values of the local issuer of the dev runner. With no [local] function, the runner has no issuer.
+Map<String, String> _devIssuerValues(File? seedFile, FunctionRef? local) => {
+  'issuer': local == null
       ? ''
-      : _devIssuerText
-            .replaceAll('{{localIssuerUrl}}', localIssuerUrl)
-            .replaceAll('{{localAudience}}', localAudience)
-            .replaceAll('{{path}}', _dartString(localSeedFile?.absolute.path ?? ''));
-  final issuerLine = local == null
+      : _filled(_devIssuerText, {
+          'localIssuerUrl': localIssuerUrl,
+          'localAudience': localAudience,
+          'path': _dartString(seedFile?.absolute.path ?? ''),
+        }),
+  'issuerLine': local == null
       ? ''
       : "\n  stdout.writeln('Local issuer: $localIssuerUrl, audience $localAudience. "
-            "Run cadence token --sub <id> for a token.');";
-  final makeRoot = clockSpeed == null
-      ? 'root_library.${dev.name}()'
-      : 'Function.apply(root_library.${dev.name}, const [], {#clock: _clock})';
-  final clockLine = clockSpeed == null
-      ? ''
-      : "\n  stdout.writeln('Clock: $clockSpeed seconds pass in each second, from \${_clock.now().toIso8601String()}.');";
-  // The scheduler waits for one minute of the clock at most.
-  final maxSleepLine = clockSpeed == null
-      ? ''
-      : '\n    maxSleep: Duration(microseconds: (60000000 / $clockSpeed).round()),';
-  final speedClock = clockSpeed == null ? '' : _devSpeedClockText;
-  return _devRunnerText
-      .replaceAll('{{appLibrary}}', '${config.app.library}')
-      .replaceAll('{{devLibrary}}', '${dev.library}')
-      .replaceAll(
-        '{{authKitImport}}',
-        local == null ? '' : "import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;\n",
-      )
-      .replaceAll('{{authImport}}', auth == null ? '' : "import '${auth.library}' as auth_library;\n")
-      .replaceAll(
-        '{{clockSpeed}}',
-        clockSpeed == null ? 'const Clock _clock = Clock.system();' : 'final Clock _clock = _SpeedClock($clockSpeed);',
-      )
-      .replaceAll('{{issuer}}', issuer)
-      .replaceAll('{{appName}}', config.app.name)
-      .replaceAll('{{authArgument}}', authArgument)
-      .replaceAll('{{clockLine}}', clockLine)
-      .replaceAll('{{issuerLine}}', issuerLine)
-      .replaceAll('{{rebuildExtension}}', rebuildExtension)
-      .replaceAll('{{namespaceRecordPath}}', namespaceRecordPath)
-      .replaceAll('{{maxSleepLine}}', maxSleepLine)
-      .replaceAll('{{makeRoot}}', makeRoot)
-      .replaceAll('{{dev}}', '$dev')
-      .replaceAll('{{app}}', '${config.app}')
-      .replaceAll('{{explorerHtml}}', base64Encode(utf8.encode(explorerHtml)))
-      .replaceAll('{{explorerScript}}', base64Encode(utf8.encode(explorerScript)))
-      .replaceAll('{{explorerStyle}}', base64Encode(utf8.encode(explorerStyle)))
-      .replaceAll('{{speedClock}}', speedClock);
-}
+            "Run cadence token --sub <id> for a token.');",
+};
+
+/// Gives the values of the clock of the dev runner. With a [clockSpeed], the clock is faster than the system clock.
+Map<String, String> _devClockValues(FunctionRef dev, num? clockSpeed) => clockSpeed == null
+    ? {
+        'clockSpeed': 'const Clock _clock = Clock.system();',
+        'clockLine': '',
+        'maxSleepLine': '',
+        'makeRoot': 'root_library.${dev.name}()',
+        'speedClock': '',
+      }
+    : {
+        'clockSpeed': 'final Clock _clock = _SpeedClock($clockSpeed);',
+        'clockLine':
+            "\n  stdout.writeln('Clock: $clockSpeed seconds pass in each second, from \${_clock.now().toIso8601String()}.');",
+        // The scheduler waits for one minute of the clock at most.
+        'maxSleepLine': '\n    maxSleep: Duration(microseconds: (60000000 / $clockSpeed).round()),',
+        'makeRoot': 'Function.apply(root_library.${dev.name}, const [], {#clock: _clock})',
+        'speedClock': _devSpeedClockText,
+      };
+
+/// Gives the page, the script and the style of the explorer, in base64.
+Map<String, String> _explorerValues() => {
+  'explorerHtml': base64Encode(utf8.encode(explorerHtml)),
+  'explorerScript': base64Encode(utf8.encode(explorerScript)),
+  'explorerStyle': base64Encode(utf8.encode(explorerStyle)),
+};
 
 /// The text of [devRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
 const _devIssuerText = '''

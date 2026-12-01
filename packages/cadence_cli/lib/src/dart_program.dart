@@ -73,36 +73,58 @@ Checked<DartProgram> findDart({
   final onWindows = windows ?? Platform.isWindows;
   final variables = environment ?? Platform.environment;
   final isFile = exists ?? (path) => File(path).existsSync();
-  final separator = onWindows ? r'\' : '/';
   final executable = resolvedExecutable ?? Platform.resolvedExecutable;
   final name = (onWindows ? p.windows : p.posix).basename(executable).toLowerCase();
   if (name == 'dart' || name == 'dart.exe') return Pass(DartProgram(executable));
   if (variables['DART'] case final named? when named.isNotEmpty && isFile(named)) return Pass(DartProgram(named));
   final path = _variable(variables, 'PATH', windows: onWindows) ?? '';
-  var batch = false;
-  for (final folder in path.split(onWindows ? ';' : ':')) {
-    if (folder.isEmpty) continue;
-    final base = folder.endsWith(separator) || folder.endsWith('/') ? folder : '$folder$separator';
-    final program = '$base${onWindows ? 'dart.exe' : 'dart'}';
-    if (isFile(program)) return Pass(DartProgram(program));
-    if (!onWindows) continue;
-    if (isFile('${base}dart.bat') || isFile('${base}dart.cmd')) {
-      final sdk = ['cache', 'dart-sdk', 'bin', 'dart.exe'].join(separator);
-      if (isFile('$base$sdk')) return Pass(DartProgram('$base$sdk'));
-      batch = true;
-    }
-  }
-  if (!onWindows) return const Pass(DartProgram('dart'));
-  if (batch) return const Pass(DartProgram('dart', shell: true));
-  return Fail(
-    Issues.single(
-      const Unavailable(),
-      hint: const Because(
-        'The PATH has no dart. Install the Dart SDK, or set the variable DART to the path of dart.exe.',
-      ),
-    ),
-  );
+  return _searchPath(path.split(onWindows ? ';' : ':'), windows: onWindows, isFile: isFile);
 }
+
+/// Looks for the Dart program in each of the [folders] of the `PATH`, as steps 3 to 5 of [findDart] tell.
+Checked<DartProgram> _searchPath(
+  List<String> folders, {
+  required bool windows,
+  required bool Function(String path) isFile,
+}) {
+  final separator = windows ? r'\' : '/';
+  var batch = false;
+  for (final folder in folders.where((folder) => folder.isNotEmpty)) {
+    final base = folder.endsWith(separator) || folder.endsWith('/') ? folder : '$folder$separator';
+    final (:program, batch: hasBatch) = _inFolder(base, windows: windows, isFile: isFile);
+    if (program != null) return Pass(program);
+    batch = batch || hasBatch;
+  }
+  if (!windows) return const Pass(DartProgram('dart'));
+  if (batch) return const Pass(DartProgram('dart', shell: true));
+  return _noDart;
+}
+
+/// Looks for the Dart program in the folder [base], which ends with a separator.
+///
+/// On Windows, a folder with only a batch file for `dart` gives the `dart.exe` of its SDK. If the SDK has no
+/// `dart.exe`, the result has no program, and `batch` is `true`.
+({DartProgram? program, bool batch}) _inFolder(
+  String base, {
+  required bool windows,
+  required bool Function(String path) isFile,
+}) {
+  final program = '$base${windows ? 'dart.exe' : 'dart'}';
+  if (isFile(program)) return (program: DartProgram(program), batch: false);
+  if (!windows || !(isFile('${base}dart.bat') || isFile('${base}dart.cmd'))) return (program: null, batch: false);
+  final sdk = '$base${['cache', 'dart-sdk', 'bin', 'dart.exe'].join(r'\')}';
+  return isFile(sdk) ? (program: DartProgram(sdk), batch: false) : (program: null, batch: true);
+}
+
+/// The result of [findDart] if the `PATH` of Windows has no Dart program.
+final Checked<DartProgram> _noDart = Fail(
+  Issues.single(
+    const Unavailable(),
+    hint: const Because(
+      'The PATH has no dart. Install the Dart SDK, or set the variable DART to the path of dart.exe.',
+    ),
+  ),
+);
 
 /// The value of the variable [name]. On Windows, the names of variables do not use case.
 String? _variable(Map<String, String> variables, String name, {required bool windows}) {
