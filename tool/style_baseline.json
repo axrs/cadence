@@ -1108,11 +1108,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_test/lib/src/idempotency_store_conformance.dart": {
-    "runIdempotencyStoreConformance": {
-      "function-length": 96
-    }
-  },
   "packages/cadence_test/lib/src/in_memory_adapter.dart": {
     "InMemoryAdapter._app": {
       "mutable-field": 1
