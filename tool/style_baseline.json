@@ -921,48 +921,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_test/lib/src/arbitrary.dart": {
-    "_object": {
-      "function-length": 32
-    }
-  },
-  "packages/cadence_test/lib/src/arbitrary_invalid.dart": {
-    "_Change.new": {
-      "positional-parameters": 4
-    },
-    "_collect": {
-      "function-length": 41,
-      "positional-parameters": 5
-    },
-    "_decimal": {
-      "function-length": 40,
-      "positional-parameters": 4
-    },
-    "_group": {
-      "function-length": 27,
-      "positional-parameters": 6
-    },
-    "_integer": {
-      "positional-parameters": 4
-    },
-    "_list": {
-      "function-length": 27,
-      "positional-parameters": 5
-    },
-    "_object": {
-      "function-length": 44,
-      "positional-parameters": 5
-    },
-    "_range": {
-      "positional-parameters": 4
-    },
-    "_text": {
-      "function-length": 41
-    },
-    "_union": {
-      "positional-parameters": 5
-    }
-  },
   "packages/cadence_test/lib/src/contract_diff.dart": {
     "_change": {
       "positional-parameters": 4

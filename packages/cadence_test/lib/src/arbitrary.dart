@@ -178,38 +178,87 @@ Generator<Object?> _object(
   Map<String, SchemaDescription> named, {
   Map<String, Object?> fixed = const {},
 }) {
-  final required = {...?(constraints['required'] as List<Object?>?)?.cast<String>()};
-  final groups = [
-    for (final group in togetherGroups(constraints))
-      [
-        for (final key in group)
-          if (children.containsKey(key)) key,
-      ],
-  ];
+  final groups = _groupsOf(children, constraints);
   final grouped = {for (final group in groups) ...group};
-  final fields = {
-    for (final MapEntry(:key, :value) in children.entries)
-      if (!grouped.contains(key)) key: _data(value, named),
-  };
   // A key of a group gets no `null` of its own: the group gives `null` to each key or to no key.
-  final values = {for (final key in grouped) key: _data(children[key]!, named, orNull: false)};
-  bool nullable(String key) => children[key]?.constraints['nullable'] == true;
-  return (random, size) {
+  return _ObjectGenerator(
+    required: {...?(constraints['required'] as List<Object?>?)?.cast<String>()},
+    groups: groups,
+    fields: {
+      for (final MapEntry(:key, :value) in children.entries)
+        if (!grouped.contains(key)) key: _data(value, named),
+    },
+    values: {for (final key in grouped) key: _data(children[key]!, named, orNull: false)},
+    nullable: {
+      for (final key in grouped)
+        if (children[key]?.constraints['nullable'] == true) key,
+    },
+    fixed: fixed,
+  ).generate;
+}
+
+/// Gives the groups of keys that the [constraints] keep together, with only the keys of the [children].
+List<List<String>> _groupsOf(Map<String, SchemaDescription> children, Map<String, Object?> constraints) => [
+  for (final group in togetherGroups(constraints))
+    [
+      for (final key in group)
+        if (children.containsKey(key)) key,
+    ],
+];
+
+/// Makes the objects of a description: the [fixed] values, the [fields], and the keys of each group.
+final class _ObjectGenerator {
+  _ObjectGenerator({
+    required this.required,
+    required this.groups,
+    required this.fields,
+    required this.values,
+    required this.nullable,
+    required this.fixed,
+  });
+
+  /// The keys that the object requires.
+  final Set<String> required;
+
+  /// The groups of keys that are together: each key of a group, or no key.
+  final List<List<String>> groups;
+
+  /// The generator of each field that is not in a group.
+  final Map<String, Generator<Object?>> fields;
+
+  /// The generator of each key of a group. The generator gives no `null`.
+  final Map<String, Generator<Object?>> values;
+
+  /// The keys of a group that allow `null`.
+  final Set<String> nullable;
+
+  /// The values that each object has, for example the discriminator of a variant.
+  final Map<String, Object?> fixed;
+
+  /// Makes an object. The optional fields can shrink away.
+  Shrinkable<Object?> generate(Random random, int size) {
     final entries = <String, Shrinkable<Object?>>{
       for (final MapEntry(:key, :value) in fixed.entries) key: Shrinkable(value, () => const []),
+      ..._fieldEntries(random, size),
+      for (final group in groups) ..._groupEntries(random, size, group),
     };
-    for (final MapEntry(:key, :value) in fields.entries) {
-      if (required.contains(key) || random.nextBool()) entries[key] = value(random, size);
-    }
-    for (final group in groups) {
-      if (!group.any(required.contains) && random.nextBool()) continue;
-      final cleared = group.every(nullable) && random.nextInt(10) == 0;
-      for (final key in group) {
-        entries[key] = cleared ? Shrinkable<Object?>(null, () => const []) : values[key]!(random, size);
-      }
-    }
     return _ShrinkableObject(entries, fields.keys.where((key) => !required.contains(key)).toSet());
+  }
+
+  /// Gives each required field, and each optional field that the [random] keeps.
+  Map<String, Shrinkable<Object?>> _fieldEntries(Random random, int size) => {
+    for (final MapEntry(:key, :value) in fields.entries)
+      if (required.contains(key) || random.nextBool()) key: value(random, size),
   };
+
+  /// Gives the keys of the [group], or no key. A group of nullable keys can give `null` to each key.
+  Map<String, Shrinkable<Object?>> _groupEntries(Random random, int size, List<String> group) {
+    if (!group.any(required.contains) && random.nextBool()) return const {};
+    final cleared = group.every(nullable.contains) && random.nextInt(10) == 0;
+    return {
+      for (final key in group) key: cleared ? Shrinkable<Object?>(null, () => const []) : values[key]!(random, size),
+    };
+  }
 }
 
 Generator<Object?> _union(SchemaDescription description, Map<String, SchemaDescription> named) {
