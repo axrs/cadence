@@ -43,52 +43,77 @@ final class TokenOptions {
   ///
   /// Each option can also have the form `--name=value`. If an argument is not correct, gives `null`.
   static TokenOptions? parse(List<String> arguments) {
-    String? subject;
-    String? tenant;
-    Duration? expiresIn;
+    final read = _read(arguments);
+    final subject = read?.values['--sub'];
+    if (read == null || subject == null) return null;
+    return TokenOptions(
+      subject: subject,
+      scopes: read.scopes,
+      tenant: read.values['--tenant'],
+      expiresIn: _durationOf(read.values['--expires-in'] ?? '') ?? _hour,
+    );
+  }
+
+  /// Reads the value of each option, and the scopes of each `--scope`.
+  ///
+  /// If an argument is not correct, gives `null`.
+  static ({Map<String, String> values, Set<String> scopes})? _read(List<String> arguments) {
+    final values = <String, String>{};
     final scopes = <String>{};
-    for (var i = 0; i < arguments.length; i++) {
-      final argument = arguments[i];
-      final equals = argument.indexOf('=');
-      final name = equals < 0 ? argument : argument.substring(0, equals);
-      final String value;
-      if (equals >= 0) {
-        value = argument.substring(equals + 1);
-      } else if (i + 1 < arguments.length) {
-        // The check above keeps the index in the range of the list.
-        // ignore: avoid-unsafe-collection-methods
-        value = arguments[++i];
+    var i = 0;
+    while (i < arguments.length) {
+      final argument = _argument(arguments, i);
+      if (argument == null || !_accepts(values, argument.name, argument.value)) return null;
+      if (argument.name == '--scope') {
+        scopes.addAll(argument.value.split(' ').where((scope) => scope.isNotEmpty));
       } else {
-        return null;
+        values[argument.name] = argument.value;
       }
-      if (value.isEmpty) return null;
-      switch (name) {
-        case '--sub' when subject == null:
-          subject = value;
-        case '--tenant' when tenant == null:
-          tenant = value;
-        case '--scope':
-          scopes.addAll(value.split(' ').where((scope) => scope.isNotEmpty));
-        case '--expires-in' when expiresIn == null:
-          final match = _duration.firstMatch(value);
-          if (match == null) return null;
-          // A count that is too large for a time gives `null`, as a value that is not correct does.
-          final count = int.tryParse(match[1]!);
-          if (count == null || count > maxExpiresIn.inSeconds) return null;
-          final time = switch (match[2]) {
-            's' => Duration(seconds: count),
-            'm' => Duration(minutes: count),
-            'h' => Duration(hours: count),
-            _ => Duration(days: count),
-          };
-          if (time > maxExpiresIn) return null;
-          expiresIn = time;
-        default:
-          return null;
-      }
+      i += argument.used;
     }
-    if (subject == null) return null;
-    return TokenOptions(subject: subject, scopes: scopes, tenant: tenant, expiresIn: expiresIn ?? _hour);
+    return (values: values, scopes: scopes);
+  }
+
+  /// Reads the option at the index [i] of the [arguments]: `--name=value`, or `--name value`.
+  ///
+  /// Gives the name, the value and the number of arguments that it read. If there is no value, or the value is
+  /// empty, gives `null`.
+  static ({String name, String value, int used})? _argument(List<String> arguments, int i) {
+    final argument = arguments[i];
+    final equals = argument.indexOf('=');
+    final next = arguments.elementAtOrNull(i + 1);
+    final read = equals >= 0
+        ? (name: argument.substring(0, equals), value: argument.substring(equals + 1), used: 1)
+        : next == null
+        ? null
+        : (name: argument, value: next, used: 2);
+    return read == null || read.value.isEmpty ? null : read;
+  }
+
+  /// Gives whether the option [name] is known, and takes the [value]. Only `--scope` can occur more than one time.
+  static bool _accepts(Map<String, String> values, String name, String value) => switch (name) {
+    '--sub' || '--tenant' => !values.containsKey(name),
+    '--scope' => true,
+    '--expires-in' => !values.containsKey(name) && _durationOf(value) != null,
+    _ => false,
+  };
+
+  /// Gives the time of the [value], for example `90s`, `30m`, `2h` or `7d`.
+  ///
+  /// If the value is not correct, or the time is longer than [maxExpiresIn], gives `null`.
+  static Duration? _durationOf(String value) {
+    final match = _duration.firstMatch(value);
+    if (match == null) return null;
+    // A count that is too large for a time gives `null`, as a value that is not correct does.
+    final count = int.tryParse(match[1]!);
+    if (count == null || count > maxExpiresIn.inSeconds) return null;
+    final time = switch (match[2]) {
+      's' => Duration(seconds: count),
+      'm' => Duration(minutes: count),
+      'h' => Duration(hours: count),
+      _ => Duration(days: count),
+    };
+    return time > maxExpiresIn ? null : time;
   }
 }
 

@@ -61,52 +61,34 @@ final class TraceOptions {
     Map<String, String>? environment,
     String namespace = 'cadence',
   }) {
-    final positional = <String>[];
-    final headers = <(String, String)>[];
-    String? url;
-    String? bodyFile;
-    String? token;
-    var json = false;
-    for (var i = 0; i < arguments.length; i++) {
-      final argument = arguments[i];
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      String? next() => i + 1 < arguments.length ? arguments[++i] : null;
-      switch (argument) {
-        case '--json':
-          json = true;
-        case '--url' when url == null:
-          url = next();
-          if (url == null) return null;
-        case '--body' when command == 'explain' && bodyFile == null:
-          bodyFile = next();
-          if (bodyFile == null) return null;
-        case '--token' when command == 'explain' && token == null:
-          token = next();
-          if (token == null) return null;
-        case '--header' when command == 'explain':
-          final header = next();
-          final colon = header?.indexOf(':') ?? -1;
-          if (header == null || colon < 1) return null;
-          headers.add((header.substring(0, colon).trim(), header.substring(colon + 1).trim()));
-        case _ when argument.startsWith('-'):
-          return null;
-        default:
-          positional.add(argument);
-      }
-    }
-    // A `PORT` that is not a number uses 8080, as `cadence dev` and the server do.
-    final port = int.tryParse((environment ?? Platform.environment)['PORT'] ?? '') ?? 8080;
+    final reader = _TraceReader(command);
+    if (!reader.read(arguments)) return null;
+    final server = _serverOf(environment ?? Platform.environment, reader.values['--url']);
+    if (server == null) return null;
+    return _commandOf(reader, server: server, namespace: namespace);
+  }
+
+  /// Gives the URL of `cadence dev`: the [url], or `http://localhost:<port>` with the `PORT` of the [environment].
+  ///
+  /// A `PORT` that is not a number uses 8080, as `cadence dev` and the server do. If the URL has no scheme, gives
+  /// `null`.
+  static Uri? _serverOf(Map<String, String> environment, String? url) {
+    final port = int.tryParse(environment['PORT'] ?? '') ?? 8080;
     final server = Uri.tryParse(url ?? 'http://localhost:$port');
-    if (server == null || !server.hasScheme) return null;
-    return switch ((command, positional)) {
+    return server == null || !server.hasScheme ? null : server;
+  }
+
+  /// Makes the options of the command of the [reader]. Gives `null` if the positional arguments are not correct.
+  static TraceOptions? _commandOf(_TraceReader reader, {required Uri server, required String namespace}) {
+    final json = reader.values.containsKey('--json');
+    return switch ((reader.command, reader.positional)) {
       ('explain', [final method, final target]) => TraceOptions(
         server: server,
         method: method.toUpperCase(),
         target: target,
-        bodyFile: bodyFile,
-        token: token,
-        headers: headers,
+        bodyFile: reader.values['--body'],
+        token: reader.values['--token'],
+        headers: reader.headers,
         json: json,
         namespace: namespace,
       ),
@@ -150,6 +132,68 @@ final class TraceOptions {
   Uri _api(String path) => server.resolve('/_$namespace/api/$path');
 }
 
+/// Reads the arguments of the [command] `explain` or `trace`: the positional arguments, the options and the headers.
+final class _TraceReader {
+  _TraceReader(this.command);
+
+  /// `explain` or `trace`.
+  final String command;
+
+  /// The arguments that are not options.
+  final positional = <String>[];
+
+  /// The value of each option. The flag `--json` has the value `''`.
+  final values = <String, String>{};
+
+  /// The headers of the options `--header`.
+  final headers = <(String, String)>[];
+
+  /// Reads the [arguments]. Gives `false` if they are not correct.
+  bool read(List<String> arguments) {
+    var i = 0;
+    while (i < arguments.length) {
+      final used = _take(arguments[i], arguments.elementAtOrNull(i + 1));
+      if (used == null) return false;
+      i += used;
+    }
+    return true;
+  }
+
+  /// Reads the [argument], with the [next] argument as its value if the option needs it.
+  ///
+  /// Gives the number of arguments that it read. If the argument is not correct, gives `null`.
+  int? _take(String argument, String? next) {
+    if (argument == '--json') {
+      values[argument] = '';
+      return 1;
+    }
+    if (!argument.startsWith('-')) {
+      positional.add(argument);
+      return 1;
+    }
+    if (!_takes(argument) || values.containsKey(argument) || next == null) return null;
+    if (argument != '--header') {
+      values[argument] = next;
+      return 2;
+    }
+    final header = _header(next);
+    if (header == null) return null;
+    headers.add(header);
+    return 2;
+  }
+
+  /// Gives whether the command takes the [option]. Only `explain` takes `--body`, `--token` and `--header`.
+  bool _takes(String option) =>
+      option == '--url' || (command == 'explain' && const {'--body', '--token', '--header'}.contains(option));
+
+  /// Gives the name and the value of the [header] `<name: value>`, or `null` if it has no name.
+  static (String, String)? _header(String header) {
+    final colon = header.indexOf(':');
+    if (colon < 1) return null;
+    return (header.substring(0, colon).trim(), header.substring(colon + 1).trim());
+  }
+}
+
 /// Runs `cadence explain`, and gives the exit code.
 ///
 /// The command sends the request to `POST /_<namespace>/api/explain` of `cadence dev`. Thus the dry run uses the app
@@ -168,29 +212,9 @@ Future<int> explain(
   required StringSink err,
   DevApi api = httpDevApi,
 }) async {
-  String? body;
-  if (options.bodyFile case final path?) {
-    try {
-      body = await File(path).readAsString();
-    } on Object catch (error) {
-      err.writeln('cadence explain: the body file $path cannot be read: $error');
-      return exitProblem;
-    }
-  }
-  final names = {for (final (name, _) in options.headers) name.toLowerCase()};
-  final headers = [
-    for (final (name, value) in options.headers) {'name': name, 'value': value},
-    if (options.token case final token? when !names.contains('authorization'))
-      {'name': 'authorization', 'value': 'Bearer $token'},
-    if (body != null && !names.contains('content-type')) {'name': 'content-type', 'value': 'application/json'},
-  ];
-  final request = jsonEncode({
-    'method': options.method,
-    'target': options.target,
-    'headers': headers,
-    'body': ?body,
-  });
-  final data = await _call(api, err, options._api('explain'), body: request);
+  final (:read, :body) = await _bodyOf(err, options.bodyFile);
+  if (!read) return exitProblem;
+  final data = await _call(api, err, options._api('explain'), body: _explainRequest(options, body));
   if (data == null) return exitProblem;
   final trace = data['trace'];
   if (trace is! Map<String, Object?>) {
@@ -198,19 +222,43 @@ Future<int> explain(
     return exitProblem;
   }
   final reached = trace['terminalNode'] == 'handle' && data['status'] == 204;
-  if (options.json) {
-    out.writeln(const JsonEncoder.withIndent('  ').convert(data));
-  } else {
-    out
-      ..writeln(
-        reached
-            ? 'The request gets to the handler. The dry run did not call the handler, and the work rolled back.'
-            : 'A step stops the request before the handler.',
-      )
-      ..writeln()
-      ..write(traceText(trace));
-  }
+  out.write(options.json ? '${const JsonEncoder.withIndent('  ').convert(data)}\n' : _explainText(trace, reached));
   return reached ? exitOk : exitProblem;
+}
+
+/// Reads the body file at [path], if there is one.
+///
+/// If the file cannot be read, writes the reason to [err], and the result has `read: false`.
+Future<({bool read, String? body})> _bodyOf(StringSink err, String? path) async {
+  if (path == null) return (read: true, body: null);
+  try {
+    return (read: true, body: await File(path).readAsString());
+  } on Object catch (error) {
+    err.writeln('cadence explain: the body file $path cannot be read: $error');
+    return (read: false, body: null);
+  }
+}
+
+/// Gives the JSON of the request of `explain`: the method, the target, the headers and the [body].
+///
+/// The token gives `authorization`, and a body gives `content-type`, if the headers of the [options] do not.
+String _explainRequest(TraceOptions options, String? body) {
+  final names = {for (final (name, _) in options.headers) name.toLowerCase()};
+  final headers = [
+    for (final (name, value) in options.headers) {'name': name, 'value': value},
+    if (options.token case final token? when !names.contains('authorization'))
+      {'name': 'authorization', 'value': 'Bearer $token'},
+    if (body != null && !names.contains('content-type')) {'name': 'content-type', 'value': 'application/json'},
+  ];
+  return jsonEncode({'method': options.method, 'target': options.target, 'headers': headers, 'body': ?body});
+}
+
+/// Gives the text of `explain`: whether the request gets to the handler, then the [trace].
+String _explainText(Map<String, Object?> trace, bool reached) {
+  final summary = reached
+      ? 'The request gets to the handler. The dry run did not call the handler, and the work rolled back.'
+      : 'A step stops the request before the handler.';
+  return '$summary\n\n${traceText(trace)}';
 }
 
 /// Runs `cadence trace`, and gives the exit code.
@@ -249,94 +297,105 @@ Future<Map<String, Object?>?> _call(
     case Pass(value: (404, _)) when missing != null:
       err.writeln('cadence trace: the dev server has no trace of the request $missing.');
       return null;
-    case Pass(value: (final status, final text)):
-      final Object? decoded;
-      try {
-        decoded = jsonDecode(text);
-      } on FormatException {
-        err.writeln('cadence: ${url.path} gave $status, and the response is not JSON.');
-        return null;
-      }
-      if (status != 200 || decoded is! Map<String, Object?>) {
-        err.writeln('cadence: ${url.path} gave $status: $text');
-        return null;
-      }
-      return decoded;
+    case Pass(:final value):
+      return _objectOf(err, url, value);
   }
+}
+
+/// Gives the JSON object of the [response] of the [url]: its status and its text.
+///
+/// If the status is not 200, or the text is not a JSON object, writes the reason to [err] and gives `null`.
+Map<String, Object?>? _objectOf(StringSink err, Uri url, (int, String) response) {
+  final (status, text) = response;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(text);
+  } on FormatException {
+    err.writeln('cadence: ${url.path} gave $status, and the response is not JSON.');
+    return null;
+  }
+  if (status == 200 && decoded is Map<String, Object?>) return decoded;
+  err.writeln('cadence: ${url.path} gave $status: $text');
+  return null;
 }
 
 /// Gives the [trace] as text: a summary, then the path, the issues and the settlement.
 ///
 /// The [trace] is `StoredTrace.data`.
 String traceText(Map<String, Object?> trace) {
-  final text = StringBuffer();
   final steps = [
     for (final step in trace['steps'] as List<Object?>? ?? const []) ?step as Map<String, Object?>?,
   ];
-  final terminal = trace['terminalNode'];
-  final duration = trace['duration'];
-  text.writeln(
+  return terminalText(
     [
-      '${trace['status'] ?? '-'} at ${terminal ?? '-'}',
-      trace['endpoint'] ?? 'no route',
-      if (duration is num) _millis(duration),
-      'request ${trace['requestId'] ?? '-'}',
-    ].join(' · '),
+      _summaryLine(trace),
+      '',
+      'Path:',
+      ..._pathLines(steps, trace['terminalNode']),
+      '',
+      'Issues:',
+      ..._orNone(_issueLines(steps)),
+      '',
+      'Settlement:',
+      ..._orNone([for (final step in steps) ?_settlementOf(step)]),
+      '',
+    ].join('\n'),
   );
-  final issues = [
-    for (final step in steps)
-      for (final issue in step['issues'] as List<Object?>? ?? const [])
-        if (issue is Map<String, Object?>) (step, issue),
-  ];
-  text
-    ..writeln()
-    ..writeln('Path:');
-  for (final step in steps) {
-    if (step['type'] != 'node') continue;
-    final mark = step['node'] == terminal ? ' <' : '';
-    text.writeln(
-      '  ${'${step['phase'] ?? '-'}'.padRight(12)} ${'${step['node'] ?? '-'}'.padRight(28)} ${step['answer'] ?? '-'}$mark',
-    );
-  }
-  text
-    ..writeln()
-    ..writeln('Issues:');
-  if (issues.isEmpty) text.writeln('  none');
-  for (final (step, issue) in issues) {
-    final pointer = issue['pointer'];
-    final message = issue['message'];
-    text.writeln(
-      [
-        '  ${issue['code'] ?? 'unknown'}',
-        if (pointer is String && pointer.isNotEmpty) ' at $pointer',
-        if (message != null) ': $message',
-        ' (${step['node'] ?? step['type'] ?? '-'})',
-      ].join(),
-    );
-  }
-  final settlement = [
-    for (final step in steps)
-      switch (step['type']) {
-        'work' => 'work ${step['kind'] ?? '-'}${step['workId'] == null ? '' : ' ${step['workId'] ?? ''}'}',
-        'interceptor' =>
-          'interceptor ${step['name'] ?? '-'}${step['calledNext'] == false ? ' (stopped the request)' : ''}',
-        'safety_net' => 'safety net ${step['errorType'] ?? '-'}',
-        'outbound' =>
-          'outbound ${step['service'] ?? '-'} ${step['method'] ?? '-'} ${step['route'] ?? '-'} '
-              '${step['status'] ?? 'no status'} ${_millis(step['took'])}',
-        'note' => 'note ${step['key'] ?? '-'} = ${jsonEncode(step['value'])}',
-        _ => null,
-      },
-  ].nonNulls;
-  text
-    ..writeln()
-    ..writeln('Settlement:');
-  if (settlement.isEmpty) text.writeln('  none');
-  for (final line in settlement) {
-    text.writeln('  $line');
-  }
-  return terminalText(text.toString());
 }
+
+/// Gives the first line of the text of the [trace]: the status, the terminal node, the endpoint, the duration and
+/// the request id.
+String _summaryLine(Map<String, Object?> trace) {
+  final duration = trace['duration'];
+  return [
+    '${trace['status'] ?? '-'} at ${trace['terminalNode'] ?? '-'}',
+    trace['endpoint'] ?? 'no route',
+    if (duration is num) _millis(duration),
+    'request ${trace['requestId'] ?? '-'}',
+  ].join(' · ');
+}
+
+/// Gives a line for each node of the [steps]: the phase, the node and the answer. The [terminal] node has a mark.
+List<String> _pathLines(List<Map<String, Object?>> steps, Object? terminal) => [
+  for (final step in steps)
+    if (step['type'] == 'node')
+      '  ${'${step['phase'] ?? '-'}'.padRight(12)} ${'${step['node'] ?? '-'}'.padRight(28)} '
+          '${step['answer'] ?? '-'}${step['node'] == terminal ? ' <' : ''}',
+];
+
+/// Gives a line for each issue of the [steps]: the code, the pointer, the message and the step.
+List<String> _issueLines(List<Map<String, Object?>> steps) => [
+  for (final step in steps)
+    for (final issue in step['issues'] as List<Object?>? ?? const [])
+      if (issue is Map<String, Object?>) _issueLine(step, issue),
+];
+
+/// Gives the line of the [issue] of the [step].
+String _issueLine(Map<String, Object?> step, Map<String, Object?> issue) {
+  final pointer = issue['pointer'];
+  final message = issue['message'];
+  return [
+    '  ${issue['code'] ?? 'unknown'}',
+    if (pointer is String && pointer.isNotEmpty) ' at $pointer',
+    if (message != null) ': $message',
+    ' (${step['node'] ?? step['type'] ?? '-'})',
+  ].join();
+}
+
+/// Gives the line of the settlement of the [step], or `null` if the step is not a part of the settlement.
+String? _settlementOf(Map<String, Object?> step) => switch (step['type']) {
+  'work' => '  work ${step['kind'] ?? '-'}${step['workId'] == null ? '' : ' ${step['workId'] ?? ''}'}',
+  'interceptor' => '  interceptor ${step['name'] ?? '-'}${step['calledNext'] == false ? ' (stopped the request)' : ''}',
+  'safety_net' => '  safety net ${step['errorType'] ?? '-'}',
+  'outbound' =>
+    '  outbound ${step['service'] ?? '-'} ${step['method'] ?? '-'} ${step['route'] ?? '-'} '
+        '${step['status'] ?? 'no status'} ${_millis(step['took'])}',
+  'note' => '  note ${step['key'] ?? '-'} = ${jsonEncode(step['value'])}',
+  _ => null,
+};
+
+/// Gives the [lines], or the line `none` if there are no lines.
+List<String> _orNone(List<String> lines) => lines.isEmpty ? const ['  none'] : lines;
 
 /// Gives the [text] with each C0 and C1 control character, except a line feed, as a `\u{..}` escape.
 ///
