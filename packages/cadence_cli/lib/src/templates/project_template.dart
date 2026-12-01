@@ -49,9 +49,21 @@ that checkout, and change the path of the plugin. The CI workflow does the same 
 /// The checkout of cadence is at the commit [ref], the commit of the local checkout that made the project. A later
 /// push to cadence thus does not run in the CI of the project. If [ref] is `null`, the workflow tells the reader to
 /// add it. The workflow can only read the repository, and the checkouts do not keep the token of the project.
-String checkoutWorkflow(String name, Iterable<String> packages, {String? ref}) =>
-    '''
-# Runs the checks of the $name service on each push and pull request.
+String checkoutWorkflow(String name, Iterable<String> packages, {String? ref}) => _workflowText
+    .replaceAll('{{checkout}}', _checkoutAction)
+    .replaceAll('{{repository}}', cadenceRepository)
+    .replaceAll(
+      '{{ref}}',
+      ref == null
+          ? '# Add the commit of cadence to use, for example ref: <commit>. Else each run uses the newest commit.'
+          : 'ref: $ref',
+    )
+    .replaceAll('{{packages}}', (packages.toList()..sort()).join(' '))
+    .replaceAll('{{name}}', name);
+
+/// The text of [checkoutWorkflow]. The function puts the value of each placeholder `{{name}}` in it.
+const _workflowText = '''
+# Runs the checks of the {{name}} service on each push and pull request.
 #
 # The cadence packages are not on pub.dev yet. The workflow checks out cadence next to the project, and uses its
 # packages. If the repository of cadence is private, give the checkout a token.
@@ -71,13 +83,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: $_checkoutAction
+      - uses: {{checkout}}
         with:
           persist-credentials: false
-      - uses: $_checkoutAction
+      - uses: {{checkout}}
         with:
-          repository: $cadenceRepository
-${ref == null ? '          # Add the commit of cadence to use, for example ref: <commit>. Else each run uses the newest commit.' : '          ref: $ref'}
+          repository: {{repository}}
+          {{ref}}
           path: .cadence
           persist-credentials: false
       - name: Use the packages of the checkout of cadence
@@ -85,7 +97,7 @@ ${ref == null ? '          # Add the commit of cadence to use, for example ref: 
           mv .cadence ../cadence
           {
             echo 'dependency_overrides:'
-            for package in ${(packages.toList()..sort()).join(' ')}; do
+            for package in {{packages}}; do
               printf '  %s:\\n    path: ../cadence/packages/%s\\n' "\$package" "\$package"
             done
           } > pubspec_overrides.yaml
@@ -96,9 +108,9 @@ ${ref == null ? '          # Add the commit of cadence to use, for example ref: 
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart pub global activate --source path ../cadence/packages/cadence_cli
       - run: cadence check
-        working-directory: ${name}_service
+        working-directory: {{name}}_service
       - run: dart test
-        working-directory: ${name}_service
+        working-directory: {{name}}_service
 ''';
 
 /// The action `actions/checkout`, pinned by its commit SHA.
@@ -126,42 +138,63 @@ Checked<Map<String, String>> renderTemplate(
   Map<String, String> overrides = const {},
   String? cadenceRef,
 }) {
-  if (!_namePattern.hasMatch(name)) {
-    return Fail(
-      Issues.single(
-        const InvalidFormat(Format.pattern('snake_case')),
-        hint: Because('The name $name is not snake case. Use a name such as my_notes.'),
-      ),
-    );
-  }
-  final parts = name.split('_');
-  final pascal = parts.map((part) => '${part[0].toUpperCase()}${part.substring(1)}').join();
+  if (!_namePattern.hasMatch(name)) return _notSnakeCase(name);
+  final files = _filled(template, name);
+  final checkout = overrides.isEmpty
+      ? files
+      : _withCheckout(files, name: name, overrides: overrides, cadenceRef: cadenceRef);
+  return Pass(_withPluginPath(overrides, checkout));
+}
+
+/// Gives a `Fail` with `InvalidFormat`: the [name] is not snake case.
+Checked<Map<String, String>> _notSnakeCase(String name) => Fail(
+  Issues.single(
+    const InvalidFormat(Format.pattern('snake_case')),
+    hint: Because('The name $name is not snake case. Use a name such as my_notes.'),
+  ),
+);
+
+/// Gives the files of the [template] with the [name] in each path and text. The file `gitignore` becomes
+/// `.gitignore`.
+Map<String, String> _filled(ProjectTemplate template, String name) {
+  final pascal = name.split('_').map((part) => '${part[0].toUpperCase()}${part.substring(1)}').join();
   final camel = '${pascal[0].toLowerCase()}${pascal.substring(1)}';
   String fill(String text) =>
       text.replaceAll('__nameCamel__', camel).replaceAll('__Name__', pascal).replaceAll('__name__', name);
-  final files = <String, String>{};
-  for (final MapEntry(key: path, value: text) in template.files.entries) {
-    final target = fill(path == 'gitignore' ? '.gitignore' : path);
-    files[target] = fill(text);
-  }
-  if (overrides.isNotEmpty) {
-    files['pubspec_overrides.yaml'] = [
-      '# The packages of the checkout of cadence on this machine. Git ignores this file. See README.md.',
-      'dependency_overrides:',
-      for (final MapEntry(key: package, value: path) in overrides.entries) ...['  $package:', '    path: $path'],
-      '',
-    ].join('\n');
-    if (files['.gitignore'] case final ignored?) {
-      files['.gitignore'] = '${ignored.trimRight()}\npubspec_overrides.yaml\n';
-    }
-    if (files.containsKey(_workflow)) files[_workflow] = checkoutWorkflow(name, overrides.keys, ref: cadenceRef);
-    if (files['README.md'] case final readme?) files['README.md'] = '${readme.trimRight()}\n\n$_checkoutReadme';
-  }
-  if ((overrides['cadence_lints'], files['analysis_options.yaml']) case (final path?, final options?)) {
-    files['analysis_options.yaml'] = options.replaceFirstMapped(
-      _pluginVersion,
-      (match) => '${match[1] ?? ''}path: $path',
-    );
-  }
-  return Pass(files);
+  return {
+    for (final MapEntry(key: path, value: text) in template.files.entries)
+      fill(path == 'gitignore' ? '.gitignore' : path): fill(text),
+  };
 }
+
+/// Gives the [files] of a project on a checkout of cadence, with the [overrides] of the packages.
+///
+/// The files get `pubspec_overrides.yaml`, an entry for it in `.gitignore`, the CI workflow of the checkout, and a
+/// note in `README.md`.
+Map<String, String> _withCheckout(
+  Map<String, String> files, {
+  required String name,
+  required Map<String, String> overrides,
+  required String? cadenceRef,
+}) => {
+  ...files,
+  'pubspec_overrides.yaml': [
+    '# The packages of the checkout of cadence on this machine. Git ignores this file. See README.md.',
+    'dependency_overrides:',
+    for (final MapEntry(key: package, value: path) in overrides.entries) ...['  $package:', '    path: $path'],
+    '',
+  ].join('\n'),
+  if (files['.gitignore'] case final ignored?) '.gitignore': '${ignored.trimRight()}\npubspec_overrides.yaml\n',
+  if (files.containsKey(_workflow)) _workflow: checkoutWorkflow(name, overrides.keys, ref: cadenceRef),
+  if (files['README.md'] case final readme?) 'README.md': '${readme.trimRight()}\n\n$_checkoutReadme',
+};
+
+/// Gives the [files] with the path of `cadence_lints` in place of the version of the plugin, if [overrides] has it.
+Map<String, String> _withPluginPath(Map<String, String> overrides, Map<String, String> files) =>
+    switch ((overrides['cadence_lints'], files['analysis_options.yaml'])) {
+      (final path?, final options?) => {
+        ...files,
+        'analysis_options.yaml': options.replaceFirstMapped(_pluginVersion, (match) => '${match[1] ?? ''}path: $path'),
+      },
+      _ => files,
+    };

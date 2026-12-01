@@ -49,44 +49,61 @@ final class CreateOptions {
   /// `<name> [--runtime shelf] [--db postgres|sqlite] [--infra cdk|terraform] [--cadence-path <checkout>]`. Gives
   /// `null` if they are not correct. Only the runtime `lambda` takes `--infra`.
   static CreateOptions? parse(List<String> arguments) {
-    String? name;
-    String? runtime;
-    String? db;
-    String? infra;
-    String? cadencePath;
-    for (var i = 0; i < arguments.length; i++) {
-      final argument = arguments[i];
-      if (argument == '--runtime' && runtime == null && i + 1 < arguments.length) {
-        // The check above keeps the index in the range of the list.
-        // ignore: avoid-unsafe-collection-methods
-        runtime = arguments[++i];
-      } else if (argument.startsWith('--runtime=') && runtime == null) {
-        runtime = argument.substring('--runtime='.length);
-      } else if (argument == '--db' && db == null && i + 1 < arguments.length) {
-        // The check above keeps the index in the range of the list.
-        // ignore: avoid-unsafe-collection-methods
-        db = arguments[++i];
-      } else if (argument.startsWith('--db=') && db == null) {
-        db = argument.substring('--db='.length);
-      } else if (argument == '--infra' && infra == null && i + 1 < arguments.length) {
-        // The check above keeps the index in the range of the list.
-        // ignore: avoid-unsafe-collection-methods
-        infra = arguments[++i];
-      } else if (argument == '--cadence-path' && cadencePath == null && i + 1 < arguments.length) {
-        // The check above keeps the index in the range of the list.
-        // ignore: avoid-unsafe-collection-methods
-        cadencePath = arguments[++i];
-      } else if (argument.startsWith('--cadence-path=') && cadencePath == null) {
-        cadencePath = argument.substring('--cadence-path='.length);
-      } else if (!argument.startsWith('-') && name == null) {
-        name = argument;
-      } else {
-        return null;
+    final values = _valuesOf(arguments);
+    return values == null ? null : _optionsOf(values);
+  }
+
+  /// The options that take a value in the next argument.
+  static const _withValue = {'--runtime', '--db', '--infra', '--cadence-path'};
+
+  /// The options that also take a value in the form `--option=value`.
+  static const _withEquals = ['--runtime', '--db', '--cadence-path'];
+
+  /// Reads the value of each option, and the name as the value of `name`.
+  ///
+  /// If an argument is not known, or an option or the name occurs two times, gives `null`.
+  static Map<String, String>? _valuesOf(List<String> arguments) {
+    final values = <String, String>{};
+    var i = 0;
+    while (i < arguments.length) {
+      final option = _option(arguments[i], arguments.elementAtOrNull(i + 1));
+      if (option == null || values.containsKey(option.key)) return null;
+      values[option.key] = option.value;
+      i += option.takesNext ? 2 : 1;
+    }
+    return values;
+  }
+
+  /// Reads the option of the [argument], with the [next] argument as its value if the option needs it.
+  ///
+  /// An argument that does not start with `-` is the name. If the argument is not known, gives `null`.
+  static ({String key, String value, bool takesNext})? _option(String argument, String? next) {
+    if (_withValue.contains(argument) && next != null) return (key: argument, value: next, takesNext: true);
+    for (final option in _withEquals) {
+      if (argument.startsWith('$option=')) {
+        return (key: option, value: argument.substring(option.length + 1), takesNext: false);
       }
     }
-    if (name == null || runtime == '' || db == '' || cadencePath == '') return null;
+    if (argument.startsWith('-')) return null;
+    return (key: 'name', value: argument, takesNext: false);
+  }
+
+  /// Makes the options from the [values]. Gives `null` if they are not correct.
+  ///
+  /// An empty value is not correct. Only the runtime `lambda` takes `--infra`, with `cdk` or `terraform`.
+  static CreateOptions? _optionsOf(Map<String, String> values) {
+    final name = values['name'];
+    final runtime = values['--runtime'];
+    final infra = values['--infra'];
+    if (name == null || runtime == '' || values['--db'] == '' || values['--cadence-path'] == '') return null;
     if (infra != null && (runtime != 'lambda' || !const {'cdk', 'terraform'}.contains(infra))) return null;
-    return CreateOptions(name: name, runtime: runtime ?? 'shelf', db: db, infra: infra, cadencePath: cadencePath);
+    return CreateOptions(
+      name: name,
+      runtime: runtime ?? 'shelf',
+      db: values['--db'],
+      infra: infra,
+      cadencePath: values['--cadence-path'],
+    );
   }
 
   /// The name of the service in snake case, for example `my_notes`. It is also the name of the folder.
@@ -116,26 +133,8 @@ Checked<Map<String, String>> checkoutPackages(String folder) {
   final at = IssuePath.root / 'cadence-path';
   try {
     final packages = Directory('${Directory(folder).absolute.path}${Platform.pathSeparator}packages');
-    if (!File('${packages.path}/cadence/pubspec.yaml').existsSync()) {
-      return Fail(
-        Issues.of(
-          Issue(
-            const NotFound('checkout'),
-            at: at,
-            hint: Because('The folder $folder is not a checkout of cadence. It has no packages/cadence/pubspec.yaml.'),
-          ),
-        ),
-      );
-    }
-    final found = <String, String>{};
-    for (final entry in packages.listSync()..sort((a, b) => a.path.compareTo(b.path))) {
-      if (entry is! Directory) continue;
-      final pubspec = File('${entry.path}/pubspec.yaml');
-      if (!pubspec.existsSync()) continue;
-      final name = RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(pubspec.readAsStringSync())?[1];
-      if (name != null) found[name] = entry.absolute.path.replaceAll(r'\', '/');
-    }
-    return Pass(found);
+    if (!File('${packages.path}/cadence/pubspec.yaml').existsSync()) return _notCheckout(at, folder);
+    return Pass(_packagesIn(packages));
   } on Object catch (error) {
     return Fail(
       Issues.of(
@@ -143,6 +142,31 @@ Checked<Map<String, String>> checkoutPackages(String folder) {
       ),
     );
   }
+}
+
+/// Gives a `Fail` with `NotFound` at [at]: the [folder] is not a checkout of cadence.
+Checked<Map<String, String>> _notCheckout(IssuePath at, String folder) => Fail(
+  Issues.of(
+    Issue(
+      const NotFound('checkout'),
+      at: at,
+      hint: Because('The folder $folder is not a checkout of cadence. It has no packages/cadence/pubspec.yaml.'),
+    ),
+  ),
+);
+
+/// Gives the absolute path of each package in the folder [packages], with `/`, by the name of the package.
+Map<String, String> _packagesIn(Directory packages) => {
+  for (final entry in packages.listSync()..sort((a, b) => a.path.compareTo(b.path)))
+    ?_packageName(entry): entry.absolute.path.replaceAll(r'\', '/'),
+};
+
+/// Gives the name in the `pubspec.yaml` of the folder [entry], or `null` if the entry is not a package.
+String? _packageName(FileSystemEntity entry) {
+  if (entry is! Directory) return null;
+  final pubspec = File('${entry.path}/pubspec.yaml');
+  if (!pubspec.existsSync()) return null;
+  return RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(pubspec.readAsStringSync())?[1];
 }
 
 /// Gives the packages of [paths] that the project of the [files] needs, with their paths.
@@ -160,35 +184,45 @@ Checked<Map<String, String>> checkoutPackages(String folder) {
 /// could make `pub get` fail. If a `pubspec.yaml` of a path cannot be read, the function keeps the package and does
 /// not follow its dependencies. This function does not throw.
 Map<String, String> neededPackages(Map<String, String> files, Map<String, String> paths) {
-  final needed = {...addablePackages.where(paths.containsKey)};
-  for (final MapEntry(key: path, value: text) in files.entries) {
-    if (path.endsWith('pubspec.yaml')) {
-      needed.addAll(_named(text, paths.keys.toSet(), const {'dependencies', 'dev_dependencies'}));
-    }
-    if (path.endsWith('analysis_options.yaml') &&
-        text.contains('cadence_lints') &&
-        paths.containsKey('cadence_lints')) {
-      needed.add('cadence_lints');
-    }
-  }
-  final queue = [...needed];
-  while (queue.isNotEmpty) {
-    final path = paths[queue.removeLast()];
-    if (path == null) continue;
-    final String text;
-    try {
-      text = File('$path/pubspec.yaml').readAsStringSync();
-    } on Object {
-      continue;
-    }
-    for (final dependency in _named(text, paths.keys.toSet(), const {'dependencies'})) {
-      if (needed.add(dependency)) queue.add(dependency);
-    }
-  }
+  final needed = _withDependencies(paths, _directNeeds(paths, files));
   return {
     for (final MapEntry(:key, :value) in paths.entries)
       if (needed.contains(key)) key: value,
   };
+}
+
+/// Gives the packages of [paths] that the [files] name, and each package of [addablePackages].
+Set<String> _directNeeds(Map<String, String> paths, Map<String, String> files) => {
+  ...addablePackages.where(paths.containsKey),
+  for (final MapEntry(key: path, value: text) in files.entries) ...[
+    if (path.endsWith('pubspec.yaml')) ..._named(text, paths.keys.toSet(), const {'dependencies', 'dev_dependencies'}),
+    if (path.endsWith('analysis_options.yaml') && text.contains('cadence_lints') && paths.containsKey('cadence_lints'))
+      'cadence_lints',
+  ],
+};
+
+/// Gives the [direct] packages, and each package that the `dependencies` of a needed package name.
+Set<String> _withDependencies(Map<String, String> paths, Set<String> direct) {
+  final needed = {...direct};
+  final queue = [...needed];
+  while (queue.isNotEmpty) {
+    final text = _pubspecAt(paths[queue.removeLast()]);
+    if (text == null) continue;
+    for (final dependency in _named(text, paths.keys.toSet(), const {'dependencies'})) {
+      if (needed.add(dependency)) queue.add(dependency);
+    }
+  }
+  return needed;
+}
+
+/// Gives the text of the `pubspec.yaml` in the folder [path], or `null` if it cannot be read.
+String? _pubspecAt(String? path) {
+  if (path == null) return null;
+  try {
+    return File('$path/pubspec.yaml').readAsStringSync();
+  } on Object {
+    return null;
+  }
 }
 
 /// The packages that a command of `cadence add` tells you to add, for example `cadence_webhooks` for a webhook.

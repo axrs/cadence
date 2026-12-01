@@ -178,17 +178,25 @@ final class DevServer {
       environment: {...environment, if (port case final port?) 'PORT': '$port'},
     );
     _process = process;
-    process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
-      final match = _serviceLine.firstMatch(line);
-      if (match == null) {
-        if (line.startsWith('Listening on ')) _served = true;
-        _out.writeln(line);
-      } else if (!service.isCompleted) {
-        service.complete(_connect(match[1]!));
-      }
-    });
-    process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(_err.writeln);
+    _listen(process, service);
     unawaited(process.exitCode.then((code) => _stopped(process, service, code)));
+  }
+
+  /// Writes the output of the [process]. The line of the VM service completes the [service].
+  void _listen(Process process, Completer<VmService> service) {
+    process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) => _onLine(service, line));
+    process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(_err.writeln);
+  }
+
+  /// Connects the [service] if the [line] gives the VM service. Else writes the line.
+  void _onLine(Completer<VmService> service, String line) {
+    final match = _serviceLine.firstMatch(line);
+    if (match == null) {
+      if (line.startsWith('Listening on ')) _served = true;
+      _out.writeln(line);
+    } else if (!service.isCompleted) {
+      service.complete(_connect(match[1]!));
+    }
   }
 
   void _stopped(Process process, Completer<VmService> service, int code) {
@@ -213,6 +221,15 @@ final class DevServer {
       _again = true;
       return;
     }
+    await _reloadOnce();
+    if (_again && !_done.isCompleted) {
+      _again = false;
+      await _reload();
+    }
+  }
+
+  /// Starts the runner if it is not open. Else does a hot reload. Writes an error that occurs.
+  Future<void> _reloadOnce() async {
     _busy = true;
     try {
       if (_process == null) {
@@ -226,46 +243,62 @@ final class DevServer {
     } finally {
       _busy = false;
     }
-    if (_again && !_done.isCompleted) {
-      _again = false;
-      await _reload();
-    }
   }
 
-  /// Does a hot reload and a rebuild, and writes the result.
+  /// Does a hot reload and a rebuild, and writes the result. If the code did not reload, starts the runner again.
   Future<void> _hotReload() async {
-    String reason;
+    final reason = await _tryReload();
+    if (reason == null) return;
+    _out.writeln('cadence dev: $reason, so the runner starts again.');
+    await _restart();
+  }
+
+  /// Reloads the sources and rebuilds the app.
+  ///
+  /// If an app continues to serve, gives `null`. Else gives the reason to start the runner again.
+  Future<String?> _tryReload() async {
     try {
       final service = await _service!;
       final isolate = (await service.getVM()).isolates!.first.id!;
       // Reload all sources. The VM finds a changed file from its time of change. It does not see a change that
       // occurs a short time after the last reload.
       final report = await service.reloadSources(isolate, force: true);
-      if (report.success == true) {
-        final response = await service.callServiceExtension(rebuildExtension, isolateId: isolate);
-        _out.writeln(
-          response.json?['built'] == true
-              ? 'cadence dev: reloaded.'
-              : 'cadence dev: the app did not build, so the old app continues to serve.',
-        );
-        return;
-      }
-      final messages = [
-        for (final notice in (report.json?['notices'] as List<Object?>?) ?? const <Object?>[])
-          if (notice case {'message': final String message}) message,
-      ];
-      if (messages.any(_compileError.hasMatch)) {
-        messages.forEach(_err.writeln);
-        _out.writeln('cadence dev: the code does not compile, so the old app continues to serve.');
-        return;
-      }
-      reason = messages.isEmpty ? 'the code did not reload' : 'the code did not reload (${messages.join(' ')})';
+      if (report.success != true) return _failedReload(_messagesOf(report));
+      await _rebuild(service, isolate);
+      return null;
     } on Object catch (error) {
-      reason = 'the reload failed ($error)';
+      return 'the reload failed ($error)';
     }
-    _out.writeln('cadence dev: $reason, so the runner starts again.');
-    await _restart();
   }
+
+  /// Rebuilds the app in the [isolate], and writes whether the new app or the old app serves.
+  Future<void> _rebuild(VmService service, String isolate) async {
+    final response = await service.callServiceExtension(rebuildExtension, isolateId: isolate);
+    _out.writeln(
+      response.json?['built'] == true
+          ? 'cadence dev: reloaded.'
+          : 'cadence dev: the app did not build, so the old app continues to serve.',
+    );
+  }
+
+  /// Writes the [messages] of a reload that failed.
+  ///
+  /// If the code does not compile, the old app continues to serve, and the result is `null`. Else gives the reason
+  /// to start the runner again.
+  String? _failedReload(List<String> messages) {
+    if (messages.any(_compileError.hasMatch)) {
+      messages.forEach(_err.writeln);
+      _out.writeln('cadence dev: the code does not compile, so the old app continues to serve.');
+      return null;
+    }
+    return messages.isEmpty ? 'the code did not reload' : 'the code did not reload (${messages.join(' ')})';
+  }
+
+  /// Gives the message of each notice of the [report].
+  static List<String> _messagesOf(ReloadReport report) => [
+    for (final notice in (report.json?['notices'] as List<Object?>?) ?? const <Object?>[])
+      if (notice case {'message': final String message}) message,
+  ];
 
   Future<void> _restart() async {
     final old = _process;

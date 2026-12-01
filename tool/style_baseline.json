@@ -410,17 +410,6 @@
       "function-length": 25
     }
   },
-  "packages/cadence_cli/lib/src/create_command.dart": {
-    "CreateOptions.parse": {
-      "function-length": 38
-    },
-    "checkoutPackages": {
-      "function-length": 30
-    },
-    "neededPackages": {
-      "function-length": 29
-    }
-  },
   "packages/cadence_cli/lib/src/dart_program.dart": {
     "findDart": {
       "function-length": 32
@@ -433,14 +422,8 @@
     "DevServer._busy": {
       "mutable-field": 1
     },
-    "DevServer._hotReload": {
-      "function-length": 31
-    },
     "DevServer._process": {
       "mutable-field": 1
-    },
-    "DevServer._reload": {
-      "function-length": 21
     },
     "DevServer._restarting": {
       "mutable-field": 1
@@ -450,9 +433,6 @@
     },
     "DevServer._service": {
       "mutable-field": 1
-    },
-    "DevServer._start": {
-      "function-length": 24
     },
     "DevServer._stopping": {
       "mutable-field": 1
@@ -530,14 +510,6 @@
   "packages/cadence_cli/lib/src/suggest_issues.dart": {
     "_Index.kindsOf": {
       "function-length": 25
-    }
-  },
-  "packages/cadence_cli/lib/src/templates/project_template.dart": {
-    "checkoutWorkflow": {
-      "function-length": 50
-    },
-    "renderTemplate": {
-      "function-length": 38
     }
   },
   "packages/cadence_cli/lib/src/token_command.dart": {
