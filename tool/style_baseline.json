@@ -405,11 +405,6 @@
       "function-length": 36
     }
   },
-  "packages/cadence_cli/lib/src/cadence_config.dart": {
-    "CadenceConfig._functions": {
-      "function-length": 58
-    }
-  },
   "packages/cadence_cli/lib/src/cddl.dart": {
     "CddlWriter._type": {
       "function-length": 25

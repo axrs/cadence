@@ -240,63 +240,76 @@ final class CadenceConfig {
   /// Reads `lambda: {functions: {<name>: [<endpoint>, …] or '*'}}`, and adds an issue for each problem.
   static Map<String, List<String>> _functions(Object? lambda, List<Issue> issues) {
     final at = IssuePath.root / 'lambda';
-    if (lambda == null) return const {};
-    if (lambda is! Map) {
-      issues.add(
-        Issue(
-          TypeMismatch(expected: .object, received: _typeOf(lambda)),
-          at: at,
-        ),
-      );
-      return const {};
-    }
-    for (final key in lambda.keys) {
+    final section = _objectAt(issues, at, lambda);
+    if (section == null) return const {};
+    for (final key in section.keys) {
       if (key != 'functions') issues.add(Issue(UnknownField('$key'), at: at / '$key', atKey: true));
     }
-    final found = lambda['functions'];
+    final found = _objectAt(issues, at / 'functions', section['functions']);
     if (found == null) return const {};
-    if (found is! Map) {
-      issues.add(
-        Issue(
-          TypeMismatch(expected: .object, received: _typeOf(found)),
-          at: at / 'functions',
-        ),
-      );
-      return const {};
-    }
     final functions = <String, List<String>>{};
-    final rest = <String>[];
-    for (final MapEntry(:key, :value) in found.entries) {
-      final named = at / 'functions' / '$key';
-      if (!RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,63}$').hasMatch('$key')) {
-        issues.add(Issue(const InvalidFormat(Format.pattern('function name')), at: named, atKey: true));
-      }
-      switch (value) {
-        case '*':
-          rest.add('$key');
-          functions['$key'] = const ['*'];
-        case final List<Object?> names when names.isNotEmpty && names.every((name) => name is String && name != '*'):
-          functions['$key'] = [for (final name in names) name! as String];
-        default:
-          issues.add(
-            Issue(
-              const TypeMismatch(expected: .array, received: .object),
-              at: named,
-              hint: const Because("Give a list of endpoint names, or '*' for each other route."),
-            ),
-          );
-      }
+    for (final entry in found.entries) {
+      final endpoints = _function(issues, at / 'functions', entry);
+      if (endpoints != null) functions['${entry.key}'] = endpoints;
     }
-    if (rest.length > 1) {
-      issues.add(
-        Issue(
-          Inconsistent(rest, 'one_rest_function'),
-          at: at / 'functions',
-          hint: const Because("Only one function can be '*'."),
-        ),
-      );
-    }
+    _checkOneRest(issues, at / 'functions', functions);
     return functions;
+  }
+
+  /// Gives the [value] at [at] if it is an object.
+  ///
+  /// If the value is `null`, gives `null`. If the value is not an object, adds a `TypeMismatch` and gives `null`.
+  static Map<Object?, Object?>? _objectAt(List<Issue> issues, IssuePath at, Object? value) {
+    if (value == null || value is Map<Object?, Object?>) return value as Map<Object?, Object?>?;
+    issues.add(
+      Issue(
+        TypeMismatch(expected: .object, received: _typeOf(value)),
+        at: at,
+      ),
+    );
+    return null;
+  }
+
+  /// Reads the function of the [entry] under [at]: a list of endpoint names, or `'*'` for each other route.
+  ///
+  /// Adds an issue for a name of a function that is not valid, and for a value that is not valid. If the value is not
+  /// valid, gives `null`.
+  static List<String>? _function(List<Issue> issues, IssuePath at, MapEntry<Object?, Object?> entry) {
+    final named = at / '${entry.key}';
+    if (!RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,63}$').hasMatch('${entry.key}')) {
+      issues.add(Issue(const InvalidFormat(Format.pattern('function name')), at: named, atKey: true));
+    }
+    switch (entry.value) {
+      case '*':
+        return const ['*'];
+      case final List<Object?> names when names.isNotEmpty && names.every((name) => name is String && name != '*'):
+        return [for (final name in names) name! as String];
+      default:
+        issues.add(
+          Issue(
+            const TypeMismatch(expected: .array, received: .object),
+            at: named,
+            hint: const Because("Give a list of endpoint names, or '*' for each other route."),
+          ),
+        );
+        return null;
+    }
+  }
+
+  /// Adds an issue if more than one of the [functions] is `'*'`. A list of endpoint names does not contain `'*'`.
+  static void _checkOneRest(List<Issue> issues, IssuePath at, Map<String, List<String>> functions) {
+    final rest = [
+      for (final MapEntry(:key, :value) in functions.entries)
+        if (value case ['*']) key,
+    ];
+    if (rest.length <= 1) return;
+    issues.add(
+      Issue(
+        Inconsistent(rest, 'one_rest_function'),
+        at: at,
+        hint: const Because("Only one function can be '*'."),
+      ),
+    );
   }
 
   /// Adds a `TypeMismatch` for a setting that is not a text, and gives no entry.
