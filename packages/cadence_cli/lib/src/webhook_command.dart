@@ -37,43 +37,39 @@ final class WebhookSendOptions {
   /// The arguments are `send <provider> <type>`, then the options `--to <path or URL>`, `--secret <secret>`,
   /// `--id <event id>` and `--data <JSON>`. Each option can also have the form `--name=value`, and can occur one time only. If an
   /// argument is not correct, gives `null`.
-  static WebhookSendOptions? parse(List<String> arguments) {
-    if (arguments case [
-      'send',
-      final provider,
-      final type,
-      ...final rest,
-    ] when !provider.startsWith('-') && !type.startsWith('-')) {
-      final values = <String, String>{};
-      for (var i = 0; i < rest.length; i++) {
-        final argument = rest[i];
-        final equals = argument.indexOf('=');
-        final name = equals < 0 ? argument : argument.substring(0, equals);
-        final String value;
-        if (equals >= 0) {
-          value = argument.substring(equals + 1);
-        } else if (i + 1 < rest.length) {
-          // The check above keeps the index in the range of the list.
-          // ignore: avoid-unsafe-collection-methods
-          value = rest[++i];
-        } else {
-          return null;
-        }
-        if (value.isEmpty || !const {'--to', '--secret', '--id', '--data'}.contains(name) || values.containsKey(name)) {
-          return null;
-        }
-        values[name] = value;
-      }
-      return WebhookSendOptions(
-        provider: provider,
-        type: type,
-        to: values['--to'],
-        secret: values['--secret'],
-        id: values['--id'],
-        data: values['--data'],
-      );
+  static WebhookSendOptions? parse(List<String> arguments) => switch (arguments) {
+    ['send', final provider, final type, ...final rest] when !provider.startsWith('-') && !type.startsWith('-') =>
+      switch (_valuesOf(rest)) {
+        final values? => WebhookSendOptions(
+          provider: provider,
+          type: type,
+          to: values['--to'],
+          secret: values['--secret'],
+          id: values['--id'],
+          data: values['--data'],
+        ),
+        null => null,
+      },
+    _ => null,
+  };
+
+  /// The names of the options.
+  static const _names = {'--to', '--secret', '--id', '--data'};
+
+  /// Gives the value of each option of the [rest] of the arguments, by name.
+  ///
+  /// If an option is not known, has no value or an empty value, or occurs two times, gives `null`.
+  static Map<String, String>? _valuesOf(List<String> rest) {
+    final values = <String, String>{};
+    for (var i = 0; i < rest.length; i++) {
+      final argument = rest[i];
+      final equals = argument.indexOf('=');
+      final name = equals < 0 ? argument : argument.substring(0, equals);
+      final value = equals >= 0 ? argument.substring(equals + 1) : rest.elementAtOrNull(++i);
+      if (value == null || value.isEmpty || !_names.contains(name) || values.containsKey(name)) return null;
+      values[name] = value;
     }
-    return null;
+    return values;
   }
 }
 
@@ -127,34 +123,56 @@ Future<int> webhookSend(
   DateTime? now,
 }) async {
   final variables = environment ?? Platform.environment;
+  if (_targetOf(err, options, variables) case (final url, final secret)) {
+    final signed = _signed(err, options, secret: secret, at: now ?? DateTime.now().toUtc());
+    if (signed == null) return exitUsage;
+    final (id, body, signature) = signed;
+    final result = await post(url, {'content-type': 'application/json', ...signature}, body);
+    return _sent(out, err, result, url: url, line: 'POST $url ${options.type} $id');
+  }
+  return exitUsage;
+}
+
+/// Gives the URL of the route and the secret of the [options], or `null` after a message to [err].
+///
+/// The [variables] give the secret if the options have none, and the port of a path.
+(Uri, String)? _targetOf(StringSink err, WebhookSendOptions options, Map<String, String> variables) {
   if (!const {'stripe', 'standard'}.contains(options.provider)) {
     err.writeln(
       'cadence webhook send: the provider ${options.provider} has no samples. The providers are: stripe, standard.',
     );
-    return exitUsage;
+    return null;
   }
   final secret = options.secret ?? variables['CADENCE_WEBHOOK_SECRET'];
   if (secret == null || secret.isEmpty) {
     err.writeln('cadence webhook send: give the secret with --secret, or set CADENCE_WEBHOOK_SECRET.');
-    return exitUsage;
+    return null;
   }
   final to = options.to ?? '/webhooks/${options.provider}';
   final port = int.tryParse(variables['PORT'] ?? '') ?? 8080;
   final url = to.startsWith('/') ? Uri.parse('http://localhost:$port$to') : Uri.tryParse(to);
-  if (url == null || !url.hasScheme) {
-    err.writeln('cadence webhook send: --to must be a path that starts with / or a URL, not $to.');
-    return exitUsage;
-  }
-  final at = now ?? DateTime.now().toUtc();
+  if (url != null && url.hasScheme) return (url, secret);
+  err.writeln('cadence webhook send: --to must be a path that starts with / or a URL, not $to.');
+  return null;
+}
+
+/// Gives the id, the body and the headers of the signed event of the [options], or `null` after a message to [err].
+(String, List<int>, Map<String, String>)? _signed(
+  StringSink err,
+  WebhookSendOptions options, {
+  required String secret,
+  required DateTime at,
+}) {
   // The clock of some systems gives the same time two times. Thus the id also has a count.
   final count = '${DateTime.now().microsecondsSinceEpoch}_${++_sends}';
-  final (String, List<int>, Map<String, String>)? signed = options.provider == 'stripe'
+  return options.provider == 'stripe'
       ? _stripe(err, options, id: options.id ?? 'evt_cli_$count', secret: secret, at: at)
       : _standard(err, options, id: options.id ?? 'msg_cli_$count', secret: secret, at: at);
-  if (signed == null) return exitUsage;
-  final (id, body, signature) = signed;
-  final headers = {'content-type': 'application/json', ...signature};
-  switch (await post(url, headers, body)) {
+}
+
+/// Writes the [result] of the `POST` to [url], and gives the exit code. The [line] names the request.
+int _sent(StringSink out, StringSink err, Checked<(int, String)> result, {required Uri url, required String line}) {
+  switch (result) {
     case Fail(:final issues):
       err.writeln('cadence webhook send: POST $url did not complete.');
       for (final issue in issues) {
@@ -162,7 +180,7 @@ Future<int> webhookSend(
       }
       return exitProblem;
     case Pass(value: (final status, final text)):
-      out.writeln('POST $url ${options.type} $id: $status');
+      out.writeln('$line: $status');
       if (text.isNotEmpty) out.writeln(text);
       return status >= 200 && status < 300 ? exitOk : exitProblem;
   }

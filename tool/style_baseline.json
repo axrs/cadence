@@ -446,25 +446,6 @@
       "function-length": 25
     }
   },
-  "packages/cadence_cli/lib/src/upgrade_command.dart": {
-    "compareVersions": {
-      "function-length": 28
-    },
-    "runCodemods": {
-      "function-length": 22
-    },
-    "upgrade": {
-      "function-length": 49
-    }
-  },
-  "packages/cadence_cli/lib/src/webhook_command.dart": {
-    "WebhookSendOptions.parse": {
-      "function-length": 36
-    },
-    "webhookSend": {
-      "function-length": 40
-    }
-  },
   "packages/cadence_contract/lib/src/issue_messages.dart": {
     "EnglishIssueMessages.message": {
       "function-length": 77

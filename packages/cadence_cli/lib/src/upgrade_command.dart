@@ -77,31 +77,37 @@ const List<Codemod> codemods = [];
 /// Gives a negative number if [a] is before [b], `0` if they are equal, and a positive number if [a] is after
 /// [b]. A pre-release is before its release. A part that is not a number compares as text.
 int compareVersions(String a, String b) {
-  List<String> split(String version) => version.split('+').first.split('-').first.split('.');
-  int part(String x, String y) {
-    final (left, right) = (int.tryParse(x), int.tryParse(y));
-    return left != null && right != null ? left.compareTo(right) : x.compareTo(y);
-  }
+  final (left, right) = (a.split('+').first, b.split('+').first);
+  final core = _compareCore(left.split('-').first.split('.'), right.split('-').first.split('.'));
+  return core != 0 ? core : _comparePreRelease(_preReleaseOf(left), _preReleaseOf(right));
+}
 
-  final (left, right) = (split(a), split(b));
+/// Gives the pre-release of the [version] with no build part, for example `dev.2`, or `null` for a release.
+String? _preReleaseOf(String version) => version.contains('-') ? version.split('-').skip(1).join('-') : null;
+
+/// Compares two parts of a version: as numbers if both are numbers, else as text.
+int _comparePart(String x, String y) {
+  final (left, right) = (int.tryParse(x), int.tryParse(y));
+  return left != null && right != null ? left.compareTo(right) : x.compareTo(y);
+}
+
+/// Compares the major, the minor and the patch of two versions. A part that is not there is `0`.
+int _compareCore(List<String> left, List<String> right) {
   for (var i = 0; i < 3; i++) {
-    // The check above keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
-    final compared = part(i < left.length ? left[i] : '0', i < right.length ? right[i] : '0');
+    final compared = _comparePart(left.elementAtOrNull(i) ?? '0', right.elementAtOrNull(i) ?? '0');
     if (compared != 0) return compared;
   }
-  final (preA, preB) = (a.split('+').first.contains('-'), b.split('+').first.contains('-'));
-  if (preA != preB) return preA ? -1 : 1;
-  if (!preA) return 0;
-  final (restA, restB) = (
-    a.split('+').first.split('-').skip(1).join('-'),
-    b.split('+').first.split('-').skip(1).join('-'),
-  );
-  final (partsA, partsB) = (restA.split('.'), restB.split('.'));
+  return 0;
+}
+
+/// Compares two pre-releases, part by part. A release (`null`) is after its pre-release, and more parts are after.
+int _comparePreRelease(String? a, String? b) {
+  if (a == null || b == null) return a == b ? 0 : (a == null ? 1 : -1);
+  final (partsA, partsB) = (a.split('.'), b.split('.'));
   for (var i = 0; i < partsA.length && i < partsB.length; i++) {
     // The loop keeps the index in the range of the list.
     // ignore: avoid-unsafe-collection-methods
-    final compared = part(partsA[i], partsB[i]);
+    final compared = _comparePart(partsA[i], partsB[i]);
     if (compared != 0) return compared;
   }
   return partsA.length.compareTo(partsB.length);
@@ -125,29 +131,37 @@ List<Codemod> codemodsFor(List<Codemod> all, Map<String, String> before, Map<Str
 /// The codemods run in their sequence, and each one reads the text of the one before. Gives the changed files, each
 /// with the names of the codemods that changed it. A folder that does not exist has no files. This function does
 /// not throw. If a file cannot be read or written, the result is a `Fail` with `Unexpected`.
-Checked<Map<String, List<String>>> runCodemods(List<Codemod> codemods, List<String> folders) => Checked.guard(() {
-  final changed = <String, List<String>>{};
-  if (codemods.isEmpty) return changed;
-  for (final folder in folders) {
-    final directory = Directory(folder);
-    if (!directory.existsSync()) continue;
-    final files = directory.listSync(recursive: true).whereType<File>().where((file) => file.path.endsWith('.dart'));
-    for (final file in files.toList()..sort((a, b) => a.path.compareTo(b.path))) {
-      var text = file.readAsStringSync();
-      final names = <String>[];
-      for (final codemod in codemods) {
-        if (codemod.apply(text) case final next?) {
-          text = next;
-          names.add(codemod.name);
-        }
-      }
-      if (names.isEmpty) continue;
-      file.writeAsStringSync(text);
-      changed[file.path] = names;
+Checked<Map<String, List<String>>> runCodemods(List<Codemod> codemods, List<String> folders) => Checked.guard(
+  () => <String, List<String>>{
+    if (codemods.isNotEmpty)
+      for (final file in _dartFiles(folders))
+        if (_applyCodemods(codemods, file) case final names when names.isNotEmpty) file.path: names,
+  },
+);
+
+/// Gives the Dart files of each folder of [folders] that exists, sorted by path in each folder.
+List<File> _dartFiles(List<String> folders) => [
+  for (final directory in folders.map(Directory.new))
+    if (directory.existsSync())
+      ...(directory.listSync(recursive: true).whereType<File>().where((file) => file.path.endsWith('.dart')).toList()
+        ..sort((a, b) => a.path.compareTo(b.path))),
+];
+
+/// Runs the [codemods] on the [file] in their sequence, and writes the file if it changed.
+///
+/// Gives the names of the codemods that changed the file.
+List<String> _applyCodemods(List<Codemod> codemods, File file) {
+  var text = file.readAsStringSync();
+  final names = <String>[];
+  for (final codemod in codemods) {
+    if (codemod.apply(text) case final next?) {
+      text = next;
+      names.add(codemod.name);
     }
   }
-  return changed;
-});
+  if (names.isNotEmpty) file.writeAsStringSync(text);
+  return names;
+}
 
 /// Gives the version of each cadence package (`cadence` or `cadence_…`) in the `pubspec.lock` of [directory], or
 /// of a folder above it in a workspace. Gives an empty map if there is no lock file. This function does not throw.
@@ -204,24 +218,37 @@ Future<int> upgrade(
     return exitProblem;
   }
   final arguments = ['pub', 'upgrade', if (offline) '--offline', ...before.keys.toList()..sort()];
-  switch (await step(directory.path, arguments)) {
+  if (!_pubUpgraded(err, await step(directory.path, arguments))) return exitProblem;
+  // The second read gives the versions after the upgrade.
+  // ignore: avoid-duplicate-initializers
+  final after = lockedVersions(directory);
+  _writeUpgraded(out, before, after);
+  final needed = codemodsFor(codemods, before, after);
+  if (needed.isNotEmpty && !_codemodsRan(needed, directory, out: out, err: err)) return exitProblem;
+  return check(config, directory: directory, runner: runner, out: out, err: err, lints: lints, finder: finder);
+}
+
+/// Gives `true` if `dart pub upgrade` gave the [result] `0`. Else, writes the problem to [err].
+bool _pubUpgraded(StringSink err, Checked<(int, String)> result) {
+  switch (result) {
     case Fail(:final issues):
       final hint = issues.first.hint;
       err.writeln(
         'cadence upgrade: dart pub upgrade did not start: ${hint is Because ? hint.reason : issues.first.code}',
       );
-      return exitProblem;
+      return false;
     case Pass(value: (final code, final output)) when code != 0:
       err
         ..writeln('cadence upgrade: dart pub upgrade gave $code.')
         ..writeln(output.trim());
-      return exitProblem;
+      return false;
     case Pass():
-      break;
+      return true;
   }
-  // The second read gives the versions after the upgrade.
-  // ignore: avoid-duplicate-initializers
-  final after = lockedVersions(directory);
+}
+
+/// Writes each package of [after] with a version that is not the version in [before].
+void _writeUpgraded(StringSink out, Map<String, String> before, Map<String, String> after) {
   final upgraded = [
     for (final name in after.keys.toList()..sort())
       if (before[name] case final old? when old != after[name]) '  $name $old -> ${after[name] ?? 'removed'}',
@@ -229,22 +256,31 @@ Future<int> upgrade(
   out
     ..writeln(upgraded.isEmpty ? 'The cadence packages are current.' : 'Upgraded ${upgraded.length} package(s):')
     ..writeAll(upgraded.map((line) => '$line\n'));
-  final needed = codemodsFor(codemods, before, after);
-  if (needed.isNotEmpty) {
-    final folders = [
-      ...lintFolders(directory),
-      for (final name in ['test', 'bin']) p.join(p.absolute(directory.path), name),
-    ];
-    switch (runCodemods(needed, folders)) {
-      case Fail(:final issues):
-        err.writeln('cadence upgrade: the codemods did not finish: ${issues.first.code}.');
-        return exitProblem;
-      case Pass(value: final changed):
-        out.writeln('Codemods changed ${changed.length} file(s):');
-        for (final MapEntry(key: path, value: names) in changed.entries) {
-          out.writeln('  ${p.relative(path, from: p.absolute(directory.path))}: ${names.join(', ')}');
-        }
-    }
+}
+
+/// Runs the [needed] codemods on the code of the service in [directory], and writes each changed file.
+///
+/// Gives `false` after a message to [err] if the codemods did not finish.
+bool _codemodsRan(
+  List<Codemod> needed,
+  Directory directory, {
+  required StringSink out,
+  required StringSink err,
+}) {
+  final root = p.absolute(directory.path);
+  final folders = [
+    ...lintFolders(directory),
+    for (final name in ['test', 'bin']) p.join(root, name),
+  ];
+  switch (runCodemods(needed, folders)) {
+    case Fail(:final issues):
+      err.writeln('cadence upgrade: the codemods did not finish: ${issues.first.code}.');
+      return false;
+    case Pass(value: final changed):
+      out.writeln('Codemods changed ${changed.length} file(s):');
+      for (final MapEntry(key: path, value: names) in changed.entries) {
+        out.writeln('  ${p.relative(path, from: root)}: ${names.join(', ')}');
+      }
+      return true;
   }
-  return check(config, directory: directory, runner: runner, out: out, err: err, lints: lints, finder: finder);
 }
