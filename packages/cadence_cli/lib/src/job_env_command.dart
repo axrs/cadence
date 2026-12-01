@@ -24,54 +24,78 @@ final class JobEnvOptions {
   /// The `--env` option is necessary. There is no default environment. A discard needs a reason, and an enqueue
   /// needs the input.
   static JobEnvOptions? parse(List<String> arguments) {
-    final positional = <String>[];
-    String? environment;
-    String? reason;
-    String? input;
-    for (var i = 0; i < arguments.length; i++) {
-      final argument = arguments[i];
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      String? next() => i + 1 < arguments.length ? arguments[++i] : null;
-      switch (argument) {
-        case '--env' when environment == null:
-          environment = next();
-          if (environment == null || environment.isEmpty) return null;
-        case '--input' when input == null:
-          input = next();
-          if (input == null) return null;
-        case '--reason' when reason == null:
-          reason = next();
-          if (reason == null || reason.trim().isEmpty) return null;
-        case _ when argument.startsWith('-'):
-          return null;
-        default:
-          positional.add(argument);
-      }
-    }
-    if (environment == null) return null;
-    return switch (positional) {
-      ['enqueue', final job] when input != null && reason == null => JobEnvOptions(
-        action: 'enqueue',
-        jobId: job,
-        environment: environment,
-        input: input,
-      ),
-      _ when input != null => null,
-      ['retry', final jobId] when reason == null => JobEnvOptions(
-        action: 'retry',
-        jobId: jobId,
-        environment: environment,
-      ),
-      ['discard', final jobId] when reason != null => JobEnvOptions(
-        action: 'discard',
-        jobId: jobId,
-        environment: environment,
-        reason: reason,
-      ),
-      _ => null,
-    };
+    final read = _read(arguments);
+    final environment = read?.values['--env'];
+    if (read == null || environment == null) return null;
+    return _actionOf(
+      read.positional,
+      environment: environment,
+      reason: read.values['--reason'],
+      input: read.values['--input'],
+    );
   }
+
+  /// Reads the positional arguments and the value of each option.
+  ///
+  /// If an option is not known, occurs two times, or has no correct value, gives `null`.
+  static ({List<String> positional, Map<String, String> values})? _read(List<String> arguments) {
+    final positional = <String>[];
+    final values = <String, String>{};
+    var i = 0;
+    while (i < arguments.length) {
+      final argument = arguments[i];
+      if (!argument.startsWith('-')) {
+        positional.add(argument);
+        i += 1;
+        continue;
+      }
+      final value = arguments.elementAtOrNull(i + 1);
+      if (values.containsKey(argument) || value == null || !_accepts(argument, value)) return null;
+      values[argument] = value;
+      i += 2;
+    }
+    return (positional: positional, values: values);
+  }
+
+  /// Gives whether the [option] is known, and takes the [value].
+  ///
+  /// The environment must not be empty, and the reason must not be blank.
+  static bool _accepts(String option, String value) => switch (option) {
+    '--env' => value.isNotEmpty,
+    '--reason' => value.trim().isNotEmpty,
+    '--input' => true,
+    _ => false,
+  };
+
+  /// Makes the options of the action in the [positional] arguments. Gives `null` if they are not correct.
+  ///
+  /// An enqueue needs the [input], and a discard needs the [reason]. Only an enqueue takes an input.
+  static JobEnvOptions? _actionOf(
+    List<String> positional, {
+    required String environment,
+    String? reason,
+    String? input,
+  }) => switch (positional) {
+    ['enqueue', final job] when input != null && reason == null => JobEnvOptions(
+      action: 'enqueue',
+      jobId: job,
+      environment: environment,
+      input: input,
+    ),
+    _ when input != null => null,
+    ['retry', final jobId] when reason == null => JobEnvOptions(
+      action: 'retry',
+      jobId: jobId,
+      environment: environment,
+    ),
+    ['discard', final jobId] when reason != null => JobEnvOptions(
+      action: 'discard',
+      jobId: jobId,
+      environment: environment,
+      reason: reason,
+    ),
+    _ => null,
+  };
 
   /// `enqueue`, `retry` or `discard`.
   final String action;

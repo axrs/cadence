@@ -94,19 +94,23 @@ Future<int> enqueueJob(
     err: err,
   );
   if (result == null) return code;
-  if (buildFailed(err, result, 'the job was not enqueued')) return exitProblem;
-  if (_refused(err, job, result)) return exitProblem;
+  if (buildFailed(err, result, 'the job was not enqueued') || _refused(err, job, result)) return exitProblem;
   final checked = result['job']! as Map<String, Object?>;
   final queue = '$prefix-${checked['queue'] ?? ''}';
   final jobId = _jobId(random ?? Random.secure());
   final body = _messageOf(jobId, job, checked, at: now().toUtc());
   if (await _send(client, queue, body) case Fail(:final issues)) {
-    err.writeln('cadence job: the queue $queue of $environment did not take the job $job.');
-    _writeCauses(err, issues);
-    return exitProblem;
+    return _notTaken(err, 'cadence job: the queue $queue of $environment did not take the job $job.', issues);
   }
   out.writeln('cadence job: the job $job is in the queue $queue with the id $jobId.');
   return exitOk;
+}
+
+/// Writes the [message] and the causes of the [issues] to [err], and gives [exitProblem].
+int _notTaken(StringSink err, String message, Issues issues) {
+  err.writeln(message);
+  _writeCauses(err, issues);
+  return exitProblem;
 }
 
 /// Gives whether the app refused the input of the [job] in the [result]. If it did, writes the issues to [err].

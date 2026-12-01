@@ -449,16 +449,6 @@
       "function-length": 29
     }
   },
-  "packages/cadence_cli/lib/src/job_enqueue_command.dart": {
-    "enqueueJob": {
-      "function-length": 22
-    }
-  },
-  "packages/cadence_cli/lib/src/job_env_command.dart": {
-    "JobEnvOptions.parse": {
-      "function-length": 47
-    }
-  },
   "packages/cadence_cli/lib/src/lints.dart": {
     "lintFolders": {
       "function-length": 23
@@ -470,14 +460,6 @@
   "packages/cadence_cli/lib/src/local_issuer_seed.dart": {
     "localIssuerSeed": {
       "function-length": 31
-    }
-  },
-  "packages/cadence_cli/lib/src/outbox_env_command.dart": {
-    "OutboxOptions.parse": {
-      "function-length": 25
-    },
-    "showOutbox": {
-      "function-length": 44
     }
   },
   "packages/cadence_cli/lib/src/runner_result.dart": {

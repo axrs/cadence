@@ -18,32 +18,46 @@ final class OutboxOptions {
   /// Reads the options from [arguments]: `--env <name> [--failed] [--json] [--limit <n>]`. Gives `null` if they are
   /// not correct. The `--env` option is necessary. There is no default environment.
   static OutboxOptions? parse(List<String> arguments) {
-    String? environment;
-    int? limit;
-    var failed = false;
-    var json = false;
-    for (var i = 0; i < arguments.length; i++) {
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      String? next() => i + 1 < arguments.length ? arguments[++i] : null;
-      switch (arguments[i]) {
-        case '--env' when environment == null:
-          environment = next();
-          if (environment == null || environment.isEmpty) return null;
-        case '--failed' when !failed:
-          failed = true;
-        case '--json' when !json:
-          json = true;
-        case '--limit' when limit == null:
-          limit = int.tryParse(next() ?? '');
-          if (limit == null || limit < 1) return null;
-        case _:
-          return null;
-      }
-    }
-    if (environment == null) return null;
-    return OutboxOptions(environment: environment, failed: failed, json: json, limit: limit ?? 50);
+    final values = _valuesOf(arguments);
+    final environment = values?['--env'];
+    if (values == null || environment == null) return null;
+    return OutboxOptions(
+      environment: environment,
+      failed: values.containsKey('--failed'),
+      json: values.containsKey('--json'),
+      limit: int.parse(values['--limit'] ?? '50'),
+    );
   }
+
+  /// The options that take no value.
+  static const _flags = {'--failed', '--json'};
+
+  /// Reads the value of each option. A flag has the value `''`.
+  ///
+  /// If an option is not known, occurs two times, or has no correct value, gives `null`.
+  static Map<String, String>? _valuesOf(List<String> arguments) {
+    final values = <String, String>{};
+    var i = 0;
+    while (i < arguments.length) {
+      final option = arguments[i];
+      final flag = _flags.contains(option);
+      final value = flag ? '' : arguments.elementAtOrNull(i + 1);
+      if (values.containsKey(option) || value == null || !_accepts(option, value)) return null;
+      values[option] = value;
+      i += flag ? 1 : 2;
+    }
+    return values;
+  }
+
+  /// Gives whether the [option] is known, and takes the [value].
+  ///
+  /// The environment must not be empty, and the limit is an integer of 1 or more.
+  static bool _accepts(String option, String value) => switch (option) {
+    '--env' => value.isNotEmpty,
+    '--limit' => (int.tryParse(value) ?? 0) >= 1,
+    '--failed' || '--json' => true,
+    _ => false,
+  };
 
   /// The name of the environment in `cadence.yaml`.
   final String environment;
@@ -94,51 +108,66 @@ Future<int> showOutbox(
   required StringSink err,
   DateTime Function() now = DateTime.now,
 }) async {
-  final List<OutboxRecord> records;
+  final records = await _recordsOf(err, store, options);
+  if (records == null) return exitProblem;
+  final oldest = options.failed || records.isEmpty ? null : records.first.recordedAt;
+  final lag = oldest == null ? null : now().toUtc().difference(oldest);
+  if (options.json) {
+    out.writeln(_outboxJson(options, records, lag: lag));
+  } else {
+    _writeEntries(out, options, records, lag: lag);
+  }
+  return exitOk;
+}
+
+/// Reads the entries of the [store] that the [options] ask for.
+///
+/// If the store does not answer, writes the causes to [err] and gives `null`.
+Future<List<OutboxRecord>?> _recordsOf(StringSink err, DynamoOutboxStore store, OutboxOptions options) async {
   switch (await store.inspect(failed: options.failed, limit: options.limit)) {
+    case Pass(:final value):
+      return value;
     case Fail(:final issues):
       err.writeln('cadence outbox: the outbox of ${options.environment} cannot be read.');
       for (final issue in issues) {
         if (issue.kind case UpstreamFailed(:final cause?)) err.writeln('  - ${issue.code}: $cause');
       }
-      return exitProblem;
-    case Pass(:final value):
-      records = value;
+      return null;
   }
-  final oldest = options.failed || records.isEmpty ? null : records.first.recordedAt;
-  final lag = oldest == null ? null : now().toUtc().difference(oldest);
-  if (options.json) {
-    out.writeln(
-      const JsonEncoder.withIndent('  ').convert({
-        'environment': options.environment,
-        'failed': options.failed,
-        'lagSeconds': ?lag?.inSeconds,
-        'entries': [for (final record in records) record.toData()],
-      }),
-    );
-    return exitOk;
-  }
+}
+
+/// Gives the JSON of the [records], with the environment, the kind of the entries and the [lag] in seconds.
+String _outboxJson(OutboxOptions options, List<OutboxRecord> records, {Duration? lag}) =>
+    const JsonEncoder.withIndent('  ').convert({
+      'environment': options.environment,
+      'failed': options.failed,
+      'lagSeconds': ?lag?.inSeconds,
+      'entries': [for (final record in records) record.toData()],
+    });
+
+/// Writes the [records] to [out], one line for each entry, after a title and the [lag].
+void _writeEntries(StringSink out, OutboxOptions options, List<OutboxRecord> records, {Duration? lag}) {
   final kind = options.failed ? 'dead' : 'open';
   if (records.isEmpty) {
     out.writeln('The outbox of ${options.environment} has no $kind entries.');
-    return exitOk;
+    return;
   }
   final more = records.length == options.limit ? ' (the first ${options.limit}; use --limit for more)' : '';
   out.writeln('The $kind entries of the outbox of ${options.environment}$more:');
   if (lag != null) out.writeln('Lag: ${_duration(lag)}, from the oldest open entry.');
   for (final record in records) {
-    out.writeln(
-      [
-        '  ${record.effectId}  ${record.type}  ${record.endpoint}  ${record.status}',
-        'attempts ${record.attempts}',
-        'recorded ${record.recordedAt.toUtc().toIso8601String()}',
-        if (!options.failed) 'due ${record.due.toUtc().toIso8601String()}',
-        if (record.issues.isNotEmpty) 'issues ${record.issues.join(', ')}',
-      ].join('  '),
-    );
+    out.writeln(_entryLine(record, failed: options.failed));
   }
-  return exitOk;
 }
+
+/// Gives the line of the [record]. An entry that is not [failed] also has its due time.
+String _entryLine(OutboxRecord record, {required bool failed}) => [
+  '  ${record.effectId}  ${record.type}  ${record.endpoint}  ${record.status}',
+  'attempts ${record.attempts}',
+  'recorded ${record.recordedAt.toUtc().toIso8601String()}',
+  if (!failed) 'due ${record.due.toUtc().toIso8601String()}',
+  if (record.issues.isNotEmpty) 'issues ${record.issues.join(', ')}',
+].join('  ');
 
 String _duration(Duration duration) {
   if (duration.isNegative) return '0s';
