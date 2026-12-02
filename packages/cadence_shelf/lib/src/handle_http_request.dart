@@ -53,55 +53,70 @@ Future<void> handleHttpRequest(
   void Function(Object error, StackTrace stackTrace)? onError,
   TrackedServerSocket? connections,
 }) async {
-  final headers = headersOfHttpRequest(request);
   final body = GuardedBody(request);
-  shelf.Response response;
-  shelf.Request? incoming;
-  // A forwarded header can change the path of `requestedUri`, or make it throw. The client sent it, so the response
-  // is a 400.
-  if (unsafeUriHeaderOf(headers) == null) {
-    try {
-      incoming = shelf.Request(
-        request.method,
-        request.requestedUri,
-        protocolVersion: request.protocolVersion,
-        headers: headers,
-        body: body,
-        context: {'shelf.io.connection_info': ?request.connectionInfo},
-      );
-    } on ArgumentError {
-      // Shelf did not accept the target of the request. The client sent it, so the response is a 400.
-    } on FormatException {
-      // `dart:io` did not parse the URI of the request. The client sent it, so the response is a 400.
-    }
-  }
-  if (incoming == null) {
-    response = shelf.Response.badRequest();
-  } else {
-    try {
-      response = await handler(incoming);
-    } on Object catch (error, stackTrace) {
-      _report(onError, error, stackTrace);
-      response = shelf.Response.internalServerError();
-    }
-  }
+  final incoming = _shelfRequest(request, body);
+  final response = incoming == null ? shelf.Response.badRequest() : await _answer(handler, incoming, onError: onError);
   if (!await body.finish(
     limit: unreadLimit,
     wait: GuardedBody.waitAfter(response.statusCode, limit: unreadWait),
   )) {
     request.response.persistentConnection = false;
   }
-  final guard = switch ((response.context[WriteGuard.contextKey], connections, request.connectionInfo)) {
-    (final Duration limit, final sockets?, final peer?) => WriteGuard.forPeer(
-      limit,
-      sockets,
-      address: peer.remoteAddress.address,
-      port: peer.remotePort,
-    ),
-    _ => null,
-  };
-  await _write(request.response, guard, response);
+  await _write(request.response, _guardOf(request, response, connections), response);
 }
+
+/// Gives the shelf request of the [request] with the [body], or `null` if the client sent a target that is not correct.
+///
+/// A forwarded header can change the path of `requestedUri`, or make it throw. The client sent it, so the response is
+/// a 400.
+shelf.Request? _shelfRequest(HttpRequest request, GuardedBody body) {
+  final headers = headersOfHttpRequest(request);
+  if (unsafeUriHeaderOf(headers) != null) return null;
+  try {
+    return shelf.Request(
+      request.method,
+      request.requestedUri,
+      protocolVersion: request.protocolVersion,
+      headers: headers,
+      body: body,
+      context: {'shelf.io.connection_info': ?request.connectionInfo},
+    );
+  } on ArgumentError {
+    // Shelf did not accept the target of the request. The client sent it, so the response is a 400.
+    return null;
+  } on FormatException {
+    // `dart:io` did not parse the URI of the request. The client sent it, so the response is a 400.
+    return null;
+  }
+}
+
+/// Gives the response of the [handler] to the [incoming] request.
+///
+/// If the handler throws, reports the error to [onError], and gives a 500.
+Future<shelf.Response> _answer(
+  shelf.Handler handler,
+  shelf.Request incoming, {
+  required void Function(Object error, StackTrace stackTrace)? onError,
+}) async {
+  try {
+    return await handler(incoming);
+  } on Object catch (error, stackTrace) {
+    _report(onError, error, stackTrace);
+    return shelf.Response.internalServerError();
+  }
+}
+
+/// Gives the write guard of the [response] to the peer of the [request], or `null` if the response has no limit.
+WriteGuard? _guardOf(HttpRequest request, shelf.Response response, TrackedServerSocket? connections) =>
+    switch ((response.context[WriteGuard.contextKey], connections, request.connectionInfo)) {
+      (final Duration limit, final sockets?, final peer?) => WriteGuard.forPeer(
+        limit,
+        sockets,
+        address: peer.remoteAddress.address,
+        port: peer.remotePort,
+      ),
+      _ => null,
+    };
 
 void _report(void Function(Object error, StackTrace stackTrace)? onError, Object error, StackTrace stackTrace) {
   try {

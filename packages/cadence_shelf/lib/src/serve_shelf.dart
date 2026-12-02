@@ -169,67 +169,19 @@ Future<Checked<CadenceShelfServer>> startShelf<R, D>(
   ServerTimeouts timeouts = .standard,
   StringSink? out,
   StringSink? err,
-}) async {
-  final output = out ?? stdout;
-  final errors = err ?? stderr;
-  final App<R, D> app;
-  switch (await buildForRuntime(build, runtime: shelfSource, err: errors)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(:final value):
-      app = value;
-  }
-  final RelayWorker<R, D>? relayWorker;
-  switch (relayWorkerOf(app, relay: relay, jobs: jobs, out: output, err: errors)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(:final value):
-      relayWorker = value;
-  }
-  output
-    ..writeln(app.describe())
-    ..writeln();
-  final TrackedServerSocket connections;
-  final TrackedServerSocket? adminConnections;
-  switch (await bindPorts(host, port: port, adminPort: adminPort, err: errors)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(value: (final main, final admin)):
-      connections = main;
-      adminConnections = admin;
-  }
-  // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
-  final server = HttpServer.listenOn(connections);
-  timeouts.applyTo(server);
-  final adminServer = adminConnections == null ? null : HttpServer.listenOn(adminConnections);
-  if (adminServer != null) timeouts.applyTo(adminServer);
-  final queue = AfterResponseQueue();
-  final workers = jobWorkersOf(app, jobs: jobs, err: errors);
-  final handler = toShelf(app, afterResponse: queue, clientIp: clientIp);
-  bool isAdmin(shelf.Request request) => isAdminPath(app, adminPrefix, request.requestedUri.path);
-
-  final running = CadenceShelfServer._(
-    server,
-    queue,
-    adminServer == null ? handler : (request) => isAdmin(request) ? shelf.Response.notFound(null) : handler(request),
-    jobs: workers,
-    relay: relayWorker,
-    adminServer: adminServer,
-    adminHandler: (request) => isAdmin(request) ? handler(request) : shelf.Response.notFound(null),
-    onError: (error, stackTrace) => errors
-      ..writeln('A request failed outside the engine: $error')
-      ..writeln(stackTrace),
-    connections: connections,
-    adminConnections: adminConnections,
-    unreadWait: app.unreadBodyWait,
-  );
-  output.writeln('Client IP: $clientIp');
-  startJobWorkers(workers, out: output);
-  startRelayWorker(relayWorker, relay: relay, out: output);
-  if (running.adminUri case final adminUri?) output.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
-  output.writeln('Listening on ${running.uri}');
-  return Pass(running);
-}
+}) => _ShelfStart<R, D>(
+  build,
+  host: host,
+  port: port,
+  clientIp: clientIp,
+  jobs: jobs,
+  relay: relay,
+  adminPort: adminPort,
+  adminPrefix: adminPrefix,
+  timeouts: timeouts,
+  out: out ?? stdout,
+  err: err ?? stderr,
+).run();
 
 /// Builds the app with [build], writes its route listing, and serves it on [host] and [port].
 ///
@@ -275,4 +227,132 @@ Future<void> serveShelf<R, D>(
       server = value;
   }
   await serveUntilStopped(server, shutdownTimeout: shutdownTimeout);
+}
+
+/// The options of one start of a Shelf server, and the steps of the start.
+final class _ShelfStart<R, D> {
+  const _ShelfStart(
+    this.build, {
+    required this.host,
+    required this.port,
+    required this.clientIp,
+    required this.jobs,
+    required this.relay,
+    required this.adminPort,
+    required this.adminPrefix,
+    required this.timeouts,
+    required this.out,
+    required this.err,
+  });
+
+  /// Builds the app.
+  final Future<Checked<App<R, D>>> Function() build;
+
+  /// The host of the main port.
+  final Object host;
+
+  /// The main port.
+  final int port;
+
+  /// The source of the IP address of the client.
+  final ClientIp clientIp;
+
+  /// Whether the server runs the jobs.
+  final bool jobs;
+
+  /// The options of the outbox relay, or `null`.
+  final RelayOptions? relay;
+
+  /// The admin port, or `null`.
+  final int? adminPort;
+
+  /// The prefix of the admin routes.
+  final String adminPrefix;
+
+  /// The timeouts of the connections.
+  final ServerTimeouts timeouts;
+
+  /// Gets the route listing and the start lines.
+  final StringSink out;
+
+  /// Gets the problems.
+  final StringSink err;
+
+  /// Builds the app, binds the ports, serves the app, and writes the start lines.
+  Future<Checked<CadenceShelfServer>> run() async {
+    final built = await _built();
+    if (built case Fail(:final issues)) return Fail(issues);
+    final (app, relayWorker) = built.valueOrNull!;
+    out
+      ..writeln(app.describe())
+      ..writeln();
+    final bound = await bindPorts(host, port: port, adminPort: adminPort, err: err);
+    if (bound case Fail(:final issues)) return Fail(issues);
+    final workers = jobWorkersOf(app, jobs: jobs, err: err);
+    final running = await _running(app, bound.valueOrNull!, workers: workers, relayWorker: relayWorker);
+    _announce(running, workers: workers, relayWorker: relayWorker);
+    return Pass(running);
+  }
+
+  /// Builds the app, and gives it with its outbox relay worker, or `null` if the app has no relay worker.
+  Future<Checked<(App<R, D>, RelayWorker<R, D>?)>> _built() async =>
+      (await buildForRuntime(build, runtime: shelfSource, err: err)).andThen(
+        (app) => relayWorkerOf(app, relay: relay, jobs: jobs, out: out, err: err).map((worker) => (app, worker)),
+      );
+
+  /// Gives `true` if the [path] is an admin route of the [app].
+  bool _isAdmin(App<R, D> app, String path) => isAdminPath(app, adminPrefix, path);
+
+  /// Starts the [workers] and the [relayWorker], and writes the start lines of the [running] server.
+  void _announce(
+    CadenceShelfServer running, {
+    required JobWorkers<R, D>? workers,
+    required RelayWorker<R, D>? relayWorker,
+  }) {
+    out.writeln('Client IP: $clientIp');
+    startJobWorkers(workers, out: out);
+    startRelayWorker(relayWorker, relay: relay, out: out);
+    if (running.adminUri case final adminUri?) out.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
+    out.writeln('Listening on ${running.uri}');
+  }
+
+  /// Serves the [app] on the [sockets], with the [workers] and the [relayWorker].
+  Future<CadenceShelfServer> _running(
+    App<R, D> app,
+    (TrackedServerSocket, TrackedServerSocket?) sockets, {
+    required JobWorkers<R, D>? workers,
+    required RelayWorker<R, D>? relayWorker,
+  }) async {
+    final (connections, adminConnections) = sockets;
+    final server = _listen(connections);
+    final adminServer = adminConnections == null ? null : _listen(adminConnections);
+    final queue = AfterResponseQueue();
+    final handler = toShelf(app, afterResponse: queue, clientIp: clientIp);
+    bool isAdmin(shelf.Request request) => _isAdmin(app, request.requestedUri.path);
+    return CadenceShelfServer._(
+      server,
+      queue,
+      adminServer == null ? handler : (request) => isAdmin(request) ? shelf.Response.notFound(null) : handler(request),
+      jobs: workers,
+      relay: relayWorker,
+      adminServer: adminServer,
+      adminHandler: (request) => isAdmin(request) ? handler(request) : shelf.Response.notFound(null),
+      onError: _onError,
+      connections: connections,
+      adminConnections: adminConnections,
+      unreadWait: app.unreadBodyWait,
+    );
+  }
+
+  /// Listens on the tracked [sockets]. Then the server can close the connection of a client that does not read.
+  HttpServer _listen(TrackedServerSocket sockets) {
+    final server = HttpServer.listenOn(sockets);
+    timeouts.applyTo(server);
+    return server;
+  }
+
+  /// Writes the [error] of a request outside the engine, and its [stackTrace].
+  void _onError(Object error, StackTrace stackTrace) => err
+    ..writeln('A request failed outside the engine: $error')
+    ..writeln(stackTrace);
 }

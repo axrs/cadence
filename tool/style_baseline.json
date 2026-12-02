@@ -512,16 +512,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_shelf/lib/src/handle_http_request.dart": {
-    "handleHttpRequest": {
-      "function-length": 48
-    }
-  },
-  "packages/cadence_shelf/lib/src/serve_shelf.dart": {
-    "startShelf": {
-      "function-length": 59
-    }
-  },
   "packages/cadence_slang/lib/src/slang_issue_messages.dart": {
     "SlangIssueMessages._forms": {
       "function-length": 26
