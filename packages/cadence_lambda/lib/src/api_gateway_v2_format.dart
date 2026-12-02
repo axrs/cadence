@@ -42,48 +42,40 @@ final class ApiGatewayV2Format implements EventFormat {
     final context = objectAt('requestContext', event);
     final method = textAt('method', objectAt('http', context));
     final path = textAt('rawPath', event);
-    if (method == null || path == null) {
-      return Fail(
-        Issues.single(
-          const Malformed('event'),
-          hint: const Because('The event has no requestContext.http.method or no rawPath.'),
-        ),
-      );
-    }
+    if (method == null || path == null) return malformedEvent(_noMethod);
     final query = textAt('rawQueryString', event) ?? '';
-    final Uri uri;
-    try {
-      uri = Uri.parse(query.isEmpty ? path : '$path?$query');
-    } on FormatException catch (error) {
-      return Fail(
-        Issues.single(const Malformed('event'), hint: Because('The path is not correct (${error.message}).')),
-      );
-    }
+    final uri = eventUri(() => Uri.parse(query.isEmpty ? path : '$path?$query'));
+    if (uri case Fail(:final issues)) return Fail(issues);
     final body = eventBody(event['body'], base64: event['isBase64Encoded'] == true);
-    final RequestBody bytes;
-    switch (body) {
-      case Pass(:final value):
-        bytes = value;
-      case Fail(:final issues):
-        return Fail(issues);
-    }
-    final stage = textAt('stage', context);
-    final domain = textAt('domainName', context) ?? '';
+    if (body case Fail(:final issues)) return Fail(issues);
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
-        uri: absoluteUri(uri, scheme: 'https', host: domain),
+        uri: absoluteUri(uri.valueOrNull!, scheme: 'https', host: textAt('domainName', context) ?? ''),
         headers: _headers(event),
-        body: bytes,
+        body: body.valueOrNull!,
         pathParameters: textsOf(objectAt('pathParameters', event)),
         principal: _principal(context),
-        meta: invocation.meta(
-          source: domain.contains('.lambda-url.') ? functionUrl : name,
-          clientIp: textAt('sourceIp', objectAt('http', context)),
-          raw: event,
-          mountPath: stage != null && stage != r'$default' && path.startsWith('/$stage') ? '/$stage' : '',
-        ),
+        meta: _metaOf(invocation, event, path),
       ),
+    );
+  }
+
+  /// The hint of an event with no method or no path.
+  static const _noMethod = 'The event has no requestContext.http.method or no rawPath.';
+
+  /// Gives the meta of the request of the [event] with the [path].
+  ///
+  /// A Function URL has a domain with `.lambda-url.`. A stage that is not `$default` is the mount path.
+  RequestMeta _metaOf(Invocation invocation, Map<String, Object?> event, String path) {
+    final context = objectAt('requestContext', event);
+    final stage = textAt('stage', context);
+    final domain = textAt('domainName', context) ?? '';
+    return invocation.meta(
+      source: domain.contains('.lambda-url.') ? functionUrl : name,
+      clientIp: textAt('sourceIp', objectAt('http', context)),
+      raw: event,
+      mountPath: stage != null && stage != r'$default' && path.startsWith('/$stage') ? '/$stage' : '',
     );
   }
 

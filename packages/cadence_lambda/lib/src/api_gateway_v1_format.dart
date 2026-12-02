@@ -43,59 +43,52 @@ final class ApiGatewayV1Format implements EventFormat {
     final context = objectAt('requestContext', event);
     final method = textAt('httpMethod', event);
     final path = textAt('path', event);
-    if (method == null || path == null) {
-      return Fail(
-        Issues.single(const Malformed('event'), hint: const Because('The event has no httpMethod or no path.')),
-      );
-    }
-    final full = textAt('path', context);
-    final mountPath = full != null && full.length > path.length && full.endsWith(path)
-        ? full.substring(0, full.length - path.length)
-        : '';
-    final Uri uri;
-    try {
-      final parsed = Uri.parse('$mountPath$path');
-      final query = _query(event);
-      // Write the query text here. `Uri.replace` writes an empty value as `key`, not as `key=`.
-      uri = query.isEmpty
-          ? parsed
-          : parsed.replace(
-              query: [
-                for (final MapEntry(:key, :value) in query.entries)
-                  for (final item in value) '${Uri.encodeComponent(key)}=${Uri.encodeComponent(item)}',
-              ].join('&'),
-            );
-    } on FormatException catch (error) {
-      return Fail(
-        Issues.single(const Malformed('event'), hint: Because('The path is not correct (${error.message}).')),
-      );
-    }
+    if (method == null || path == null) return malformedEvent('The event has no httpMethod or no path.');
+    final mountPath = _mountPath(textAt('path', context), path);
+    final uri = eventUri(() => _uriOf('$mountPath$path', _query(event)));
+    if (uri case Fail(:final issues)) return Fail(issues);
     final body = eventBody(event['body'], base64: event['isBase64Encoded'] == true);
-    final RequestBody bytes;
-    switch (body) {
-      case Pass(:final value):
-        bytes = value;
-      case Fail(:final issues):
-        return Fail(issues);
-    }
-    final headers = multiValueHeadersOf(event);
+    if (body case Fail(:final issues)) return Fail(issues);
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
-        uri: absoluteUri(uri, scheme: 'https', host: textAt('domainName', context)),
-        headers: headers,
-        body: bytes,
+        uri: absoluteUri(uri.valueOrNull!, scheme: 'https', host: textAt('domainName', context)),
+        headers: multiValueHeadersOf(event),
+        body: body.valueOrNull!,
         pathParameters: textsOf(objectAt('pathParameters', event)),
         principal: _principal(context),
-        meta: invocation.meta(
-          source: name,
-          clientIp: textAt('sourceIp', objectAt('identity', context)),
-          raw: event,
-          mountPath: mountPath,
-        ),
+        meta: _metaOf(invocation, event, mountPath),
       ),
     );
   }
+
+  /// Gives the stage part of the [full] path of the request context, before the [path] of the event, or `''`.
+  static String _mountPath(String? full, String path) =>
+      full != null && full.length > path.length && full.endsWith(path)
+      ? full.substring(0, full.length - path.length)
+      : '';
+
+  /// Gives the URI of the [target] with the [query].
+  ///
+  /// The function writes the query text. `Uri.replace` writes an empty value as `key`, not as `key=`.
+  static Uri _uriOf(String target, Map<String, List<String>> query) {
+    final parsed = Uri.parse(target);
+    if (query.isEmpty) return parsed;
+    return parsed.replace(
+      query: [
+        for (final MapEntry(:key, :value) in query.entries)
+          for (final item in value) '${Uri.encodeComponent(key)}=${Uri.encodeComponent(item)}',
+      ].join('&'),
+    );
+  }
+
+  /// Gives the meta of the request of the [event], with the [mountPath] of its stage.
+  RequestMeta _metaOf(Invocation invocation, Map<String, Object?> event, String mountPath) => invocation.meta(
+    source: name,
+    clientIp: textAt('sourceIp', objectAt('identity', objectAt('requestContext', event))),
+    raw: event,
+    mountPath: mountPath,
+  );
 
   @override
   Future<Checked<Map<String, Object?>>> encode(Map<String, Object?> event, RawResponse response) async {

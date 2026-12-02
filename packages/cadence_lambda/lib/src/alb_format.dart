@@ -40,36 +40,20 @@ final class AlbFormat implements EventFormat {
   Checked<RawRequest> decode(Invocation invocation, Map<String, Object?> event) {
     final method = textAt('httpMethod', event);
     final path = textAt('path', event);
-    if (method == null || path == null) {
-      return Fail(
-        Issues.single(const Malformed('event'), hint: const Because('The event has no httpMethod or no path.')),
-      );
-    }
+    if (method == null || path == null) return malformedEvent('The event has no httpMethod or no path.');
     final query = _query(event);
-    final Uri uri;
-    try {
-      uri = Uri.parse(query.isEmpty ? path : '$path?$query');
-    } on FormatException catch (error) {
-      return Fail(
-        Issues.single(const Malformed('event'), hint: Because('The path is not correct (${error.message}).')),
-      );
-    }
+    final uri = eventUri(() => Uri.parse(query.isEmpty ? path : '$path?$query'));
+    if (uri case Fail(:final issues)) return Fail(issues);
     final body = eventBody(event['body'], base64: event['isBase64Encoded'] == true);
-    final RequestBody bytes;
-    switch (body) {
-      case Pass(:final value):
-        bytes = value;
-      case Fail(:final issues):
-        return Fail(issues);
-    }
+    if (body case Fail(:final issues)) return Fail(issues);
     final headers = multiValueHeadersOf(event);
     final scheme = _last(headers.values('x-forwarded-proto'))?.toLowerCase() == 'https' ? 'https' : 'http';
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
-        uri: absoluteUri(uri, scheme: scheme, host: headers.first('host')),
+        uri: absoluteUri(uri.valueOrNull!, scheme: scheme, host: headers.first('host')),
         headers: headers,
-        body: bytes,
+        body: body.valueOrNull!,
         meta: invocation.meta(source: name, clientIp: _last(headers.values('x-forwarded-for')), raw: event),
       ),
     );

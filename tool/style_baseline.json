@@ -350,26 +350,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_lambda/lib/src/alb_format.dart": {
-    "AlbFormat.decode": {
-      "function-length": 35
-    }
-  },
-  "packages/cadence_lambda/lib/src/api_gateway_v1_format.dart": {
-    "ApiGatewayV1Format.decode": {
-      "function-length": 55
-    }
-  },
-  "packages/cadence_lambda/lib/src/api_gateway_v2_format.dart": {
-    "ApiGatewayV2Format.decode": {
-      "function-length": 46
-    }
-  },
-  "packages/cadence_lambda/lib/src/gateway_claims_authenticator.dart": {
-    "GatewayClaimsAuthenticator.authenticate": {
-      "function-length": 40
-    }
-  },
   "packages/cadence_lambda/lib/src/scheduler_jobs.dart": {
     "SchedulerEvent.decode": {
       "function-length": 34

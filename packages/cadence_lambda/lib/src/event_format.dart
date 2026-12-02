@@ -58,6 +58,20 @@ final class EventFormats {
   }
 }
 
+/// Gives a `Fail` with `Malformed` for an event that the format cannot read. The [reason] is the hint.
+Fail<Never> malformedEvent(String reason) => Fail(Issues.single(const Malformed('event'), hint: Because(reason)));
+
+/// Gives the URI of the request of an event, from the [parse] function.
+///
+/// If [parse] throws a `FormatException`, gives a `Fail` with `Malformed`.
+Checked<Uri> eventUri(Uri Function() parse) {
+  try {
+    return Pass(parse());
+  } on FormatException catch (error) {
+    return malformedEvent('The path is not correct (${error.message}).');
+  }
+}
+
 /// Gives the bytes of the body of an event.
 ///
 /// If [base64] is `true`, the [body] is base64. Otherwise the body is UTF-8 text. If the body is not a text, or if

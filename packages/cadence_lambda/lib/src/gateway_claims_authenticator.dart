@@ -62,19 +62,36 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
     final claims = principal.claims;
     final subject = principal.subject ?? _text(claims['sub']);
     if (subject == null) return const Anonymous();
-    Object? user;
     if (resolveUser case final resolve?) {
-      switch (await resolve(subject, deps)) {
-        case Fail(:final issues):
-          return Refused(issues);
-        case Pass(value: null):
-          return Refused(Issues.single(const IdentityUnresolvable()));
-        case Pass(:final value):
-          user = value;
-      }
+      return switch (await resolve(subject, deps)) {
+        Fail(:final issues) => Refused(issues),
+        Pass(value: null) => Refused(Issues.single(const IdentityUnresolvable())),
+        Pass(:final value) => Authenticated(_identityOf(claims, subject, user: value)),
+      };
     }
-    // A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
-    final authTime = switch (claims['auth_time']) {
+    return Authenticated(_identityOf(claims, subject, user: null));
+  }
+
+  /// Gives the identity of the [subject] with the [claims] of the gateway, and its [user].
+  Identity _identityOf(Map<String, Object?> claims, String subject, {required Object? user}) => Identity(
+    subject: subject,
+    issuer: _text(claims['iss']) ?? defaultIssuer,
+    kind: _text(claims['client_id']) == subject ? .machine : .user,
+    scopes: {
+      ...claimValues(claims[scopesClaim]),
+      if (groupsClaim case final groups?) ...claimValues(claims[groups]),
+    },
+    tenant: tenantClaim == null ? null : _text(claims[tenantClaim]),
+    authenticatedAt: _authTimeOf(claims['auth_time']),
+    claims: claims,
+    user: user,
+  );
+
+  /// Gives the time of the `auth_time` claim [value], in seconds as a number or a text.
+  ///
+  /// A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
+  static DateTime? _authTimeOf(Object? value) {
+    final seconds = switch (value) {
       final int seconds when seconds.abs() <= 8640000000000 => seconds,
       final String text => switch (int.tryParse(text)) {
         final int seconds when seconds.abs() <= 8640000000000 => seconds,
@@ -82,21 +99,7 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
       },
       _ => null,
     };
-    return Authenticated(
-      Identity(
-        subject: subject,
-        issuer: _text(claims['iss']) ?? defaultIssuer,
-        kind: _text(claims['client_id']) == subject ? .machine : .user,
-        scopes: {
-          ...claimValues(claims[scopesClaim]),
-          if (groupsClaim case final groups?) ...claimValues(claims[groups]),
-        },
-        tenant: tenantClaim == null ? null : _text(claims[tenantClaim]),
-        authenticatedAt: authTime == null ? null : DateTime.fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true),
-        claims: claims,
-        user: user,
-      ),
-    );
+    return seconds == null ? null : DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
   }
 
   @override
