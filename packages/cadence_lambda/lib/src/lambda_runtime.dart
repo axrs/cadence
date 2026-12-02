@@ -181,6 +181,32 @@ final class LambdaRuntime {
     Dispatcher? dispatcher,
     InvokeMode invokeMode = .buffered,
   }) async {
+    final (Map<String, Object?>, EventFormat) found;
+    switch (_eventAndFormat(formats, invocation)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        found = value;
+    }
+    final (event, format) = found;
+    switch (format.decode(invocation, event)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final request):
+        return switch (dispatcher?.call(event, request) ?? Pass(app)) {
+          Fail(:final issues) => Fail(issues),
+          Pass(value: final served) => _replyOf(format, event, (
+            served: served,
+            request: request,
+          ), invokeMode: invokeMode),
+        };
+    }
+  }
+
+  /// Gives the event of the [invocation] and the format of the [formats] that recognises it.
+  ///
+  /// If the event is not an object, or no format recognises it, gives a `Fail` with `Malformed`.
+  static Checked<(Map<String, Object?>, EventFormat)> _eventAndFormat(EventFormats formats, Invocation invocation) {
     final event = invocation.event;
     if (event == null) {
       return Fail(Issues.single(const Malformed('event'), hint: const Because('The event is not a JSON object.')));
@@ -191,20 +217,19 @@ final class LambdaRuntime {
         Issues.single(const Malformed('event'), hint: const Because('No event format recognises the event.')),
       );
     }
-    final RawRequest request;
-    switch (format.decode(invocation, event)) {
-      case Pass(:final value):
-        request = value;
-      case Fail(:final issues):
-        return Fail(issues);
-    }
-    final App<Object?, Object?> served;
-    switch (dispatcher?.call(event, request) ?? Pass(app)) {
-      case Pass(:final value):
-        served = value;
-      case Fail(:final issues):
-        return Fail(issues);
-    }
+    return Pass((event, format));
+  }
+
+  /// Handles the request of the [target] with its app, and gives the reply for the [event] of the [format].
+  ///
+  /// With `InvokeMode.buffered`, a response that is too large becomes the `413` problem of [_tooLarge].
+  static Future<Checked<LambdaReply>> _replyOf(
+    EventFormat format,
+    Map<String, Object?> event,
+    ({App<Object?, Object?> served, RawRequest request}) target, {
+    required InvokeMode invokeMode,
+  }) async {
+    final (:served, :request) = target;
     final handled = await served.handle(request);
     if (invokeMode == .responseStream) {
       return Pass(
@@ -219,10 +244,7 @@ final class LambdaRuntime {
     if (encoded case Pass(:final value) when utf8.encode(jsonEncode(value)).length > bufferedPayloadLimit) {
       encoded = await format.encode(event, _tooLarge(served.namespace, request));
     }
-    return switch (encoded) {
-      Pass(:final value) => Pass(LambdaReply(value, afterResponse: handled.afterResponse)),
-      Fail(:final issues) => Fail(issues),
-    };
+    return encoded.map((value) => LambdaReply(value, afterResponse: handled.afterResponse));
   }
 
   /// The `413` problem for a response that a buffered integration cannot carry.
@@ -270,6 +292,14 @@ final class LambdaRuntime {
         Issues.single(const Unavailable(), hint: const Because('Set AWS_LAMBDA_RUNTIME_API to the Runtime API.')),
       );
     }
+    return switch (await _start(client, init)) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: final state) => _loop(client, state, handle),
+    };
+  }
+
+  /// Calls [init] one time. If [init] gives a `Fail` or throws, reports each issue to `/init/error`.
+  static Future<Checked<S>> _start<S>(LambdaRuntimeClient client, LambdaInit<S> init) async {
     final Checked<S> started;
     try {
       started = await init();
@@ -277,13 +307,14 @@ final class LambdaRuntime {
       final failure = LambdaError('Runtime.InitError', 'init threw: $error', stackTrace: _lines(stackTrace));
       return _failInit(client, failure, Issues.single(Unexpected(error, stackTrace)));
     }
-    final S state;
-    switch (started) {
-      case Pass(:final value):
-        state = value;
-      case Fail(:final issues):
-        return _failInit(client, LambdaError('Runtime.InitError', describeIssues(issues)), issues);
-    }
+    return switch (started) {
+      Pass() => started,
+      Fail(:final issues) => _failInit(client, LambdaError('Runtime.InitError', describeIssues(issues)), issues),
+    };
+  }
+
+  /// Gets each next invocation, and answers it with [handle] and the [state]. Stops only if the Runtime API fails.
+  static Future<Checked<void>> _loop<S>(LambdaRuntimeClient client, S state, LambdaHandle<S> handle) async {
     while (true) {
       final Invocation invocation;
       switch (await client.next()) {
@@ -292,41 +323,65 @@ final class LambdaRuntime {
         case Fail(:final issues):
           return Fail(issues);
       }
-      final LambdaReply reply;
-      try {
-        switch (await _within(invocation, () => handle(state, invocation))) {
-          case Pass(:final value):
-            reply = value;
-          case Fail(:final issues):
-            final failure = LambdaError('Runtime.InvocationError', describeIssues(issues));
-            if (await client.error(invocation.requestId, failure) case Fail(:final issues)) return Fail(issues);
-            continue;
-        }
-      } on Object catch (error, stackTrace) {
-        final failure = LambdaError('Runtime.Unexpected', 'handle threw: $error', stackTrace: _lines(stackTrace));
-        if (await client.error(invocation.requestId, failure) case Fail(:final issues)) return Fail(issues);
-        continue;
+      if (await _invoke(client, invocation, () => handle(state, invocation)) case Fail(:final issues)) {
+        return Fail(issues);
       }
-      Object? bodyError;
-      final sent = switch (reply) {
-        LambdaReply(:final body?, :final contentType?) => client.stream(
-          invocation.requestId,
-          body.handleError((Object error, StackTrace stackTrace) {
-            bodyError = error;
-            Error.throwWithStackTrace(error, stackTrace);
-          }),
-          contentType: contentType,
-        ),
-        _ => client.respond(invocation.requestId, reply.payload),
-      };
-      if (await sent case Fail(:final issues)) {
-        // A failure of the body is a failure of this invocation only, not of the Runtime API. Write it to the log,
-        // and continue the loop. The work after the response still runs, because the handler finished.
-        if (bodyError == null) return Fail(issues);
-        _logBodyError(invocation, bodyError);
-      }
-      if (reply.afterResponse case final work?) await _after(invocation, work);
     }
+  }
+
+  /// Answers the [invocation] with the reply of [run], and then runs the work after the response.
+  ///
+  /// If [run] gives a `Fail` or throws, sends the error of the invocation. Gives a `Fail` only if the Runtime API
+  /// fails.
+  static Future<Checked<void>> _invoke(
+    LambdaRuntimeClient client,
+    Invocation invocation,
+    Future<Checked<LambdaReply>> Function() run,
+  ) async {
+    final LambdaReply reply;
+    try {
+      switch (await _within(invocation, run)) {
+        case Pass(:final value):
+          reply = value;
+        case Fail(:final issues):
+          return await client.error(
+            invocation.requestId,
+            LambdaError('Runtime.InvocationError', describeIssues(issues)),
+          );
+      }
+    } on Object catch (error, stackTrace) {
+      final failure = LambdaError('Runtime.Unexpected', 'handle threw: $error', stackTrace: _lines(stackTrace));
+      return client.error(invocation.requestId, failure);
+    }
+    if (await _send(client, invocation, reply) case Fail(:final issues)) return Fail(issues);
+    if (reply.afterResponse case final work?) await _after(invocation, work);
+    return Checked.ok;
+  }
+
+  /// Sends the [reply] of the [invocation]: its payload, or its streamed body.
+  ///
+  /// A failure of the streamed body is a failure of this invocation only. Then the error goes to the log, and the
+  /// result is a `Pass`.
+  static Future<Checked<void>> _send(LambdaRuntimeClient client, Invocation invocation, LambdaReply reply) async {
+    Object? bodyError;
+    final sent = switch (reply) {
+      LambdaReply(:final body?, :final contentType?) => client.stream(
+        invocation.requestId,
+        body.handleError((Object error, StackTrace stackTrace) {
+          bodyError = error;
+          Error.throwWithStackTrace(error, stackTrace);
+        }),
+        contentType: contentType,
+      ),
+      _ => client.respond(invocation.requestId, reply.payload),
+    };
+    if (await sent case Fail(:final issues)) {
+      // A failure of the body is a failure of this invocation only, not of the Runtime API. Write it to the log,
+      // and continue the loop. The work after the response still runs, because the handler finished.
+      if (bodyError == null) return Fail(issues);
+      _logBodyError(invocation, bodyError);
+    }
+    return Checked.ok;
   }
 
   // A closure sets the error, so the check before the call cannot make its type not null.
@@ -351,7 +406,8 @@ final class LambdaRuntime {
     await done.timeout(left, onTimeout: () {});
   }
 
-  static Future<Checked<void>> _failInit(LambdaRuntimeClient client, LambdaError failure, Issues issues) async {
+  /// Reports the [failure] of the start to `/init/error`, and gives the [issues] with the issues of the report.
+  static Future<Fail<Never>> _failInit(LambdaRuntimeClient client, LambdaError failure, Issues issues) async {
     final reported = await client.initError(failure);
     return Fail(switch (reported) {
       Fail(issues: final more) => issues + more,

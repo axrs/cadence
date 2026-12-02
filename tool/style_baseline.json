@@ -458,30 +458,6 @@
       "function-length": 40
     }
   },
-  "packages/cadence_lambda/lib/src/lambda_runtime.dart": {
-    "LambdaRuntime.answer": {
-      "function-length": 42
-    },
-    "LambdaRuntime.serveInvocations": {
-      "function-length": 63
-    }
-  },
-  "packages/cadence_lambda/lib/src/payload_limits.dart": {
-    "bodyLimitWarnings": {
-      "function-length": 27
-    }
-  },
-  "packages/cadence_lambda/lib/src/runtime_client.dart": {
-    "HttpLambdaRuntimeClient._post": {
-      "function-length": 22
-    },
-    "HttpLambdaRuntimeClient.next": {
-      "function-length": 32
-    },
-    "HttpLambdaRuntimeClient.stream": {
-      "function-length": 30
-    }
-  },
   "packages/cadence_lambda/lib/src/scheduler_jobs.dart": {
     "SchedulerEvent.decode": {
       "function-length": 34

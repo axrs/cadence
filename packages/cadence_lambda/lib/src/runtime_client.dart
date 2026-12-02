@@ -63,7 +63,13 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
     if (response.statusCode != HttpStatus.ok) {
       return _unavailable('GET invocation/next gave ${response.statusCode}: $body');
     }
-    final headers = response.headers;
+    return _invocationOf(response.headers, body);
+  }
+
+  /// Gives the invocation of the [headers] and the JSON [body] of a response of `invocation/next`.
+  ///
+  /// If the headers have no request id or no deadline, gives a `Fail`. A body that is not JSON gives no payload.
+  static Checked<Invocation> _invocationOf(HttpHeaders headers, String body) {
     final requestId = headers.value('lambda-runtime-aws-request-id');
     final deadline = int.tryParse(headers.value('lambda-runtime-deadline-ms') ?? '');
     if (requestId == null || deadline == null) {
@@ -94,15 +100,11 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
   Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType}) async {
     final path = 'invocation/${Uri.encodeComponent(requestId)}/response';
     final HttpClientRequest request;
-    try {
-      request = await _client.postUrl(_uri(path));
-      request.headers
-        ..chunkedTransferEncoding = true
-        ..set('lambda-runtime-function-response-mode', 'streaming')
-        ..set(HttpHeaders.contentTypeHeader, contentType);
-      request.bufferOutput = false;
-    } on Object catch (error) {
-      return _unavailable('POST $path failed: $error');
+    switch (await _openStream(path, contentType)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        request = value;
     }
     try {
       await request.addStream(body);
@@ -111,17 +113,39 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
       return _unavailable('POST $path: the body failed: $error');
     }
     try {
-      final response = await request.close();
-      // Read the whole response before the check. Then the connection is free again.
-      // ignore: move-variable-closer-to-its-usage
-      final text = await utf8.decodeStream(response);
-      if (response.statusCode != HttpStatus.accepted) {
-        return _unavailable('POST $path gave ${response.statusCode}: $text');
-      }
-      return Checked.ok;
+      return await _accepted(path, request);
     } on Object catch (error) {
       return _unavailable('POST $path failed: $error');
     }
+  }
+
+  /// Opens a `POST` to [path] for a streamed body of the [contentType], with no buffer.
+  Future<Checked<HttpClientRequest>> _openStream(String path, String contentType) async {
+    try {
+      final request = await _client.postUrl(_uri(path));
+      request.headers
+        ..chunkedTransferEncoding = true
+        ..set('lambda-runtime-function-response-mode', 'streaming')
+        ..set(HttpHeaders.contentTypeHeader, contentType);
+      request.bufferOutput = false;
+      return Pass(request);
+    } on Object catch (error) {
+      return _unavailable('POST $path failed: $error');
+    }
+  }
+
+  /// Closes the [request] to [path], and gives a `Fail` if the Runtime API does not answer `202`.
+  ///
+  /// This method can throw. The caller must catch the error.
+  static Future<Checked<void>> _accepted(String path, HttpClientRequest request) async {
+    final response = await request.close();
+    // Read the whole response before the check. Then the connection is free again.
+    // ignore: move-variable-closer-to-its-usage
+    final text = await utf8.decodeStream(response);
+    if (response.statusCode != HttpStatus.accepted) {
+      return _unavailable('POST $path gave ${response.statusCode}: $text');
+    }
+    return Checked.ok;
   }
 
   @override
@@ -144,14 +168,7 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
       request.headers.contentType = .json;
       if (errorType != null) request.headers.set('lambda-runtime-function-error-type', errorType);
       request.add(utf8.encode(text));
-      final response = await request.close();
-      // Read the whole response before the check. Then the connection is free again.
-      // ignore: move-variable-closer-to-its-usage
-      final body = await utf8.decodeStream(response);
-      if (response.statusCode != HttpStatus.accepted) {
-        return _unavailable('POST $path gave ${response.statusCode}: $body');
-      }
-      return Checked.ok;
+      return await _accepted(path, request);
     } on Object catch (error) {
       return _unavailable('POST $path failed: $error');
     }

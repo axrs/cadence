@@ -20,17 +20,29 @@ const lambdaBodyLimit = 6 * 1024 * 1024 * 3 ~/ 4;
 /// is correct on a server.
 List<Issue> bodyLimitWarnings(App<Object?, Object?> app) {
   final startup = StartupIssues();
-  const inconsistent = Inconsistent(['maxBodyBytes'], 'lambda_payload');
+  _warnApp(startup, app);
+  _warnRoutes(startup, app);
+  return startup.warnings;
+}
+
+/// The issue of a body limit that is larger than [lambdaBodyLimit].
+const _inconsistent = Inconsistent(['maxBodyBytes'], 'lambda_payload');
+
+/// Adds a warning to [startup] if the body limit of the security policy of the [app] is too large.
+void _warnApp(StartupIssues startup, App<Object?, Object?> app) {
   final standard = app.security.limits.bodyBytes;
-  if (standard > lambdaBodyLimit) {
-    startup.setting(
-      'security',
-      inconsistent,
-      'The body limit of the app is $standard bytes, but a Lambda invocation carries a body of at most '
-          '$lambdaBodyLimit bytes. Set RequestLimits.bodyBytes to $lambdaBodyLimit or less.',
-      severity: .warning,
-    );
-  }
+  if (standard <= lambdaBodyLimit) return;
+  startup.setting(
+    'security',
+    _inconsistent,
+    'The body limit of the app is $standard bytes, but a Lambda invocation carries a body of at most '
+        '$lambdaBodyLimit bytes. Set RequestLimits.bodyBytes to $lambdaBodyLimit or less.',
+    severity: .warning,
+  );
+}
+
+/// Adds a warning to [startup] for each endpoint of the [app] with a body limit that is too large.
+void _warnRoutes(StartupIssues startup, App<Object?, Object?> app) {
   final seen = <String>{};
   for (final route in app.routes) {
     final endpoint = route.endpoint;
@@ -38,12 +50,11 @@ List<Issue> bodyLimitWarnings(App<Object?, Object?> app) {
     if (limit != null && limit > lambdaBodyLimit && seen.add(endpoint.name)) {
       startup.route(
         endpoint.name,
-        inconsistent,
+        _inconsistent,
         '${endpoint.routeKey} accepts a body of $limit bytes, but a Lambda invocation carries a body of at most '
         '$lambdaBodyLimit bytes. Set maxBodyBytes to $lambdaBodyLimit or less.',
         severity: .warning,
       );
     }
   }
-  return startup.warnings;
 }
