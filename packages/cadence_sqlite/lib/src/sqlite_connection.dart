@@ -51,19 +51,38 @@ final class SqliteConnection {
   }) async {
     final inbox = _Inbox();
     final replies = RawReceivePort(inbox.receive, 'cadence_sqlite $name');
-    final Isolate isolate;
+    final start = _Start(replies.sendPort, path, readOnly: readOnly, busyTimeout: busyTimeout, setup: setup);
+    switch (await _spawn(start, name: name)) {
+      case Fail(:final issues):
+        replies.close();
+        return Fail(issues);
+      case Pass(value: final isolate):
+        return _connected(name, (inbox: inbox, replies: replies, isolate: isolate), await inbox.first.future);
+    }
+  }
+
+  /// Starts the isolate of the connection [name] with the [start] values.
+  static Future<Checked<Isolate>> _spawn(_Start start, {required String name}) async {
     try {
-      isolate = await Isolate.spawn(
-        _serve,
-        _Start(replies.sendPort, path, readOnly: readOnly, busyTimeout: busyTimeout, setup: setup),
-        debugName: 'cadence_sqlite $name',
-        onExit: replies.sendPort,
+      return Pass(
+        await Isolate.spawn(_serve, start, debugName: 'cadence_sqlite $name', onExit: start.replies),
       );
     } on Object catch (error, stackTrace) {
-      replies.close();
       return Fail(Issues.single(Unexpected(error, stackTrace)));
     }
-    switch (await inbox.first.future) {
+  }
+
+  /// Gives the connection [name] of the [parts] after the first [message] of its isolate.
+  ///
+  /// The message is the port of the commands if the database opened. Else, closes the port of the replies, and
+  /// gives a `Fail`.
+  static Checked<SqliteConnection> _connected(
+    String name,
+    ({_Inbox inbox, RawReceivePort replies, Isolate isolate}) parts,
+    Object? message,
+  ) {
+    final (:inbox, :replies, :isolate) = parts;
+    switch (message) {
       case final SendPort commands:
         final opened = SqliteConnection._(name: name, commands: commands, replies: replies, isolate: isolate);
         inbox.target = opened;
@@ -235,15 +254,23 @@ final class _Close {
   const _Close();
 }
 
+/// Opens the database of the [start] values, and runs the statements of its setup.
+///
+/// This function can throw a `SqliteException`.
+Database _openDatabase(_Start start) {
+  final db = sqlite3.open(start.path, mode: start.readOnly ? .readOnly : .readWriteCreate);
+  db.execute('PRAGMA busy_timeout = ${start.busyTimeout.inMilliseconds}');
+  for (final statement in start.setup) {
+    db.execute(statement);
+  }
+  return db;
+}
+
 /// The loop of the isolate of one connection.
 void _serve(_Start start) {
   final Database db;
   try {
-    db = sqlite3.open(start.path, mode: start.readOnly ? .readOnly : .readWriteCreate);
-    db.execute('PRAGMA busy_timeout = ${start.busyTimeout.inMilliseconds}');
-    for (final statement in start.setup) {
-      db.execute(statement);
-    }
+    db = _openDatabase(start);
   } on SqliteException catch (error) {
     start.replies.send(_error(error));
     return;
@@ -268,21 +295,28 @@ Object _run(Database db, _Statement statement) {
         db.execute(statement.sql);
         return const SqliteResult();
       case .select:
-        final rows = db.select(statement.sql, statement.parameters);
-        return SqliteResult(
-          rows: [
-            for (final row in rows)
-              {for (final (index, column) in rows.columnNames.indexed) column: _value(row.columnAt(index))},
-          ],
-          updatedRows: db.updatedRows,
-          lastInsertRowId: db.lastInsertRowId,
-        );
+        return _select(db, statement);
     }
   } on SqliteException catch (error) {
     return _error(error, sql: statement.sql);
   } on Object catch (error) {
     return SqliteError('$error', sql: statement.sql);
   }
+}
+
+/// Runs the `SELECT` [statement] on the [db], and gives its rows with the counts of the database.
+///
+/// This function can throw a `SqliteException`.
+SqliteResult _select(Database db, _Statement statement) {
+  final rows = db.select(statement.sql, statement.parameters);
+  return SqliteResult(
+    rows: [
+      for (final row in rows)
+        {for (final (index, column) in rows.columnNames.indexed) column: _value(row.columnAt(index))},
+    ],
+    updatedRows: db.updatedRows,
+    lastInsertRowId: db.lastInsertRowId,
+  );
 }
 
 /// Changes a value of SQLite into a value that another isolate can get.

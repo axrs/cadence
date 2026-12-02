@@ -39,36 +39,16 @@ final class SqliteFilter {
     Map<String, Filter<Object?>?> filters, {
     required Map<String, SqliteFilterColumn> columns,
   }) {
-    final terms = <String>[];
-    final params = <Object?>[];
-    final problems = <String>[];
+    final builder = _FilterBuilder();
     for (final MapEntry(key: field, value: filter) in filters.entries) {
       if (filter == null) continue;
-      final column = columns[field];
-      if (column == null) {
-        problems.add('the filter $field has no column');
-        continue;
-      }
-      for (final condition in filter.conditions) {
-        final values = [for (final value in condition.values) column.paramOf(value)];
-        final term = column.json ? _jsonTerm(column.name, condition, values) : _term(column.name, condition, values);
-        if (term == null) {
-          problems.add('the JSON array column of $field cannot use ${condition.op.wire}');
-          continue;
-        }
-        terms.add(term);
-        if (condition.op == .prefix) {
-          final text = values.firstOrNull?.toString() ?? '';
-          params.addAll([text, text]);
-        } else {
-          params.addAll(values);
-        }
+      if (columns[field] case final column?) {
+        builder.addAll(field, column, filter);
+      } else {
+        builder.problems.add('the filter $field has no column');
       }
     }
-    if (problems.isNotEmpty) {
-      return Fail(Issues.single(Unexpected(StateError('SqliteFilter: ${problems.join('; ')}.'))));
-    }
-    return Pass(SqliteFilter._(terms.isEmpty ? 'TRUE' : terms.join(' AND '), List.unmodifiable(params)));
+    return builder.result();
   }
 
   /// No filter: the condition is `TRUE`, with no parameters.
@@ -155,4 +135,46 @@ final class SqliteFilterColumn {
 
   @override
   String toString() => 'SqliteFilterColumn($name)';
+}
+
+/// Collects the terms, the parameters and the problems of the filters of a [SqliteFilter].
+final class _FilterBuilder {
+  /// The SQL condition of each filter condition.
+  final terms = <String>[];
+
+  /// The parameters of the terms, in their sequence.
+  final params = <Object?>[];
+
+  /// The problems of the filters.
+  final problems = <String>[];
+
+  /// Adds a term for each condition of the [filter] of the [field] on the [column].
+  void addAll(String field, SqliteFilterColumn column, Filter<Object?> filter) {
+    for (final condition in filter.conditions) {
+      final values = [for (final value in condition.values) column.paramOf(value)];
+      final term = column.json
+          ? SqliteFilter._jsonTerm(column.name, condition, values)
+          : SqliteFilter._term(column.name, condition, values);
+      if (term == null) {
+        problems.add('the JSON array column of $field cannot use ${condition.op.wire}');
+        continue;
+      }
+      terms.add(term);
+      params.addAll(condition.op == .prefix ? _prefixParams(values) : values);
+    }
+  }
+
+  /// Gives the two parameters of a prefix condition: the text of the first value, two times.
+  static List<Object?> _prefixParams(List<Object?> values) {
+    final text = values.firstOrNull?.toString() ?? '';
+    return [text, text];
+  }
+
+  /// Gives the filter of the terms, or a `Fail` with each problem.
+  Checked<SqliteFilter> result() {
+    if (problems.isNotEmpty) {
+      return Fail(Issues.single(Unexpected(StateError('SqliteFilter: ${problems.join('; ')}.'))));
+    }
+    return Pass(SqliteFilter._(terms.isEmpty ? 'TRUE' : terms.join(' AND '), List.unmodifiable(params)));
+  }
 }

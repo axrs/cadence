@@ -55,17 +55,35 @@ final class SqliteDatabase {
     int readers = 2,
     Duration busyTimeout = const Duration(seconds: 5),
   }) async {
+    if (_badArguments(path, readers) case final failed?) return failed;
+    // Open the writer first. It makes the file and sets the WAL journal, which the readers then use.
+    final writer = await SqliteConnection.open(path, name: 'writer', busyTimeout: busyTimeout, setup: writerSetup);
+    return switch (writer) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: final opened) => _withReaders(path, opened, readers: readers, busyTimeout: busyTimeout),
+    };
+  }
+
+  /// Gives a `Fail` if the [path] is a database in memory, or if there is no reader. Else gives `null`.
+  static Fail<Never>? _badArguments(String path, int readers) {
     if (path.isEmpty || path == ':memory:' || path.contains('mode=memory')) {
       return Fail(
         Issues.single(Unexpected(ArgumentError.value(path, 'path', 'An in-memory database has one connection'))),
       );
     }
-    if (readers < 1) {
-      return Fail(Issues.single(Unexpected(RangeError.range(readers, 1, null, 'readers'))));
-    }
-    // Open the writer first. It makes the file and sets the WAL journal, which the readers then use.
-    final writer = await SqliteConnection.open(path, name: 'writer', busyTimeout: busyTimeout, setup: writerSetup);
-    if (writer case Fail(:final issues)) return Fail(issues);
+    if (readers < 1) return Fail(Issues.single(Unexpected(RangeError.range(readers, 1, null, 'readers'))));
+    return null;
+  }
+
+  /// Opens the [readers] of the database at [path], and gives the database with the [writer].
+  ///
+  /// If a reader does not open, closes the writer and the other readers, and gives a `Fail`.
+  static Future<Checked<SqliteDatabase>> _withReaders(
+    String path,
+    SqliteConnection writer, {
+    required int readers,
+    required Duration busyTimeout,
+  }) async {
     final opened = await Future.wait([
       for (var index = 1; index <= readers; index++)
         SqliteConnection.open(
@@ -78,9 +96,9 @@ final class SqliteDatabase {
     ]);
     switch (Checked.all(opened)) {
       case Pass(value: final connections):
-        return Pass(SqliteDatabase._(path, writer.valueOrNull!, connections));
+        return Pass(SqliteDatabase._(path, writer, connections));
       case Fail(:final issues):
-        await Future.wait([writer.valueOrNull!.close(), for (final reader in opened) ?reader.valueOrNull?.close()]);
+        await Future.wait([writer.close(), for (final reader in opened) ?reader.valueOrNull?.close()]);
         return Fail(issues);
     }
   }

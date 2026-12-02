@@ -577,27 +577,8 @@
     "SqliteConnection._next": {
       "mutable-field": 1
     },
-    "SqliteConnection.open": {
-      "function-length": 26
-    },
     "_Inbox.target": {
       "mutable-field": 1
-    },
-    "_run": {
-      "function-length": 21
-    },
-    "_serve": {
-      "function-length": 22
-    }
-  },
-  "packages/cadence_sqlite/lib/src/sqlite_database.dart": {
-    "SqliteDatabase.open": {
-      "function-length": 28
-    }
-  },
-  "packages/cadence_sqlite/lib/src/sqlite_filter.dart": {
-    "SqliteFilter.of": {
-      "function-length": 30
     }
   },
   "packages/cadence_sqlite/lib/src/sqlite_tx.dart": {
