@@ -80,25 +80,29 @@ final class DynamoOutboxStore implements OutboxStore {
   /// The input of `CreateTable` for a table with the name [table], with the index `open`.
   static Map<String, Object?> tableDefinition(String table) => {
     'TableName': table,
-    'AttributeDefinitions': [
-      {'AttributeName': 'pk', 'AttributeType': 'S'},
-      {'AttributeName': 'open', 'AttributeType': 'S'},
-      {'AttributeName': 'sk', 'AttributeType': 'S'},
-    ],
+    'AttributeDefinitions': _attributes,
     'KeySchema': [
       {'AttributeName': 'pk', 'KeyType': 'HASH'},
     ],
-    'GlobalSecondaryIndexes': [
-      {
-        'IndexName': 'open',
-        'KeySchema': [
-          {'AttributeName': 'open', 'KeyType': 'HASH'},
-          {'AttributeName': 'sk', 'KeyType': 'RANGE'},
-        ],
-        'Projection': {'ProjectionType': 'ALL'},
-      },
-    ],
+    'GlobalSecondaryIndexes': [_openIndex],
     'BillingMode': 'PAY_PER_REQUEST',
+  };
+
+  /// The attributes of the keys of the table and of the index `open`.
+  static const _attributes = [
+    {'AttributeName': 'pk', 'AttributeType': 'S'},
+    {'AttributeName': 'open', 'AttributeType': 'S'},
+    {'AttributeName': 'sk', 'AttributeType': 'S'},
+  ];
+
+  /// The index `open`: the open entries, sorted by the record time.
+  static const _openIndex = {
+    'IndexName': 'open',
+    'KeySchema': [
+      {'AttributeName': 'open', 'KeyType': 'HASH'},
+      {'AttributeName': 'sk', 'KeyType': 'RANGE'},
+    ],
+    'Projection': {'ProjectionType': 'ALL'},
   };
 
   /// The client of the root.
@@ -117,14 +121,19 @@ final class DynamoOutboxStore implements OutboxStore {
     if (batch?.check() case Fail(:final issues)) return Fail(issues);
     if (OutboxStore.hasDuplicateIds(envelopes)) return Fail(Issues.single(OutboxStore.duplicateEffect));
     if (envelopes.isEmpty) return Checked.ok;
-    final List<Map<String, Object?>> puts;
     switch (Checked.all(envelopes.map(_putOf))) {
       case Fail(:final issues):
         return Fail(issues);
-      case Pass(:final value):
-        puts = value;
+      case Pass(value: final puts):
+        if (await _noneStored(envelopes) case Fail(:final issues)) return Fail(issues);
+        return _write(puts);
     }
-    // Look for an effect id that is already there. The condition of each `Put` also checks it at the commit.
+  }
+
+  /// Gives a `Fail` if the table has the effect id of one of the [envelopes] already.
+  ///
+  /// The condition of each `Put` also checks the effect id at the commit.
+  Future<Checked<void>> _noneStored(List<EffectEnvelope> envelopes) async {
     final found = await client('BatchGetItem', {
       'RequestItems': {
         table: {
@@ -136,14 +145,16 @@ final class DynamoOutboxStore implements OutboxStore {
         },
       },
     });
-    switch (found) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(:final value)
-          when ((value['Responses'] as Map<String, Object?>?)?[table] as List?)?.isNotEmpty ?? false:
-        return Fail(Issues.single(OutboxStore.duplicateEffect));
-      case Pass():
-    }
+    return switch (found) {
+      Fail(:final issues) => Fail(issues),
+      Pass(:final value) when ((value['Responses'] as Map<String, Object?>?)?[table] as List?)?.isNotEmpty ?? false =>
+        Fail(Issues.single(OutboxStore.duplicateEffect)),
+      Pass() => Checked.ok,
+    };
+  }
+
+  /// Adds the [puts] to the batch of the work. Outside a request, writes them at once in one transaction.
+  Future<Checked<void>> _write(List<Map<String, Object?>> puts) async {
     if (batch case final batch?) {
       for (final put in puts) {
         if (batch.add(put) case Fail(:final issues)) return Fail(issues);
@@ -161,69 +172,81 @@ final class DynamoOutboxStore implements OutboxStore {
   }) async {
     if (batch?.check() case Fail(:final issues)) return Fail(issues);
     final now = _clock.now().toUtc().millisecondsSinceEpoch;
-    final blocked = <String>{};
-    final claimed = <OutboxEntry>[];
-    Object? start;
-    do {
-      final page = await client('Query', {
-        'TableName': table,
-        'IndexName': 'open',
-        'KeyConditionExpression': '#open = :open',
-        'ExpressionAttributeNames': {'#open': 'open'},
-        'ExpressionAttributeValues': {':open': textValue('open')},
-        'ExclusiveStartKey': ?start,
-      });
-      final Map<String, Object?> value;
-      switch (page) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(value: final read):
-          value = read;
-      }
-      for (final item in (value['Items']! as List<Object?>).cast<Map<String, Object?>>()) {
-        if (claimed.length >= limit) return Pass(claimed);
-        final key = textOf('orderingKey', item);
-        // An earlier open entry with the same key holds this entry back.
-        if (key != null && !blocked.add(key)) continue;
-        final attempts = intOf('attempts', item);
-        final due = switch (textOf('status', item)) {
-          'claimed' => intOf('leaseUntil', item),
-          _ when attempts == 0 && _bool('eager', item) => intOf('recordedAt', item) + eagerGrace.inMilliseconds,
-          _ => intOf('due', item),
-        };
-        if (due > now) continue;
-        final updated = await client('UpdateItem', {
-          'TableName': table,
-          'Key': {'pk': item['pk']},
-          'UpdateExpression': 'SET #status = :claimed, attempts = :next, leaseUntil = :until',
-          'ConditionExpression': 'attempts = :seen AND attribute_exists(#open)',
-          'ExpressionAttributeNames': {'#status': 'status', '#open': 'open'},
-          'ExpressionAttributeValues': {
-            ':claimed': textValue('claimed'),
-            ':next': numberValue(attempts + 1),
-            ':seen': numberValue(attempts),
-            ':until': numberValue(now + lease.inMilliseconds),
-          },
-        });
-        switch (updated) {
-          case Pass():
-            claimed.add(
-              OutboxEntry(
-                _envelopeOf(item),
-                attempt: attempts + 1,
-                issues: StoredIssue.fromJson(_json('issues', item)),
-              ),
-            );
-          case Fail(:final issues) when !isConditionFailed(issues):
-            return Fail(issues);
-          // Another relay claimed the entry first.
-          case Fail():
-        }
-      }
-      start = value['LastEvaluatedKey'];
-    } while (start != null && claimed.length < limit);
-    return Pass(claimed);
+    return _ClaimRun(this, now: now, limit: limit, lease: lease, eagerGrace: eagerGrace).all();
   }
+
+  /// Gives the `Query` of a page of the open entries after [start], in the sequence of their record time.
+  ///
+  /// If [limit] is not `null`, the page has at most [limit] entries.
+  Map<String, Object?> _openQuery(Object? start, {int? limit}) => {
+    'TableName': table,
+    'IndexName': 'open',
+    'KeyConditionExpression': '#open = :open',
+    'ExpressionAttributeNames': {'#open': 'open'},
+    'ExpressionAttributeValues': {':open': textValue('open')},
+    'Limit': ?limit,
+    'ExclusiveStartKey': ?start,
+  };
+
+  /// Gives the `Scan` of a page of the dead entries after [start].
+  Map<String, Object?> _deadScan(Object? start) => {
+    'TableName': table,
+    'FilterExpression': '#status = :dead',
+    'ExpressionAttributeNames': {'#status': 'status'},
+    'ExpressionAttributeValues': {':dead': textValue('dead')},
+    'ExclusiveStartKey': ?start,
+  };
+
+  /// Claims the open entry [item] for the [lease] after [now], in milliseconds.
+  ///
+  /// Gives `null` if a different relay claimed the entry first.
+  Future<Checked<OutboxEntry?>> _claimOne(
+    Map<String, Object?> item, {
+    required int now,
+    required Duration lease,
+  }) async {
+    final attempts = intOf('attempts', item);
+    final updated = await client('UpdateItem', _claimUpdate(item, attempts, until: now + lease.inMilliseconds));
+    return switch (updated) {
+      Pass() => Pass(
+        OutboxEntry(_envelopeOf(item), attempt: attempts + 1, issues: StoredIssue.fromJson(_json('issues', item))),
+      ),
+      Fail(:final issues) when !isConditionFailed(issues) => Fail(issues),
+      // A different relay claimed the entry first.
+      Fail() => const Pass(null),
+    };
+  }
+
+  /// Gives the `UpdateItem` that claims the [item] after [attempts] attempts, with a lease [until] a time.
+  ///
+  /// The update passes only if the entry is open, and no different relay claimed the same attempt.
+  Map<String, Object?> _claimUpdate(Map<String, Object?> item, int attempts, {required int until}) => {
+    'TableName': table,
+    'Key': {'pk': item['pk']},
+    'UpdateExpression': 'SET #status = :claimed, attempts = :next, leaseUntil = :until',
+    'ConditionExpression': 'attempts = :seen AND attribute_exists(#open)',
+    'ExpressionAttributeNames': {'#status': 'status', '#open': 'open'},
+    'ExpressionAttributeValues': {
+      ':claimed': textValue('claimed'),
+      ':next': numberValue(attempts + 1),
+      ':seen': numberValue(attempts),
+      ':until': numberValue(until),
+    },
+  };
+
+  /// Gives the time in milliseconds when a relay can claim the open entry [item].
+  ///
+  /// A claimed entry waits for the end of its lease. A new eager entry waits for the [eagerGrace].
+  static int _dueOf(Map<String, Object?> item, Duration eagerGrace) => switch (textOf('status', item)) {
+    'claimed' => intOf('leaseUntil', item),
+    _ when intOf('attempts', item) == 0 && _bool('eager', item) =>
+      intOf('recordedAt', item) + eagerGrace.inMilliseconds,
+    _ => intOf('due', item),
+  };
+
+  /// Gives the items of a page of a `Query` or a `Scan`.
+  static Iterable<Map<String, Object?>> _itemsOf(Map<String, Object?> page) =>
+      (page['Items']! as List<Object?>).cast<Map<String, Object?>>();
 
   @override
   Future<Checked<void>> delivered(String effectId, {int? attempt}) => _close(
@@ -289,29 +312,11 @@ final class DynamoOutboxStore implements OutboxStore {
     final records = <OutboxRecord>[];
     Object? start;
     do {
-      final page = await client(failed ? 'Scan' : 'Query', {
-        'TableName': table,
-        if (failed) ...{
-          'FilterExpression': '#status = :dead',
-          'ExpressionAttributeNames': {'#status': 'status'},
-          'ExpressionAttributeValues': {':dead': textValue('dead')},
-        } else ...{
-          'IndexName': 'open',
-          'KeyConditionExpression': '#open = :open',
-          'ExpressionAttributeNames': {'#open': 'open'},
-          'ExpressionAttributeValues': {':open': textValue('open')},
-          'Limit': limit,
-        },
-        'ExclusiveStartKey': ?start,
-      });
-      switch (page) {
+      switch (await client(failed ? 'Scan' : 'Query', failed ? _deadScan(start) : _openQuery(start, limit: limit))) {
         case Fail(:final issues):
           return Fail(issues);
         case Pass(:final value):
-          for (final item in (value['Items']! as List<Object?>).cast<Map<String, Object?>>()) {
-            if (records.length >= limit) return Pass(records);
-            records.add(_recordOf(item));
-          }
+          records.addAll(_itemsOf(value).take(limit - records.length).map(_recordOf));
           start = value['LastEvaluatedKey'];
       }
     } while (start != null && records.length < limit);
@@ -356,20 +361,21 @@ final class DynamoOutboxStore implements OutboxStore {
       'recordedAt': numberValue(recorded),
       'eager': {'BOOL': envelope.eager},
       'orderingKey': ?(envelope.orderingKey == null ? null : textValue(envelope.orderingKey!)),
-      'envelope': textValue(
-        jsonEncode({
-          'type': envelope.type,
-          'data': data,
-          'requestId': envelope.requestId,
-          'endpoint': envelope.endpoint,
-          'traceId': envelope.traceId,
-          'traceparent': envelope.traceparent,
-          'subject': envelope.subject,
-          'version': envelope.version,
-        }),
-      ),
+      'envelope': textValue(jsonEncode(_envelopeJson(envelope, data))),
     };
   }
+
+  /// Gives the parts of the [envelope] that the item keeps as JSON, with the stored [data].
+  static Map<String, Object?> _envelopeJson(EffectEnvelope envelope, Object? data) => {
+    'type': envelope.type,
+    'data': data,
+    'requestId': envelope.requestId,
+    'endpoint': envelope.endpoint,
+    'traceId': envelope.traceId,
+    'traceparent': envelope.traceparent,
+    'subject': envelope.subject,
+    'version': envelope.version,
+  };
 
   static EffectEnvelope _envelopeOf(Map<String, Object?> item) {
     final stored = _json('envelope', item)! as Map<String, Object?>;
@@ -400,4 +406,65 @@ final class DynamoOutboxStore implements OutboxStore {
     Pass() => .ok,
     Fail(:final issues) => Fail(issues),
   };
+}
+
+/// One claim of the open entries: it reads the pages of the index `open`, and claims each due entry.
+final class _ClaimRun {
+  _ClaimRun(this._store, {required this.now, required this.limit, required this.lease, required this.eagerGrace});
+
+  final DynamoOutboxStore _store;
+
+  /// The time of the claim in milliseconds.
+  final int now;
+
+  /// The maximum number of entries to claim.
+  final int limit;
+
+  /// The lease of each claimed entry.
+  final Duration lease;
+
+  /// The time that a new eager entry waits before the first claim.
+  final Duration eagerGrace;
+
+  /// The ordering keys of the open entries that the run read.
+  final blocked = <String>{};
+
+  /// The entries that the run claimed.
+  final claimed = <OutboxEntry>[];
+
+  /// Reads each page of the open entries until the run has [limit] entries, and gives the claimed entries.
+  Future<Checked<List<OutboxEntry>>> all() async {
+    Object? start;
+    do {
+      final Map<String, Object?> value;
+      switch (await _store.client('Query', _store._openQuery(start))) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(value: final read):
+          value = read;
+      }
+      if (await _claimEach(DynamoOutboxStore._itemsOf(value)) case Fail(:final issues)) return Fail(issues);
+      start = value['LastEvaluatedKey'];
+    } while (start != null && claimed.length < limit);
+    return Pass(claimed);
+  }
+
+  /// Claims each due entry of the [items] that no earlier open entry holds back, until the run has [limit] entries.
+  Future<Checked<void>> _claimEach(Iterable<Map<String, Object?>> items) async {
+    for (final item in items) {
+      if (claimed.length >= limit) return Checked.ok;
+      final key = textOf('orderingKey', item);
+      // An earlier open entry with the same key holds this entry back.
+      if (key != null && !blocked.add(key)) continue;
+      if (DynamoOutboxStore._dueOf(item, eagerGrace) > now) continue;
+      switch (await _store._claimOne(item, now: now, lease: lease)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value?):
+          claimed.add(value);
+        case Pass():
+      }
+    }
+    return Checked.ok;
+  }
 }

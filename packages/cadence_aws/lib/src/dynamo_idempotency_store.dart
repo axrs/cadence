@@ -63,24 +63,8 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     // A record can end between the failed write and the read. Then try the write again, two times at most.
     for (var attempt = 0; attempt < 3; attempt++) {
       final now = _clock.now().toUtc();
-      final until = now.add(lease);
       final token = _newToken();
-      final put = await client('PutItem', {
-        'TableName': table,
-        'Item': {
-          'pk': {'S': _pk(key)},
-          'fingerprint': {'S': fingerprint},
-          'state': {'S': 'claimed'},
-          'token': {'S': token},
-          ..._times(until),
-        },
-        'ConditionExpression': 'attribute_not_exists(pk) OR #until < :now',
-        'ExpressionAttributeNames': {'#until': 'until'},
-        'ExpressionAttributeValues': {
-          ':now': {'N': '${now.millisecondsSinceEpoch}'},
-        },
-      });
-      switch (put) {
+      switch (await client('PutItem', _claimPut(key, fingerprint, (now: now, until: now.add(lease), token: token)))) {
         case Pass():
           _tokens[_pk(key)] = token;
           return const Pass(Fresh());
@@ -88,23 +72,51 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           return Fail(issues);
         case Fail():
       }
-      final read = await client('GetItem', {
-        'TableName': table,
-        'Key': {
-          'pk': {'S': _pk(key)},
-        },
-        'ConsistentRead': true,
-      });
-      switch (read) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          final item = value['Item'] as Map<String, Object?>?;
-          if (item == null || int.parse(attributeOf('N', 'until', item)!) < now.millisecondsSinceEpoch) continue;
-          return Pass(_claimOf(fingerprint, item));
-      }
+      if (await _liveClaim(key, fingerprint, now) case final claim?) return claim;
     }
     return Fail(Issues.single(UnitOfWork.concurrentUpdate));
+  }
+
+  /// Gives the `PutItem` request of a new claim of the [key] with the [fingerprint] and the [claim] values.
+  ///
+  /// The write passes only if there is no record, or if the record ended before the time of the claim.
+  Map<String, Object?> _claimPut(
+    IdempotencyScopedKey key,
+    String fingerprint,
+    ({DateTime now, DateTime until, String token}) claim,
+  ) => {
+    'TableName': table,
+    'Item': {
+      'pk': {'S': _pk(key)},
+      'fingerprint': {'S': fingerprint},
+      'state': {'S': 'claimed'},
+      'token': {'S': claim.token},
+      ..._times(claim.until),
+    },
+    'ConditionExpression': 'attribute_not_exists(pk) OR #until < :now',
+    'ExpressionAttributeNames': {'#until': 'until'},
+    'ExpressionAttributeValues': {
+      ':now': {'N': '${claim.now.millisecondsSinceEpoch}'},
+    },
+  };
+
+  /// Reads the record of the [key], and gives the claim on it, or `null` if the record ended at [now].
+  Future<Checked<IdempotencyClaim>?> _liveClaim(IdempotencyScopedKey key, String fingerprint, DateTime now) async {
+    final read = await client('GetItem', {
+      'TableName': table,
+      'Key': {
+        'pk': {'S': _pk(key)},
+      },
+      'ConsistentRead': true,
+    });
+    switch (read) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        final item = value['Item'] as Map<String, Object?>?;
+        if (item == null || int.parse(attributeOf('N', 'until', item)!) < now.millisecondsSinceEpoch) return null;
+        return Pass(_claimOf(fingerprint, item));
+    }
   }
 
   /// Adds the [response] of the claimed [key] to the batch of the work. The store keeps the Data as JSON. Thus a
@@ -118,22 +130,35 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     StoredResponse response, {
     required Duration retention,
   }) async {
-    final String encoded;
-    switch (StoredData.toJson(response.data)) {
+    switch (_encoded(response)) {
       case Fail(:final issues):
         return Fail(issues);
-      case Pass(:final value):
-        encoded = jsonEncode({
-          'status': response.status,
-          'headers': StoredResponse.headersToJson(response.headers),
-          'data': value,
-          'contract': response.contract,
-        });
+      case Pass(value: final encoded):
+        final now = _clock.now().toUtc();
+        return batch.add(_completeUpdate(key, encoded, (now: now, until: now.add(retention))));
     }
-    final now = _clock.now().toUtc();
-    final times = _times(now.add(retention));
+  }
+
+  /// Gives the [response] as JSON text: the status, the headers, the Data and the contract.
+  static Checked<String> _encoded(StoredResponse response) => StoredData.toJson(response.data).map(
+    (value) => jsonEncode({
+      'status': response.status,
+      'headers': StoredResponse.headersToJson(response.headers),
+      'data': value,
+      'contract': response.contract,
+    }),
+  );
+
+  /// Gives the `Update` of the claim of the [key] to the [encoded] response, kept until the end of the [times].
+  ///
+  /// The update passes only if the claim is live at the time `now`, and is the claim of this store.
+  Map<String, Object?> _completeUpdate(
+    IdempotencyScopedKey key,
+    String encoded,
+    ({DateTime now, DateTime until}) times,
+  ) {
     final token = _tokens[_pk(key)];
-    return batch.add({
+    return {
       'Update': {
         'TableName': table,
         'Key': {
@@ -144,24 +169,37 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           '#state = :claimed AND #until >= :now',
           if (token != null) '#token = :token',
         ].join(' AND '),
-        'ExpressionAttributeNames': {
-          '#state': 'state',
-          '#response': 'response',
-          '#until': 'until',
-          '#ttl': 'ttl',
-          if (token != null) '#token': 'token',
-        },
-        'ExpressionAttributeValues': {
-          ':completed': {'S': 'completed'},
-          ':claimed': {'S': 'claimed'},
-          ':response': {'S': encoded},
-          ':now': {'N': '${now.millisecondsSinceEpoch}'},
-          ':until': times['until'],
-          ':ttl': times['ttl'],
-          if (token != null) ':token': {'S': token},
-        },
+        'ExpressionAttributeNames': _completeNames(token),
+        'ExpressionAttributeValues': _completeValues(encoded, times, token: token),
       },
-    });
+    };
+  }
+
+  /// Gives the names of the attributes of the `Update` of a claim. The [token] adds the name `#token`.
+  static Map<String, Object?> _completeNames(String? token) => {
+    '#state': 'state',
+    '#response': 'response',
+    '#until': 'until',
+    '#ttl': 'ttl',
+    if (token != null) '#token': 'token',
+  };
+
+  /// Gives the values of the `Update` of a claim to the [encoded] response, with the [times] and the [token].
+  static Map<String, Object?> _completeValues(
+    String encoded,
+    ({DateTime now, DateTime until}) times, {
+    required String? token,
+  }) {
+    final ends = _times(times.until);
+    return {
+      ':completed': {'S': 'completed'},
+      ':claimed': {'S': 'claimed'},
+      ':response': {'S': encoded},
+      ':now': {'N': '${times.now.millisecondsSinceEpoch}'},
+      ':until': ends['until'],
+      ':ttl': ends['ttl'],
+      if (token != null) ':token': {'S': token},
+    };
   }
 
   /// Deletes the claim of the [key] at once. A key that is not there passes.

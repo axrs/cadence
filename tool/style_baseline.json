@@ -274,31 +274,6 @@
       "function-length": 21
     }
   },
-  "packages/cadence_aws/lib/src/dynamo_idempotency_store.dart": {
-    "DynamoIdempotencyStore.claim": {
-      "function-length": 45
-    },
-    "DynamoIdempotencyStore.complete": {
-      "function-length": 44
-    }
-  },
-  "packages/cadence_aws/lib/src/dynamo_outbox_store.dart": {
-    "DynamoOutboxStore._itemOf": {
-      "function-length": 25
-    },
-    "DynamoOutboxStore.append": {
-      "function-length": 37
-    },
-    "DynamoOutboxStore.claim": {
-      "function-length": 64
-    },
-    "DynamoOutboxStore.inspect": {
-      "function-length": 30
-    },
-    "DynamoOutboxStore.tableDefinition": {
-      "function-length": 21
-    }
-  },
   "packages/cadence_aws/lib/src/dynamo_page.dart": {
     "DynamoPage.of": {
       "function-length": 21
