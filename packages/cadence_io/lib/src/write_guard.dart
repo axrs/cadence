@@ -29,42 +29,58 @@ final class WriteGuard {
 
   /// Gives [body] with the time limit. The result is a single-subscription stream.
   Stream<List<int>> stream(Stream<List<int>> body) {
+    final timer = _stallTimer();
     StreamSubscription<List<int>>? source;
+    final out = StreamController<List<int>>(sync: true);
+    out
+      ..onListen = () {
+        source = _forward(body, out, timer.stop);
+      }
+      ..onPause = () {
+        source?.pause();
+        timer.start();
+      }
+      ..onResume = () {
+        timer.stop();
+        source?.resume();
+      }
+      ..onCancel = () {
+        timer.stop();
+        return source?.cancel();
+      };
+    return out.stream;
+  }
+
+  /// Gives the functions that start and stop the timer of a stall.
+  ///
+  /// If the timer is on, `start` does not start it again. If the timer stops after [limit], it closes the connection.
+  ({void Function() start, void Function() stop}) _stallTimer() {
     Timer? timer;
     void stop() {
       timer?.cancel();
       timer = null;
     }
 
-    final out = StreamController<List<int>>(sync: true);
-    out
-      ..onListen = () {
-        source = body.listen(
-          out.add,
-          onError: out.addError,
-          onDone: () {
-            stop();
-            unawaited(out.close());
-          },
-        );
-      }
-      ..onPause = () {
-        source?.pause();
-        timer ??= Timer(limit, () {
-          timer = null;
-          stall();
-        });
-      }
-      ..onResume = () {
-        stop();
-        source?.resume();
-      }
-      ..onCancel = () {
-        stop();
-        return source?.cancel();
-      };
-    return out.stream;
+    void start() => timer ??= Timer(limit, () {
+      timer = null;
+      stall();
+    });
+    return (start: start, stop: stop);
   }
+
+  /// Sends the events of the [body] to [out]. When the body is done, calls [stop] and closes [out].
+  static StreamSubscription<List<int>> _forward(
+    Stream<List<int>> body,
+    StreamController<List<int>> out,
+    void Function() stop,
+  ) => body.listen(
+    out.add,
+    onError: out.addError,
+    onDone: () {
+      stop();
+      unawaited(out.close());
+    },
+  );
 
   /// Calls the function that closes the connection. This method does not throw.
   void stall() {

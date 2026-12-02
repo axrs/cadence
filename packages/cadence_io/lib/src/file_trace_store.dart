@@ -49,11 +49,7 @@ final class FileTraceStore implements TraceStore {
     await directory.create(recursive: true);
     final suffix = _suffix(trace.requestId);
     final files = await _files();
-    if (files.isNotEmpty) {
-      // Continue the sequence of the files, also after a restart of the process.
-      final last = int.tryParse(_name(files.last).split('-').first) ?? 0;
-      if (last >= _sequence) _sequence = last;
-    }
+    _continueSequence(files);
     for (final old in files.where((file) => _name(file).endsWith(suffix))) {
       await old.delete();
     }
@@ -62,11 +58,23 @@ final class FileTraceStore implements TraceStore {
     final temporary = io.File('${directory.path}${io.Platform.pathSeparator}$name.tmp');
     await temporary.writeAsString(jsonEncode(trace.data), flush: true);
     await temporary.rename('${directory.path}${io.Platform.pathSeparator}$name');
+    await _deleteOldest();
+  });
+
+  /// Continues the sequence of the [files], also after a restart of the process.
+  void _continueSequence(List<io.File> files) {
+    if (files.isEmpty) return;
+    final last = int.tryParse(_name(files.last).split('-').first) ?? 0;
+    if (last >= _sequence) _sequence = last;
+  }
+
+  /// Deletes the oldest files, so that the directory keeps at most [maxTraces] traces.
+  Future<void> _deleteOldest() async {
     final kept = await _files();
     for (final oldest in kept.take(kept.length > maxTraces ? kept.length - maxTraces : 0)) {
       await oldest.delete();
     }
-  });
+  }
 
   @override
   Future<Checked<StoredTrace?>> find(String requestId) => Checked.guardAsync(() async {

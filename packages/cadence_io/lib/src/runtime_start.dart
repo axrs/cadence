@@ -75,16 +75,22 @@ Checked<RelayWorker<R, D>?> relayWorkerOf<R, D>(
       writeIssues(err, 'The outbox relay did not start.', issues);
       return Fail(issues);
     case Pass(:final value):
-      return Pass(
-        RelayWorker(
-          value,
-          idle: relay.idle,
-          wake: relay.wake,
-          onBatch: (result) => writeRelayBatch(out, err, result),
-        ),
-      );
+      return Pass(_relayWorker(relay, value, out: out, err: err));
   }
 }
+
+/// Gives the worker that runs the [outbox] relay with the [relay] options. The worker writes each batch to [out].
+RelayWorker<R, D> _relayWorker<R, D>(
+  RelayOptions relay,
+  OutboxRelay<R, D> outbox, {
+  required StringSink out,
+  required StringSink err,
+}) => RelayWorker(
+  outbox,
+  idle: relay.idle,
+  wake: relay.wake,
+  onBatch: (result) => writeRelayBatch(out, err, result),
+);
 
 /// Starts the [worker] of [relayWorkerOf], and writes a line about the relay to [out].
 ///

@@ -379,9 +379,6 @@
   "packages/cadence_io/lib/src/file_trace_store.dart": {
     "FileTraceStore._sequence": {
       "mutable-field": 1
-    },
-    "FileTraceStore.save": {
-      "function-length": 21
     }
   },
   "packages/cadence_io/lib/src/guarded_body.dart": {
@@ -405,16 +402,6 @@
     },
     "_Guarded._cancelled": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_io/lib/src/runtime_start.dart": {
-    "relayWorkerOf": {
-      "function-length": 22
-    }
-  },
-  "packages/cadence_io/lib/src/write_guard.dart": {
-    "WriteGuard.stream": {
-      "function-length": 35
     }
   },
   "packages/cadence_lambda/lib/src/alb_format.dart": {
@@ -475,9 +462,6 @@
     }
   },
   "packages/cadence_server/lib/src/proxied_socket.dart": {
-    "ProxiedServerSocket._read": {
-      "function-length": 38
-    },
     "_ProxiedSocket.encoding=": {
       "setter": 1
     }
@@ -504,9 +488,6 @@
   "packages/cadence_server/lib/src/supervisor_proxy.dart": {
     "SupervisorProxy._connections": {
       "mutable-field": 1
-    },
-    "SupervisorProxy._copy": {
-      "function-length": 24
     },
     "SupervisorProxy._next": {
       "mutable-field": 1

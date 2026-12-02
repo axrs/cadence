@@ -73,27 +73,32 @@ final class SupervisorProxy {
     final worker = await _connect();
     if (worker == null) return client.destroy();
     _connections++;
+    final end = _ender(client, worker);
+    worker.add(connectionLine(secret, client.remoteAddress, client.remotePort));
+    unawaited(worker.addStream(client).then((_) => worker.close(), onError: end));
+    unawaited(client.addStream(worker).then((_) => _closeThen(client, end), onError: end));
+  }
+
+  /// Gives the function that ends the connection of the [client] to the [worker]. Only the first call has an effect.
+  void Function([Object?]) _ender(Socket client, Socket worker) {
     var ended = false;
-    void end([Object? _]) {
+    return ([_]) {
       if (ended) return;
       ended = true;
       _connections--;
       client.destroy();
       worker.destroy();
-    }
+    };
+  }
 
-    worker.add(connectionLine(secret, client.remoteAddress, client.remotePort));
-    unawaited(worker.addStream(client).then((_) => worker.close(), onError: end));
-    unawaited(
-      client.addStream(worker).then((_) async {
-        try {
-          await client.close().timeout(_closeWait);
-        } on Object {
-          // The client does not take the last bytes. Close both sockets now.
-        }
-        end();
-      }, onError: end),
-    );
+  /// Sends the last bytes to the [client], and then calls [end].
+  static Future<void> _closeThen(Socket client, void Function([Object?]) end) async {
+    try {
+      await client.close().timeout(_closeWait);
+    } on Object {
+      // The client does not take the last bytes. Close both sockets now.
+    }
+    end();
   }
 
   /// The longest time that the proxy waits to send the last bytes to a client.

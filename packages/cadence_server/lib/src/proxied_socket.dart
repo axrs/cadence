@@ -84,43 +84,56 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
   /// If the line does not come in 10 seconds, closes the connection.
   Future<Socket?> _read(Socket socket) {
     final ready = Completer<Socket?>();
-    final rest = StreamController<Uint8List>(sync: true);
-    final buffer = <int>[];
-    final timer = Timer(const Duration(seconds: 10), () => _refuse(socket, ready));
-    // The closure reads the variable, so it must be `late`.
-    // ignore: avoid-unnecessary-local-late
-    late final StreamSubscription<Uint8List> subscription;
-    subscription = socket.listen(
-      (chunk) {
-        if (ready.isCompleted) return rest.add(chunk);
-        buffer.addAll(chunk);
-        final end = _crlfIn(buffer);
-        if (end < 0) {
-          if (buffer.length > _maxLine) _refuse(socket, ready);
-          return;
-        }
-        timer.cancel();
-        final client = end > _maxLine ? null : _clientOf(buffer.sublist(0, end));
-        if (client == null) return _refuse(socket, ready);
-        ready.complete(_ProxiedSocket(socket, rest.stream, remoteAddress: client.$1, remotePort: client.$2));
-        if (end + 2 < buffer.length) rest.add(Uint8List.fromList(buffer.sublist(end + 2)));
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (ready.isCompleted) return rest.addError(error, stackTrace);
-        timer.cancel();
-        _refuse(socket, ready);
-      },
-      onDone: () {
-        timer.cancel();
-        if (!ready.isCompleted) ready.complete(null);
-        unawaited(rest.close());
-      },
+    final reading = (
+      socket: socket,
+      ready: ready,
+      rest: StreamController<Uint8List>(sync: true),
+      buffer: <int>[],
+      timer: Timer(const Duration(seconds: 10), () => _refuse(socket, ready)),
     );
-    rest
+    final subscription = socket.listen(
+      (chunk) => _onChunk(reading, chunk),
+      onError: (Object error, StackTrace stackTrace) => _onReadError(reading, error, stackTrace),
+      onDone: () => _onReadDone(reading),
+    );
+    reading.rest
       ..onPause = subscription.pause
       ..onResume = subscription.resume
       ..onCancel = subscription.cancel;
     return ready.future;
+  }
+
+  /// Adds the [chunk] to the first line of the [reading]. After the first line, gives the chunk to the rest.
+  ///
+  /// If the line is complete and correct, completes the socket with the address of the client.
+  void _onChunk(_Reading reading, Uint8List chunk) {
+    final (:socket, :ready, :rest, :buffer, :timer) = reading;
+    if (ready.isCompleted) return rest.add(chunk);
+    buffer.addAll(chunk);
+    final end = _crlfIn(buffer);
+    if (end < 0) {
+      if (buffer.length > _maxLine) _refuse(socket, ready);
+      return;
+    }
+    timer.cancel();
+    final client = end > _maxLine ? null : _clientOf(buffer.sublist(0, end));
+    if (client == null) return _refuse(socket, ready);
+    ready.complete(_ProxiedSocket(socket, rest.stream, remoteAddress: client.$1, remotePort: client.$2));
+    if (end + 2 < buffer.length) rest.add(Uint8List.fromList(buffer.sublist(end + 2)));
+  }
+
+  /// Gives the [error] to the rest of the [reading]. Before the first line, refuses the connection.
+  void _onReadError(_Reading reading, Object error, StackTrace stackTrace) {
+    if (reading.ready.isCompleted) return reading.rest.addError(error, stackTrace);
+    reading.timer.cancel();
+    _refuse(reading.socket, reading.ready);
+  }
+
+  /// Stops the [reading] when the socket closes. Before the first line, the result is `null`.
+  void _onReadDone(_Reading reading) {
+    reading.timer.cancel();
+    if (!reading.ready.isCompleted) reading.ready.complete(null);
+    unawaited(reading.rest.close());
   }
 
   /// Gives the index of the first CRLF in [bytes], or -1.
@@ -155,6 +168,17 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
     socket.destroy();
   }
 }
+
+/// The state of the read of the first line of one connection.
+///
+/// The `buffer` has the bytes before the end of the first line. The `rest` gets the bytes after that line.
+typedef _Reading = ({
+  Socket socket,
+  Completer<Socket?> ready,
+  StreamController<Uint8List> rest,
+  List<int> buffer,
+  Timer timer,
+});
 
 /// A socket with the address of the client from the first line, and the bytes after that line.
 final class _ProxiedSocket extends Stream<Uint8List> implements Socket {
