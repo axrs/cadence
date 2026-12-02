@@ -64,15 +64,13 @@ final class SigV4 {
       headers: signed,
       payloadSha256: payload,
     );
-    final signature = _signature(canonical, time);
-    final names = signed.keys.join(';');
-    return {
-      ...added,
-      'authorization':
-          '$_algorithm Credential=${credentials.accessKeyId}/${_scope(time)}, SignedHeaders=$names, '
-          'Signature=$signature',
-    };
+    return {...added, 'authorization': _authorization(signed.keys.join(';'), _signature(canonical, time), time)};
   }
+
+  /// Gives the value of the header `authorization` for the signed header [names] and the [signature] at [time].
+  String _authorization(String names, String signature, String time) =>
+      '$_algorithm Credential=${credentials.accessKeyId}/${_scope(time)}, SignedHeaders=$names, '
+      'Signature=$signature';
 
   /// Gives the [url] with the query parameters of a presigned request, for [expires] from the time [at].
   ///

@@ -259,19 +259,9 @@
       "function-length": 38
     }
   },
-  "packages/cadence_aws/lib/src/aws_json_client.dart": {
-    "awsJsonCall": {
-      "function-length": 27
-    }
-  },
   "packages/cadence_aws/lib/src/batched_unit_of_work.dart": {
     "_BatchedWork.state": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_aws/lib/src/dynamo_db_client.dart": {
-    "DynamoDbClient.call": {
-      "function-length": 21
     }
   },
   "packages/cadence_aws/lib/src/dynamo_page.dart": {
@@ -303,21 +293,6 @@
       "function-length": 25
     }
   },
-  "packages/cadence_aws/lib/src/event_clients.dart": {
-    "SnsClient.call": {
-      "function-length": 27
-    }
-  },
-  "packages/cadence_aws/lib/src/parameter_store.dart": {
-    "ParameterStoreSource.read": {
-      "function-length": 22
-    }
-  },
-  "packages/cadence_aws/lib/src/s3_client.dart": {
-    "S3Client.send": {
-      "function-length": 33
-    }
-  },
   "packages/cadence_aws/lib/src/s3_trace_store.dart": {
     "S3TraceStore.save": {
       "function-length": 25
@@ -332,19 +307,6 @@
     },
     "S3UploadStore.save": {
       "function-length": 30
-    }
-  },
-  "packages/cadence_aws/lib/src/sig_v4.dart": {
-    "SigV4.signHeaders": {
-      "function-length": 23
-    }
-  },
-  "packages/cadence_aws/lib/src/sqs_client.dart": {
-    "SqsClient.call": {
-      "function-length": 27
-    },
-    "SqsClient.receive": {
-      "function-length": 27
     }
   },
   "packages/cadence_cbor/lib/src/cbor_codec.dart": {

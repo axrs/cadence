@@ -120,31 +120,45 @@ final class S3Client {
         return Fail(issues);
     }
     final url = query.isEmpty ? object : object.replace(queryParameters: query);
-    final signed = signer.signHeaders(method: method, url: url, at: _clock(), headers: headers, body: body ?? const []);
     try {
-      final request = await _http.openUrl(method, url);
-      for (final MapEntry(:key, :value) in {...headers, ...signed}.entries) {
-        request.headers.set(key, value, preserveHeaderCase: true);
-      }
-      if (body != null) {
-        request.contentLength = body.length;
-        request.add(body);
-      }
-      final response = await request.close();
-      final bytes = await response.fold(<int>[], (all, chunk) => all..addAll(chunk));
-      final answer = <String, String>{};
-      response.headers.forEach((name, values) => answer[name.toLowerCase()] = values.join(','));
-      final result = S3Response(response.statusCode, answer, bytes);
-      final absent = result.status == 404 && const {'GET', 'HEAD', 'DELETE'}.contains(method);
-      if (result.status < 300 || absent) return Pass(result);
-      return Fail(
-        Issues.single(
-          UpstreamFailed('s3', cause: String.fromCharCodes(bytes.take(500)), upstreamStatus: result.status),
-        ),
-      );
+      return _checked(method, await _exchange(method, url, (headers: headers, body: body)));
     } on Object catch (error) {
       return Fail(Issues.single(UpstreamFailed('s3', cause: error)));
     }
+  }
+
+  /// Signs the [request] and sends it to the [url] with the [method], and gives the response.
+  ///
+  /// This method can throw. The caller must catch the error.
+  Future<S3Response> _exchange(String method, Uri url, ({Map<String, String> headers, List<int>? body}) request) async {
+    final (:headers, :body) = request;
+    final signed = signer.signHeaders(method: method, url: url, at: _clock(), headers: headers, body: body ?? const []);
+    final sent = await _http.openUrl(method, url);
+    for (final MapEntry(:key, :value) in {...headers, ...signed}.entries) {
+      sent.headers.set(key, value, preserveHeaderCase: true);
+    }
+    if (body != null) {
+      sent.contentLength = body.length;
+      sent.add(body);
+    }
+    final response = await sent.close();
+    final bytes = await response.fold(<int>[], (all, chunk) => all..addAll(chunk));
+    final answer = <String, String>{};
+    response.headers.forEach((name, values) => answer[name.toLowerCase()] = values.join(','));
+    return S3Response(response.statusCode, answer, bytes);
+  }
+
+  /// Gives the [result] of the [method], or a `Fail` with `UpstreamFailed` for an error status.
+  ///
+  /// A `404` of a `GET`, a `HEAD` or a `DELETE` is a result: the object is not there.
+  static Checked<S3Response> _checked(String method, S3Response result) {
+    final absent = result.status == 404 && const {'GET', 'HEAD', 'DELETE'}.contains(method);
+    if (result.status < 300 || absent) return Pass(result);
+    return Fail(
+      Issues.single(
+        UpstreamFailed('s3', cause: String.fromCharCodes(result.bytes.take(500)), upstreamStatus: result.status),
+      ),
+    );
   }
 
   /// Gives the keys in the [bucket] that start with [prefix], in the order of their UTF-8 bytes.

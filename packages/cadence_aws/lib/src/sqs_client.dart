@@ -1,13 +1,13 @@
 /// A small client of the SQS API, with the AWS JSON protocol and SigV4.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'aws_credentials.dart';
 import 'aws_endpoint.dart';
+import 'aws_json_client.dart';
 import 'sig_v4.dart';
 
 /// One message that [SqsClient.receive] gave.
@@ -75,35 +75,17 @@ final class SqsClient {
   final HttpClient _http;
 
   /// Calls the [operation], for example `SendMessage`, with the [input], and gives the output.
-  Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) async {
-    final body = utf8.encode(jsonEncode(input));
-    final headers = {'content-type': 'application/x-amz-json-1.0', 'x-amz-target': 'AmazonSQS.$operation'};
-    final signed = signer.signHeaders(method: 'POST', url: endpoint, at: _clock(), headers: headers, body: body);
-    try {
-      final request = await _http.postUrl(endpoint);
-      for (final MapEntry(:key, :value) in {...headers, ...signed}.entries) {
-        request.headers.set(key, value, preserveHeaderCase: true);
-      }
-      request.contentLength = body.length;
-      request.add(body);
-      final response = await request.close();
-      final text = await utf8.decodeStream(response);
-      final data = text.isEmpty ? const <String, Object?>{} : jsonDecode(text) as Map<String, Object?>;
-      if (response.statusCode == 200) return Pass(data);
-      final type = '${data['__type'] ?? ''}'.split('#').last;
-      return Fail(
-        Issues.single(
-          UpstreamFailed(
-            'sqs',
-            cause: '$type: ${data['message'] ?? data['Message'] ?? ''}',
-            upstreamStatus: response.statusCode,
-          ),
-        ),
-      );
-    } on Object catch (error) {
-      return Fail(Issues.single(UpstreamFailed('sqs', cause: error)));
-    }
-  }
+  Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) => awsJsonCall(
+    service: 'sqs',
+    target: 'AmazonSQS',
+    operation: operation,
+    input: input,
+    signer: signer,
+    endpoint: endpoint,
+    clock: _clock,
+    http: _http,
+    contentType: 'application/x-amz-json-1.0',
+  );
 
   /// Gives the URL of the queue with the [name].
   Future<Checked<String>> queueUrl(String name) async => switch (await call('GetQueueUrl', {'QueueName': name})) {
@@ -140,27 +122,27 @@ final class SqsClient {
       'MessageSystemAttributeNames': ['ApproximateReceiveCount'],
       'VisibilityTimeout': ?visibility?.inSeconds,
     });
-    return switch (received) {
-      Pass(:final value) => Pass([
-        for (final message in (value['Messages'] as List<Object?>?) ?? const [])
-          if (message case {
-            'MessageId': final String id,
-            'ReceiptHandle': final String handle,
-            'Body': final String body,
-          })
-            SqsMessage(
-              messageId: id,
-              receiptHandle: handle,
-              body: body,
-              receiveCount: switch (message['Attributes']) {
-                {'ApproximateReceiveCount': final String count} => int.tryParse(count),
-                _ => null,
-              },
-            ),
-      ]),
-      Fail(:final issues) => Fail(issues),
-    };
+    return received.map(_messagesOf);
   }
+
+  /// Gives each message of the output [value] of `ReceiveMessage`.
+  static List<SqsMessage> _messagesOf(Map<String, Object?> value) => [
+    for (final message in (value['Messages'] as List<Object?>?) ?? const [])
+      if (message case {
+        'MessageId': final String id,
+        'ReceiptHandle': final String handle,
+        'Body': final String body,
+      })
+        SqsMessage(
+          messageId: id,
+          receiptHandle: handle,
+          body: body,
+          receiveCount: switch (message['Attributes']) {
+            {'ApproximateReceiveCount': final String count} => int.tryParse(count),
+            _ => null,
+          },
+        ),
+  ];
 
   /// Deletes the message of the [receiptHandle] from the queue at [queueUrl].
   Future<Checked<void>> delete(String queueUrl, String receiptHandle) async =>

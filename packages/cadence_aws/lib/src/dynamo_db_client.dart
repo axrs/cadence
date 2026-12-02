@@ -10,6 +10,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'aws_credentials.dart';
 import 'aws_endpoint.dart';
+import 'aws_json_client.dart';
 import 'sig_v4.dart';
 
 /// Calls the operations of the DynamoDB API over HTTP. The client does not use an AWS SDK.
@@ -72,19 +73,18 @@ final class DynamoDbClient {
       'content-type': 'application/x-amz-json-1.0',
       'x-amz-target': 'DynamoDB_20120810.$operation',
     };
-    final signed = signer.signHeaders(method: 'POST', url: endpoint, at: _clock(), headers: headers, body: body);
     try {
-      final request = await _http.postUrl(endpoint);
-      for (final MapEntry(:key, :value) in {...headers, ...signed}.entries) {
-        request.headers.set(key, value, preserveHeaderCase: true);
-      }
-      request.contentLength = body.length;
-      request.add(body);
-      final response = await request.close();
-      final text = await utf8.decodeStream(response);
-      final data = text.isEmpty ? const <String, Object?>{} : jsonDecode(text) as Map<String, Object?>;
-      if (response.statusCode == 200) return Pass(data);
-      return Fail(Issues.single(errorOf(response.statusCode, data)));
+      final (status, text) = await postSigned(
+        signer,
+        _http,
+        endpoint: endpoint,
+        at: _clock(),
+        headers: headers,
+        body: body,
+      );
+      final data = jsonDataOf(text);
+      if (status == 200) return Pass(data);
+      return Fail(Issues.single(errorOf(status, data)));
     } on Object catch (error) {
       return Fail(Issues.single(UpstreamFailed('dynamodb', cause: error)));
     }

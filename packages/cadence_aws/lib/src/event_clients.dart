@@ -120,29 +120,33 @@ final class SnsClient {
       Uri(queryParameters: {'Action': action, 'Version': '2010-03-31', ...parameters}).query,
     );
     final headers = {'content-type': 'application/x-www-form-urlencoded; charset=utf-8'};
-    final signed = signer.signHeaders(method: 'POST', url: endpoint, at: _clock(), headers: headers, body: body);
     try {
-      final request = await _http.postUrl(endpoint);
-      for (final MapEntry(:key, :value) in {...headers, ...signed}.entries) {
-        request.headers.set(key, value, preserveHeaderCase: true);
-      }
-      request.contentLength = body.length;
-      request.add(body);
-      final response = await request.close();
-      final text = await utf8.decodeStream(response);
-      if (response.statusCode == 200) return Pass(text);
-      return Fail(
-        Issues.single(
-          UpstreamFailed(
-            'sns',
-            cause: '${xmlText('Code', text) ?? ''}: ${xmlText('Message', text) ?? text}',
-            upstreamStatus: response.statusCode,
-          ),
-        ),
+      final (status, text) = await postSigned(
+        signer,
+        _http,
+        endpoint: endpoint,
+        at: _clock(),
+        headers: headers,
+        body: body,
       );
+      return _resultOf(status, text);
     } on Object catch (error) {
       return Fail(Issues.single(UpstreamFailed('sns', cause: error)));
     }
+  }
+
+  /// Gives the [text] of a response with the [status] `200`, else a `Fail` with the code and the message of the error.
+  static Checked<String> _resultOf(int status, String text) {
+    if (status == 200) return Pass(text);
+    return Fail(
+      Issues.single(
+        UpstreamFailed(
+          'sns',
+          cause: '${xmlText('Code', text) ?? ''}: ${xmlText('Message', text) ?? text}',
+          upstreamStatus: status,
+        ),
+      ),
+    );
   }
 
   /// Closes the HTTP client. Do not call the client after this.

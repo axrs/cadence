@@ -172,20 +172,21 @@ final class ParameterStoreSource implements ConfigSource {
       case Fail(:final issues):
         return Fail(issues);
     }
-    if (prefix case final path?) {
-      final start = path.endsWith('/') ? path.length : path.length + 1;
-      return switch (await api.byPath(path, recursive: recursive)) {
-        Pass(:final value) => Pass({
-          for (final MapEntry(:key, value: Secret(:value)) in value.entries) key.substring(start): value,
-        }),
-        Fail(:final issues) => Fail(issues),
-      };
-    }
-    return switch (await api.byNames([...parameters.values.toSet()])) {
-      Pass(:final value) => Pass({
+    if (prefix case final path?) return _byPath(api, path);
+    return (await api.byNames([...parameters.values.toSet()])).map(
+      (value) => {
         for (final MapEntry(key: variable, value: parameter) in parameters.entries) variable: value[parameter]!.value,
-      }),
-      Fail(:final issues) => Fail(issues),
-    };
+      },
+    );
+  }
+
+  /// Reads each parameter under the [path], and gives its value by its name after the [path].
+  Future<Checked<Map<String, String>>> _byPath(ParameterStoreClient api, String path) async {
+    final start = path.endsWith('/') ? path.length : path.length + 1;
+    return (await api.byPath(path, recursive: recursive)).map(
+      (value) => {
+        for (final MapEntry(:key, value: Secret(:value)) in value.entries) key.substring(start): value,
+      },
+    );
   }
 }
