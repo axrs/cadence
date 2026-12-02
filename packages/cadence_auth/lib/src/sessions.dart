@@ -245,41 +245,33 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
     if (id == null || !Session.isId(id)) return const Anonymous();
     final hash = Session.hashOf(id);
     final now = clock.now();
-    final Session session;
-    switch (await store.find(hash, now: now)) {
-      case Fail(:final issues):
-        return Refused(issues);
-      case Pass(value: null):
-        return const Anonymous();
-      case Pass(value: final found?):
-        session = found;
-    }
+    final found = await store.find(hash, now: now);
+    if (found case Fail(:final issues)) return Refused(issues);
+    final session = found.valueOrNull;
+    if (session == null) return const Anonymous();
     if (now.difference(session.touchedAt) >= touchInterval) {
       if (await store.touch(hash, now: now) case Fail(:final issues)) return Refused(issues);
     }
-    Object? user;
     if (resolve case final resolve?) {
-      switch (await resolve(session.subject, deps)) {
-        case Fail(:final issues):
-          return Refused(issues);
-        case Pass(value: null):
-          return Refused(Issues.single(const IdentityUnresolvable()));
-        case Pass(:final value):
-          user = value;
-      }
+      return switch (await resolve(session.subject, deps)) {
+        Fail(:final issues) => Refused(issues),
+        Pass(value: null) => Refused(Issues.single(const IdentityUnresolvable())),
+        Pass(:final value) => Authenticated(_identityOf(session, hash, user: value)),
+      };
     }
-    return Authenticated(
-      Identity(
-        subject: session.subject,
-        issuer: issuer,
-        kind: .user,
-        scopes: scopes(session),
-        authenticatedAt: session.createdAt,
-        claims: {'sessionHash': hash, 'sessionData': session.data},
-        user: user,
-      ),
-    );
+    return Authenticated(_identityOf(session, hash, user: null));
   }
+
+  /// Gives the identity of the [session] of the [hash], with its [user].
+  Identity _identityOf(Session session, String hash, {required Object? user}) => Identity(
+    subject: session.subject,
+    issuer: issuer,
+    kind: .user,
+    scopes: scopes(session),
+    authenticatedAt: session.createdAt,
+    claims: {'sessionHash': hash, 'sessionData': session.data},
+    user: user,
+  );
 
   @override
   String toString() => 'SessionAuthenticator(${cookie.fullName})';

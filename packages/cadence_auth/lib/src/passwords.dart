@@ -53,28 +53,49 @@ final class PasswordHasher {
   ///
   /// This method compares the hashes in constant time. It does not throw.
   bool verify(String password, String stored) {
+    final parsed = _parse(stored);
+    if (parsed == null) return false;
+    final (:cost, :salt, :expected) = parsed;
+    try {
+      return _sameBytes(_derive(cost, salt, password), expected);
+    } on Object {
+      // The library throws for parameters that it does not accept. Such a hash does not agree.
+      return false;
+    }
+  }
+
+  /// Gives the cost, the salt and the hash of the PHC text [stored], or `null` if the text is not a hash to verify.
+  ///
+  /// These values give `null`:
+  ///
+  /// - A cost that is too large or too small.
+  /// - A salt of fewer than 8 bytes.
+  /// - A hash of fewer than 16 bytes.
+  ({_Argon2Cost cost, Uint8List salt, Uint8List expected})? _parse(String stored) {
     final match = _phc.firstMatch(stored);
-    if (match == null) return false;
+    if (match == null) return null;
     final memory = int.parse(match.group(1)!);
     final passes = int.parse(match.group(2)!);
     final lanes = int.parse(match.group(3)!);
     final salt = _decode(match.group(4)!);
     final expected = _decode(match.group(5)!);
-    if (memory > maxMemoryKiB || memory < 8 * lanes || passes < 1 || lanes < 1) return false;
-    if (salt == null || expected == null || salt.length < 8 || expected.length < 16) return false;
-    try {
-      final actual = _derive((memory: memory, passes: passes, lanes: lanes, length: expected.length), salt, password);
-      var difference = 0;
-      for (var i = 0; i < actual.length; i++) {
-        // The lists have the same length, so the index is always in the range.
-        // ignore: avoid-unsafe-collection-methods
-        difference |= actual[i] ^ expected[i];
-      }
-      return difference == 0;
-    } on Object {
-      // The library throws for parameters that it does not accept. Such a hash does not agree.
-      return false;
+    if (memory > maxMemoryKiB || memory < 8 * lanes || passes < 1 || lanes < 1) return null;
+    if (salt == null || expected == null || salt.length < 8 || expected.length < 16) return null;
+    final cost = (memory: memory, passes: passes, lanes: lanes, length: expected.length);
+    return (cost: cost, salt: salt, expected: expected);
+  }
+
+  /// `true` if [actual] and [expected] have the same bytes. The time does not depend on the first different byte.
+  ///
+  /// The two lists must have the same length.
+  static bool _sameBytes(Uint8List actual, Uint8List expected) {
+    var difference = 0;
+    for (var i = 0; i < actual.length; i++) {
+      // The lists have the same length, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
+      difference |= actual[i] ^ expected[i];
     }
+    return difference == 0;
   }
 
   static Uint8List _derive(_Argon2Cost cost, Uint8List salt, String password) {

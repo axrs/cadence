@@ -83,14 +83,9 @@ final class BasicAuthenticator<D> implements RecognisingAuthenticator<D> {
     final credentials = values.length == 1 ? _decode(basic.single) : null;
     if (credentials == null) return _refuse('malformed');
     final (username, password) = credentials;
-
-    final StoredPassword? stored;
-    switch (await lookup(username, deps)) {
-      case Fail(:final issues):
-        return Refused(issues);
-      case Pass(:final value):
-        stored = value;
-    }
+    final found = await lookup(username, deps);
+    if (found case Fail(:final issues)) return Refused(issues);
+    final stored = found.valueOrNull;
     final matches = hasher.verify(password, stored?.passwordHash ?? _absent);
     if (stored == null) return _refuse('unknown_user');
     if (!matches) return _refuse('password');

@@ -95,20 +95,10 @@ final class Uploads<D> {
     IssuePath at = .body,
   }) async {
     final uploads = store(deps);
-    final Upload upload;
-    switch (await _owned(uploads, at, uploadId, subject: subject)) {
-      case Pass(:final value):
-        upload = value;
-      case Fail(:final issues):
-        return Fail(issues);
-    }
-    final IssueKind? problem = switch (upload) {
-      Upload(purpose: final other) when other != purpose => UploadPurposeMismatch(purpose, other),
-      Upload(state: UploadState.claimed) => UploadAlreadyClaimed(uploadId),
-      Upload(state: UploadState.ready) => null,
-      Upload(:final state) => UploadNotReady(uploadId, state.name),
-    };
-    if (problem != null) return Fail(Issues.single(problem, at: at));
+    final owned = await _owned(uploads, at, uploadId, subject: subject);
+    if (owned case Fail(:final issues)) return Fail(issues);
+    final upload = owned.valueOrNull!;
+    if (_claimProblem(upload, purpose) case final problem?) return Fail(Issues.single(problem, at: at));
     final claimed = upload.withState(.claimed);
     return switch (await uploads.save(claimed, expected: .ready)) {
       Pass() => Pass(claimed),
@@ -119,6 +109,14 @@ final class Uploads<D> {
       Fail(:final issues) => Fail(issues),
     };
   }
+
+  /// Gives the problem of a claim of the [upload] for the [purpose], or `null` if the upload is ready to claim.
+  static IssueKind? _claimProblem(Upload upload, String purpose) => switch (upload) {
+    Upload(purpose: final other) when other != purpose => UploadPurposeMismatch(purpose, other),
+    Upload(state: UploadState.claimed) => UploadAlreadyClaimed(upload.id),
+    Upload(state: UploadState.ready) => null,
+    Upload(:final state) => UploadNotReady(upload.id, state.name),
+  };
 
   /// Gives the upload [uploadId] of the [subject] that did not expire.
   ///
@@ -163,38 +161,12 @@ final class _TicketHandler<D> extends ActionHandler<IncomingUploadRequest> {
   @override
   Future<Reply> handle(IncomingUploadRequest incoming, RequestContext ctx) async {
     final purpose = _uploads.purposes[incoming.purpose];
-    if (purpose == null) {
-      return Reply.fail(
-        NotOneOf(_uploads.purposes.byName.keys.toList()),
-        at: IssuePath.body / 'purpose',
-      );
-    }
+    if (purpose == null) return _unknownPurpose();
     if (purpose.who?.call(ctx) case Fail(:final issues)) return Reply.reject(issues);
     final contentType = mediaTypeOf(incoming.contentType);
-    final issues = [
-      if (contentType == null || !purpose.accepts(contentType))
-        Issue(
-          FileTypeNotAllowed(incoming.contentType, purpose.types.toList()),
-          at: IssuePath.body / 'contentType',
-        ),
-      if (incoming.size > purpose.maxBytes)
-        Issue(
-          TooLarge(Bound(measure: .value, limit: purpose.maxBytes)),
-          at: IssuePath.body / 'size',
-        ),
-    ];
-    if (Issues.tryOf(issues) case final found?) return Reply.reject(found);
+    if (Issues.tryOf(_problems(incoming, purpose, contentType)) case final found?) return Reply.reject(found);
     final now = _uploads.clock();
-    final upload = Upload(
-      id: _uploads._newId(),
-      purpose: incoming.purpose,
-      subject: ctx.identity!.subject,
-      contentType: contentType!,
-      size: incoming.size,
-      sha256: incoming.sha256,
-      createdAt: now,
-      expiresAt: now.add(purpose.ttl),
-    );
+    final upload = _uploadOf(incoming, ctx, purpose: purpose, contentType: contentType!, now: now);
     return switch (await _store.open(upload, expiresAt: now.add(_uploads.ticketTtl))) {
       Pass(value: final ticket) => Reply.created(
         outgoingUploadTicket.of(ticket),
@@ -203,6 +175,45 @@ final class _TicketHandler<D> extends ActionHandler<IncomingUploadRequest> {
       Fail(:final issues) => Reply.reject(issues),
     };
   }
+
+  /// Gives the reply for a purpose that the app does not know.
+  Reply _unknownPurpose() => Reply.fail(
+    NotOneOf(_uploads.purposes.byName.keys.toList()),
+    at: IssuePath.body / 'purpose',
+  );
+
+  /// Gives the problems of the [incoming] request for the [purpose]: a type that it does not accept, or a size that
+  /// is too large. The [contentType] is the media type of the request, or `null`.
+  static List<Issue> _problems(IncomingUploadRequest incoming, UploadPurpose purpose, String? contentType) => [
+    if (contentType == null || !purpose.accepts(contentType))
+      Issue(
+        FileTypeNotAllowed(incoming.contentType, purpose.types.toList()),
+        at: IssuePath.body / 'contentType',
+      ),
+    if (incoming.size > purpose.maxBytes)
+      Issue(
+        TooLarge(Bound(measure: .value, limit: purpose.maxBytes)),
+        at: IssuePath.body / 'size',
+      ),
+  ];
+
+  /// Gives the new pending upload of the [incoming] request at [now], for the subject of the [ctx].
+  Upload _uploadOf(
+    IncomingUploadRequest incoming,
+    RequestContext ctx, {
+    required UploadPurpose purpose,
+    required String contentType,
+    required DateTime now,
+  }) => Upload(
+    id: _uploads._newId(),
+    purpose: incoming.purpose,
+    subject: ctx.identity!.subject,
+    contentType: contentType,
+    size: incoming.size,
+    sha256: incoming.sha256,
+    createdAt: now,
+    expiresAt: now.add(purpose.ttl),
+  );
 }
 
 /// Gives the state of an upload: `GET /uploads/{uploadId}`.
@@ -235,13 +246,9 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
   @override
   Future<Reply> handle(String uploadId, RequestContext ctx) async {
     final at = IssuePath.path / 'uploadId';
-    final Upload upload;
-    switch (await _uploads._owned(_store, at, uploadId, subject: ctx.identity!.subject)) {
-      case Pass(:final value):
-        upload = value;
-      case Fail(:final issues):
-        return _rejectOwned(issues);
-    }
+    final owned = await _uploads._owned(_store, at, uploadId, subject: ctx.identity!.subject);
+    if (owned case Fail(:final issues)) return _rejectOwned(issues);
+    final upload = owned.valueOrNull!;
     if (upload.state != .pending) return Reply.ok(outgoingUpload.of(upload));
     switch (await _store.received(uploadId)) {
       case Pass(value: false):
@@ -252,10 +259,17 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
     }
     // A held upload stays pending until the app checks its bytes and calls `Uploads.accept`.
     if (_uploads.purposes[upload.purpose]?.hold != false) return Reply.ok(outgoingUpload.of(upload));
+    return _ready(upload);
+  }
+
+  /// Saves the received [upload] as ready, and gives the reply.
+  ///
+  /// If another request changed the upload after the read, the reply has the upload as the store has it now.
+  Future<Reply> _ready(Upload upload) async {
     final ready = upload.withState(.ready);
     return switch (await _store.save(ready, expected: .pending)) {
       Pass() => Reply.ok(outgoingUpload.of(ready)),
-      Fail(:final issues) when issues.any((issue) => issue.kind is Conflict) => switch (await _store.find(uploadId)) {
+      Fail(:final issues) when issues.any((issue) => issue.kind is Conflict) => switch (await _store.find(upload.id)) {
         Pass(value: final found?) => Reply.ok(outgoingUpload.of(found)),
         Pass() || Fail() => Reply.reject(issues),
       },

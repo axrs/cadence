@@ -206,15 +206,7 @@ final class LocalDiskUploadStore implements UploadStore {
   Future<Checked<Upload>> ticketOf(String uploadId, Uri url) async {
     // A query that does not decode has no signature, so the check below refuses it.
     final query = decodeQuery(url).valueOrNull ?? const <String, List<String>>{};
-    final expires = query['expires']?.lastOrNull ?? '';
-    final signature = query['signature']?.lastOrNull ?? '';
-    final until = int.tryParse(expires);
-    if (!isUploadId(uploadId) || !constantTimeEquals(utf8.encode(_sign(uploadId, expires)), utf8.encode(signature))) {
-      return Fail(Issues.single(const AuthenticationInvalid('signature')));
-    }
-    if (until == null || _clock().millisecondsSinceEpoch > until) {
-      return Fail(Issues.single(const AuthenticationInvalid('expired')));
-    }
+    if (_refusal(uploadId, query) case final reason?) return Fail(Issues.single(AuthenticationInvalid(reason)));
     switch (await find(uploadId)) {
       case Pass(value: final upload?) when upload.state == .pending:
         return switch (await received(uploadId)) {
@@ -227,6 +219,20 @@ final class LocalDiskUploadStore implements UploadStore {
       case Fail(:final issues):
         return Fail(issues);
     }
+  }
+
+  /// Gives the reason to refuse the URL of the [uploadId] with the [query], or `null` if the URL is good.
+  ///
+  /// The signature must agree with the id and the time, and the time must not be in the past.
+  String? _refusal(String uploadId, Map<String, List<String>> query) {
+    final expires = query['expires']?.lastOrNull ?? '';
+    final signature = query['signature']?.lastOrNull ?? '';
+    final until = int.tryParse(expires);
+    if (!isUploadId(uploadId) || !constantTimeEquals(utf8.encode(_sign(uploadId, expires)), utf8.encode(signature))) {
+      return 'signature';
+    }
+    if (until == null || _clock().millisecondsSinceEpoch > until) return 'expired';
+    return null;
   }
 
   /// Gives the [type] with no parameters, in lower case, for example `text/csv` for `Text/CSV; charset=utf-8`.

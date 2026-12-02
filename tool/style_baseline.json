@@ -196,16 +196,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_auth/lib/src/api_keys.dart": {
-    "ApiKeyAuthenticator.authenticate": {
-      "function-length": 31
-    }
-  },
-  "packages/cadence_auth/lib/src/basic_authenticator.dart": {
-    "BasicAuthenticator.authenticate": {
-      "function-length": 22
-    }
-  },
   "packages/cadence_auth/lib/src/jwks_cache.dart": {
     "JwksCache._expiresAt": {
       "mutable-field": 1
@@ -226,16 +216,6 @@
   "packages/cadence_auth/lib/src/oidc.dart": {
     "Oidc.discover": {
       "function-length": 22
-    }
-  },
-  "packages/cadence_auth/lib/src/passwords.dart": {
-    "PasswordHasher.verify": {
-      "function-length": 22
-    }
-  },
-  "packages/cadence_auth/lib/src/sessions.dart": {
-    "SessionAuthenticator.authenticate": {
-      "function-length": 38
     }
   },
   "packages/cadence_aws/lib/src/batched_unit_of_work.dart": {
@@ -705,27 +685,6 @@
   "packages/cadence_treble/lib/src/typed_endpoint.dart": {
     "TypedEndpoint.call": {
       "function-length": 28
-    }
-  },
-  "packages/cadence_uploads/lib/src/local_disk_upload_store.dart": {
-    "LocalDiskUploadStore.ticketOf": {
-      "function-length": 23
-    }
-  },
-  "packages/cadence_uploads/lib/src/upload_contracts.dart": {
-    "_readUpload": {
-      "function-length": 21
-    }
-  },
-  "packages/cadence_uploads/lib/src/uploads.dart": {
-    "Uploads.claim": {
-      "function-length": 24
-    },
-    "_CompleteHandler.handle": {
-      "function-length": 27
-    },
-    "_TicketHandler.handle": {
-      "function-length": 40
     }
   },
   "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {

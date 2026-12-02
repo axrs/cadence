@@ -202,33 +202,36 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     if (text == null) return Anonymous(challenges: challenges);
     final key = ApiKey.parse(text);
     if (key == null) return _refuse('malformed');
-
-    final StoredApiKey? stored;
-    switch (await lookup(key.keyId, deps)) {
-      case Fail(:final issues):
-        return Refused(issues);
-      case Pass(:final value):
-        stored = value;
-    }
+    final found = await lookup(key.keyId, deps);
+    if (found case Fail(:final issues)) return Refused(issues);
+    final stored = found.valueOrNull;
     final matches = constantTimeEquals(ApiKey.hashOf(key.secret), stored?.secretHash ?? _absent);
     if (stored == null) return _refuse('unknown_key');
-    if (!matches) return _refuse('secret');
-    if (stored.environment != key.environment || (environment != null && key.environment != environment)) {
-      return _refuse('environment');
-    }
     final now = clock.now();
-    if (stored.expiresAt case final expiresAt? when !now.isBefore(expiresAt)) return _refuse('expired');
-
+    if (_refusal(stored, key, matches: matches, now: now) case final reason?) return _refuse(reason);
     await _touch(deps, stored, now);
-    return Authenticated(
-      Identity(
-        subject: 'key:${stored.keyId}',
-        issuer: issuer,
-        kind: .apiKey,
-        scopes: stored.scopes,
-        claims: {'keyId': stored.keyId, 'owner': stored.owner},
-      ),
-    );
+    return Authenticated(_identityOf(stored));
+  }
+
+  /// Gives the identity of the [stored] key.
+  Identity _identityOf(StoredApiKey stored) => Identity(
+    subject: 'key:${stored.keyId}',
+    issuer: issuer,
+    kind: .apiKey,
+    scopes: stored.scopes,
+    claims: {'keyId': stored.keyId, 'owner': stored.owner},
+  );
+
+  /// Gives the reason to refuse the [key] with the [stored] key at [now], or `null` if the key is good.
+  ///
+  /// The [matches] value tells if the secret agrees. The environments must agree, and the key must not be expired.
+  String? _refusal(StoredApiKey stored, ApiKey key, {required bool matches, required DateTime now}) {
+    if (!matches) return 'secret';
+    if (stored.environment != key.environment || (environment != null && key.environment != environment)) {
+      return 'environment';
+    }
+    if (stored.expiresAt case final expiresAt? when !now.isBefore(expiresAt)) return 'expired';
+    return null;
   }
 
   /// Gives the key of the request, or `null` if the request has no key.

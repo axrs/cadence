@@ -102,6 +102,9 @@ const outgoingUpload = Contract<Upload>(name: 'OutgoingUpload', schema: ObjectRu
 
 Object? _uploadData(Upload upload) => upload.toData();
 
+/// Reads the wire form of an upload.
+///
+/// The wire form has no subject and no time of the ticket. A client does not need them.
 Checked<Upload> _readUpload(ObjectReader f) {
   final id = f.required('uploadId', const TextRule());
   final purpose = f.required('purpose', const TextRule());
@@ -110,7 +113,6 @@ Checked<Upload> _readUpload(ObjectReader f) {
   final size = f.required('size', const Integer(min: 0));
   final expiresAt = f.required('expiresAt', const Timestamp());
   final reason = f.optional('reason', const TextRule());
-  // The wire form has no subject and no time of the ticket. A client does not need them.
   return f.build(
     () => Upload(
       id: id.value,
