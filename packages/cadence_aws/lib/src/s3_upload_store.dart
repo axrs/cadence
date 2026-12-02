@@ -48,30 +48,29 @@ final class S3UploadStore implements UploadStore {
   @override
   Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt}) async {
     if (await save(upload) case Fail(:final issues)) return Fail(issues);
-    final now = (_clock ?? DateTime.now)();
-    var expires = expiresAt.difference(now);
-    if (expires > const Duration(days: 7)) expires = const Duration(days: 7);
-    if (expires < const Duration(seconds: 1)) expires = const Duration(seconds: 1);
+    final expires = _clamped(expiresAt.difference((_clock ?? DateTime.now)()));
     final headers = {
       'content-type': upload.contentType,
       if (upload.sha256 case final hex?) 'x-amz-checksum-sha256': base64Encode(_bytesOf(hex)),
     };
-    final Uri url;
-    switch (client.presign(
+    final presigned = client.presign(
       bucket,
       _pendingKey(upload.id),
       method: 'PUT',
       expires: expires,
       headers: {...headers, 'content-length': '${upload.size}'},
-    )) {
-      case Pass(:final value):
-        url = value;
-      case Fail(:final issues):
-        return Fail(issues);
-    }
-    return Pass(
-      UploadTicket(uploadId: upload.id, url: url, headers: headers, expiresAt: expiresAt, maxBytes: upload.size),
     );
+    return presigned.map(
+      (url) =>
+          UploadTicket(uploadId: upload.id, url: url, headers: headers, expiresAt: expiresAt, maxBytes: upload.size),
+    );
+  }
+
+  /// Gives the [expires] time of a presigned URL in the range that S3 accepts: from 1 second to 7 days.
+  static Duration _clamped(Duration expires) {
+    if (expires > const Duration(days: 7)) return const Duration(days: 7);
+    if (expires < const Duration(seconds: 1)) return const Duration(seconds: 1);
+    return expires;
   }
 
   @override
@@ -107,15 +106,10 @@ final class S3UploadStore implements UploadStore {
 
   @override
   Future<Checked<bool>> received(String uploadId) async {
-    final Upload upload;
-    switch (await find(uploadId)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(value: null):
-        return const Pass(false);
-      case Pass(value: final found?):
-        upload = found;
-    }
+    final found = await find(uploadId);
+    if (found case Fail(:final issues)) return Fail(issues);
+    final upload = found.valueOrNull;
+    if (upload == null) return const Pass(false);
     switch (await _sizeOf(objectKey(uploadId))) {
       case Fail(:final issues):
         return Fail(issues);
@@ -130,22 +124,16 @@ final class S3UploadStore implements UploadStore {
         return const Pass(false);
       case Pass():
     }
-    // Copy the bytes to a key that no presigned URL writes. Then a second `PUT` cannot change them. The copy
-    // replaces the metadata. Thus the object has the type that the server checked, and no header that the uploader
-    // added with no signature, for example `Content-Disposition`.
-    final copied = await client.send(
-      bucket,
-      objectKey(uploadId),
-      method: 'PUT',
-      headers: {
-        'x-amz-copy-source': Uri.encodeFull('/$bucket/${_pendingKey(uploadId)}'),
-        'x-amz-metadata-directive': 'REPLACE',
-        'content-type': upload.contentType,
-      },
-    );
-    if (copied case Fail(:final issues)) return Fail(issues);
-    // S3 can answer a copy with `200` and an error in the body. Delete the pending bytes only after a check of the
-    // object.
+    return _moved(upload);
+  }
+
+  /// Copies the pending bytes of the [upload] to its object, checks the object, and then deletes the pending bytes.
+  ///
+  /// S3 can answer a copy with `200` and an error in the body. Thus the method deletes the pending bytes only after
+  /// a check of the object.
+  Future<Checked<bool>> _moved(Upload upload) async {
+    final uploadId = upload.id;
+    if (await _copy(upload) case Fail(:final issues)) return Fail(issues);
     switch (await _sizeOf(objectKey(uploadId))) {
       case Fail(:final issues):
         return Fail(issues);
@@ -156,6 +144,21 @@ final class S3UploadStore implements UploadStore {
     return (await client.send(bucket, _pendingKey(uploadId), method: 'DELETE')).map((_) => true);
   }
 
+  /// Copies the pending bytes of the [upload] to a key that no presigned URL writes.
+  ///
+  /// Then a second `PUT` cannot change them. The copy replaces the metadata. Thus the object has the type that the
+  /// server checked, and no header that the uploader added with no signature, for example `Content-Disposition`.
+  Future<Checked<S3Response>> _copy(Upload upload) => client.send(
+    bucket,
+    objectKey(upload.id),
+    method: 'PUT',
+    headers: {
+      'x-amz-copy-source': Uri.encodeFull('/$bucket/${_pendingKey(upload.id)}'),
+      'x-amz-metadata-directive': 'REPLACE',
+      'content-type': upload.contentType,
+    },
+  );
+
   /// Gives the `content-length` of the object at [key], or `null` if there is no object.
   Future<Checked<String?>> _sizeOf(String key) async => switch (await client.send(bucket, key, method: 'HEAD')) {
     Fail(:final issues) => Fail(issues),
@@ -165,37 +168,41 @@ final class S3UploadStore implements UploadStore {
 
   @override
   Future<Checked<void>> save(Upload upload, {UploadState? expected}) async {
-    String? etag;
-    if (expected != null) {
-      switch (await client.send(bucket, _recordKey(upload.id), method: 'GET')) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(value: final response):
-          final state = response.status == 404 ? null : _uploadOf(upload.id, response.bytes).valueOrNull?.state;
-          if (state != expected) return Fail(Issues.single(const Conflict(reason: 'upload_state')));
-          etag = response.headers['etag'];
-      }
-    }
+    final read = expected == null ? const Pass<String?>(null) : await _etagFor(upload, expected);
+    if (read case Fail(:final issues)) return Fail(issues);
     // With `If-Match`, S3 keeps the record only if no other request changed it after the read.
     final saved = await client.send(
       bucket,
       _recordKey(upload.id),
       method: 'PUT',
-      headers: {'content-type': 'application/json', 'if-match': ?etag},
+      headers: {'content-type': 'application/json', 'if-match': ?read.valueOrNull},
       body: utf8.encode(jsonEncode(upload.toRecord())),
     );
     return switch (saved) {
       Pass() => Checked.ok,
-      Fail(:final issues)
-          when issues.any(
-            (issue) => issue.kind is UpstreamFailed && (issue.kind as UpstreamFailed).upstreamStatus == 412,
-          ) =>
-        Fail(
-          Issues.single(const Conflict(reason: 'upload_state')),
-        ),
+      Fail(:final issues) when _preconditionFailed(issues) => Fail(
+        Issues.single(const Conflict(reason: 'upload_state')),
+      ),
       Fail(:final issues) => Fail(issues),
     };
   }
+
+  /// Reads the record of the [upload], and gives its `ETag`.
+  ///
+  /// If the state of the record is not [expected], the result is a `Fail` with `Conflict`.
+  Future<Checked<String?>> _etagFor(Upload upload, UploadState expected) async {
+    final read = await client.send(bucket, _recordKey(upload.id), method: 'GET');
+    return read.andThen((response) {
+      final state = response.status == 404 ? null : _uploadOf(upload.id, response.bytes).valueOrNull?.state;
+      if (state != expected) return Fail(Issues.single(const Conflict(reason: 'upload_state')));
+      return Pass(response.headers['etag']);
+    });
+  }
+
+  /// `true` if S3 refused the write with `412`: another request changed the record after the read.
+  static bool _preconditionFailed(Issues issues) => issues.any(
+    (issue) => issue.kind is UpstreamFailed && (issue.kind as UpstreamFailed).upstreamStatus == 412,
+  );
 
   static List<int> _bytesOf(String hex) => [
     for (var i = 0; i + 1 < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16),

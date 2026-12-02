@@ -44,32 +44,33 @@ final class S3TraceStore implements TraceStore {
 
   @override
   Future<Checked<void>> save(StoredTrace trace) async {
-    final String? earlier;
-    switch (await _pointer(trace.requestId)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(:final value):
-        earlier = value;
-    }
-    final now = (_clock ?? DateTime.now)().millisecondsSinceEpoch;
-    final time = '${_end - now}'.padLeft(13, '0');
-    final key = '${prefix}recent/$time-${_id(trace.requestId)}.json';
-    const json = {'content-type': 'application/json'};
-    final data = utf8.encode(jsonEncode(trace.data));
-    if (await client.send(bucket, key, method: 'PUT', headers: json, body: data) case Fail(:final issues)) {
-      return Fail(issues);
-    }
-    final pointer = utf8.encode(jsonEncode({'key': key}));
-    if (await client.send(bucket, _pointerKey(trace.requestId), method: 'PUT', headers: json, body: pointer) case Fail(
-      :final issues,
-    )) {
-      return Fail(issues);
-    }
+    final pointed = await _pointer(trace.requestId);
+    if (pointed case Fail(:final issues)) return Fail(issues);
+    final earlier = pointed.valueOrNull;
+    final key = _recentKey(trace.requestId);
+    if (await _putJson(key, trace.data) case Fail(:final issues)) return Fail(issues);
+    if (await _putJson(_pointerKey(trace.requestId), {'key': key}) case Fail(:final issues)) return Fail(issues);
     if (earlier != null && earlier != key) {
       if (await client.send(bucket, earlier, method: 'DELETE') case Fail(:final issues)) return Fail(issues);
     }
     return Checked.ok;
   }
+
+  /// Gives the key of a new trace of the [requestId]. A newer trace has a key that is earlier in the sort.
+  String _recentKey(String requestId) {
+    final now = (_clock ?? DateTime.now)().millisecondsSinceEpoch;
+    final time = '${_end - now}'.padLeft(13, '0');
+    return '${prefix}recent/$time-${_id(requestId)}.json';
+  }
+
+  /// Writes the JSON of the [data] to the object of the [key].
+  Future<Checked<S3Response>> _putJson(String key, Object? data) => client.send(
+    bucket,
+    key,
+    method: 'PUT',
+    headers: const {'content-type': 'application/json'},
+    body: utf8.encode(jsonEncode(data)),
+  );
 
   @override
   Future<Checked<StoredTrace?>> find(String requestId) async => switch (await _pointer(requestId)) {

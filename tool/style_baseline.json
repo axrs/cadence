@@ -243,22 +243,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_aws/lib/src/s3_trace_store.dart": {
-    "S3TraceStore.save": {
-      "function-length": 25
-    }
-  },
-  "packages/cadence_aws/lib/src/s3_upload_store.dart": {
-    "S3UploadStore.open": {
-      "function-length": 25
-    },
-    "S3UploadStore.received": {
-      "function-length": 47
-    },
-    "S3UploadStore.save": {
-      "function-length": 30
-    }
-  },
   "packages/cadence_cbor/lib/src/cbor_codec.dart": {
     "_Reader._nodes": {
       "mutable-field": 1
