@@ -106,7 +106,12 @@ final class _Index {
   final _kinds = <String, List<(String, String, String, int)>>{};
 
   /// Gives each kind that the handler class [handler] can give: the name, the code, the path and the line.
-  List<(String, String, String, int)> kindsOf(String handler) => _kinds[handler] ??= () {
+  List<(String, String, String, int)> kindsOf(String handler) => _kinds[handler] ??= _findKinds(handler);
+
+  /// Reads the code that the handler class [handler] can call, and gives each kind that it finds.
+  ///
+  /// The search starts at the members of the class and of its supertypes. Each code is read one time.
+  List<(String, String, String, int)> _findKinds(String handler) {
     final found = <String, (String, String, String, int)>{};
     final seen = <String>{};
     final open = [
@@ -115,23 +120,35 @@ final class _Index {
     while (open.isNotEmpty) {
       final key = open.removeLast();
       if (!seen.add(key)) continue;
-      final (node, unit) = code[key] ?? (null, null);
-      if (node == null || unit == null) continue;
-      final reader = _Reader(unit);
-      node.accept(reader);
+      final reader = _readerOf(key);
+      if (reader == null) continue;
       for (final kind in reader.kinds) {
         found.putIfAbsent(kind.$2, () => kind);
       }
-      for (final call in reader.calls) {
-        open.add(call);
-        final (owner, name) = _split(call);
-        for (final (method, types) in methods[name] ?? const <(String, Set<String>)>[]) {
-          if (types.contains(owner)) open.add(method);
-        }
-      }
+      open.addAll(reader.calls.expand(_targetsOf));
     }
     return found.values.toList();
-  }();
+  }
+
+  /// Gives the reader of the code [key] after it read the code, or `null` if the index has no code for the key.
+  _Reader? _readerOf(String key) {
+    final found = code[key];
+    if (found == null) return null;
+    final (node, unit) = found;
+    final reader = _Reader(unit);
+    node.accept(reader);
+    return reader;
+  }
+
+  /// Gives the code keys that the [call] can run: the call, and each method of the same name in a subtype.
+  List<String> _targetsOf(String call) {
+    final (owner, name) = _split(call);
+    return [
+      call,
+      for (final (method, types) in methods[name] ?? const <(String, Set<String>)>[])
+        if (types.contains(owner)) method,
+    ];
+  }
 }
 
 /// Adds the declarations, the classes and the routes of a unit to the index.

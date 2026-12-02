@@ -415,37 +415,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_cli/lib/src/env_command.dart": {
-    "EnvOptions.parse": {
-      "function-length": 30
-    }
-  },
-  "packages/cadence_cli/lib/src/issue_report.dart": {
-    "issueReport": {
-      "function-length": 36
-    },
-    "readCoverage": {
-      "function-length": 29
-    }
-  },
-  "packages/cadence_cli/lib/src/lints.dart": {
-    "lintFolders": {
-      "function-length": 23
-    },
-    "runLints": {
-      "function-length": 30
-    }
-  },
-  "packages/cadence_cli/lib/src/local_issuer_seed.dart": {
-    "localIssuerSeed": {
-      "function-length": 31
-    }
-  },
-  "packages/cadence_cli/lib/src/suggest_issues.dart": {
-    "_Index.kindsOf": {
-      "function-length": 25
-    }
-  },
   "packages/cadence_contract/lib/src/issue_messages.dart": {
     "EnglishIssueMessages.message": {
       "function-length": 77

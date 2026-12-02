@@ -36,23 +36,8 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
   try {
     await file.parent.create(recursive: true);
     if (await _ownerOnly('700', file.parent.path) case final failed?) return failed;
-    if (await file.exists()) {
-      if (await _ownerOnly('600', file.path) case final failed?) return failed;
-      final data = jsonDecode(await file.readAsString());
-      if (data case {'seed': final String text}) {
-        final seed = base64Url.decode(text);
-        if (seed.length == 32) return Pass(seed);
-      }
-    }
-    final random = Random.secure();
-    final seed = [for (var i = 0; i < 32; i++) random.nextInt(256)];
-    await file.writeAsString('');
-    if (await _ownerOnly('600', file.path) case final failed?) {
-      await file.delete();
-      return failed;
-    }
-    await file.writeAsString(jsonEncode({'seed': base64Url.encode(seed)}));
-    return Pass(seed);
+    if (await _storedSeed(file) case final stored?) return stored;
+    return await _newSeed(file);
   } on Object catch (error) {
     return Fail(
       Issues.of(
@@ -63,6 +48,36 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
       ),
     );
   }
+}
+
+/// Gives the seed in the [file], or `null` if the file does not exist or has no seed of 32 bytes.
+///
+/// If the access rule of the file cannot change, gives the `Fail`. This function can throw.
+Future<Checked<List<int>>?> _storedSeed(File file) async {
+  if (!await file.exists()) return null;
+  if (await _ownerOnly('600', file.path) case final failed?) return failed;
+  final data = jsonDecode(await file.readAsString());
+  if (data case {'seed': final String text}) {
+    final seed = base64Url.decode(text);
+    if (seed.length == 32) return Pass(seed);
+  }
+  return null;
+}
+
+/// Writes a new random seed of 32 bytes to the [file], and gives it.
+///
+/// The file is empty and private before it gets the seed. If the access rule cannot change, deletes the file and
+/// gives the `Fail`. This function can throw.
+Future<Checked<List<int>>> _newSeed(File file) async {
+  final random = Random.secure();
+  final seed = [for (var i = 0; i < 32; i++) random.nextInt(256)];
+  await file.writeAsString('');
+  if (await _ownerOnly('600', file.path) case final failed?) {
+    await file.delete();
+    return failed;
+  }
+  await file.writeAsString(jsonEncode({'seed': base64Url.encode(seed)}));
+  return Pass(seed);
 }
 
 /// Gives the [mode] to the file or folder at [path], so only the owner can use it.

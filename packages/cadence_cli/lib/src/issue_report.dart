@@ -22,33 +22,44 @@ typedef Coverage = Map<String, Map<String, String>>;
 Coverage? readCoverage(Directory directory) {
   final folder = Directory(p.join(directory.path, coverageFolder));
   if (!folder.existsSync()) return null;
+  final records = [
+    for (final file in _jsonlFiles(folder))
+      for (final line in file.readAsLinesSync()) ?_recordOf(directory, line),
+  ];
+  if (records.isEmpty) return null;
   final coverage = <String, Map<String, String>>{};
-  var records = 0;
-  final files = folder.listSync().whereType<File>().where((file) => file.path.endsWith('.jsonl')).toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
-  for (final file in files) {
-    for (final line in file.readAsLinesSync()) {
-      final Object? json;
-      try {
-        json = jsonDecode(line);
-      } on FormatException {
-        continue;
-      }
-      if (json case {
-        'suite': final String suite,
-        'endpoint': final String endpoint,
-        'codes': final List<Object?> codes,
-      }) {
-        if (!suite.startsWith('isolate_') && !File(p.join(directory.path, suite)).existsSync()) continue;
-        records++;
-        final given = coverage.putIfAbsent(endpoint, () => {});
-        for (final code in codes.whereType<String>()) {
-          given.putIfAbsent(code, () => suite);
-        }
-      }
+  for (final (:endpoint, :suite, :codes) in records) {
+    final given = coverage.putIfAbsent(endpoint, () => {});
+    for (final code in codes) {
+      given.putIfAbsent(code, () => suite);
     }
   }
-  return records == 0 ? null : coverage;
+  return coverage;
+}
+
+/// Gives the `.jsonl` files of the [folder], sorted by path.
+List<File> _jsonlFiles(Directory folder) =>
+    folder.listSync().whereType<File>().where((file) => file.path.endsWith('.jsonl')).toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+
+/// Gives the record of the [line], or `null` if the line is not a record.
+///
+/// A record of a test file that does not exist now in [directory] is from an old run. Thus it gives `null`.
+({String endpoint, String suite, List<String> codes})? _recordOf(Directory directory, String line) {
+  final Object? json;
+  try {
+    json = jsonDecode(line);
+  } on FormatException {
+    return null;
+  }
+  if (json case {
+    'suite': final String suite,
+    'endpoint': final String endpoint,
+    'codes': final List<Object?> codes,
+  } when suite.startsWith('isolate_') || File(p.join(directory.path, suite)).existsSync()) {
+    return (endpoint: endpoint, suite: suite, codes: codes.whereType<String>().toList());
+  }
+  return null;
 }
 
 /// The declarations of an endpoint that the report needs.
@@ -75,40 +86,57 @@ final class DeclaredIssues {
 /// - A kind in `untested` that a test gives now.
 /// - A kind in `untested` that is not in `issues`.
 List<String> issueReport(Map<String, DeclaredIssues> endpoints, Coverage coverage, List<FoundIssue> found) {
-  final names = {
+  final report = _Report(found, {
     for (final endpoint in endpoints.values) ...endpoint.declared,
     for (final issue in found) issue.code: issue.kind,
-  };
-  String kind(String code) => names[code] == null ? 'the kind of $code' : '${names[code] ?? code}.info';
-  final lines = <String>[];
-  for (final MapEntry(key: name, value: endpoint) in endpoints.entries) {
-    final given = coverage[name] ?? const {};
-    for (final MapEntry(key: code, value: type) in endpoint.declared.entries) {
-      if (given.containsKey(code) || endpoint.untested.containsKey(code)) continue;
-      lines.add(
+  });
+  return [
+    for (final MapEntry(key: name, value: endpoint) in endpoints.entries)
+      ...report.linesOf(name, endpoint, coverage[name] ?? const {}),
+  ];
+}
+
+/// The lines of the issue report of each endpoint.
+final class _Report {
+  _Report(this._found, this._names);
+
+  /// The issues that the analysis found.
+  final List<FoundIssue> _found;
+
+  /// The name of the kind of each code.
+  final Map<String, String> _names;
+
+  /// Gives the name of the kind of the [code] for a line.
+  String _kind(String code) => _names[code] == null ? 'the kind of $code' : '${_names[code] ?? code}.info';
+
+  /// Gives the lines of the endpoint [name] with the [endpoint] declarations. The tests [given] the codes.
+  List<String> linesOf(String name, DeclaredIssues endpoint, Map<String, String> given) => [
+    for (final MapEntry(key: code, value: type) in endpoint.declared.entries)
+      if (!given.containsKey(code) && !endpoint.untested.containsKey(code))
         '$name declares $type.info ($code), but no test gives it. Add a test, or add it to $name.untested with '
-        'the reason, or remove it from $name.issues',
-      );
-    }
+            'the reason, or remove it from $name.issues',
+    for (final MapEntry(key: code, value: source) in _missing(name, endpoint, given).entries)
+      'add ${_kind(code)} to $name.issues ($code, $source)',
+    for (final code in endpoint.untested.keys)
+      if (!endpoint.declared.containsKey(code))
+        '$name.untested names $code, but $name.issues does not declare it. Remove it from $name.untested'
+      else if (given[code] case final suite?)
+        'remove ${_kind(code)} from $name.untested ($code, given by $suite)',
+  ];
+
+  /// Gives each code that a test gives or that the analysis finds, and that the [endpoint] does not document.
+  ///
+  /// The value tells where the code comes from. A test comes before the analysis.
+  Map<String, String> _missing(String name, DeclaredIssues endpoint, Map<String, String> given) {
     final missing = <String, String>{
       for (final MapEntry(key: code, value: suite) in given.entries)
         if (!endpoint.documented.contains(code)) code: 'given by $suite',
     };
-    for (final issue in found) {
+    for (final issue in _found) {
       if (issue.endpoint == name && !endpoint.documented.contains(issue.code)) {
         missing.putIfAbsent(issue.code, () => 'made at ${issue.path}:${issue.line}');
       }
     }
-    for (final MapEntry(key: code, value: source) in missing.entries) {
-      lines.add('add ${kind(code)} to $name.issues ($code, $source)');
-    }
-    for (final code in endpoint.untested.keys) {
-      if (!endpoint.declared.containsKey(code)) {
-        lines.add('$name.untested names $code, but $name.issues does not declare it. Remove it from $name.untested');
-      } else if (given[code] case final suite?) {
-        lines.add('remove ${kind(code)} from $name.untested ($code, given by $suite)');
-      }
-    }
+    return missing;
   }
-  return lines;
 }

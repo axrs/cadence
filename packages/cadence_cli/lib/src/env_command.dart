@@ -210,37 +210,59 @@ final class EnvOptions {
   ///
   /// The `--env` option is necessary. There is no default environment.
   static EnvOptions? parse(String command, List<String> arguments) {
-    final positional = <String>[];
-    String? environment;
-    int? port;
-    var json = false;
-    for (var i = 0; i < arguments.length; i++) {
-      final argument = arguments[i];
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      String? next() => i + 1 < arguments.length ? arguments[++i] : null;
-      switch (argument) {
-        case '--env' when environment == null:
-          environment = next();
-          if (environment == null || environment.isEmpty) return null;
-        case '--json' when command == 'trace' && !json:
-          json = true;
-        case '--port' when command == 'explorer' && port == null:
-          port = int.tryParse(next() ?? '');
-          if (port == null || port < 0 || port > 65535) return null;
-        case _ when argument.startsWith('-'):
-          return null;
-        default:
-          positional.add(argument);
-      }
+    if (_read(command, arguments) case (:final values, :final positional)) {
+      return _optionsOf(command, values, positional);
     }
-    if (environment == null) return null;
+    return null;
+  }
+
+  /// Gives the value of each option of the [command] by name, and the positional arguments.
+  ///
+  /// If an option is not known or occurs two times, gives `null`.
+  static ({Map<String, String?> values, List<String> positional})? _read(String command, List<String> arguments) {
+    final values = <String, String?>{};
+    final positional = <String>[];
+    for (final (name, value) in _tokensOf(command, arguments)) {
+      if (!name.startsWith('-')) {
+        positional.add(name);
+        continue;
+      }
+      if (!_accepts(command, name) || values.containsKey(name)) return null;
+      values[name] = value;
+    }
+    return (values: values, positional: positional);
+  }
+
+  /// Gives the options of the [command] from the option [values] and the [positional] arguments, or `null`.
+  static EnvOptions? _optionsOf(String command, Map<String, String?> values, List<String> positional) {
+    final environment = values['--env'];
+    final port = values.containsKey('--port') ? int.tryParse(values['--port'] ?? '') : 8080;
+    if (environment == null || environment.isEmpty || port == null || port < 0 || port > 65535) return null;
     return switch ((command, positional)) {
-      ('trace', [final requestId]) => EnvOptions(environment: environment, requestId: requestId, json: json),
-      ('explorer', []) => EnvOptions(environment: environment, port: port ?? 8080),
+      ('trace', [final requestId]) => EnvOptions(
+        environment: environment,
+        requestId: requestId,
+        json: values.containsKey('--json'),
+      ),
+      ('explorer', []) => EnvOptions(environment: environment, port: port),
       _ => null,
     };
   }
+
+  /// Gives each argument of the [command] with its value. An option with a value takes the next argument.
+  static List<(String, String?)> _tokensOf(String command, List<String> arguments) {
+    final tokens = <(String, String?)>[];
+    for (var i = 0; i < arguments.length; i++) {
+      final argument = arguments[i];
+      final takesValue = argument == '--env' || (argument == '--port' && command == 'explorer');
+      tokens.add((argument, takesValue ? arguments.elementAtOrNull(++i) : null));
+    }
+    return tokens;
+  }
+
+  /// `true` if the [command] accepts the option [name].
+  static bool _accepts(String command, String name) =>
+      name == '--env' || (name == '--json' && command == 'trace') || (name == '--port' && command == 'explorer');
 
   /// The name of the environment in `cadence.yaml`.
   final String environment;

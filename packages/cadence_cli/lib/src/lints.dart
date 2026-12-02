@@ -83,25 +83,24 @@ Future<Checked<List<LintFinding>>> runLints(List<String> folders) => Checked.gua
     final files = context.contextRoot.analyzedFiles().where((file) => file.endsWith('.dart')).toList()..sort();
     for (final file in files) {
       final result = await context.currentSession.getResolvedUnit(file);
-      if (result is! ResolvedUnitResult) continue;
-      for (final (name, message, find) in _rules) {
-        for (final entity in find(result.unit)) {
-          final location = result.lineInfo.getLocation(entity.offset);
-          findings.add(
-            LintFinding(
-              path: file,
-              line: location.lineNumber,
-              column: location.columnNumber,
-              rule: name,
-              message: message,
-            ),
-          );
-        }
-      }
+      if (result is ResolvedUnitResult) findings.addAll(_findingsIn(file, result));
     }
   }
   return findings;
 });
+
+/// Gives the findings of each rule in the resolved [result] of the [file], in the sequence of the rules.
+List<LintFinding> _findingsIn(String file, ResolvedUnitResult result) => [
+  for (final (name, message, find) in _rules)
+    for (final entity in find(result.unit))
+      LintFinding(
+        path: file,
+        line: result.lineInfo.getLocation(entity.offset).lineNumber,
+        column: result.lineInfo.getLocation(entity.offset).columnNumber,
+        rule: name,
+        message: message,
+      ),
+];
 
 /// Gives the folders of the code of the app of the service in [service]: the code that `cadence check` lints.
 ///
@@ -113,27 +112,38 @@ Future<Checked<List<LintFinding>>> runLints(List<String> folders) => Checked.gua
 List<String> lintFolders(Directory service) {
   final own = p.join(p.absolute(service.path), 'lib');
   try {
-    final pubspec = loadYaml(File(p.join(service.path, 'pubspec.yaml')).readAsStringSync());
-    final dependencies = pubspec is YamlMap ? pubspec['dependencies'] : null;
-    final config = _packageConfig(Directory(p.absolute(service.path)));
-    if (dependencies is! YamlMap || config == null) return [own];
-    final json = jsonDecode(config.readAsStringSync());
-    final packages = json is Map<String, Object?> ? json['packages'] : null;
-    if (packages is! List<Object?>) return [own];
-    final workspace = config.parent.parent.path;
-    return [
-      own,
-      for (final package in packages.whereType<Map<String, Object?>>())
-        if (package['name'] case final String name
-            when dependencies.containsKey(name) && name != 'cadence' && !name.startsWith('cadence_'))
-          if (package['rootUri'] case final String rootUri)
-            if (p.fromUri(config.uri.resolve(rootUri.endsWith('/') ? rootUri : '$rootUri/')) case final root
-                when p.isWithin(workspace, root))
-              p.join(p.normalize(root), 'lib'),
-    ];
+    return [own, ..._dependencyFolders(service)];
   } on Object {
     return [own];
   }
+}
+
+/// Gives the `lib` folder of each local package that is in the `dependencies` of the [service].
+///
+/// If the service has no `dependencies` or no package config, gives an empty list. This function can throw.
+List<String> _dependencyFolders(Directory service) {
+  final pubspec = loadYaml(File(p.join(service.path, 'pubspec.yaml')).readAsStringSync());
+  final dependencies = pubspec is YamlMap ? pubspec['dependencies'] : null;
+  final config = _packageConfig(Directory(p.absolute(service.path)));
+  if (dependencies is! YamlMap || config == null) return const [];
+  final json = jsonDecode(config.readAsStringSync());
+  final packages = json is Map<String, Object?> ? json['packages'] : null;
+  if (packages is! List<Object?>) return const [];
+  return [
+    for (final package in packages.whereType<Map<String, Object?>>())
+      if (package['name'] case final String name
+          when dependencies.containsKey(name) && name != 'cadence' && !name.startsWith('cadence_'))
+        ?_localLib(config, package['rootUri']),
+  ];
+}
+
+/// Gives the `lib` folder of the package at [rootUri] of the [config], or `null`.
+///
+/// A package out of the folder of the workspace is in the cache of pub. Thus it gives `null`.
+String? _localLib(File config, Object? rootUri) {
+  if (rootUri is! String) return null;
+  final root = p.fromUri(config.uri.resolve(rootUri.endsWith('/') ? rootUri : '$rootUri/'));
+  return p.isWithin(config.parent.parent.path, root) ? p.join(p.normalize(root), 'lib') : null;
 }
 
 /// Finds `.dart_tool/package_config.json` in [directory] or in a folder above it, or gives `null`.
