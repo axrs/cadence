@@ -839,25 +839,9 @@
       "function-length": 40
     }
   },
-  "packages/cadence_webhooks/lib/src/outgoing/outgoing_webhooks.dart": {
-    "WebhookEvent._route": {
-      "function-length": 25
-    },
-    "_Deliver.run": {
-      "function-length": 50
-    }
-  },
-  "packages/cadence_webhooks/lib/src/standard_webhooks.dart": {
-    "StandardWebhookAuthenticator.signatureOf": {
-      "function-length": 21
-    }
-  },
   "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {
     "InMemoryDeliveryLog._calls": {
       "mutable-field": 1
-    },
-    "WebhookAuthenticator.authenticate": {
-      "function-length": 39
     }
   },
   "packages/cadence_xml/lib/src/xml_codec.dart": {

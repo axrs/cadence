@@ -128,15 +128,7 @@ final class StandardWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
     // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. A larger time is not a time.
     if (id == null || id.isEmpty || id.contains('.') || timestamp == null || timestamp < 0) return null;
     if (timestamp > 8640000000000) return null;
-    final signatures = <List<int>>[];
-    for (final value in request.header(scheme)!.split(' ')) {
-      if (!value.startsWith('v1,')) continue;
-      try {
-        signatures.add(base64.decode(value.substring(3)));
-      } on FormatException {
-        // A signature that is not base64 cannot match. Try the next signature.
-      }
-    }
+    final signatures = _signaturesOf(request.header(scheme)!);
     if (signatures.isEmpty) return null;
     return WebhookSignature(
       payload: [...utf8.encode('$id.$timestamp.'), ...body],
@@ -144,5 +136,21 @@ final class StandardWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
       signedAt: DateTime.fromMillisecondsSinceEpoch(timestamp * 1000, isUtc: true),
       deliveryId: id,
     );
+  }
+
+  /// Gives the bytes of each `v1` signature of the [header].
+  static List<List<int>> _signaturesOf(String header) => [
+    for (final value in header.split(' '))
+      if (value.startsWith('v1,')) ?_decoded(value.substring(3)),
+  ];
+
+  /// Gives the bytes of the base64 [text], or `null` if it is not base64.
+  static List<int>? _decoded(String text) {
+    try {
+      return base64.decode(text);
+    } on FormatException {
+      // A signature that is not base64 cannot match. Try the next signature.
+      return null;
+    }
   }
 }

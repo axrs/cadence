@@ -152,13 +152,14 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     if (request.header(scheme) == null) {
       return Refused(Issues.single(AuthenticationRequired(scheme: scheme)));
     }
-    final Uint8List body;
-    switch (await request.body.bytes(limit: maxBodyBytes)) {
-      case Fail(:final issues):
-        return Refused(issues);
-      case Pass(:final value):
-        body = value;
-    }
+    return switch (await request.body.bytes(limit: maxBodyBytes)) {
+      Fail(:final issues) => Refused(issues),
+      Pass(value: final body) => await _checked(deps, request, body),
+    };
+  }
+
+  /// Checks the signature of the [request] and its [body] with the secrets of the [deps].
+  Future<AuthOutcome> _checked(D deps, RawRequest request, Uint8List body) async {
     final keys = [
       for (final secret in secrets(deps))
         if (keyOf(secret) case final key when key.length >= minSecretBytes) key,
@@ -166,29 +167,42 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     if (keys.isEmpty) return Refused(Issues.single(const Unavailable()));
     final signature = signatureOf(request, body);
     if (signature == null || signature.signatures.isEmpty) return _invalid('signature');
+    if (_isLate(signature)) return _invalid('timestamp');
+    if (!_verifies(keys, signature)) return _invalid('signature');
+    if (await _replayed(signature) case final refused?) return refused;
+    return Authenticated(_identityOf(signature));
+  }
+
+  /// `true` if the time of the [signature] is not in the [tolerance] of the clock.
+  bool _isLate(WebhookSignature signature) {
     if (tolerance case final tolerance?) {
       final signedAt = signature.signedAt;
-      if (signedAt == null || clock.now().difference(signedAt).abs() > tolerance) return _invalid('timestamp');
+      return signedAt == null || clock.now().difference(signedAt).abs() > tolerance;
     }
-    if (!_verifies(keys, signature)) return _invalid('signature');
+    return false;
+  }
+
+  /// Gives a `Refused` if the [replay] window saw the [signature] before, or cannot tell. Else gives `null`.
+  Future<AuthOutcome?> _replayed(WebhookSignature signature) async {
     if (replay case final window?) {
       final key = '$provider:${_digest(signature.payload)}';
       final first = await window._first(key, clock.now(), signedAt: signature.signedAt, tolerance: tolerance);
       if (first case Fail(:final issues)) return Refused(issues);
       if (first case Pass(value: false)) return _invalid('replay');
     }
-    return Authenticated(
-      Identity(
-        subject: 'webhook:$provider',
-        issuer: provider,
-        kind: .webhook,
-        claims: {
-          'signedAt': ?signature.signedAt?.toUtc().toIso8601String(),
-          'deliveryId': ?signature.deliveryId,
-        },
-      ),
-    );
+    return null;
   }
+
+  /// Gives the identity of the provider of the [signature].
+  Identity _identityOf(WebhookSignature signature) => Identity(
+    subject: 'webhook:$provider',
+    issuer: provider,
+    kind: .webhook,
+    claims: {
+      'signedAt': ?signature.signedAt?.toUtc().toIso8601String(),
+      'deliveryId': ?signature.deliveryId,
+    },
+  );
 
   /// Gives `true` if the HMAC of one key agrees with one signature. Each comparison takes the same time.
   bool _verifies(List<List<int>> keys, WebhookSignature signature) {

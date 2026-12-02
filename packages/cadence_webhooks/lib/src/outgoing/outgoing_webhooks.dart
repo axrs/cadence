@@ -43,28 +43,25 @@ final class WebhookEvent<E extends Object> {
   EffectRoute<D> _route<D>(Job<WebhookMessage, D> fanOut, JobStore Function(D deps) store) => EffectRoute.outbox(
     contract,
     name: type,
-    handle: (value, ctx, deps) async {
-      final Object? data;
-      switch (contract.encode(value)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          data = value;
-      }
-      return store(deps).enqueue(
-        QueuedJob(
-          jobId: ctx.effectId,
-          name: fanOut.name,
-          input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: jsonEncode(data))),
-          enqueuedAt: ctx.recordedAt,
-          dueAt: ctx.recordedAt,
-          queue: fanOut.queue.name,
-          requestId: ctx.requestId,
-          traceId: ctx.traceId,
-          traceparent: ctx.traceparent,
-        ),
-      );
+    handle: (value, ctx, deps) async => switch (contract.encode(value)) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: final data) => await store(deps).enqueue(_queuedJob(fanOut, ctx, data)),
     },
+  );
+
+  /// Gives the job that sends the event [data] to the subscriptions with the [fanOut] job.
+  ///
+  /// The job has the id of the effect, and it is due at once.
+  QueuedJob _queuedJob<D>(Job<WebhookMessage, D> fanOut, EffectContext ctx, Object? data) => QueuedJob(
+    jobId: ctx.effectId,
+    name: fanOut.name,
+    input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: jsonEncode(data))),
+    enqueuedAt: ctx.recordedAt,
+    dueAt: ctx.recordedAt,
+    queue: fanOut.queue.name,
+    requestId: ctx.requestId,
+    traceId: ctx.traceId,
+    traceparent: ctx.traceparent,
   );
 }
 
@@ -313,6 +310,9 @@ final class _FanOut<D> extends JobHandler<WebhookMessage> {
   }
 }
 
+/// The subscription store, the subscription and the signer of one delivery.
+typedef _Target = ({SubscriptionStore store, WebhookSubscription target, StandardWebhookSigner signer});
+
 final class _Deliver<D> extends JobHandler<WebhookDelivery> {
   _Deliver(this.webhooks, this.deps);
 
@@ -322,32 +322,40 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
   @override
   Future<Checked<JobOutcome>> run(WebhookDelivery delivery, JobContext ctx) async {
     final store = webhooks.subscriptions(deps);
-    final WebhookSubscription? target;
-    switch (await store.find(delivery.subscriptionId)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(:final value):
-        target = value;
-    }
+    final found = await store.find(delivery.subscriptionId);
+    if (found case Fail(:final issues)) return Fail(issues);
+    final target = found.valueOrNull;
     if (target == null || target.state == .disabled) {
       return const Pass(JobOutcome.cancelled(reason: 'the subscription is deleted or disabled'));
     }
-    final StandardWebhookSigner signer;
-    switch (StandardWebhookSigner.of(target.secrets)) {
-      case Fail():
-        return const Pass(JobOutcome.cancelled(reason: 'the secrets of the subscription are not correct'));
-      case Pass(:final value):
-        signer = value;
-    }
+    return switch (StandardWebhookSigner.of(target.secrets)) {
+      Fail() => const Pass(JobOutcome.cancelled(reason: 'the secrets of the subscription are not correct')),
+      Pass(value: final signer) => await _deliver((store: store, target: target, signer: signer), delivery, ctx),
+    };
+  }
+
+  /// Sends the [delivery] to the target of [to], records the attempt, and gives the outcome of the job.
+  Future<Checked<JobOutcome>> _deliver(_Target to, WebhookDelivery delivery, JobContext ctx) async {
     final started = ctx.clock.now();
     final body = utf8.encode(delivery.body);
-    final (status, error) = await _send(
-      target.url,
-      signer.headers(id: delivery.messageId, at: started, body: body),
-      body,
-    );
+    final headers = to.signer.headers(id: delivery.messageId, at: started, body: body);
+    final sent = await _send(to.target.url, headers, body);
+    final attempt = _attemptOf(delivery, ctx, target: to.target, started: started, sent: sent);
+    if (await webhooks.deliveries(deps).record(attempt) case Fail(:final issues)) return Fail(issues);
+    return _outcome(to.store, attempt);
+  }
+
+  /// Gives the attempt of the [delivery] to the [target], from the status and the error that [sent] has.
+  static WebhookAttempt _attemptOf(
+    WebhookDelivery delivery,
+    JobContext ctx, {
+    required WebhookSubscription target,
+    required DateTime started,
+    required (int?, String?) sent,
+  }) {
+    final (status, error) = sent;
     final delivered = status != null && status >= 200 && status < 300;
-    final attempt = WebhookAttempt(
+    return WebhookAttempt(
       subscriptionId: target.id,
       messageId: delivery.messageId,
       eventType: delivery.type,
@@ -358,19 +366,26 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
       error: error ?? (delivered ? null : 'the status ${status ?? 'with no number'} is not 2xx'),
       duration: ctx.clock.now().difference(started),
     );
-    if (await webhooks.deliveries(deps).record(attempt) case Fail(:final issues)) return Fail(issues);
-    final WebhookSubscription after;
-    switch (await store.recordOutcome(target.id, delivered: delivered, at: started)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(:final value):
-        after = value;
-    }
+  }
+
+  /// Records the outcome of the [attempt] in the [store], and gives the outcome of the job.
+  ///
+  /// If the subscription failed for [OutgoingWebhooks.disableAfter] or more, disables the subscription.
+  Future<Checked<JobOutcome>> _outcome(SubscriptionStore store, WebhookAttempt attempt) async {
+    final delivered = attempt.outcome == .delivered;
+    final started = attempt.at;
+    final recorded = await store.recordOutcome(attempt.subscriptionId, delivered: delivered, at: started);
+    if (recorded case Fail(:final issues)) return Fail(issues);
     if (delivered) return const Pass(JobOutcome.done());
+    final after = recorded.valueOrNull!;
     if (after.failingSince case final since? when !started.difference(since).isNegative) {
       if (started.difference(since) >= webhooks.disableAfter) return _disable(store, after, started);
     }
-    return Fail(Issues.single(UpstreamFailed('webhook ${target.id}', cause: attempt.error, upstreamStatus: status)));
+    return Fail(
+      Issues.single(
+        UpstreamFailed('webhook ${attempt.subscriptionId}', cause: attempt.error, upstreamStatus: attempt.status),
+      ),
+    );
   }
 
   /// Gives the status, or the reason that the request was not sent or not answered.
