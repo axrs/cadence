@@ -137,17 +137,24 @@ final class PgTx {
         return commit ? Fail(issues) : Checked.ok;
       case Pass(value: final connection):
         try {
-          if (commit && connection.transactionStatus == .error) {
-            // Postgres does a rollback for a `COMMIT` after a failed statement, and does not give an error.
-            await _run(connection, 'ROLLBACK');
-            return Fail(Issues.single(Unexpected(StateError('A statement failed. The transaction rolled back.'))));
-          }
-          return await _run(connection, commit ? 'COMMIT' : 'ROLLBACK');
+          return await _end(connection, commit: commit);
         } finally {
           _release.complete();
           await _held;
         }
     }
+  }
+
+  /// Ends the transaction on the [connection] with `COMMIT` if [commit] is `true`, else with `ROLLBACK`.
+  ///
+  /// After a failed statement, a commit does a rollback, and gives a `Fail`.
+  Future<Checked<void>> _end(Connection connection, {required bool commit}) async {
+    if (commit && connection.transactionStatus == .error) {
+      // Postgres does a rollback for a `COMMIT` after a failed statement, and does not give an error.
+      await _run(connection, 'ROLLBACK');
+      return Fail(Issues.single(Unexpected(StateError('A statement failed. The transaction rolled back.'))));
+    }
+    return _run(connection, commit ? 'COMMIT' : 'ROLLBACK');
   }
 
   Future<Checked<Connection>> _connection() => _opened ??= _open();
@@ -157,26 +164,32 @@ final class PgTx {
     final unavailable = Fail<Connection>(Issues.single(const Unavailable(retryAfter: PgPool.retryAfter)));
     // If the pool gives no connection in time, do not wait more. The pool gives the connection back when it comes.
     final timer = Timer(_pool.acquireTimeout, () => opened.complete(unavailable));
-    _held = _pool.pool
-        .withConnection((connection) async {
-          timer.cancel();
-          if (opened.isCompleted) return;
-          final begun = await _begin(connection);
-          opened.complete(begun);
-          // Keep the connection until the commit or the rollback. If the transaction did not begin, the pool closes
-          // the connection.
-          if (begun is Pass) await _release.future;
-        })
-        .then<void>(
-          (_) {},
-          onError: (Object error, StackTrace stackTrace) {
-            // The pool did not give a connection.
-            timer.cancel();
-            if (!opened.isCompleted) opened.complete(unavailable);
-          },
-        );
+    _held = _hold(opened, timer, unavailable);
     return opened.future;
   }
+
+  /// Asks the pool for a connection, and begins the transaction on it. Completes [opened] with the result.
+  ///
+  /// The connection stays held until the commit or the rollback. If the pool gives no connection, completes
+  /// [opened] with [unavailable].
+  Future<void> _hold(Completer<Checked<Connection>> opened, Timer timer, Fail<Connection> unavailable) => _pool.pool
+      .withConnection((connection) async {
+        timer.cancel();
+        if (opened.isCompleted) return;
+        final begun = await _begin(connection);
+        opened.complete(begun);
+        // Keep the connection until the commit or the rollback. If the transaction did not begin, the pool closes
+        // the connection.
+        if (begun is Pass) await _release.future;
+      })
+      .then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          // The pool did not give a connection.
+          timer.cancel();
+          if (!opened.isCompleted) opened.complete(unavailable);
+        },
+      );
 
   Future<Checked<Connection>> _begin(Connection connection) async {
     final timeout = options.timeout;

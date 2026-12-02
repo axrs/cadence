@@ -99,31 +99,28 @@ LIMIT 1''');
   @override
   Future<Checked<void>> enqueue(QueuedJob job) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final Object? input;
     switch (StoredData.toJson(job.input)) {
       case Fail(:final issues):
         return Fail(issues);
-      case Pass(:final value):
-        input = value;
+      case Pass(value: final input):
+        return (await tx.execute(_enqueue, parameters: _jobParameters(job, input))).map((_) {});
     }
-    final added = await tx.execute(
-      _enqueue,
-      parameters: {
-        'jobId': job.jobId,
-        'name': job.name,
-        'input': input,
-        'queue': job.queue,
-        'dedupeKey': job.dedupeKey,
-        'requestId': job.requestId,
-        'traceId': job.traceId,
-        'traceparent': job.traceparent,
-        'scheduledFor': job.scheduledFor?.toUtc(),
-        'enqueuedAt': job.enqueuedAt.toUtc(),
-        'dueAt': job.dueAt.toUtc(),
-      },
-    );
-    return added.map((_) {});
   }
+
+  /// Gives the parameters of the [job], with its [input] as JSON.
+  static Map<String, Object?> _jobParameters(QueuedJob job, Object? input) => {
+    'jobId': job.jobId,
+    'name': job.name,
+    'input': input,
+    'queue': job.queue,
+    'dedupeKey': job.dedupeKey,
+    'requestId': job.requestId,
+    'traceId': job.traceId,
+    'traceparent': job.traceparent,
+    'scheduledFor': job.scheduledFor?.toUtc(),
+    'enqueuedAt': job.enqueuedAt.toUtc(),
+    'dueAt': job.dueAt.toUtc(),
+  };
 
   /// Claims a maximum of [limit] free jobs of the [queue], in the sequence of the time from which they are ready.
   ///
@@ -201,22 +198,8 @@ LIMIT 1''');
 
   /// Gives the claimed job of the [row], with its ready time for the sequence.
   static (ClaimedJob, DateTime) _claimedOf(ResultRow row) {
-    final [
-      jobId,
-      name,
-      input,
-      queue,
-      dedupeKey,
-      requestId,
-      traceId,
-      traceparent,
-      scheduledFor,
-      enqueuedAt,
-      dueAt,
-      readyAt,
-      attempts,
-      issues,
-    ] = row;
+    final [jobId, name, input, queue, dedupeKey, requestId, traceId] = row.sublist(0, 7);
+    final [traceparent, scheduledFor, enqueuedAt, dueAt, readyAt, attempts, issues] = row.sublist(7);
     final job = QueuedJob(
       jobId: jobId! as String,
       name: name! as String,

@@ -45,33 +45,38 @@ final class PgContainer {
   /// Starts a container, and waits until the database accepts connections.
   static Future<PgContainer> start() async {
     final runtime = containerRuntime!;
-    final run = await Process.run(runtime, [
-      'run',
-      '--detach',
-      '--rm',
-      '--label',
-      'cadence.test=postgres',
-      '--env',
-      'POSTGRES_PASSWORD=cadence',
-      '--publish',
-      '127.0.0.1::5432',
-      postgresImage,
-    ]);
+    final run = await Process.run(runtime, _runArguments);
     if (run.exitCode != 0) throw StateError('$runtime run failed: ${run.stderr}');
     final id = (run.stdout as String).trim();
     final port = await Process.run(runtime, ['port', id, '5432/tcp']);
     final address = (port.stdout as String).trim().split('\n').first;
-    final endpoint = Endpoint(
-      host: '127.0.0.1',
-      port: int.parse(address.substring(address.lastIndexOf(':') + 1)),
-      database: 'postgres',
-      username: 'postgres',
-      password: 'cadence',
-    );
-    final container = PgContainer._(runtime, id, endpoint);
+    final container = PgContainer._(runtime, id, _endpointOf(address));
     await container._ready();
     return container;
   }
+
+  /// The arguments of `run`: a container of [postgresImage] with a label, a password and a free local port.
+  static const _runArguments = [
+    'run',
+    '--detach',
+    '--rm',
+    '--label',
+    'cadence.test=postgres',
+    '--env',
+    'POSTGRES_PASSWORD=cadence',
+    '--publish',
+    '127.0.0.1::5432',
+    postgresImage,
+  ];
+
+  /// Gives the endpoint of the database at the local [address] that `port` gives, for example `127.0.0.1:5432`.
+  static Endpoint _endpointOf(String address) => Endpoint(
+    host: '127.0.0.1',
+    port: int.parse(address.substring(address.lastIndexOf(':') + 1)),
+    database: 'postgres',
+    username: 'postgres',
+    password: 'cadence',
+  );
 
   Future<void> _ready() async {
     final until = DateTime.now().add(const Duration(seconds: 60));

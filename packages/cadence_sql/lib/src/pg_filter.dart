@@ -81,37 +81,16 @@ final class PgFilter {
   ///
   /// The result is `Pass` in each other case. This function does not throw.
   static Checked<PgFilter> of(Map<String, Filter<Object?>?> filters, {required Map<String, PgFilterColumn> columns}) {
-    final terms = <String>[];
-    final params = <Object?>[];
-    final problems = <String>[];
+    final builder = _FilterBuilder();
     for (final MapEntry(key: field, value: filter) in filters.entries) {
       if (filter == null) continue;
-      final column = columns[field];
-      if (column == null) {
-        problems.add('the filter $field has no column');
-        continue;
-      }
-      for (final condition in filter.conditions) {
-        final values = [for (final value in condition.values) column.paramOf(value)];
-        if (column.elementType case final type? when !_sqlType.hasMatch(type)) {
-          problems.add('the element type of $field is not an SQL type name: $type');
-          continue;
-        }
-        final term = column.array
-            ? _arrayTerm(column.name, condition, values, elementType: column.elementType ?? 'text')
-            : _term(column.name, condition, values);
-        if (term == null) {
-          problems.add('the array column of $field cannot use ${condition.op.wire}');
-          continue;
-        }
-        terms.add(term);
-        params.addAll(condition.op == .prefix ? ['${_escape('${values.single ?? ''}')}%'] : values);
+      if (columns[field] case final column?) {
+        builder.addAll(field, column, filter);
+      } else {
+        builder.problems.add('the filter $field has no column');
       }
     }
-    if (problems.isNotEmpty) {
-      return Fail(Issues.single(Unexpected(StateError('PgFilter: ${problems.join('; ')}.'))));
-    }
-    return Pass(PgFilter._(terms.isEmpty ? 'TRUE' : terms.join(' AND '), List.unmodifiable(params)));
+    return builder.result();
   }
 
   /// No filter: the condition is `TRUE`, with no parameters.
@@ -172,3 +151,43 @@ typedef FilterColumn = PgFilterColumn;
 /// The old name of [PgFilter].
 @Deprecated('Use PgFilter. This name goes away in a later version.')
 typedef SqlFilter = PgFilter;
+
+/// Collects the terms, the parameters and the problems of the filters of a [PgFilter].
+final class _FilterBuilder {
+  /// The SQL condition of each filter condition.
+  final terms = <String>[];
+
+  /// The parameters of the terms, in their sequence.
+  final params = <Object?>[];
+
+  /// The problems of the filters.
+  final problems = <String>[];
+
+  /// Adds a term for each condition of the [filter] of the [field] on the [column].
+  void addAll(String field, PgFilterColumn column, Filter<Object?> filter) {
+    for (final condition in filter.conditions) {
+      final values = [for (final value in condition.values) column.paramOf(value)];
+      if (column.elementType case final type? when !PgFilter._sqlType.hasMatch(type)) {
+        problems.add('the element type of $field is not an SQL type name: $type');
+        continue;
+      }
+      final term = column.array
+          ? PgFilter._arrayTerm(column.name, condition, values, elementType: column.elementType ?? 'text')
+          : PgFilter._term(column.name, condition, values);
+      if (term == null) {
+        problems.add('the array column of $field cannot use ${condition.op.wire}');
+        continue;
+      }
+      terms.add(term);
+      params.addAll(condition.op == .prefix ? ['${PgFilter._escape('${values.single ?? ''}')}%'] : values);
+    }
+  }
+
+  /// Gives the filter of the terms, or a `Fail` with each problem.
+  Checked<PgFilter> result() {
+    if (problems.isNotEmpty) {
+      return Fail(Issues.single(Unexpected(StateError('PgFilter: ${problems.join('; ')}.'))));
+    }
+    return Pass(PgFilter._(terms.isEmpty ? 'TRUE' : terms.join(' AND '), List.unmodifiable(params)));
+  }
+}

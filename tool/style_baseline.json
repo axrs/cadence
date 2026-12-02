@@ -548,37 +548,6 @@
       "function-length": 26
     }
   },
-  "packages/cadence_sql/lib/src/pg_container.dart": {
-    "PgContainer.start": {
-      "function-length": 27
-    }
-  },
-  "packages/cadence_sql/lib/src/pg_filter.dart": {
-    "PgFilter.of": {
-      "function-length": 31
-    }
-  },
-  "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
-    "PgIdempotencyStore.complete": {
-      "function-length": 24
-    }
-  },
-  "packages/cadence_sql/lib/src/pg_job_store.dart": {
-    "PgJobStore._claimedOf": {
-      "function-length": 30
-    },
-    "PgJobStore.enqueue": {
-      "function-length": 25
-    }
-  },
-  "packages/cadence_sql/lib/src/pg_outbox_store.dart": {
-    "PgOutboxStore._entryOf": {
-      "function-length": 34
-    },
-    "PgOutboxStore.append": {
-      "function-length": 27
-    }
-  },
   "packages/cadence_sql/lib/src/pg_outbox_wake.dart": {
     "PgOutboxWake._closed": {
       "mutable-field": 1
@@ -588,17 +557,11 @@
     }
   },
   "packages/cadence_sql/lib/src/pg_pool.dart": {
-    "PgTx._close": {
-      "function-length": 23
-    },
     "PgTx._closed": {
       "mutable-field": 1
     },
     "PgTx._held": {
       "mutable-field": 1
-    },
-    "PgTx._open": {
-      "function-length": 23
     },
     "PgTx._opened": {
       "mutable-field": 1

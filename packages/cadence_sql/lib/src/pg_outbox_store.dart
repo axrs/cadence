@@ -92,29 +92,7 @@ RETURNING 1''');
   @override
   Future<Checked<void>> append(List<EffectEnvelope> envelopes) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final appended = await OutboxStore.appendEach(
-      envelopes,
-      (envelope) async => switch (StoredData.toJson(envelope.data)) {
-        Fail(:final issues) => Fail(issues),
-        Pass(value: final data) => (await tx.execute(
-          _append,
-          parameters: {
-            'effectId': envelope.effectId,
-            'type': envelope.type,
-            'data': data,
-            'eager': envelope.eager,
-            'requestId': envelope.requestId,
-            'endpoint': envelope.endpoint,
-            'recordedAt': envelope.recordedAt.toUtc(),
-            'orderingKey': envelope.orderingKey,
-            'traceId': envelope.traceId,
-            'traceparent': envelope.traceparent,
-            'subject': envelope.subject,
-            'version': envelope.version,
-          },
-        )).map((rows) => rows.isNotEmpty),
-      },
-    );
+    final appended = await OutboxStore.appendEach(envelopes, _appendOne);
     // Postgres sends one notification at the commit, also for many calls in one transaction.
     if (appended is Fail || !notify || envelopes.isEmpty) return appended;
     return (await tx.execute(_notify)).map((_) {});
@@ -185,41 +163,54 @@ RETURNING 1''');
   }
 
   static OutboxEntry _entryOf(ResultRow row) {
-    final [
-      effectId,
-      type,
-      data,
-      eager,
-      requestId,
-      endpoint,
-      recordedAt,
-      orderingKey,
-      traceId,
-      traceparent,
-      subject,
-      version,
-      attempts,
-      issues,
-    ] = row;
-    return OutboxEntry(
-      EffectEnvelope(
-        effectId: effectId! as String,
-        type: type! as String,
-        data: data,
-        eager: eager! as bool,
-        requestId: requestId! as String,
-        endpoint: endpoint! as String,
-        recordedAt: (recordedAt! as DateTime).toUtc(),
-        orderingKey: orderingKey as String?,
-        traceId: traceId as String?,
-        traceparent: traceparent as String?,
-        subject: subject as String?,
-        version: version as String?,
-      ),
-      attempt: attempts! as int,
-      issues: StoredIssue.fromJson(issues),
+    final [attempts, issues] = row.sublist(12);
+    return OutboxEntry(_envelopeOf(row), attempt: attempts! as int, issues: StoredIssue.fromJson(issues));
+  }
+
+  /// Gives the envelope of the first twelve columns of the [row].
+  static EffectEnvelope _envelopeOf(ResultRow row) {
+    final [effectId, type, data, eager, requestId, endpoint, recordedAt] = row.sublist(0, 7);
+    final [orderingKey, traceId, traceparent, subject, version] = row.sublist(7, 12);
+    return EffectEnvelope(
+      effectId: effectId! as String,
+      type: type! as String,
+      data: data,
+      eager: eager! as bool,
+      requestId: requestId! as String,
+      endpoint: endpoint! as String,
+      recordedAt: (recordedAt! as DateTime).toUtc(),
+      orderingKey: orderingKey as String?,
+      traceId: traceId as String?,
+      traceparent: traceparent as String?,
+      subject: subject as String?,
+      version: version as String?,
     );
   }
+
+  /// Inserts the [envelope], and gives `true` if the table did not have its effect id.
+  Future<Checked<bool>> _appendOne(EffectEnvelope envelope) async => switch (StoredData.toJson(envelope.data)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: final data) => (await tx.execute(
+      _append,
+      parameters: _envelopeParameters(envelope, data),
+    )).map((rows) => rows.isNotEmpty),
+  };
+
+  /// Gives the parameters of the [envelope], with its [data] as JSON.
+  static Map<String, Object?> _envelopeParameters(EffectEnvelope envelope, Object? data) => {
+    'effectId': envelope.effectId,
+    'type': envelope.type,
+    'data': data,
+    'eager': envelope.eager,
+    'requestId': envelope.requestId,
+    'endpoint': envelope.endpoint,
+    'recordedAt': envelope.recordedAt.toUtc(),
+    'orderingKey': envelope.orderingKey,
+    'traceId': envelope.traceId,
+    'traceparent': envelope.traceparent,
+    'subject': envelope.subject,
+    'version': envelope.version,
+  };
 
   static int _bySequence(OutboxEntry a, OutboxEntry b) {
     final order = a.envelope.recordedAt.compareTo(b.envelope.recordedAt);

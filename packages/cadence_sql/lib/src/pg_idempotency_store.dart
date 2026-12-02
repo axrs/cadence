@@ -90,30 +90,28 @@ RETURNING 1''');
     required Duration retention,
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final Object? data;
     switch (StoredData.toJson(response.data)) {
       case Fail(:final issues):
         return Fail(issues);
-      case Pass(:final value):
-        data = value;
+      case Pass(value: final data):
+        final now = _clock.now().toUtc();
+        final completed = await tx.execute(
+          _complete,
+          parameters: {..._keyOf(key), ..._responseParameters(response, data), 'until': now.add(retention), 'now': now},
+        );
+        return completed.andThen(
+          (rows) => rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', id: key.key))) : Checked.ok,
+        );
     }
-    final now = _clock.now().toUtc();
-    final completed = await tx.execute(
-      _complete,
-      parameters: {
-        ..._keyOf(key),
-        'until': now.add(retention),
-        'now': now,
-        'status': response.status,
-        'headers': StoredResponse.headersToJson(response.headers),
-        'data': data,
-        'contract': response.contract,
-      },
-    );
-    return completed.andThen(
-      (rows) => rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', id: key.key))) : Checked.ok,
-    );
   }
+
+  /// Gives the parameters of the stored [response] with its [data] as JSON.
+  static Map<String, Object?> _responseParameters(StoredResponse response, Object? data) => {
+    'status': response.status,
+    'headers': StoredResponse.headersToJson(response.headers),
+    'data': data,
+    'contract': response.contract,
+  };
 
   /// Removes the row of the [key] in the transaction.
   ///
