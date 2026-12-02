@@ -70,15 +70,10 @@ final class DynamoSessionStore implements SessionStore {
 
   @override
   Future<Checked<bool>> touch(String hash, {required DateTime now}) async {
-    final Session session;
-    switch (await find(hash, now: now)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(value: null):
-        return const Pass(false);
-      case Pass(value: final found?):
-        session = found;
-    }
+    final found = await find(hash, now: now);
+    if (found case Fail(:final issues)) return Fail(issues);
+    final session = found.valueOrNull;
+    if (session == null) return const Pass(false);
     final touched = session.copyWith(touchedAt: now);
     return switch (await client('UpdateItem', {
       'TableName': table,
@@ -102,39 +97,14 @@ final class DynamoSessionStore implements SessionStore {
   }) async {
     // A concurrent touch or rotation makes the transaction fail. Then read the session again, and try again.
     for (var attempt = 0; attempt < _attempts; attempt++) {
-      final Session old;
-      switch (await find(hash, now: now)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(value: null):
-          return const Pass(null);
-        case Pass(value: final found?):
-          old = found;
-      }
+      final found = await find(hash, now: now);
+      if (found case Fail(:final issues)) return Fail(issues);
+      final old = found.valueOrNull;
+      if (old == null) return const Pass(null);
       final moved = old.copyWith(hash: newHash, touchedAt: now, data: data);
-      final Map<String, Object?> item;
-      switch (_itemOf(moved)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          item = value;
-      }
-      final written = await client('TransactWriteItems', {
-        'TransactItems': [
-          {
-            'Delete': {
-              'TableName': table,
-              'Key': _key(hash),
-              'ConditionExpression': 'touched_at = :touched',
-              'ExpressionAttributeValues': {':touched': millisValue(old.touchedAt)},
-            },
-          },
-          {
-            'Put': {'TableName': table, 'Item': item, 'ConditionExpression': 'attribute_not_exists(pk)'},
-          },
-        ],
-      });
-      switch (written) {
+      final item = _itemOf(moved);
+      if (item case Fail(:final issues)) return Fail(issues);
+      switch (await client('TransactWriteItems', _moveTransaction(hash, old, item.valueOrNull!))) {
         case Pass():
           return Pass(moved);
         case Fail(issues: Issues(firstOrNull: Issue(kind: Conflict()))):
@@ -146,6 +116,25 @@ final class DynamoSessionStore implements SessionStore {
     return Fail(Issues.single(UnitOfWork.concurrentUpdate, source: .store));
   }
 
+  /// Gives the transaction that deletes the [old] session of the [hash] and puts the [item] of the new session.
+  ///
+  /// The delete fails if a touch changed the old session after the read.
+  Map<String, Object?> _moveTransaction(String hash, Session old, Map<String, Object?> item) => {
+    'TransactItems': [
+      {
+        'Delete': {
+          'TableName': table,
+          'Key': _key(hash),
+          'ConditionExpression': 'touched_at = :touched',
+          'ExpressionAttributeValues': {':touched': millisValue(old.touchedAt)},
+        },
+      },
+      {
+        'Put': {'TableName': table, 'Item': item, 'ConditionExpression': 'attribute_not_exists(pk)'},
+      },
+    ],
+  };
+
   @override
   Future<Checked<void>> delete(String hash) async =>
       (await client('DeleteItem', {'TableName': table, 'Key': _key(hash)})).map((_) {});
@@ -155,38 +144,46 @@ final class DynamoSessionStore implements SessionStore {
     var removed = 0;
     Object? start;
     do {
-      final Map<String, Object?> page;
-      switch (await client('Scan', {
-        'TableName': table,
-        'ConsistentRead': true,
-        'ProjectionExpression': 'pk',
-        'FilterExpression': 'idle_expires_at <= :now',
-        'ExpressionAttributeValues': {':now': millisValue(now)},
-        'ExclusiveStartKey': ?start,
-      })) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          page = value;
-      }
-      for (final key in (page['Items'] as List<Object?>? ?? const []).cast<Map<String, Object?>>()) {
-        // The condition keeps a session that a rotation or a touch made live after the scan.
-        switch (await client('DeleteItem', {
-          'TableName': table,
-          'Key': key,
-          'ConditionExpression': 'idle_expires_at <= :now',
-          'ExpressionAttributeValues': {':now': millisValue(now)},
-        })) {
-          case Pass():
-            removed++;
-          case Fail(issues: Issues(firstOrNull: Issue(kind: Conflict()))):
-            break;
-          case Fail(:final issues):
-            return Fail(issues);
-        }
-      }
+      final scanned = await client('Scan', _expiredScan(now, start));
+      if (scanned case Fail(:final issues)) return Fail(issues);
+      final page = scanned.valueOrNull!;
+      final deleted = await _deleteExpired(now, (page['Items'] as List<Object?>? ?? const []).cast());
+      if (deleted case Fail(:final issues)) return Fail(issues);
+      removed += deleted.valueOrNull!;
       start = page['LastEvaluatedKey'];
     } while (start != null);
+    return Pass(removed);
+  }
+
+  /// Gives the input of a `Scan` for the keys of the sessions that are idle at [now], from the key [start].
+  Map<String, Object?> _expiredScan(DateTime now, Object? start) => {
+    'TableName': table,
+    'ConsistentRead': true,
+    'ProjectionExpression': 'pk',
+    'FilterExpression': 'idle_expires_at <= :now',
+    'ExpressionAttributeValues': {':now': millisValue(now)},
+    'ExclusiveStartKey': ?start,
+  };
+
+  /// Deletes the sessions of the [keys] that are still idle at [now], and gives the number of deleted sessions.
+  Future<Checked<int>> _deleteExpired(DateTime now, List<Map<String, Object?>> keys) async {
+    var removed = 0;
+    for (final key in keys) {
+      // The condition keeps a session that a rotation or a touch made live after the scan.
+      switch (await client('DeleteItem', {
+        'TableName': table,
+        'Key': key,
+        'ConditionExpression': 'idle_expires_at <= :now',
+        'ExpressionAttributeValues': {':now': millisValue(now)},
+      })) {
+        case Pass():
+          removed++;
+        case Fail(issues: Issues(firstOrNull: Issue(kind: Conflict()))):
+          break;
+        case Fail(:final issues):
+          return Fail(issues);
+      }
+    }
     return Pass(removed);
   }
 

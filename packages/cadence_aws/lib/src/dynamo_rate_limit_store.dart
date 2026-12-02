@@ -38,50 +38,13 @@ final class DynamoRateLimitStore implements RateLimitStore {
     if (checks.isEmpty) return const Pass(Allowed([]));
     final keys = {for (final check in checks) RateLimitCounting.keyOf(check)};
     for (var attempt = 0; attempt < attempts; attempt++) {
-      final read = await client('BatchGetItem', {
-        'RequestItems': {
-          table: {
-            'Keys': [
-              for (final key in keys) {'pk': textValue(key)},
-            ],
-            'ConsistentRead': true,
-          },
-        },
-      });
-      final Map<String, Map<String, Object?>> items;
-      switch (read) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          final found = ((value['Responses'] as Map<String, Object?>?)?[table] as List<Object?>?) ?? const [];
-          items = {for (final item in found.cast<Map<String, Object?>>()) textOf('pk', item)!: item};
-      }
-      final steps = [
-        for (final check in checks)
-          RateLimitCounting.step(check, now, _counterOf(items[RateLimitCounting.keyOf(check)])),
-      ];
+      final read = await _read(keys);
+      if (read case Fail(:final issues)) return Fail(issues);
+      final items = read.valueOrNull!;
+      final steps = _steps(checks, items, now);
       final decision = RateLimitCounting.decide(checks, steps);
       if (decision is Limited) return Pass(decision);
-      // Two checks with one key share a counter. The last step of the key wins, the same as in the memory store.
-      final next = {
-        // The lists have the same length, so the index is always in the range.
-        // ignore: avoid-unsafe-collection-methods
-        for (final (index, step) in steps.indexed) RateLimitCounting.keyOf(checks[index]): step.next,
-      };
-      final written = await client('TransactWriteItems', {
-        'TransactItems': [
-          for (final MapEntry(:key, value: counter) in next.entries)
-            {
-              'Put': {
-                'TableName': table,
-                'Item': _itemOf(key, counter, _version(items[key]) + 1),
-                'ConditionExpression': items[key] == null ? 'attribute_not_exists(pk)' : 'version = :version',
-                if (items[key] != null) 'ExpressionAttributeValues': {':version': numberValue(_version(items[key]))},
-              },
-            },
-        ],
-      });
-      switch (written) {
+      switch (await _write(items, _nextCounters(checks, steps))) {
         case Pass():
           return Pass(decision);
         case Fail(:final issues) when !_raced(issues):
@@ -92,6 +55,60 @@ final class DynamoRateLimitStore implements RateLimitStore {
     }
     return Fail(Issues.single(UnitOfWork.concurrentUpdate));
   }
+
+  /// Reads the items of the counters of the [keys], with a consistent read. The result maps each key to its item.
+  Future<Checked<Map<String, Map<String, Object?>>>> _read(Set<String> keys) async {
+    final read = await client('BatchGetItem', {
+      'RequestItems': {
+        table: {
+          'Keys': [
+            for (final key in keys) {'pk': textValue(key)},
+          ],
+          'ConsistentRead': true,
+        },
+      },
+    });
+    return read.map((value) {
+      final found = ((value['Responses'] as Map<String, Object?>?)?[table] as List<Object?>?) ?? const [];
+      return {for (final item in found.cast<Map<String, Object?>>()) textOf('pk', item)!: item};
+    });
+  }
+
+  /// Gives the step of each of the [checks] at [now], from the counter in the [items].
+  static List<RateLimitStep> _steps(
+    List<RateLimitCheck> checks,
+    Map<String, Map<String, Object?>> items,
+    DateTime now,
+  ) => [
+    for (final check in checks) RateLimitCounting.step(check, now, _counterOf(items[RateLimitCounting.keyOf(check)])),
+  ];
+
+  /// Gives the next counter of each key of the [checks], from the [steps].
+  ///
+  /// Two checks with one key share a counter. The last step of the key wins, the same as in the memory store.
+  static Map<String, RateLimitCounter> _nextCounters(List<RateLimitCheck> checks, List<RateLimitStep> steps) => {
+    // The lists have the same length, so the index is always in the range.
+    // ignore: avoid-unsafe-collection-methods
+    for (final (index, step) in steps.indexed) RateLimitCounting.keyOf(checks[index]): step.next,
+  };
+
+  /// Writes the [next] counters in one transaction. The version of each item of [items] must not change.
+  Future<Checked<Map<String, Object?>>> _write(
+    Map<String, Map<String, Object?>> items,
+    Map<String, RateLimitCounter> next,
+  ) => client('TransactWriteItems', {
+    'TransactItems': [
+      for (final MapEntry(:key, value: counter) in next.entries)
+        {
+          'Put': {
+            'TableName': table,
+            'Item': _itemOf(key, counter, _version(items[key]) + 1),
+            'ConditionExpression': items[key] == null ? 'attribute_not_exists(pk)' : 'version = :version',
+            if (items[key] != null) 'ExpressionAttributeValues': {':version': numberValue(_version(items[key]))},
+          },
+        },
+    ],
+  });
 
   static Map<String, Object?> _itemOf(String key, RateLimitCounter counter, int version) => {
     'pk': textValue(key),

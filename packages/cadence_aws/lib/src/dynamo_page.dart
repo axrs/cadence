@@ -51,28 +51,27 @@ final class DynamoPage<S extends Enum> {
     required Map<S, DynamoSort> sorts,
     DynamoSort? defaultSort,
   }) {
-    if (request.offset != null) {
-      return Fail(Issues.single(Unexpected(StateError('DynamoPage does not page with an offset.'))));
-    }
-    if (request.sort.length > 1) {
-      return Fail(
-        Issues.single(
-          const TooLarge(Bound(measure: .items, limit: 1)),
-          at: IssuePath.query / 'sort',
-        ),
-      );
-    }
+    if (request.offset != null) return _unexpected('DynamoPage does not page with an offset.');
+    if (request.sort.length > 1) return _tooManySorts();
     final key = request.sort.firstOrNull;
     final sort = key == null ? defaultSort : sorts[key.field];
-    if (sort == null) {
-      final name = key?.field.name ?? 'default';
-      return Fail(Issues.single(Unexpected(StateError('DynamoPage has no index for the sort $name.'))));
-    }
+    if (sort == null) return _unexpected('DynamoPage has no index for the sort ${key?.field.name ?? 'default'}.');
     if (request.cursor case final cursor? when !_fits(cursor.keys, sort)) {
       return Fail(Issues.single(const InvalidCursor(), at: IssuePath.query / 'cursor'));
     }
     return Pass(DynamoPage._(request, sort, key?.descending ?? false));
   }
+
+  /// Gives a `Fail` with `Unexpected`, for a request that the paging of the app cannot read.
+  static Fail<Never> _unexpected(String message) => Fail(Issues.single(Unexpected(StateError(message))));
+
+  /// Gives a `Fail` with `TooLarge` at `/query/sort`. DynamoDB sorts by one key only.
+  static Fail<Never> _tooManySorts() => Fail(
+    Issues.single(
+      const TooLarge(Bound(measure: .items, limit: 1)),
+      at: IssuePath.query / 'sort',
+    ),
+  );
 
   /// Checks at startup that each sort of [paging] has an index in [sorts], and that [paging] has no `total`.
   ///

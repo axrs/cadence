@@ -69,29 +69,30 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     final found = <WebhookSubscription>[];
     Object? start;
     do {
-      switch (await client('Scan', {
-        'TableName': subscriptionTable,
-        'ConsistentRead': true,
-        'FilterExpression': '#state = :enabled AND (contains(event_types, :type) OR contains(event_types, :all))',
-        'ExpressionAttributeNames': {'#state': 'state'},
-        'ExpressionAttributeValues': {
-          ':enabled': {'S': 'enabled'},
-          ':type': {'S': eventType},
-          ':all': {'S': '*'},
-        },
-        'ExclusiveStartKey': ?start,
-      })) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          for (final item in (value['Items'] as List<Object?>? ?? const []).cast<Map<String, Object?>>()) {
-            found.add(_subscriptionOf(item));
-          }
-          start = value['LastEvaluatedKey'];
-      }
+      final scanned = await client('Scan', _enabledScan(eventType, start));
+      if (scanned case Fail(:final issues)) return Fail(issues);
+      final page = scanned.valueOrNull!;
+      found.addAll(_items(page).map(_subscriptionOf));
+      start = page['LastEvaluatedKey'];
     } while (start != null);
     return Pass(found..sort((a, b) => a.id.compareTo(b.id)));
   }
+
+  /// Gives the input of a `Scan` for the enabled subscriptions to the [eventType], from the key [start].
+  ///
+  /// A subscription to `*` gets each event type.
+  Map<String, Object?> _enabledScan(String eventType, Object? start) => {
+    'TableName': subscriptionTable,
+    'ConsistentRead': true,
+    'FilterExpression': '#state = :enabled AND (contains(event_types, :type) OR contains(event_types, :all))',
+    'ExpressionAttributeNames': {'#state': 'state'},
+    'ExpressionAttributeValues': {
+      ':enabled': {'S': 'enabled'},
+      ':type': {'S': eventType},
+      ':all': {'S': '*'},
+    },
+    'ExclusiveStartKey': ?start,
+  };
 
   @override
   Future<Checked<WebhookSubscription>> recordOutcome(
@@ -168,28 +169,31 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     var removed = 0;
     Object? start;
     do {
-      final List<Map<String, Object?>> old;
-      switch (await client('Scan', {
+      final scanned = await client('Scan', {
         'TableName': attemptTable,
         'ProjectionExpression': 'pk, sk',
         'FilterExpression': 'started_at < :before',
         'ExpressionAttributeValues': {':before': millisValue(before)},
         'ExclusiveStartKey': ?start,
-      })) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          old = _items(value);
-          start = value['LastEvaluatedKey'];
-      }
-      for (final key in old) {
-        if (await client('DeleteItem', {'TableName': attemptTable, 'Key': key}) case Fail(:final issues)) {
-          return Fail(issues);
-        }
-        removed++;
-      }
+      });
+      if (scanned case Fail(:final issues)) return Fail(issues);
+      final page = scanned.valueOrNull!;
+      final deleted = await _deleteAttempts(_items(page));
+      if (deleted case Fail(:final issues)) return Fail(issues);
+      removed += deleted.valueOrNull!;
+      start = page['LastEvaluatedKey'];
     } while (start != null);
     return Pass(removed);
+  }
+
+  /// Deletes the attempts of the [keys], and gives their number.
+  Future<Checked<int>> _deleteAttempts(List<Map<String, Object?>> keys) async {
+    for (final key in keys) {
+      if (await client('DeleteItem', {'TableName': attemptTable, 'Key': key}) case Fail(:final issues)) {
+        return Fail(issues);
+      }
+    }
+    return Pass(keys.length);
   }
 
   Future<Checked<Map<String, Object?>>> _update(String id, Map<String, Object?> input) async => _orNotFound(

@@ -243,35 +243,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_aws/lib/src/dynamo_page.dart": {
-    "DynamoPage.of": {
-      "function-length": 21
-    }
-  },
-  "packages/cadence_aws/lib/src/dynamo_rate_limit_store.dart": {
-    "DynamoRateLimitStore.consume": {
-      "function-length": 56
-    }
-  },
-  "packages/cadence_aws/lib/src/dynamo_session_store.dart": {
-    "DynamoSessionStore.purge": {
-      "function-length": 36
-    },
-    "DynamoSessionStore.rotate": {
-      "function-length": 44
-    },
-    "DynamoSessionStore.touch": {
-      "function-length": 21
-    }
-  },
-  "packages/cadence_aws/lib/src/dynamo_webhook_store.dart": {
-    "DynamoWebhookStore.enabledFor": {
-      "function-length": 25
-    },
-    "DynamoWebhookStore.purge": {
-      "function-length": 25
-    }
-  },
   "packages/cadence_aws/lib/src/s3_trace_store.dart": {
     "S3TraceStore.save": {
       "function-length": 25
