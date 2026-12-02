@@ -160,36 +160,27 @@ final class JwkSet {
   /// the problems of all the keys. This method does not throw.
   static Checked<JwkSet> parse(Object? document) {
     if (document case {'keys': final List<Object?> entries}) {
-      final keys = <Jwk>[];
-      final issues = <Issue>[];
-      for (final (index, entry) in entries.indexed) {
-        final at = IssuePath.root / 'keys' / index;
-        if (entry is! Map<String, Object?>) {
-          issues.add(
-            Issue(
-              TypeMismatch(expected: .object, received: _typeOf(entry)),
-              at: at,
-            ),
-          );
-          continue;
-        }
-        switch (_parseKey(at, entry)) {
-          case Pass(:final value?):
-            keys.add(value);
-          case Pass():
-            break;
-          case Fail(issues: final problems):
-            issues.addAll(problems);
-        }
-      }
-      return switch (Issues.tryOf(issues)) {
+      final parsed = [
+        for (final (index, entry) in entries.indexed) _parseEntry(IssuePath.root / 'keys' / index, entry),
+      ];
+      return switch (Issues.tryOf([for (final result in parsed) ...?result.issuesOrNull])) {
         final found? => Fail(found),
-        null => Pass(JwkSet(List.unmodifiable(keys))),
+        null => Pass(JwkSet(List.unmodifiable([for (final result in parsed) ?result.valueOrNull]))),
       };
     }
     return Fail(Issues.single(const Required(), at: IssuePath.root / 'keys'));
   }
 }
+
+/// Reads the [entry] at [at] of the list `keys`. An entry that is not an object gives a `Fail` with `TypeMismatch`.
+Checked<Jwk?> _parseEntry(IssuePath at, Object? entry) => entry is Map<String, Object?>
+    ? _parseKey(at, entry)
+    : Fail(
+        Issues.single(
+          TypeMismatch(expected: .object, received: _typeOf(entry)),
+          at: at,
+        ),
+      );
 
 /// Reads one key. A `Pass(null)` is a key that the verifier cannot use.
 Checked<Jwk?> _parseKey(IssuePath at, Map<String, Object?> data) {
@@ -197,8 +188,43 @@ Checked<Jwk?> _parseKey(IssuePath at, Map<String, Object?> data) {
   if (use != null && use != 'sig') return const Pass(null);
   final algorithm = JwsAlgorithm.parse(data['alg']);
   if (data['alg'] != null && algorithm == null) return const Pass(null);
-  final keyId = data['kid'] is String ? data['kid']! as String : null;
+  final reader = _KeyReader(at, data, algorithm);
+  final Jwk? key;
+  switch ((data['kty'], data['crv'])) {
+    case ('RSA', _):
+      key = reader.rsa();
+    case ('EC', 'P-256'):
+      key = reader.ec();
+    case ('OKP', 'Ed25519'):
+      key = reader.okp();
+    default:
+      return const Pass(null);
+  }
+  if (Issues.tryOf(reader.issues) case final found?) return Fail(found);
+  if (key != null && algorithm != null && !key.supports(algorithm)) return const Pass(null);
+  return Pass(key);
+}
+
+/// Reads the parts of one key of a type, and collects the problems of the parts.
+final class _KeyReader {
+  _KeyReader(this.at, this.data, this.algorithm);
+
+  /// The place of the key in the JWK set.
+  final IssuePath at;
+
+  /// The members of the key.
+  final Map<String, Object?> data;
+
+  /// The `alg` of the key, or `null`.
+  final JwsAlgorithm? algorithm;
+
+  /// The problems of the parts of the key.
   final issues = <Issue>[];
+
+  /// The `kid` of the key, or `null`.
+  String? get keyId => data['kid'] is String ? data['kid']! as String : null;
+
+  /// Gives the bytes of the base64url member [name], or `null` after a problem if it is missing or empty.
   Uint8List? bytes(String name) {
     final value = data[name];
     final decoded = value is String ? decodeBase64Url(value) : null;
@@ -208,39 +234,40 @@ Checked<Jwk?> _parseKey(IssuePath at, Map<String, Object?> data) {
     return decoded;
   }
 
-  final Jwk? key;
-  switch ((data['kty'], data['crv'])) {
-    case ('RSA', _):
-      final n = bytes('n');
-      final e = bytes('e');
-      key = n == null || e == null
-          ? null
-          : RsaJwk(n: _unsigned(n), e: _unsigned(e), keyId: keyId, algorithm: algorithm);
-      if (key case RsaJwk(:final n) when n.bitLength < Jwk.minRsaBits) {
-        issues.add(
-          Issue(
-            const TooSmall(Bound(measure: .bytes, limit: Jwk.minRsaBits ~/ 8)),
-            at: at / 'n',
-          ),
-        );
-      }
-    case ('EC', 'P-256'):
-      final x = bytes('x');
-      final y = bytes('y');
-      key = x == null || y == null ? null : EcJwk(x: _unsigned(x), y: _unsigned(y), keyId: keyId, algorithm: algorithm);
-    case ('OKP', 'Ed25519'):
-      final x = bytes('x');
-      if (x != null && x.length != 32) {
-        const bound = Bound(measure: .bytes, limit: 32);
-        issues.add(Issue(x.length < 32 ? const TooSmall(bound) : const TooLarge(bound), at: at / 'x'));
-      }
-      key = x == null ? null : OkpJwk(x: x, keyId: keyId, algorithm: algorithm);
-    default:
-      return const Pass(null);
+  /// Reads an RSA key. A modulus of fewer than [Jwk.minRsaBits] bits is a problem.
+  RsaJwk? rsa() {
+    final n = bytes('n');
+    final e = bytes('e');
+    final key = n == null || e == null
+        ? null
+        : RsaJwk(n: _unsigned(n), e: _unsigned(e), keyId: keyId, algorithm: algorithm);
+    if (key case RsaJwk(:final n) when n.bitLength < Jwk.minRsaBits) {
+      issues.add(
+        Issue(
+          const TooSmall(Bound(measure: .bytes, limit: Jwk.minRsaBits ~/ 8)),
+          at: at / 'n',
+        ),
+      );
+    }
+    return key;
   }
-  if (Issues.tryOf(issues) case final found?) return Fail(found);
-  if (key != null && algorithm != null && !key.supports(algorithm)) return const Pass(null);
-  return Pass(key);
+
+  /// Reads an EC key on the curve P-256.
+  EcJwk? ec() {
+    final x = bytes('x');
+    final y = bytes('y');
+    return x == null || y == null ? null : EcJwk(x: _unsigned(x), y: _unsigned(y), keyId: keyId, algorithm: algorithm);
+  }
+
+  /// Reads an Ed25519 key. A key that does not have 32 bytes is a problem.
+  OkpJwk? okp() {
+    final x = bytes('x');
+    if (x != null && x.length != 32) {
+      const bound = Bound(measure: .bytes, limit: 32);
+      issues.add(Issue(x.length < 32 ? const TooSmall(bound) : const TooLarge(bound), at: at / 'x'));
+    }
+    return x == null ? null : OkpJwk(x: x, keyId: keyId, algorithm: algorithm);
+  }
 }
 
 final _base64UrlText = RegExp(r'^[A-Za-z0-9_-]*$');

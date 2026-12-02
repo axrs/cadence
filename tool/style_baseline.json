@@ -206,19 +206,6 @@
       "function-length": 22
     }
   },
-  "packages/cadence_auth/lib/src/bearer_jwt_authenticator.dart": {
-    "BearerJwtAuthenticator.authenticate": {
-      "function-length": 48
-    }
-  },
-  "packages/cadence_auth/lib/src/jwk.dart": {
-    "JwkSet.parse": {
-      "function-length": 29
-    },
-    "_parseKey": {
-      "function-length": 48
-    }
-  },
   "packages/cadence_auth/lib/src/jwks_cache.dart": {
     "JwksCache._expiresAt": {
       "mutable-field": 1
@@ -236,17 +223,9 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_auth/lib/src/jwt_verifier.dart": {
-    "JwtVerifier._checkClaims": {
-      "function-length": 24
-    },
-    "JwtVerifier.verify": {
-      "function-length": 33
-    }
-  },
   "packages/cadence_auth/lib/src/oidc.dart": {
     "Oidc.discover": {
-      "function-length": 49
+      "function-length": 22
     }
   },
   "packages/cadence_auth/lib/src/passwords.dart": {

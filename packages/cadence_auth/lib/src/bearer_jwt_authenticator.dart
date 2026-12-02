@@ -100,46 +100,47 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
     if (bearer.isEmpty) return Anonymous(challenges: challenges);
     if (values.length > 1 || !_token68.hasMatch(bearer.single)) return _refuse(JwtFailure.malformed.issues);
 
-    final Jwt jwt;
     switch (await _verifier.verifyFrom(jwks, bearer.single)) {
       case Fail(:final issues):
         // The engine adds the challenge only to a `401`. A failure of the key fetch is not a `401`.
         return _refuse(issues);
-      case Pass(:final value):
-        jwt = value;
+      case Pass(value: final jwt):
+        return _authenticated(deps, jwt);
     }
+  }
+
+  /// Gives the outcome of the verified [jwt]: its subject must not be empty, and [resolveUser] must find its user.
+  Future<AuthOutcome> _authenticated(D deps, Jwt jwt) async {
     final subject = jwt.subject;
     if (subject == null || subject.isEmpty) return _refuse(JwtFailure.malformed.issues);
-
-    Object? user;
     if (resolveUser case final resolve?) {
-      switch (await resolve(subject, deps)) {
-        case Fail(:final issues):
-          return Refused(issues);
-        case Pass(value: null):
-          return Refused(Issues.single(const IdentityUnresolvable()));
-        case Pass(:final value):
-          user = value;
-      }
+      return switch (await resolve(subject, deps)) {
+        Fail(:final issues) => Refused(issues),
+        Pass(value: null) => Refused(Issues.single(const IdentityUnresolvable())),
+        Pass(:final value) => Authenticated(_identityOf(jwt, subject, user: value)),
+      };
     }
+    return Authenticated(_identityOf(jwt, subject, user: null));
+  }
+
+  /// Gives the identity of the [subject] of the [jwt], with its [user].
+  Identity _identityOf(Jwt jwt, String subject, {required Object? user}) {
     final authTime = jwt.claims['auth_time'];
-    return Authenticated(
-      Identity(
-        subject: subject,
-        issuer: rules.issuer,
-        kind: kindOf(jwt),
-        scopes: {
-          ..._scopes(jwt.claims[scopesClaim]),
-          if (groupsClaim case final groups?) ..._scopes(jwt.claims[groups]),
-        },
-        tenant: tenantClaim == null ? null : _text(jwt.claims[tenantClaim]),
-        // A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
-        authenticatedAt: authTime is int && authTime.abs() <= _maxSeconds
-            ? .fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true)
-            : null,
-        claims: jwt.claims,
-        user: user,
-      ),
+    return Identity(
+      subject: subject,
+      issuer: rules.issuer,
+      kind: kindOf(jwt),
+      scopes: {
+        ..._scopes(jwt.claims[scopesClaim]),
+        if (groupsClaim case final groups?) ..._scopes(jwt.claims[groups]),
+      },
+      tenant: tenantClaim == null ? null : _text(jwt.claims[tenantClaim]),
+      // A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
+      authenticatedAt: authTime is int && authTime.abs() <= _maxSeconds
+          ? .fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true)
+          : null,
+      claims: jwt.claims,
+      user: user,
     );
   }
 

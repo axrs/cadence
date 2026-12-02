@@ -65,53 +65,61 @@ abstract final class Oidc {
     Clock clock = const Clock.system(),
   }) async {
     final get = fetch ?? httpJwksFetch();
-    final path = issuer.path.endsWith('/') ? issuer.path : '${issuer.path}/';
-    final location = issuer.replace(path: '$path.well-known/openid-configuration');
-    final document = await get(location);
-    return document.andThen((response) {
-      final Object? data = response.document;
-      final config = data is Map<String, Object?> ? data : const <String, Object?>{};
-      final issues = <Issue>[];
-      final named = config['issuer'];
-      if (named != '$issuer') {
-        issues.add(Issue(NotOneOf(['$issuer']), at: IssuePath.root / 'issuer'));
-      }
-      final jwksUri = config['jwks_uri'] is String ? Uri.tryParse(config['jwks_uri']! as String) : null;
-      if (jwksUri == null || !jwksUri.hasScheme) {
-        issues.add(Issue(const Required(), at: IssuePath.root / 'jwks_uri'));
-      }
-      final supported = switch (config['id_token_signing_alg_values_supported']) {
-        final List<Object?> ids => {for (final id in ids) ?JwsAlgorithm.parse(id)},
-        _ => algorithms,
-      };
-      final accepted = algorithms.intersection(supported);
-      if (accepted.isEmpty) {
-        issues.add(
-          Issue(
-            NotOneOf([for (final algorithm in algorithms) algorithm.id]),
-            at: IssuePath.root / 'id_token_signing_alg_values_supported',
+    final document = await get(_discoveryUri(issuer));
+    return document
+        .andThen((response) => _discovered(issuer, algorithms, response.document))
+        .map(
+          (found) => BearerJwtAuthenticator(
+            rules: JwtRules(
+              issuer: '$issuer',
+              audience: audience,
+              algorithms: found.accepted,
+              type: type,
+              maxTokenAge: maxTokenAge,
+            ),
+            jwks: JwksCache(found.jwksUri, fetch: get, policy: jwksPolicy, clock: clock),
+            resolveUser: resolveUser,
+            scopesClaim: scopesClaim,
+            tenantClaim: tenantClaim,
+            kindOf: kindOf ?? (_) => CredentialKind.user,
+            realm: realm,
+            clock: clock,
           ),
         );
-      }
-      if (Issues.tryOf(issues) case final found?) return Fail(found);
-      return Pass(
-        BearerJwtAuthenticator(
-          rules: JwtRules(
-            issuer: '$issuer',
-            audience: audience,
-            algorithms: accepted,
-            type: type,
-            maxTokenAge: maxTokenAge,
-          ),
-          jwks: JwksCache(jwksUri!, fetch: get, policy: jwksPolicy, clock: clock),
-          resolveUser: resolveUser,
-          scopesClaim: scopesClaim,
-          tenantClaim: tenantClaim,
-          kindOf: kindOf ?? (_) => CredentialKind.user,
-          realm: realm,
-          clock: clock,
-        ),
-      );
-    });
   }
+
+  /// Gives the URI of the discovery document of the [issuer].
+  static Uri _discoveryUri(Uri issuer) {
+    final path = issuer.path.endsWith('/') ? issuer.path : '${issuer.path}/';
+    return issuer.replace(path: '$path.well-known/openid-configuration');
+  }
+
+  /// Reads the discovery document [data] of the [issuer], and gives the URI of the keys and the accepted algorithms.
+  ///
+  /// The accepted algorithms are the [algorithms] that the issuer also supports. Collects each problem.
+  static Checked<({Uri jwksUri, Set<JwsAlgorithm> accepted})> _discovered(
+    Uri issuer,
+    Set<JwsAlgorithm> algorithms,
+    Object? data,
+  ) {
+    final config = data is Map<String, Object?> ? data : const <String, Object?>{};
+    final issues = <Issue>[];
+    if (config['issuer'] != '$issuer') issues.add(Issue(NotOneOf(['$issuer']), at: IssuePath.root / 'issuer'));
+    final jwksUri = config['jwks_uri'] is String ? Uri.tryParse(config['jwks_uri']! as String) : null;
+    if (jwksUri == null || !jwksUri.hasScheme) issues.add(Issue(const Required(), at: IssuePath.root / 'jwks_uri'));
+    final supported = switch (config['id_token_signing_alg_values_supported']) {
+      final List<Object?> ids => {for (final id in ids) ?JwsAlgorithm.parse(id)},
+      _ => algorithms,
+    };
+    final accepted = algorithms.intersection(supported);
+    if (accepted.isEmpty) issues.add(_algorithmIssue(algorithms));
+    if (Issues.tryOf(issues) case final found?) return Fail(found);
+    return Pass((jwksUri: jwksUri!, accepted: accepted));
+  }
+
+  /// The issue of a discovery document with no algorithm of the [algorithms].
+  static Issue _algorithmIssue(Set<JwsAlgorithm> algorithms) => Issue(
+    NotOneOf([for (final algorithm in algorithms) algorithm.id]),
+    at: IssuePath.root / 'id_token_signing_alg_values_supported',
+  );
 }

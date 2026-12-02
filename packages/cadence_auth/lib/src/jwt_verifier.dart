@@ -189,39 +189,51 @@ final class JwtVerifier {
   ///
   /// A failure is a `Fail` with `AuthenticationInvalid`, and the reason of a [JwtFailure]. This method does not throw.
   Checked<Jwt> verify(JwkSet keys, String token) {
-    final parts = token.length > maxLength ? const <String>[] : token.split('.');
-    if (parts.length != 3) return Fail(JwtFailure.malformed.issues);
-    // The check above keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
-    final header = _json(parts[0]);
-    // ignore: avoid-unsafe-collection-methods
-    final claims = _json(parts[1]);
-    // ignore: avoid-unsafe-collection-methods
-    final signature = decodeBase64Url(parts[2]);
-    if (header == null || claims == null || signature == null || signature.isEmpty) {
-      return Fail(JwtFailure.malformed.issues);
-    }
-    // The verifier knows no critical extension (RFC 7515, section 4.1.11). Thus a token with `crit` is refused.
-    if (header.containsKey('crit')) return Fail(JwtFailure.malformed.issues);
-
+    final parsed = _parse(token);
+    if (parsed == null) return Fail(JwtFailure.malformed.issues);
+    final (:header, :claims, :signed) = parsed;
     final algorithm = JwsAlgorithm.parse(header['alg']);
     if (algorithm == null || !rules.algorithms.contains(algorithm)) return Fail(JwtFailure.algorithm.issues);
+    final failure = _keyFailure(keys, header, algorithm: algorithm, signed: signed) ?? _checkClaims(header, claims);
+    if (failure != null) return Fail(failure.issues);
+    return Pass(Jwt._(algorithm: algorithm, header: header, claims: claims));
+  }
 
+  /// Gives the header, the claims, the signed input and the signature of the [token], or `null` if it is malformed.
+  ///
+  /// The verifier knows no critical extension (RFC 7515, section 4.1.11). Thus a token with `crit` is malformed.
+  static ({Map<String, Object?> header, Map<String, Object?> claims, ({Uint8List input, Uint8List signature}) signed})?
+  _parse(String token) {
+    final parts = token.length > maxLength ? const <String>[] : token.split('.');
+    if (parts case [final first, final second, final third]) {
+      final header = _json(first);
+      final claims = _json(second);
+      final signature = decodeBase64Url(third);
+      if (header == null || claims == null || signature == null || signature.isEmpty) return null;
+      if (header.containsKey('crit')) return null;
+      final input = Uint8List.fromList(ascii.encode('$first.$second'));
+      return (header: header, claims: claims, signed: (input: input, signature: signature));
+    }
+    return null;
+  }
+
+  /// Gives the failure if no key of the [keys] verifies the [signed] input with the [algorithm], or `null`.
+  ///
+  /// If the [header] has a `kid`, only the keys with that id can verify the token.
+  static JwtFailure? _keyFailure(
+    JwkSet keys,
+    Map<String, Object?> header, {
+    required JwsAlgorithm algorithm,
+    required ({Uint8List input, Uint8List signature}) signed,
+  }) {
     final keyId = header['kid'];
     final candidates = [
       for (final key in keys.keys)
         if ((keyId == null || key.keyId == keyId) && key.supports(algorithm)) key,
     ];
-    if (candidates.isEmpty) return Fail(JwtFailure.unknownKey.issues);
-
-    // The check above keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
-    final input = Uint8List.fromList(ascii.encode('${parts[0]}.${parts[1]}'));
-    if (!candidates.any((key) => key.verify(algorithm, input, signature))) return Fail(JwtFailure.signature.issues);
-
-    final failure = _checkClaims(header, claims);
-    if (failure != null) return Fail(failure.issues);
-    return Pass(Jwt._(algorithm: algorithm, header: header, claims: claims));
+    if (candidates.isEmpty) return .unknownKey;
+    if (!candidates.any((key) => key.verify(algorithm, signed.input, signed.signature))) return .signature;
+    return null;
   }
 
   /// Verifies the [token] with a key of the [cache].
@@ -250,28 +262,35 @@ final class JwtVerifier {
 
   JwtFailure? _checkClaims(Map<String, Object?> header, Map<String, Object?> claims) {
     if (claims['iss'] != rules.issuer) return .issuer;
+    if (!_hasAudience(claims)) return .audience;
+    final now = clock.now();
+    if (_timeFailure(claims, now) case final failure?) return failure;
+    if (rules.type case final type? when !type._matches(header, claims)) return .tokenType;
+    final issuedAt = _time(claims['iat']);
+    if (rules.maxTokenAge case final maxAge?) {
+      if (issuedAt == null || now.difference(issuedAt) > maxAge + rules.clockSkew) return .tooOld;
+    }
+    return null;
+  }
+
+  /// `true` if the audience claim of the [claims] has an audience that the rules accept.
+  bool _hasAudience(Map<String, Object?> claims) {
     final audiences = switch (claims[rules.audienceClaim]) {
       final String one => [one],
       final List<Object?> many => many,
       _ => const <Object?>[],
     };
     final accepted = {rules.audience, ...rules.otherAudiences};
-    if (!audiences.any(accepted.contains)) return .audience;
+    return audiences.any(accepted.contains);
+  }
 
-    final now = clock.now();
+  /// Gives the failure if the token of the [claims] is expired or not valid yet at [now], with the clock skew.
+  JwtFailure? _timeFailure(Map<String, Object?> claims, DateTime now) {
     final latest = now.add(rules.clockSkew);
     final expiresAt = _time(claims['exp']);
     if (expiresAt == null || !expiresAt.isAfter(now.subtract(rules.clockSkew))) return .expired;
-    final notBefore = _time(claims['nbf']);
-    final issuedAt = _time(claims['iat']);
-    final authenticatedAt = _time(claims['auth_time']);
-    if ([notBefore, issuedAt, authenticatedAt].any((time) => time != null && time.isAfter(latest))) {
-      return .notYetValid;
-    }
-    if (rules.type case final type? when !type._matches(header, claims)) return .tokenType;
-    if (rules.maxTokenAge case final maxAge?) {
-      if (issuedAt == null || now.difference(issuedAt) > maxAge + rules.clockSkew) return .tooOld;
-    }
+    final times = [_time(claims['nbf']), _time(claims['iat']), _time(claims['auth_time'])];
+    if (times.any((time) => time != null && time.isAfter(latest))) return .notYetValid;
     return null;
   }
 }
