@@ -292,17 +292,8 @@
     "_Reader._nodes": {
       "mutable-field": 1
     },
-    "_Reader.item": {
-      "function-length": 24
-    },
     "_Reader.offset": {
       "mutable-field": 1
-    },
-    "_Reader.tag": {
-      "function-length": 27
-    },
-    "_Writer.value": {
-      "function-length": 40
     }
   },
   "packages/cadence_cli/lib/src/dev_server.dart": {
@@ -446,9 +437,6 @@
     },
     "OtlpSpanExport._last": {
       "mutable-field": 1
-    },
-    "_span": {
-      "function-length": 23
     }
   },
   "packages/cadence_relic/lib/src/serve_relic.dart": {
@@ -491,11 +479,6 @@
     },
     "SupervisorProxy._next": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_slang/lib/src/slang_issue_messages.dart": {
-    "SlangIssueMessages._forms": {
-      "function-length": 26
     }
   },
   "packages/cadence_sql/lib/src/pg_outbox_wake.dart": {
@@ -816,9 +799,6 @@
     }
   },
   "packages/cadence_xml/lib/src/xml_codec.dart": {
-    "_Writer.element": {
-      "function-length": 30
-    },
     "_Writer.hasNil": {
       "mutable-field": 1
     }

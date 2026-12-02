@@ -204,6 +204,14 @@ final class _Writer {
           ..add((ByteData(8)..setFloat64(0, value)).buffer.asUint8List());
       case String():
         text(value);
+      default:
+        tagged(value);
+    }
+  }
+
+  /// Writes a [value] of the data model that CBOR writes with a tag: a time, bytes or a decimal.
+  void tagged(Object value) {
+    switch (value) {
       case DataTimestamp(:final value):
         head(6, 0);
         text(value.toIso8601String());
@@ -215,6 +223,16 @@ final class _Writer {
         head(4, 2);
         integer(-scale);
         bigInteger(unscaled);
+      default:
+        collection(value);
+    }
+  }
+
+  /// Writes a list or a map [value], with each child.
+  ///
+  /// If the [value] is not data, throws `UnwritableValue`.
+  void collection(Object value) {
+    switch (value) {
       case List<Object?>():
         head(4, value.length);
         for (var i = 0; i < value.length; i++) {
@@ -300,23 +318,20 @@ final class _Reader {
     final (major, info) = (initial >> 5, initial & 0x1F);
     if (major == 7) return simple(info, start);
     final arg = argument(info);
-    switch (major) {
-      case 0 || 1:
-        if (arg == null) throw _Malformed(start);
-        return integer(major, arg);
-      case 2:
-        return DataBytes(arg == null ? chunks(2) : take(length(arg)));
-      case 3:
-        return utf8.decode(arg == null ? chunks(3) : take(length(arg)));
-      case 4:
-        if (arg != null) return [for (var i = length(arg); i > 0; i--) item(depth + 1)];
-        return [for (Object? next; !identical(next = breakOr(depth), _breakMark);) next];
-      case 5:
-        return map(arg, depth);
-      default:
-        if (arg == null) throw _Malformed(start);
-        return tag(arg, item(depth + 1), start);
-    }
+    return switch (major) {
+      0 || 1 => integer(major, arg ?? (throw _Malformed(start))),
+      2 => DataBytes(arg == null ? chunks(2) : take(length(arg))),
+      3 => utf8.decode(arg == null ? chunks(3) : take(length(arg))),
+      4 => list(arg, depth),
+      5 => map(arg, depth),
+      _ => tag(arg ?? (throw _Malformed(start)), item(depth + 1), start),
+    };
+  }
+
+  /// Reads the items of an array of [arg] items at [depth]. If [arg] is `null`, the array ends with a break.
+  List<Object?> list(int? arg, int depth) {
+    if (arg != null) return [for (var i = length(arg); i > 0; i--) item(depth + 1)];
+    return [for (Object? next; !identical(next = breakOr(depth), _breakMark);) next];
   }
 
   /// Reads the keys and values of a map of the length [arg], or of an indefinite map if [arg] is `null`.
@@ -394,34 +409,36 @@ final class _Reader {
   /// Gives the Data value of the tag [number] with the [content]. An unknown tag gives its content.
   ///
   /// A tag number from 2^63 to 2^64 − 1 is a negative [number]. It is an unknown tag.
-  Object? tag(int number, Object? content, int start) {
-    switch ((number, content)) {
-      // Read the text with the RFC 3339 rule of `Timestamp`, which needs an offset. `DateTime.tryParse` reads a time
-      // with no offset in the time zone of the server.
-      case (0, final String text):
-        return switch (const Timestamp().parse(text)) {
-          Pass(:final value) => DataTimestamp(value),
-          Fail() => throw _Malformed(start),
-        };
-      // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. Check the range before the multiply,
-      // so that a large time does not overflow to a wrong date.
-      case (1, final num seconds) when seconds.isFinite && seconds.abs() <= maxEpochSeconds:
-        return DataTimestamp(DateTime.fromMicrosecondsSinceEpoch((seconds * 1000000).round(), isUtc: true));
-      // A bignum of more than [maxBignumBytes] is refused, so a large body does not make slow work.
-      case (2 || 3, final DataBytes magnitude) when magnitude.bytes.length <= maxBignumBytes:
-        final hex = [for (final byte in magnitude.bytes) byte.toRadixString(16).padLeft(2, '0')].join();
-        final value = hex.isEmpty ? BigInt.zero : BigInt.parse(hex, radix: 16);
-        final result = number == 2 ? value : -BigInt.one - value;
-        return result.abs() <= _maxInt ? result.toInt() : result;
-      // The exponent of a decimal fraction makes a power of 10. A large exponent makes slow work, so it is refused.
-      case (4, [final int exponent, final Object mantissa])
-          when (mantissa is int || mantissa is BigInt) && exponent.abs() <= maxDecimalExponent:
-        return DataDecimal(mantissa is int ? BigInt.from(mantissa) : mantissa as BigInt, -exponent);
-      case (0 || 1 || 2 || 3 || 4, _):
-        throw _Malformed(start);
-      default:
-        return content;
-    }
+  Object? tag(int number, Object? content, int start) => switch ((number, content)) {
+    // Read the text with the RFC 3339 rule of `Timestamp`, which needs an offset. `DateTime.tryParse` reads a time
+    // with no offset in the time zone of the server.
+    (0, final String text) => switch (const Timestamp().parse(text)) {
+      Pass(:final value) => DataTimestamp(value),
+      Fail() => throw _Malformed(start),
+    },
+    // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. Check the range before the multiply,
+    // so that a large time does not overflow to a wrong date.
+    (1, final num seconds) when seconds.isFinite && seconds.abs() <= maxEpochSeconds => DataTimestamp(
+      DateTime.fromMicrosecondsSinceEpoch((seconds * 1000000).round(), isUtc: true),
+    ),
+    // A bignum of more than [maxBignumBytes] is refused, so a large body does not make slow work.
+    (2 || 3, final DataBytes magnitude) when magnitude.bytes.length <= maxBignumBytes => bignum(number, magnitude),
+    // The exponent of a decimal fraction makes a power of 10. A large exponent makes slow work, so it is refused.
+    (4, [final int exponent, final Object mantissa])
+        when (mantissa is int || mantissa is BigInt) && exponent.abs() <= maxDecimalExponent =>
+      DataDecimal(mantissa is int ? BigInt.from(mantissa) : mantissa as BigInt, -exponent),
+    (0 || 1 || 2 || 3 || 4, _) => throw _Malformed(start),
+    _ => content,
+  };
+
+  /// Gives the integer of the bignum tag [number] with the [magnitude]. Tag 3 is a negative bignum.
+  ///
+  /// If the integer is in the range of an `int`, the result is an `int`.
+  Object bignum(int number, DataBytes magnitude) {
+    final hex = [for (final byte in magnitude.bytes) byte.toRadixString(16).padLeft(2, '0')].join();
+    final value = hex.isEmpty ? BigInt.zero : BigInt.parse(hex, radix: 16);
+    final result = number == 2 ? value : -BigInt.one - value;
+    return result.abs() <= _maxInt ? result.toInt() : result;
   }
 }
 

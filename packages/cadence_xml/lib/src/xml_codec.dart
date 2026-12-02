@@ -239,30 +239,37 @@ final class _Writer {
       case null:
         hasNil = true;
         text.write('<$name xsi:nil="true"/>');
-      case List<Object?>() when value.isEmpty:
-        text.write('<$name/>');
-      case Map<String, Object?>() when value.isEmpty:
+      case List<Object?>(isEmpty: true) || Map<String, Object?>(isEmpty: true):
         text.write('<$name/>');
       case List<Object?>():
         text.write('<$name>');
-        for (var i = 0; i < value.length; i++) {
-          child(i, 'i', value[i]);
-        }
+        items(value);
         text.write('</$close>');
       case Map<String, Object?>():
         text.write('<$name>');
-        for (final MapEntry(:key, :value) in value.entries) {
-          if (!_name.hasMatch(key) || key.toLowerCase().startsWith('xml') || key == 'i') {
-            // The key is not an XML name, or it is reserved. Write it in the attribute of an `<entry>`.
-            child(key, 'entry key="${_escape(_xmlText(key), attribute: true)}"', value, end: 'entry');
-          } else {
-            child(key, key, value);
-          }
-        }
+        value.forEach(entry);
         text.write('</$close>');
       default:
         final scalar = _xmlText(_scalar(path, value));
         text.write(scalar.isEmpty ? '<$name/>' : '<$name>${_escape(scalar)}</$close>');
+    }
+  }
+
+  /// Writes each item of the [list] in an element `i`.
+  void items(List<Object?> list) {
+    for (var i = 0; i < list.length; i++) {
+      child(i, 'i', list[i]);
+    }
+  }
+
+  /// Writes the [value] of the [key] of a map in an element.
+  ///
+  /// If the key is not an XML name, or it is reserved, writes the key in the attribute of an `<entry>`.
+  void entry(String key, Object? value) {
+    if (!_name.hasMatch(key) || key.toLowerCase().startsWith('xml') || key == 'i') {
+      child(key, 'entry key="${_escape(_xmlText(key), attribute: true)}"', value, end: 'entry');
+    } else {
+      child(key, key, value);
     }
   }
 

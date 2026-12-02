@@ -96,33 +96,34 @@ final class SlangIssueMessages implements IssueMessages {
   /// changes on its own. If there are more than [_maxForms] forms, gives the arguments as they are and with each
   /// change.
   static List<Map<String, Object>> _forms(Map<String, Object> args) {
-    final choices = {
-      for (final MapEntry(:key, :value) in args.entries)
-        key: [
-          value,
-          if (value is String) ...[?num.tryParse(value), ?DateTime.tryParse(value)],
-        ],
-    };
+    final choices = _choicesOf(args);
     var forms = [<String, Object>{}];
     for (final MapEntry(:key, value: options) in choices.entries) {
       forms = [
         for (final form in forms)
           for (final option in options) {...form, key: option},
       ];
-      if (forms.length > _maxForms) {
-        return [
-          args,
-          {
-            for (final MapEntry(:key, value: options) in choices.entries)
-              // Each list of options has the argument as it is, so it is not empty.
-              // ignore: avoid-unsafe-collection-methods
-              key: options.last,
-          },
-        ];
-      }
+      if (forms.length > _maxForms) return [args, _lastChoices(choices)];
     }
     return forms;
   }
+
+  /// Gives the options of each argument of the [args]: the argument as it is first, then each change of it.
+  static Map<String, List<Object>> _choicesOf(Map<String, Object> args) => {
+    for (final MapEntry(:key, :value) in args.entries)
+      key: [
+        value,
+        if (value is String) ...[?num.tryParse(value), ?DateTime.tryParse(value)],
+      ],
+  };
+
+  /// Gives the arguments with the last option of each of the [choices].
+  static Map<String, Object> _lastChoices(Map<String, List<Object>> choices) => {
+    for (final MapEntry(:key, value: options) in choices.entries)
+      // Each list of options has the argument as it is, so it is not empty.
+      // ignore: avoid-unsafe-collection-methods
+      key: options.last,
+  };
 
   /// The largest number of arguments for which [_parts] gives each subset. A larger key gives fewer parts.
   static const _allSubsetsUpTo = 4;

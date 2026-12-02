@@ -194,20 +194,19 @@ Map<String, Object?> _span(Span span) => {
   'startTimeUnixNano': _nanos(span.start),
   'endTimeUnixNano': _nanos(span.end),
   if (span.attributes.isNotEmpty) 'attributes': _attributes(span.attributes),
-  if (span.events.isNotEmpty)
-    'events': [
-      for (final event in span.events)
-        {
-          'timeUnixNano': _nanos(event.at),
-          'name': event.name,
-          if (event.attributes.isNotEmpty) 'attributes': _attributes(event.attributes),
-        },
-    ],
+  if (span.events.isNotEmpty) 'events': [for (final event in span.events) _event(event)],
   if (span.links.isNotEmpty)
     'links': [
       for (final link in span.links) {'traceId': link.traceId, 'spanId': link.spanId},
     ],
   if (span.error) 'status': {'code': 2},
+};
+
+/// Gives the OTLP JSON of one [event] of a span.
+Map<String, Object?> _event(SpanEvent event) => {
+  'timeUnixNano': _nanos(event.at),
+  'name': event.name,
+  if (event.attributes.isNotEmpty) 'attributes': _attributes(event.attributes),
 };
 
 /// The `SpanKind` numbers of OTLP.
