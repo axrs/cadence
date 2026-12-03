@@ -247,10 +247,9 @@ final class _Run {
 
   Object _union(int depth, IssuePath at, SchemaDescription description) {
     final discriminator = description.constraints['discriminator']! as String;
-    final names = description.children.keys.toList();
-    if (names.isEmpty) return _none(description.type, 'the union has no variant', at);
-    final name = names[random.nextInt(names.length)];
-    final variant = description.children[name]!;
+    final variants = description.children.entries.toList();
+    if (variants.isEmpty) return _none(description.type, 'the union has no variant', at);
+    final MapEntry(key: name, value: variant) = variants[random.nextInt(variants.length)];
     return {
       ..._object(depth, at, variant),
       discriminator: name,

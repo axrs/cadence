@@ -260,7 +260,9 @@ extension _Settle<R, D> on App<R, D> {
       [for (final effect in settled) effect.record],
       deps: () => _effectDeps!(root),
       thrown: (error, stackTrace) => _logThrown(request, error, stackTrace, afterResponse: true),
-      settled: (record, {required delivered}) => byId[record.effectId]!._status = delivered ? .delivered : .failed,
+      settled: (record, {required delivered}) {
+        if (byId[record.effectId] case final effect?) effect._status = delivered ? .delivered : .failed;
+      },
     );
   }
 

@@ -120,10 +120,13 @@ abstract interface class CursorVerifier {
 /// The filter parameters are in the sequence of their names, so the same filters in a different sequence give the
 /// same text.
 String normalQuery(List<SortKey<Enum>> sort, Map<String, List<String>> query) {
-  final filters = [for (final key in query.keys.where(isFilterKey)) key]..sort();
+  final filters = [
+    for (final entry in query.entries)
+      if (isFilterKey(entry.key)) entry,
+  ]..sort((a, b) => a.key.compareTo(b.key));
   return [
     'sort=${sort.map((key) => key.wire).join(',')}',
-    for (final key in filters) '$key=${query[key]!.join(',')}',
+    for (final MapEntry(:key, :value) in filters) '$key=${value.join(',')}',
   ].join('&');
 }
 

@@ -59,7 +59,7 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
         bucket: bucket,
         size: switch (limit.sizedBy) {
           null => null,
-          final hook => (app.hooks[hook.name]! as SizeHook).read(ctx!),
+          final hook => _hook<SizeHook>(app, hook.name).read(ctx!),
         },
       ),
     ),
@@ -101,7 +101,7 @@ Iterable<(RateLimit, String)> _buckets(
       .request => as('req', limit.read!(parts!)),
       .subject => as('sub', ctx!.identity?.subject) ?? ip,
       .tenant => as('tenant', ctx!.identity?.tenant),
-      .context => as('ctx', (app.hooks[limit.hook!.name]! as KeyHook).read(ctx!)),
+      .context => as('ctx', _hook<KeyHook>(app, limit.hook!.name).read(ctx!)),
       .endpoint => 'endpoint:${endpoint.name}',
     };
     if (value == null) continue;
@@ -141,3 +141,9 @@ String addressKey(String? ip) {
   }
   return '${groups.join(':')}::/64';
 }
+
+/// Gives the hook of the [app] with the [name] as an [H].
+///
+/// `App.build` makes sure that each hook that a limit names is in the app and is of the correct kind. Thus the cast
+/// is correct.
+H _hook<H extends RateLimitHook>(RateLimits app, String name) => app.hooks[name]! as H;

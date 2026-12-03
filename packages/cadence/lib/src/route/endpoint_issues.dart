@@ -121,8 +121,9 @@ extension EndpointIssues on Endpoint<Object?> {
     for (final MapEntry(key: status, value: spec) in responses.entries) {
       if (spec.isProblem) (grouped[status] ??= {}).addAll(spec.issues);
     }
+    final sorted = grouped.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
     return Map.unmodifiable({
-      for (final status in grouped.keys.toList()..sort()) status: Set.unmodifiable(grouped[status]!),
+      for (final MapEntry(key: status, value: infos) in sorted) status: Set.unmodifiable(infos),
     });
   }
 }

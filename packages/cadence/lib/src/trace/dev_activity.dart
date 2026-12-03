@@ -121,8 +121,7 @@ final class DevActivity {
     );
     final result = await attempt(job);
     final issues = result.issues;
-    _job(job, issues == null ? _outcome(result.outcome) : 'failed', attempt: 1, issues: issues);
-    return Pass(_jobs[job.jobId]!);
+    return Pass(_job(job, issues == null ? _outcome(result.outcome) : 'failed', attempt: 1, issues: issues));
   }
 
   static String _outcome(JobOutcome? outcome) => switch (outcome) {
@@ -159,18 +158,19 @@ final class DevActivity {
     options: relay.options,
   );
 
-  void _job(QueuedJob job, String state, {int? attempt, Issues? issues, String? note}) => _put(_jobs, job.jobId, {
-    'jobId': job.jobId,
-    'name': job.name,
-    'queue': job.queue,
-    'state': state,
-    'attempt': ?attempt ?? _jobs[job.jobId]?['attempt'],
-    'enqueuedAt': job.enqueuedAt.toUtc().toIso8601String(),
-    'dueAt': job.dueAt.toUtc().toIso8601String(),
-    'requestId': ?job.requestId,
-    'issues': ?_codes(issues),
-    'note': ?note,
-  });
+  Map<String, Object?> _job(QueuedJob job, String state, {int? attempt, Issues? issues, String? note}) =>
+      _put(_jobs, job.jobId, {
+        'jobId': job.jobId,
+        'name': job.name,
+        'queue': job.queue,
+        'state': state,
+        'attempt': ?attempt ?? _jobs[job.jobId]?['attempt'],
+        'enqueuedAt': job.enqueuedAt.toUtc().toIso8601String(),
+        'dueAt': job.dueAt.toUtc().toIso8601String(),
+        'requestId': ?job.requestId,
+        'issues': ?_codes(issues),
+        'note': ?note,
+      });
 
   void _change(String jobId, String state, {Issues? issues, String? note, DateTime? dueAt}) {
     final known = _jobs[jobId];
@@ -199,13 +199,15 @@ final class DevActivity {
     });
   }
 
-  void _put(Map<String, Map<String, Object?>> into, String key, Map<String, Object?> data) {
+  Map<String, Object?> _put(Map<String, Map<String, Object?>> into, String key, Map<String, Object?> data) {
+    final stored = {...data, 'changedAt': clock.now().toUtc().toIso8601String()};
     into
       ..remove(key)
-      ..[key] = {...data, 'changedAt': clock.now().toUtc().toIso8601String()};
+      ..[key] = stored;
     while (into.length > capacity) {
       into.remove(into.keys.first);
     }
+    return stored;
   }
 
   static List<String>? _codes(Issues? issues) => issues == null ? null : [for (final issue in issues) issue.code];

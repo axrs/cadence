@@ -474,7 +474,10 @@ final class _Field {
   /// loop of [parse] overflow.
   static (int, int, int)? _rangeOf(RegExpMatch match, _Spec spec, {required int offset}) {
     final (_, min, max, _) = spec;
-    final step = match[4] == null ? 1 : int.tryParse(match[4]!);
+    final step = switch (match[4]) {
+      null => 1,
+      final text => int.tryParse(text),
+    };
     if (step == null || step < 1 || step > max - min + 1) return null;
     if (match[1] == '*') return (min, max, step);
     final start = _valueOf(match[2], spec, offset: offset);

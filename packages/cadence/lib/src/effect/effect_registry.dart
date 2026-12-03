@@ -144,7 +144,7 @@ final class EffectRoute<D> {
     name: name ?? '$E',
     delivery: .afterCommit,
     accepts: (effect) => effect is E,
-    handle: (effect, ctx, deps) => handle(effect as E, ctx, deps),
+    handle: (effect, ctx, deps) => handle(_cast<E>(effect), ctx, deps),
   );
 
   /// Registers the effects of the type [E] for delivery through the outbox, with [handle].
@@ -170,10 +170,10 @@ final class EffectRoute<D> {
     name: name ?? contract.name,
     delivery: .outbox,
     accepts: (effect) => effect is E,
-    handle: (effect, ctx, deps) => handle(effect as E, ctx, deps),
+    handle: (effect, ctx, deps) => handle(_cast<E>(effect), ctx, deps),
     eager: eager,
     retry: retry,
-    encode: (effect) => contract.encode(effect as E),
+    encode: (effect) => contract.encode(_cast<E>(effect)),
     describe: contract.describe,
     decode: (data) => switch (contract.parse(data)) {
       Pass(:final value) => Pass(value),
@@ -181,7 +181,7 @@ final class EffectRoute<D> {
         Issues.of(Issue(ContractViolation(contract.name, direction: .row), causes: issues)),
       ),
     },
-    orderingKey: orderingKey == null ? null : (effect) => orderingKey(effect as E),
+    orderingKey: orderingKey == null ? null : (effect) => orderingKey(_cast<E>(effect)),
   );
 
   /// Registers the effects of the type [E] for delivery through the outbox to a broker, with the [publisher].
@@ -265,10 +265,10 @@ final class EffectRoute<D> {
     name: name,
     delivery: .outbox,
     accepts: (effect) => effect is E,
-    handle: (effect, ctx, deps) => handle(effect as E, ctx, deps),
+    handle: (effect, ctx, deps) => handle(_cast<E>(effect), ctx, deps),
     eager: eager,
     retry: retry,
-    encode: (effect) => encode(effect as E),
+    encode: (effect) => encode(_cast<E>(effect)),
     decode: (data) => switch (decode(data)) {
       Pass(:final value) => Pass(value),
       Fail(:final issues) => Fail(issues),
@@ -302,12 +302,21 @@ final class EffectRoute<D> {
       accepts: (effect) => effect is Analytics && effect.event is E,
       handle: _analyticsHandler(contract, sink, policy),
       retry: outbox ? retry : null,
-      encode: outbox ? (effect) => contract.encode((effect as Analytics).event as E) : null,
+      encode: outbox ? (effect) => contract.encode(_eventOf<E>(effect)) : null,
       decode: outbox ? _analyticsDecoder(contract) : null,
       describe: outbox ? contract.describe : null,
       analytics: contract.describe,
     );
   }
+
+  /// Gives the [effect] as an [E].
+  ///
+  /// The registry keeps the routes of all types together, so it does not know [E]. Call this step only after the
+  /// `accepts` check of the route. That check makes sure that the cast is correct.
+  static E _cast<E>(Object effect) => effect as E;
+
+  /// Gives the event of the analytics [effect] as an [E]. Call this step only after the `accepts` check of the route.
+  static E _eventOf<E>(Object effect) => (effect as Analytics).event as E;
 
   /// Gives the handler that sends an analytics event to the [sink], after the [policy] for the personal fields.
   ///
@@ -319,7 +328,7 @@ final class EffectRoute<D> {
   ) {
     SchemaDescription? described;
     return (effect, ctx, deps) async {
-      final event = (effect as Analytics).event as E;
+      final event = _eventOf<E>(effect);
       final description = described ??= contract.describe();
       return switch (contract.encode(event)) {
         Fail(:final issues) => Fail(issues),
