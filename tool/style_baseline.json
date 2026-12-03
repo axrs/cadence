@@ -359,20 +359,9 @@
       "setter": 1
     }
   },
-  "packages/cadence_server/lib/src/serve_cadence.dart": {
-    "serveCadence": {
-      "function-length": 69
-    },
-    "startWorker": {
-      "function-length": 29
-    }
-  },
   "packages/cadence_server/lib/src/supervisor.dart": {
     "RestartBackoff._next": {
       "mutable-field": 1
-    },
-    "Supervisor._start": {
-      "function-length": 59
     },
     "Supervisor._stopping": {
       "mutable-field": 1

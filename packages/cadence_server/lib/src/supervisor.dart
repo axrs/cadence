@@ -102,14 +102,8 @@ final class Supervisor {
 
   Future<void> _start(int index, {Completer<bool>? ready, RestartBackoff? backoff}) async {
     final restarts = backoff ?? RestartBackoff();
-    final Process process;
-    try {
-      process = await spawn(index);
-    } on Object catch (error) {
-      _err.writeln('The supervisor did not start the worker $index: $error');
-      if (ready != null) _finish(1, ready);
-      return _again(index, restarts, .zero);
-    }
+    final process = await _spawned(index, ready, restarts);
+    if (process == null) return;
     if (_stopping && ready == null) {
       process.kill(.sigkill);
       return;
@@ -117,49 +111,77 @@ final class Supervisor {
     _running[index] = process;
     final up = Stopwatch()..start();
     _out.writeln('Worker $index started with the pid ${process.pid}.');
-    // A worker can write bytes that are not UTF-8, for example from native code. Do not stop the supervisor for them.
-    const decoder = Utf8Decoder(allowMalformed: true);
-    final output = process.stdout
-        .transform(decoder)
-        .transform(const LineSplitter())
-        .listen((line) {
-          _out.writeln(line);
-          final prefix = 'Worker $index listening on ';
-          if (line.startsWith(prefix)) {
-            // The worker and the code that it runs share the stdout. Thus take the first URL of each start only, and
-            // only with a loopback host. A later line cannot send the secret of the worker to another host.
-            if (!_urls.containsKey(index)) {
-              if (localUri(line.substring(prefix.length)) case final url?) _urls[index] = url;
-            }
-            if (ready != null && !ready.isCompleted) ready.complete(true);
-          }
-        })
-        .asFuture<void>()
-        .catchError(_ignore);
-    final errors = process.stderr
-        .transform(decoder)
-        .transform(const LineSplitter())
-        .listen(_err.writeln)
-        .asFuture<void>()
-        .catchError(_ignore);
+    final pipes = Future.wait([_readOutput(index, process, ready), _readErrors(process)]);
     unawaited(
-      process.exitCode.then((code) async {
-        // Write all output of the worker before the supervisor continues. A process that the worker started can
-        // keep the pipes open, so wait for a short time only.
-        await Future.wait([
-          output,
-          errors,
-        ]).timeout(const Duration(seconds: 5), onTimeout: () => []).catchError((Object _) => <void>[]);
-        if (_running[index] == process) {
-          _running.remove(index);
-          _urls.remove(index);
-        }
-        if (ready != null && !ready.isCompleted) return _finish(code == 0 ? 1 : code, ready);
-        if (_stopping) return;
-        _err.writeln('The worker $index (pid ${process.pid}) exited with the code $code.');
-        _again(index, restarts, up.elapsed);
-      }),
+      process.exitCode.then(
+        (code) => _onExit(index, process, (pipes: pipes, ready: ready, restarts: restarts, up: up, code: code)),
+      ),
     );
+  }
+
+  /// Starts the process of the worker [index].
+  ///
+  /// If the process does not start, writes the error, and gives `null`. Then the worker 0 finishes the run with
+  /// [ready], and the [restarts] try again.
+  Future<Process?> _spawned(int index, Completer<bool>? ready, RestartBackoff restarts) async {
+    try {
+      return await spawn(index);
+    } on Object catch (error) {
+      _err.writeln('The supervisor did not start the worker $index: $error');
+      if (ready != null) _finish(1, ready);
+      _again(index, restarts, .zero);
+      return null;
+    }
+  }
+
+  /// A worker can write bytes that are not UTF-8, for example from native code. Do not stop the supervisor for them.
+  static const _decoder = Utf8Decoder(allowMalformed: true);
+
+  /// Writes each line of the output of the worker [index] to the output of the supervisor.
+  ///
+  /// The first line with the address of the worker completes [ready] with `true`.
+  Future<void> _readOutput(int index, Process process, Completer<bool>? ready) => process.stdout
+      .transform(_decoder)
+      .transform(const LineSplitter())
+      .listen((line) {
+        _out.writeln(line);
+        final prefix = 'Worker $index listening on ';
+        if (line.startsWith(prefix)) {
+          // The worker and the code that it runs share the stdout. Thus take the first URL of each start only, and
+          // only with a loopback host. A later line cannot send the secret of the worker to another host.
+          if (!_urls.containsKey(index)) {
+            if (localUri(line.substring(prefix.length)) case final url?) _urls[index] = url;
+          }
+          if (ready != null && !ready.isCompleted) ready.complete(true);
+        }
+      })
+      .asFuture<void>()
+      .catchError(_ignore);
+
+  /// Writes each line of the errors of the worker [process] to the errors of the supervisor.
+  Future<void> _readErrors(Process process) => process.stderr
+      .transform(_decoder)
+      .transform(const LineSplitter())
+      .listen(_err.writeln)
+      .asFuture<void>()
+      .catchError(_ignore);
+
+  /// Continues after the worker [process] of the [index] exited with the code of the [state].
+  ///
+  /// If the worker did not get ready, finishes the run. Else, if the supervisor does not stop, starts the worker again.
+  Future<void> _onExit(int index, Process process, _Exit state) async {
+    final (:pipes, :ready, :restarts, :up, :code) = state;
+    // Write all output of the worker before the supervisor continues. A process that the worker started can
+    // keep the pipes open, so wait for a short time only.
+    await pipes.timeout(const Duration(seconds: 5), onTimeout: () => []).catchError((Object _) => <void>[]);
+    if (_running[index] == process) {
+      _running.remove(index);
+      _urls.remove(index);
+    }
+    if (ready != null && !ready.isCompleted) return _finish(code == 0 ? 1 : code, ready);
+    if (_stopping) return;
+    _err.writeln('The worker $index (pid ${process.pid}) exited with the code $code.');
+    _again(index, restarts, up.elapsed);
   }
 
   /// Stops to start workers, sends `SIGTERM` to each worker, and waits for them to exit in [timeout] at most.
@@ -215,3 +237,15 @@ Uri? localUri(String text) {
   if (host == 'localhost') return url;
   return (InternetAddress.tryParse(host)?.isLoopback ?? false) ? url : null;
 }
+
+/// The state of one start of a worker when its process exits.
+///
+/// The `pipes` future ends when the supervisor has read the output and the errors of the worker. The `code` is the exit
+/// code of the process.
+typedef _Exit = ({
+  Future<List<void>> pipes,
+  Completer<bool>? ready,
+  RestartBackoff restarts,
+  Stopwatch up,
+  int code,
+});

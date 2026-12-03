@@ -71,11 +71,66 @@ Future<void> serveCadence<R, D>(
   Duration shutdownTimeout = defaultShutdownTimeout,
   List<String> args = const [],
 }) async {
-  if (Platform.environment[workerVariable] case final role?) {
-    final index = int.tryParse(role) ?? 0;
-    final ServerWorker worker;
+  final serve = _Serve<R, D>(
+    build,
+    host: host,
+    port: port,
+    workers: workers,
+    clientIp: clientIp,
+    portMode: portMode,
+    timeouts: timeouts,
+    shutdownTimeout: shutdownTimeout,
+    args: args,
+  );
+  if (Platform.environment[workerVariable] case final role?) return serve.worker(int.tryParse(role) ?? 0);
+  return serve.supervise();
+}
+
+/// The options of [serveCadence], and the steps of a worker and of the supervisor.
+final class _Serve<R, D> {
+  const _Serve(
+    this.build, {
+    required this.host,
+    required this.port,
+    required this.workers,
+    required this.clientIp,
+    required this.portMode,
+    required this.timeouts,
+    required this.shutdownTimeout,
+    required this.args,
+  });
+
+  /// Builds the app.
+  final Future<Checked<App<R, D>>> Function() build;
+
+  /// The host of the port.
+  final Object host;
+
+  /// The port.
+  final int port;
+
+  /// The number of workers, or `null` for one worker for each processor.
+  final int? workers;
+
+  /// The source of the IP address of the client.
+  final ClientIp clientIp;
+
+  /// Whether the workers share one port through the proxy of the supervisor.
+  final PortMode portMode;
+
+  /// The timeouts of the connections.
+  final ServerTimeouts timeouts;
+
+  /// The longest time that a stop waits for the open work.
+  final Duration shutdownTimeout;
+
+  /// The arguments that the supervisor gives to each worker.
+  final List<String> args;
+
+  /// Runs the worker [index] until a signal, or until the supervisor ends. Then exits the process.
+  Future<void> worker(int index) async {
     final secret = Platform.environment[workerSecretVariable];
-    switch (await startWorker(
+    final started = await startWorker(
       build,
       index: index,
       host: secret == null ? host : InternetAddress.loopbackIPv4,
@@ -83,18 +138,19 @@ Future<void> serveCadence<R, D>(
       clientIp: clientIp,
       proxySecret: secret,
       timeouts: timeouts,
-    )) {
-      case Fail(:final issues):
-        exit(issues.first.kind is Unavailable ? 1 : exitConfig);
-      case Pass(:final value):
-        worker = value;
-    }
+    );
+    if (started case Fail(:final issues)) exit(issues.first.kind is Unavailable ? 1 : exitConfig);
     // Stop on a signal, or when the supervisor ends. The supervisor holds the standard input of the worker. Thus the
     // end of the standard input tells that the supervisor stopped, also after a kill that it cannot see.
     await Future.any([
       stopSignals().first,
       stdin.drain<void>().catchError((Object _) {}),
     ]);
+    return _stopWorker(started.valueOrNull!, index);
+  }
+
+  /// Stops the [worker] of the [index], writes its open requests, and exits the process.
+  Future<void> _stopWorker(ServerWorker worker, int index) async {
     final open = worker.openRequests;
     if (!await worker.stop(timeout: shutdownTimeout)) {
       stderr.writeln('The worker $index stopped work that did not finish in $shutdownTimeout.');
@@ -103,30 +159,50 @@ Future<void> serveCadence<R, D>(
     await stdout.flush();
     exit(0);
   }
-  final secret = _secret();
-  final shared = portMode == .shared;
-  SupervisorProxy? proxy;
-  final supervisor = Supervisor(
+
+  /// Runs the supervisor of the workers until a signal. Then exits the process with the code of the supervisor.
+  Future<void> supervise() async {
+    final secret = _secret();
+    SupervisorProxy? proxy;
+    final supervisor = _supervisorOf(
+      secret,
+      onReady: () {
+        if (proxy case final proxy?) stdout.writeln('Listening on ${proxy.uri}');
+      },
+    );
+    proxy = await _proxyOf(supervisor, secret);
+    final code = await _untilStop(supervisor, proxy);
+    await stdout.flush();
+    exit(code);
+  }
+
+  /// Gives the supervisor of the workers. In the shared port mode, each worker gets the [secret] of the proxy.
+  Supervisor _supervisorOf(String secret, {required void Function() onReady}) => Supervisor(
     workers: workers ?? Platform.numberOfProcessors,
     spawn: (index) => Process.start(
       Platform.resolvedExecutable,
       [...workerArguments(), ...args],
-      environment: {workerVariable: '$index', if (shared) workerSecretVariable: secret},
+      environment: {workerVariable: '$index', if (portMode == .shared) workerSecretVariable: secret},
     ),
-    onReady: () {
-      if (proxy case final proxy?) stdout.writeln('Listening on ${proxy.uri}');
-    },
+    onReady: onReady,
   );
-  if (shared) {
+
+  /// Binds and starts the proxy of the shared port, or gives `null` in the other port mode.
+  ///
+  /// If the port does not bind, writes the problem and exits the process with the code 1.
+  Future<SupervisorProxy?> _proxyOf(Supervisor supervisor, String secret) async {
+    if (portMode != .shared) return null;
     switch (await SupervisorProxy.bind(supervisor, secret: secret, host: host, port: port)) {
       case Fail(:final issues):
         stderr.writeln(_line(issues.first));
         exit(1);
       case Pass(:final value):
-        proxy = value..start();
+        return value..start();
     }
   }
-  final code = await Future.any([
+
+  /// Runs the [supervisor] until it ends, or until a signal stops the [proxy] and the workers. Gives the exit code.
+  Future<int> _untilStop(Supervisor supervisor, SupervisorProxy? proxy) => Future.any([
     supervisor.run(),
     stopSignals().first.then((signal) async {
       stdout.writeln('Stopping on $signal: ${supervisor.running.length} workers.');
@@ -138,8 +214,6 @@ Future<void> serveCadence<R, D>(
       return 0;
     }),
   ]);
-  await stdout.flush();
-  exit(code);
 }
 
 /// Makes a secret of 32 hexadecimal digits for the first line of the connections to the workers.
@@ -184,13 +258,9 @@ Future<Checked<ServerWorker>> startWorker<R, D>(
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
-  final App<R, D> app;
-  switch (await buildForRuntime(build, runtime: serverSource, err: errors)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(:final value):
-      app = value;
-  }
+  final built = await buildForRuntime(build, runtime: serverSource, err: errors);
+  if (built case Fail(:final issues)) return Fail(issues);
+  final app = built.valueOrNull!;
   if (index == 0) {
     output
       ..writeln(app.describe())
@@ -204,13 +274,23 @@ Future<Checked<ServerWorker>> startWorker<R, D>(
     proxySecret: proxySecret,
     timeouts: timeouts,
   );
+  _reportStart(started, index: index, out: output, err: errors);
+  return started;
+}
+
+/// Writes the address of the [started] worker of the [index] to [out], or its problem to [err].
+void _reportStart(
+  Checked<ServerWorker> started, {
+  required int index,
+  required StringSink out,
+  required StringSink err,
+}) {
   switch (started) {
     case Fail(:final issues):
-      errors.writeln(_line(issues.first));
+      err.writeln(_line(issues.first));
     case Pass(value: final worker):
-      output.writeln('Worker $index listening on ${worker.uri}');
+      out.writeln('Worker $index listening on ${worker.uri}');
   }
-  return started;
 }
 
 String _line(Issue issue) => '  - ${issue.describe()}';
