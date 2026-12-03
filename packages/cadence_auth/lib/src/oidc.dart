@@ -70,13 +70,7 @@ abstract final class Oidc {
         .andThen((response) => _discovered(issuer, algorithms, response.document))
         .map(
           (found) => BearerJwtAuthenticator(
-            rules: JwtRules(
-              issuer: '$issuer',
-              audience: audience,
-              algorithms: found.accepted,
-              type: type,
-              maxTokenAge: maxTokenAge,
-            ),
+            rules: _rulesOf(issuer, audience, found.accepted, type: type, maxTokenAge: maxTokenAge),
             jwks: JwksCache(found.jwksUri, fetch: get, policy: jwksPolicy, clock: clock),
             resolveUser: resolveUser,
             scopesClaim: scopesClaim,
@@ -87,6 +81,15 @@ abstract final class Oidc {
           ),
         );
   }
+
+  /// Gives the rules of the tokens of the [issuer] for the [audience], with the [accepted] algorithms.
+  static JwtRules _rulesOf(
+    Uri issuer,
+    String audience,
+    Set<JwsAlgorithm> accepted, {
+    required JwtType? type,
+    required Duration? maxTokenAge,
+  }) => JwtRules(issuer: '$issuer', audience: audience, algorithms: accepted, type: type, maxTokenAge: maxTokenAge);
 
   /// Gives the URI of the discovery document of the [issuer].
   static Uri _discoveryUri(Uri issuer) {

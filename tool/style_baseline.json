@@ -213,11 +213,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_auth/lib/src/oidc.dart": {
-    "Oidc.discover": {
-      "function-length": 22
-    }
-  },
   "packages/cadence_aws/lib/src/batched_unit_of_work.dart": {
     "_BatchedWork.state": {
       "mutable-field": 1
@@ -328,22 +323,6 @@
     },
     "_Guarded._cancelled": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_lambda/lib/src/scheduler_jobs.dart": {
-    "SchedulerEvent.decode": {
-      "function-length": 34
-    },
-    "answerSchedulerEvent": {
-      "function-length": 39
-    }
-  },
-  "packages/cadence_lambda/lib/src/sqs_jobs.dart": {
-    "SqsJobMessage.decode": {
-      "function-length": 37
-    },
-    "answerSqsBatch": {
-      "function-length": 37
     }
   },
   "packages/cadence_otel/lib/src/otlp_spans.dart": {

@@ -36,27 +36,10 @@ abstract final class SchedulerEvent {
   static Checked<QueuedJob> decode<D>(JobRegistry<D> jobs, Map<String, Object?> event, {DateTime? now}) {
     final name = textAt('job', event);
     final slot = DateTime.tryParse(textAt('scheduledFor', event) ?? '')?.toUtc();
-    if (name == null || slot == null) {
-      return Fail(
-        Issues.single(
-          const Malformed('event'),
-          hint: const Because('The scheduler event has no job, or no scheduledFor time.'),
-        ),
-      );
-    }
+    if (name == null || slot == null) return malformedEvent('The scheduler event has no job, or no scheduledFor time.');
     final scheduled = [...jobs.jobs.whereType<ScheduledJob<D>>()];
     final job = scheduled.where((job) => job.name == name).firstOrNull;
-    if (job == null) {
-      return Fail(
-        Issues.of(
-          Issue(
-            NotOneOf([for (final job in scheduled) job.name]),
-            at: IssuePath.root / 'job',
-            received: Recorded(name),
-          ),
-        ),
-      );
-    }
+    if (job == null) return _unknownJob(scheduled, name);
     return Pass(
       QueuedJob(
         jobId: job.slotId(slot),
@@ -69,6 +52,17 @@ abstract final class SchedulerEvent {
       ),
     );
   }
+
+  /// Gives a `Fail` with `NotOneOf` at `/job` for the job [name] that is not one of the [scheduled] jobs.
+  static Fail<Never> _unknownJob<D>(List<ScheduledJob<D>> scheduled, String name) => Fail(
+    Issues.of(
+      Issue(
+        NotOneOf([for (final job in scheduled) job.name]),
+        at: IssuePath.root / 'job',
+        received: Recorded(name),
+      ),
+    ),
+  );
 }
 
 /// Runs the slot of the scheduler [event] with [runner], and gives the response or a `Fail`.
@@ -90,44 +84,54 @@ Future<Checked<Map<String, Object?>>> answerSchedulerEvent<R, D>(
   Map<String, Object?> event, {
   DeadLetter? deadLetter,
 }) async {
-  final QueuedJob job;
-  switch (SchedulerEvent.decode(runner.jobs, event, now: runner.clock.now())) {
-    case Pass(:final value):
-      job = value;
-    case Fail(:final issues):
-      return Fail(issues);
-  }
+  final decoded = SchedulerEvent.decode(runner.jobs, event, now: runner.clock.now());
+  if (decoded case Fail(:final issues)) return Fail(issues);
+  final job = decoded.valueOrNull!;
   final attempt = await runner.attempt(job);
   final decision = runner.decide(attempt);
-  Map<String, Object?> report(String outcome) => {'jobId': job.jobId, 'outcome': outcome};
   switch (decision.next) {
     case .done:
-      return Pass(report('done'));
+      return Pass(_report(job, 'done'));
     case .cancelled:
-      return Pass(report('cancelled'));
+      return Pass(_report(job, 'cancelled'));
     case .requeued:
-      return Fail(
-        Issues.single(
-          const Unavailable(),
-          hint: Because(
-            decision.note == null ? 'The job asked to run later.' : 'The job asked to run later (${decision.note}).',
-          ),
-        ),
-      );
+      return _later(decision.note);
     case .retried:
       return Fail(decision.issues!);
     case .dead:
-      final issues = decision.issues!;
-      _logDead(runner.logger, job, issues);
-      if (deadLetter == null) return Fail(issues);
-      try {
-        return switch (await deadLetter(job, issues)) {
-          Pass() => Pass(report('dead')),
-          Fail(issues: final more) => Fail(issues + more),
-        };
-      } on Object catch (error, stackTrace) {
-        return Fail(issues + Issues.single(Unexpected(error, stackTrace)));
-      }
+      return _dead(runner, job, decision.issues!, deadLetter: deadLetter);
+  }
+}
+
+/// Gives the answer to the scheduler for the [job] with the [outcome].
+Map<String, Object?> _report(QueuedJob job, String outcome) => {'jobId': job.jobId, 'outcome': outcome};
+
+/// Gives a `Fail` with `Unavailable` for a job that asked to run later, with its [note].
+Fail<Never> _later(String? note) => Fail(
+  Issues.single(
+    const Unavailable(),
+    hint: Because(note == null ? 'The job asked to run later.' : 'The job asked to run later ($note).'),
+  ),
+);
+
+/// Writes the dead [job] with its [issues] to the log, and gives it to the [deadLetter], if there is one.
+///
+/// If the dead letter keeps the job, the answer is `dead`. Else the result is a `Fail` with each issue.
+Future<Checked<Map<String, Object?>>> _dead<R, D>(
+  JobRunner<R, D> runner,
+  QueuedJob job,
+  Issues issues, {
+  required DeadLetter? deadLetter,
+}) async {
+  _logDead(runner.logger, job, issues);
+  if (deadLetter == null) return Fail(issues);
+  try {
+    return switch (await deadLetter(job, issues)) {
+      Pass() => Pass(_report(job, 'dead')),
+      Fail(issues: final more) => Fail(issues + more),
+    };
+  } on Object catch (error, stackTrace) {
+    return Fail(issues + Issues.single(Unexpected(error, stackTrace)));
   }
 }
 

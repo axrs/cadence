@@ -40,29 +40,30 @@ abstract final class SqsJobMessage {
   /// Reads the job from the JSON text [body].
   ///
   /// If the body is not JSON, or if it has no `jobId`, `name`, `enqueuedAt` or `dueAt`, gives a `Fail`.
-  static Checked<QueuedJob> decode(String body) {
+  static Checked<QueuedJob> decode(String body) => _objectOf(body).andThen(_queuedJob);
+
+  /// Gives the JSON object of the [body], or a `Fail` with `Malformed`.
+  static Checked<Map<String, Object?>> _objectOf(String body) {
     final Object? data;
     try {
       data = jsonDecode(body);
     } on FormatException catch (error) {
       return Fail(Issues.single(const Malformed('json'), hint: Because('The message is not JSON (${error.message}).')));
     }
-    if (data is! Map<String, Object?>) {
-      return Fail(Issues.single(const Malformed('event'), hint: const Because('The message is not a JSON object.')));
-    }
+    if (data is! Map<String, Object?>) return malformedEvent('The message is not a JSON object.');
+    return Pass(data);
+  }
+
+  /// The hint of a message with no field of the job.
+  static const _noFields = 'The message has no jobId, name, enqueuedAt or dueAt.';
+
+  /// Gives the queued job of the JSON object [data] of a message.
+  static Checked<QueuedJob> _queuedJob(Map<String, Object?> data) {
     final jobId = textAt('jobId', data);
     final name = textAt('name', data);
     final enqueuedAt = DateTime.tryParse(textAt('enqueuedAt', data) ?? '');
     final dueAt = DateTime.tryParse(textAt('dueAt', data) ?? '');
-    if (jobId == null || name == null || enqueuedAt == null || dueAt == null) {
-      return Fail(
-        Issues.single(
-          const Malformed('event'),
-          hint: const Because('The message has no jobId, name, enqueuedAt or dueAt.'),
-        ),
-      );
-    }
-    final slot = textAt('scheduledFor', data);
+    if (jobId == null || name == null || enqueuedAt == null || dueAt == null) return malformedEvent(_noFields);
     return Pass(
       QueuedJob(
         jobId: jobId,
@@ -75,10 +76,13 @@ abstract final class SqsJobMessage {
         requestId: textAt('requestId', data),
         traceId: textAt('traceId', data),
         traceparent: textAt('traceparent', data),
-        scheduledFor: slot == null ? null : DateTime.tryParse(slot)?.toUtc(),
+        scheduledFor: _timeOf(textAt('scheduledFor', data)),
       ),
     );
   }
+
+  /// Gives the UTC time of the [text], or `null` if there is no text or the text is not a time.
+  static DateTime? _timeOf(String? text) => text == null ? null : DateTime.tryParse(text)?.toUtc();
 }
 
 /// Whether the [event] is an SQS batch: a list of `Records` from the source `aws:sqs`.
@@ -115,39 +119,63 @@ Future<Map<String, Object?>> answerSqsBatch<R, D>(
   final records = [...(event['Records']! as List<Object?>).whereType<Map<String, Object?>>()];
   for (final record in records) {
     final messageId = textAt('messageId', record) ?? '';
-    if (deadline != null && !DateTime.now().toUtc().isBefore(deadline.subtract(LambdaRuntime.afterResponseMargin))) {
-      failed.add(messageId);
-      continue;
-    }
-    final QueuedJob job;
-    switch (SqsJobMessage.decode(textAt('body', record) ?? '')) {
-      case Pass(:final value):
-        job = value;
-      case Fail(:final issues):
-        _logUnreadable(runner.logger, messageId, issues);
-        failed.add(messageId);
-        continue;
-    }
-    final count = int.tryParse(textAt('ApproximateReceiveCount', objectAt('attributes', record)) ?? '') ?? 1;
-    final attempt = await runner.attempt(job, attempt: count < 1 ? 1 : count);
-    final decision = runner.decide(attempt);
-    switch (decision.next) {
-      case .done || .cancelled:
-        break;
-      case .requeued || .retried:
-        failed.add(messageId);
-      case .dead:
-        final issues = decision.issues!;
-        _logDead(runner.logger, attempt, issues);
-        final kept = deadLetter == null ? null : await _keep(deadLetter, job, issues);
-        if (kept is! Pass<void>) failed.add(messageId);
-    }
+    final handled = await _handled(
+      runner,
+      record,
+      messageId: messageId,
+      deadline: deadline,
+      deadLetter: deadLetter,
+    );
+    if (!handled) failed.add(messageId);
   }
   return {
     'batchItemFailures': [
       for (final id in failed) {'itemIdentifier': id},
     ],
   };
+}
+
+/// Runs the job of one SQS [record] with the [runner]. Gives `false` if SQS must deliver the message again.
+///
+/// A record after the [deadline], or a message that does not decode, is not handled. A dead job is handled only if
+/// the [deadLetter] keeps it.
+Future<bool> _handled<R, D>(
+  JobRunner<R, D> runner,
+  Map<String, Object?> record, {
+  required String messageId,
+  required DateTime? deadline,
+  required DeadLetter? deadLetter,
+}) async {
+  if (deadline != null && !DateTime.now().toUtc().isBefore(deadline.subtract(LambdaRuntime.afterResponseMargin))) {
+    return false;
+  }
+  final decoded = SqsJobMessage.decode(textAt('body', record) ?? '');
+  if (decoded case Fail(:final issues)) {
+    _logUnreadable(runner.logger, messageId, issues);
+    return false;
+  }
+  final job = decoded.valueOrNull!;
+  final count = int.tryParse(textAt('ApproximateReceiveCount', objectAt('attributes', record)) ?? '') ?? 1;
+  final attempt = await runner.attempt(job, attempt: count < 1 ? 1 : count);
+  final decision = runner.decide(attempt);
+  return switch (decision.next) {
+    .done || .cancelled => true,
+    .requeued || .retried => false,
+    .dead => await _keptDead(deadLetter, attempt, job: job, issues: decision.issues!, logger: runner.logger),
+  };
+}
+
+/// Writes the dead [attempt] to the [logger], and gives `true` if the [deadLetter] keeps the [job].
+Future<bool> _keptDead(
+  DeadLetter? deadLetter,
+  JobAttempt attempt, {
+  required QueuedJob job,
+  required Issues issues,
+  required Logger logger,
+}) async {
+  _logDead(logger, attempt, issues);
+  final kept = deadLetter == null ? null : await _keep(deadLetter, job, issues);
+  return kept is Pass<void>;
 }
 
 Future<Checked<void>> _keep(DeadLetter deadLetter, QueuedJob job, Issues issues) async {
