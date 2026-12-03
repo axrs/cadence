@@ -354,16 +354,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_relic/lib/src/serve_relic.dart": {
-    "startRelic": {
-      "function-length": 67
-    }
-  },
-  "packages/cadence_relic/lib/src/to_relic.dart": {
-    "toRelicResponse": {
-      "function-length": 21
-    }
-  },
   "packages/cadence_server/lib/src/proxied_socket.dart": {
     "_ProxiedSocket.encoding=": {
       "setter": 1

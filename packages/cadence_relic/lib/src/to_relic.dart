@@ -119,11 +119,16 @@ extension CadenceRelicApp on relic.RelicApp {
 relic.Response toRelicResponse(RawResponse response, {WriteGuard? guard}) {
   final headers = response.wireHeaders()..remove('content-length');
   final type = _bodyType(headers.remove('content-type')?.firstOrNull);
-  final body = response.body;
   return relic.Response(
     response.status,
     headers: relic.Headers.fromMap(headers),
-    body: switch ((body.stream, body.bytes)) {
+    body: _relicBody(response.body, type, guard: guard),
+  );
+}
+
+/// Gives the relic body of the [body] with the [type]. If there is a [guard], the guard watches the write.
+relic.Body _relicBody(EncodedBody body, relic.BodyType? type, {required WriteGuard? guard}) =>
+    switch ((body.stream, body.bytes)) {
       (final stream?, _) => relic.Body(
         stream: (guard == null ? stream : guard.stream(stream)).map(_uint8),
         contentLength: body.length,
@@ -136,9 +141,7 @@ relic.Response toRelicResponse(RawResponse response, {WriteGuard? guard}) {
       ),
       (_, final bytes?) => relic.Body(bytes: _uint8(bytes), bodyType: type),
       _ => relic.Body.empty(),
-    },
-  );
-}
+    };
 
 /// Gives the [bytes] as a `Uint8List`. If they are one, does not copy them.
 Uint8List _uint8(List<int> bytes) => bytes is Uint8List ? bytes : .fromList(bytes);

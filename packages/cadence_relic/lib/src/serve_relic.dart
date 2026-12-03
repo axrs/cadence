@@ -148,75 +148,19 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   ServerTimeouts timeouts = .standard,
   StringSink? out,
   StringSink? err,
-}) async {
-  final output = out ?? stdout;
-  final errors = err ?? stderr;
-  final App<R, D> app;
-  switch (await buildForRuntime(build, runtime: relicSource, err: errors)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(:final value):
-      app = value;
-  }
-  final RelayWorker<R, D>? relayWorker;
-  switch (relayWorkerOf(app, relay: relay, jobs: jobs, out: output, err: errors)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(:final value):
-      relayWorker = value;
-  }
-  output
-    ..writeln(app.describe())
-    ..writeln();
-  final queue = AfterResponseQueue();
-  final relicApp = relic.RelicApp();
-  final TrackedServerSocket connections;
-  final TrackedServerSocket? adminConnections;
-  switch (await bindPorts(host, port: port, adminPort: adminPort, err: errors)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(value: (final main, final admin)):
-      connections = main;
-      adminConnections = admin;
-  }
-  // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
-  final server = await relicApp.run(() => _adapterOf(connections, timeouts));
-  final adminApp = adminConnections == null ? null : relic.RelicApp();
-  final adminServer = switch ((adminApp, adminConnections)) {
-    (final admin?, final socket?) => await admin.run(
-      () => _adapterOf(socket, timeouts),
-    ),
-    _ => null,
-  };
-  final workers = jobWorkersOf(app, jobs: jobs, err: errors);
-  final uri = serverUri(connections.address, server.port);
-  final running = CadenceRelicServer._(
-    relicApp,
-    uri,
-    queue,
-    adminApp: adminApp,
-    adminUri: adminServer == null ? null : serverUri(connections.address, adminServer.port),
-    jobs: workers,
-    relay: relayWorker,
-    sockets: [connections, ?adminConnections],
-  );
-  final handler = toRelic(app, afterResponse: queue, clientIp: clientIp, connections: connections);
-  final adminHandler = toRelic(app, afterResponse: queue, clientIp: clientIp, connections: adminConnections);
-  bool isAdmin(relic.Request request) => isAdminPath(app, adminPrefix, request.url.path);
-
-  relicApp.fallback = running._counted(
-    adminApp == null ? handler : (request) => isAdmin(request) ? relic.Response.notFound() : handler(request),
-  );
-  adminApp?.fallback = running._counted(
-    (request) => isAdmin(request) ? adminHandler(request) : relic.Response.notFound(),
-  );
-  output.writeln('Client IP: $clientIp');
-  startJobWorkers(workers, out: output);
-  startRelayWorker(relayWorker, relay: relay, out: output);
-  if (running.adminUri case final adminUri?) output.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
-  output.writeln('Listening on $uri');
-  return Pass(running);
-}
+}) => _RelicStart<R, D>(
+  build,
+  host: host,
+  port: port,
+  clientIp: clientIp,
+  jobs: jobs,
+  relay: relay,
+  adminPort: adminPort,
+  adminPrefix: adminPrefix,
+  timeouts: timeouts,
+  out: out ?? stdout,
+  err: err ?? stderr,
+).run();
 
 /// Serves the app of [build] with relic until the process gets `SIGINT` or `SIGTERM`.
 ///
@@ -270,3 +214,142 @@ Future<void> serveRelic<R, D>(
 /// The relic adapter of a `dart:io` server on [socket], with the idle time of [timeouts].
 relic.IOAdapter _adapterOf(ServerSocket socket, ServerTimeouts timeouts) =>
     relic.IOAdapter(HttpServer.listenOn(socket)..idleTimeout = timeouts.idle);
+
+/// The options of one start of a Relic server, and the steps of the start.
+final class _RelicStart<R, D> {
+  const _RelicStart(
+    this.build, {
+    required this.host,
+    required this.port,
+    required this.clientIp,
+    required this.jobs,
+    required this.relay,
+    required this.adminPort,
+    required this.adminPrefix,
+    required this.timeouts,
+    required this.out,
+    required this.err,
+  });
+
+  /// Builds the app.
+  final Future<Checked<App<R, D>>> Function() build;
+
+  /// The host of the main port.
+  final Object host;
+
+  /// The main port.
+  final int port;
+
+  /// The source of the IP address of the client.
+  final ClientIp clientIp;
+
+  /// Whether the server runs the jobs.
+  final bool jobs;
+
+  /// The options of the outbox relay, or `null`.
+  final RelayOptions? relay;
+
+  /// The admin port, or `null`.
+  final int? adminPort;
+
+  /// The prefix of the admin routes.
+  final String adminPrefix;
+
+  /// The timeouts of the connections.
+  final ServerTimeouts timeouts;
+
+  /// Gets the route listing and the start lines.
+  final StringSink out;
+
+  /// Gets the problems.
+  final StringSink err;
+
+  /// Builds the app, binds the ports, serves the app, and writes the start lines.
+  Future<Checked<CadenceRelicServer>> run() async {
+    final built = await _built();
+    if (built case Fail(:final issues)) return Fail(issues);
+    final (app, relayWorker) = built.valueOrNull!;
+    out
+      ..writeln(app.describe())
+      ..writeln();
+    final bound = await bindPorts(host, port: port, adminPort: adminPort, err: err);
+    if (bound case Fail(:final issues)) return Fail(issues);
+    final workers = jobWorkersOf(app, jobs: jobs, err: err);
+    final running = await _running(app, bound.valueOrNull!, workers: workers, relayWorker: relayWorker);
+    _announce(running, workers: workers, relayWorker: relayWorker);
+    return Pass(running);
+  }
+
+  /// Builds the app, and gives it with its outbox relay worker, or `null` if the app has no relay worker.
+  Future<Checked<(App<R, D>, RelayWorker<R, D>?)>> _built() async =>
+      (await buildForRuntime(build, runtime: relicSource, err: err)).andThen(
+        (app) => relayWorkerOf(app, relay: relay, jobs: jobs, out: out, err: err).map((worker) => (app, worker)),
+      );
+
+  /// Gives `true` if the [path] is an admin route of the [app].
+  bool _isAdmin(App<R, D> app, String path) => isAdminPath(app, adminPrefix, path);
+
+  /// Starts the [workers] and the [relayWorker], and writes the start lines of the [running] server.
+  void _announce(
+    CadenceRelicServer running, {
+    required JobWorkers<R, D>? workers,
+    required RelayWorker<R, D>? relayWorker,
+  }) {
+    out.writeln('Client IP: $clientIp');
+    startJobWorkers(workers, out: out);
+    startRelayWorker(relayWorker, relay: relay, out: out);
+    if (running.adminUri case final adminUri?) out.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
+    out.writeln('Listening on ${running.uri}');
+  }
+
+  /// Serves the [app] on the [sockets], with the [workers] and the [relayWorker].
+  Future<CadenceRelicServer> _running(
+    App<R, D> app,
+    (TrackedServerSocket, TrackedServerSocket?) sockets, {
+    required JobWorkers<R, D>? workers,
+    required RelayWorker<R, D>? relayWorker,
+  }) async {
+    final (connections, adminConnections) = sockets;
+    final relicApp = relic.RelicApp();
+    // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
+    final server = await relicApp.run(() => _adapterOf(connections, timeouts));
+    final adminApp = adminConnections == null ? null : relic.RelicApp();
+    final adminServer = switch ((adminApp, adminConnections)) {
+      (final admin?, final socket?) => await admin.run(() => _adapterOf(socket, timeouts)),
+      _ => null,
+    };
+    final running = CadenceRelicServer._(
+      relicApp,
+      serverUri(connections.address, server.port),
+      AfterResponseQueue(),
+      adminApp: adminApp,
+      adminUri: adminServer == null ? null : serverUri(connections.address, adminServer.port),
+      jobs: workers,
+      relay: relayWorker,
+      sockets: [connections, ?adminConnections],
+    );
+    return _routed(app, running, sockets);
+  }
+
+  /// Gives the requests of the main port and of the admin port of the [running] server to the [app].
+  CadenceRelicServer _routed(
+    App<R, D> app,
+    CadenceRelicServer running,
+    (TrackedServerSocket, TrackedServerSocket?) sockets,
+  ) {
+    final (connections, adminConnections) = sockets;
+    final queue = running.afterResponse;
+    final handler = toRelic(app, afterResponse: queue, clientIp: clientIp, connections: connections);
+    final adminHandler = toRelic(app, afterResponse: queue, clientIp: clientIp, connections: adminConnections);
+    bool isAdmin(relic.Request request) => _isAdmin(app, request.url.path);
+    running._relicApp.fallback = running._counted(
+      running._adminApp == null
+          ? handler
+          : (request) => isAdmin(request) ? relic.Response.notFound() : handler(request),
+    );
+    running._adminApp?.fallback = running._counted(
+      (request) => isAdmin(request) ? adminHandler(request) : relic.Response.notFound(),
+    );
+    return running;
+  }
+}
