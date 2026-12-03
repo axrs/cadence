@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: give the schema descriptions typed constraints
+
 ## 0.13.0
 
 - feature: put the data last in Schema.check

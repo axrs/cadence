@@ -14,6 +14,7 @@ import 'rules/object_rule.dart';
 import 'rules/personal_field.dart';
 import 'rules/sensitive_field.dart';
 import 'rules/wrapped_rules.dart';
+import 'schema_constraints.dart';
 
 /// How a schema reads a value of the wrong type. The engine chooses it from the source of the value.
 enum Coercion {
@@ -212,6 +213,9 @@ final class SchemaDescription {
 
   /// The rules of the schema, as Data.
   final Map<String, Object?> constraints;
+
+  /// The [constraints] with a typed getter for each rule, for example `rules.maxLength`.
+  SchemaConstraints get rules => SchemaConstraints(constraints);
 
   /// The descriptions of the parts of the schema, by name.
   final Map<String, SchemaDescription> children;

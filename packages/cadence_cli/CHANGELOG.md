@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: give the schema descriptions typed constraints
+
 ## 0.11.0
 
 - feature: collect the startup issues with pure checks
