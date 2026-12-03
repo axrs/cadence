@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - feature: put the data last in the arguments of sql, sqlite, auth, webhooks, uploads and treble
 - feature: put the data last in the arguments of the contract package

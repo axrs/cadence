@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - feature: put the data last in the arguments of sql, sqlite, auth, webhooks, uploads and treble
 - feature: name the optional arguments of the issue kinds

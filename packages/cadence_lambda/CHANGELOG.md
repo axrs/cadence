@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - feature: put the data last in the arguments of aws and lambda
 - feature: name the optional arguments of the public functions of the core

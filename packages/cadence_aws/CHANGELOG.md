@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - feature: put the data last in the arguments of aws and lambda
 - feature: name the optional arguments of the issue kinds

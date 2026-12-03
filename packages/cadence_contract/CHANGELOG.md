@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - feature: put the data last in Schema.check
 - feature: put the data last in the arguments of the contract package

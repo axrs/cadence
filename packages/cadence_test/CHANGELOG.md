@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - feature: put the data last in the arguments of sql, sqlite, auth, webhooks, uploads and treble
 - feature: put the data last in the arguments of aws and lambda

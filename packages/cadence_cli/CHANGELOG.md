@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - feature: collect the startup issues with pure checks
 - feature: put the data last in the arguments of the servers, adapters, codecs and generators

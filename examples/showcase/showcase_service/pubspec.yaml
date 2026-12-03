@@ -8,19 +8,19 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.12.0
-  cadence_cbor: ^0.3.0
-  cadence_contract: ^0.12.0
+  cadence: ^0.13.0
+  cadence_cbor: ^0.4.0
+  cadence_contract: ^0.13.0
   # The stores in memory: the Fake stores, FakeKeyset and FakeUploadStore.
-  cadence_test: ^0.12.0
-  cadence_uploads: ^0.5.0
+  cadence_test: ^0.13.0
+  cadence_uploads: ^0.6.0
   showcase_contracts: any
 
 dev_dependencies:
-  cadence_dart_frog: ^0.6.0
-  cadence_lambda: ^0.5.0
-  cadence_relic: ^0.6.0
-  cadence_server: ^0.5.0
-  cadence_shelf: ^0.12.0
+  cadence_dart_frog: ^0.7.0
+  cadence_lambda: ^0.6.0
+  cadence_relic: ^0.7.0
+  cadence_server: ^0.6.0
+  cadence_shelf: ^0.13.0
   dart_frog: ^1.2.0
   test: ^1.31.1

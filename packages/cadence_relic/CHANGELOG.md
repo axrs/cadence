@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - feature: name the optional arguments of the issue kinds
 - feature: give the servers the same names
