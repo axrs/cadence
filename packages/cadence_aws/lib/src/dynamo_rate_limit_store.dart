@@ -69,8 +69,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
       },
     });
     return read.map((value) {
-      final found = ((value['Responses'] as Map<String, Object?>?)?[table] as List<Object?>?) ?? const [];
-      return {for (final item in found.cast<Map<String, Object?>>()) textOf('pk', item)!: item};
+      return {for (final item in responsesOf(table, value)) textOf('pk', item)!: item};
     });
   }
 
@@ -132,7 +131,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
     if (item == null) return null;
     final expiresAt = _time('expiresAt', item)!;
     if (item.containsKey('tokens')) {
-      final tokens = double.parse((item['tokens']! as Map<String, Object?>)['N']! as String);
+      final tokens = double.parse(attributeOf('N', 'tokens', item)!);
       return BucketCounter(tokens, _time('at', item)!, expiresAt: expiresAt);
     }
     return WindowCounter(_time('start', item)!, intOf('current', item), intOf('previous', item), expiresAt: expiresAt);

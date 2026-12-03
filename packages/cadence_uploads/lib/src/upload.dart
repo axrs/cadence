@@ -110,17 +110,25 @@ final class Upload {
   }
 
   static Upload _read(Map<String, Object?> data) => .new(
-    id: data['uploadId']! as String,
-    purpose: data['purpose']! as String,
-    subject: data['subject']! as String,
-    contentType: data['contentType']! as String,
-    size: data['size']! as int,
-    sha256: data['sha256'] as String?,
-    createdAt: DateTime.parse(data['createdAt']! as String),
-    expiresAt: DateTime.parse(data['expiresAt']! as String),
-    state: UploadState.values.byName(data['state']! as String),
-    reason: data['reason'] as String?,
+    id: _field<String>('uploadId', data),
+    purpose: _field<String>('purpose', data),
+    subject: _field<String>('subject', data),
+    contentType: _field<String>('contentType', data),
+    size: _field<int>('size', data),
+    sha256: _field<String?>('sha256', data),
+    createdAt: DateTime.parse(_field<String>('createdAt', data)),
+    expiresAt: DateTime.parse(_field<String>('expiresAt', data)),
+    state: UploadState.values.byName(_field<String>('state', data)),
+    reason: _field<String?>('reason', data),
   );
+
+  /// Gives the value of the [key] of the record [data] as a [T].
+  ///
+  /// If the value is not a [T], throws a `FormatException`. [fromRecord] changes it to a `Fail`.
+  static T _field<T>(String key, Map<String, Object?> data) => switch (data[key]) {
+    final T value => value,
+    _ => throw FormatException('The record of the upload has no $T at $key.'),
+  };
 }
 
 /// What the client needs to send the bytes of an upload: a URL, a method and the headers.

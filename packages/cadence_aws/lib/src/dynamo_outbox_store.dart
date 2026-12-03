@@ -147,8 +147,7 @@ final class DynamoOutboxStore implements OutboxStore {
     });
     return switch (found) {
       Fail(:final issues) => Fail(issues),
-      Pass(:final value) when ((value['Responses'] as Map<String, Object?>?)?[table] as List?)?.isNotEmpty ?? false =>
-        Fail(Issues.single(OutboxStore.duplicateEffect)),
+      Pass(:final value) when responsesOf(table, value).isNotEmpty => Fail(Issues.single(OutboxStore.duplicateEffect)),
       Pass() => Checked.ok,
     };
   }
@@ -244,10 +243,6 @@ final class DynamoOutboxStore implements OutboxStore {
     _ => intOf('due', item),
   };
 
-  /// Gives the items of a page of a `Query` or a `Scan`.
-  static Iterable<Map<String, Object?>> _itemsOf(Map<String, Object?> page) =>
-      (page['Items']! as List<Object?>).cast<Map<String, Object?>>();
-
   @override
   Future<Checked<void>> delivered(String effectId, {int? attempt}) => _close(
     'SET #status = :status REMOVE #open, leaseUntil',
@@ -316,7 +311,7 @@ final class DynamoOutboxStore implements OutboxStore {
         case Fail(:final issues):
           return Fail(issues);
         case Pass(:final value):
-          records.addAll(_itemsOf(value).take(limit - records.length).map(_recordOf));
+          records.addAll(itemsOf(value).take(limit - records.length).map(_recordOf));
           start = value['LastEvaluatedKey'];
       }
     } while (start != null && records.length < limit);
@@ -360,7 +355,7 @@ final class DynamoOutboxStore implements OutboxStore {
       'due': numberValue(recorded),
       'recordedAt': numberValue(recorded),
       'eager': {'BOOL': envelope.eager},
-      'orderingKey': ?(envelope.orderingKey == null ? null : textValue(envelope.orderingKey!)),
+      if (envelope.orderingKey case final key?) 'orderingKey': textValue(key),
       'envelope': textValue(jsonEncode(_envelopeJson(envelope, data))),
     };
   }
@@ -443,7 +438,7 @@ final class _ClaimRun {
         case Pass(value: final read):
           value = read;
       }
-      if (await _claimEach(DynamoOutboxStore._itemsOf(value)) case Fail(:final issues)) return Fail(issues);
+      if (await _claimEach(itemsOf(value)) case Fail(:final issues)) return Fail(issues);
       start = value['LastEvaluatedKey'];
     } while (start != null && claimed.length < limit);
     return Pass(claimed);

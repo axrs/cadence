@@ -60,8 +60,10 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
         'Key': _key(id),
         'ConsistentRead': true,
       })).map(
-        (output) =>
-            output['Item'] is Map<String, Object?> ? _subscriptionOf(output['Item']! as Map<String, Object?>) : null,
+        (output) => switch (output['Item']) {
+          final Map<String, Object?> item => _subscriptionOf(item),
+          _ => null,
+        },
       );
 
   @override
@@ -72,7 +74,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
       final scanned = await client('Scan', _enabledScan(eventType, start));
       if (scanned case Fail(:final issues)) return Fail(issues);
       final page = scanned.valueOrNull!;
-      found.addAll(_items(page).map(_subscriptionOf));
+      found.addAll(itemsOf(page).map(_subscriptionOf));
       start = page['LastEvaluatedKey'];
     } while (start != null);
     return Pass(found..sort((a, b) => a.id.compareTo(b.id)));
@@ -162,7 +164,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
       'Limit': limit,
       'ConsistentRead': true,
     },
-  )).map((output) => [for (final item in _items(output)) _attemptOf(item)]);
+  )).map((output) => [for (final item in itemsOf(output)) _attemptOf(item)]);
 
   @override
   Future<Checked<int>> purge({required DateTime before}) async {
@@ -178,7 +180,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
       });
       if (scanned case Fail(:final issues)) return Fail(issues);
       final page = scanned.valueOrNull!;
-      final deleted = await _deleteAttempts(_items(page));
+      final deleted = await _deleteAttempts(itemsOf(page));
       if (deleted case Fail(:final issues)) return Fail(issues);
       removed += deleted.valueOrNull!;
       start = page['LastEvaluatedKey'];
@@ -233,9 +235,6 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     _ => const [],
   };
 
-  static List<Map<String, Object?>> _items(Map<String, Object?> output) =>
-      (output['Items'] as List<Object?>? ?? const []).cast();
-
   static Map<String, Object?> _itemOf(WebhookSubscription s) => {
     'pk': {'S': s.id},
     'url': {'S': '${s.url}'},
@@ -270,7 +269,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     subscriptionId: _text(item['pk'])!,
     messageId: _text(item['message_id'])!,
     eventType: _text(item['event_type'])!,
-    attempt: int.parse((item['attempt']! as Map<String, Object?>)['N']! as String),
+    attempt: intOf('attempt', item),
     at: _timeOf(item['started_at'])!,
     outcome: AttemptOutcome.values.byName(_text(item['outcome'])!),
     status: switch (item['status']) {
@@ -278,6 +277,6 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
       _ => null,
     },
     error: _text(item['error']),
-    duration: Duration(milliseconds: int.parse((item['duration_ms']! as Map<String, Object?>)['N']! as String)),
+    duration: Duration(milliseconds: intOf('duration_ms', item)),
   );
 }

@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'dynamo_attributes.dart';
+
 /// The index of DynamoDB that gives one sort order.
 final class DynamoSort {
   /// Makes the sort of the [index], or of the table if [index] is `null`.
@@ -119,7 +121,7 @@ final class DynamoPage<S extends Enum> {
   /// The `next` and the `prev` keys hold the key of DynamoDB of the last and the first item. If a filter dropped
   /// items, the page can have a next page with fewer items than the limit.
   Page<T> page<T>(Map<String, Object?> output, List<T> items) {
-    final raw = ((output['Items'] as List<Object?>?) ?? const []).cast<Map<String, Object?>>();
+    final raw = itemsOf(output);
     final more = raw.length > request.limit;
     final count = more ? request.limit : raw.length;
     // DynamoDB stops early when the size of the read is at its limit. Then `LastEvaluatedKey` tells that there is more.

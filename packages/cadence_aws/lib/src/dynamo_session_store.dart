@@ -147,7 +147,7 @@ final class DynamoSessionStore implements SessionStore {
       final scanned = await client('Scan', _expiredScan(now, start));
       if (scanned case Fail(:final issues)) return Fail(issues);
       final page = scanned.valueOrNull!;
-      final deleted = await _deleteExpired(now, (page['Items'] as List<Object?>? ?? const []).cast());
+      final deleted = await _deleteExpired(now, itemsOf(page));
       if (deleted case Fail(:final issues)) return Fail(issues);
       removed += deleted.valueOrNull!;
       start = page['LastEvaluatedKey'];
@@ -217,16 +217,14 @@ final class DynamoSessionStore implements SessionStore {
   };
 
   static Session _sessionOf(Map<String, Object?> item) {
-    String text(String name) => (item[name]! as Map<String, Object?>)['S']! as String;
-    int number(String name) => int.parse((item[name]! as Map<String, Object?>)['N']! as String);
-    DateTime time(String name) => .fromMillisecondsSinceEpoch(number(name), isUtc: true);
+    DateTime time(String name) => .fromMillisecondsSinceEpoch(intOf(name, item), isUtc: true);
     return Session(
-      hash: text('pk'),
-      subject: text('subject'),
-      data: (jsonDecode(text('data')) as Map).cast(),
+      hash: textOf('pk', item)!,
+      subject: textOf('subject', item)!,
+      data: (jsonDecode(textOf('data', item)!) as Map).cast(),
       createdAt: time('created_at'),
       touchedAt: time('touched_at'),
-      idle: Duration(milliseconds: number('idle_ms')),
+      idle: Duration(milliseconds: intOf('idle_ms', item)),
       expiresAt: time('expires_at'),
     );
   }

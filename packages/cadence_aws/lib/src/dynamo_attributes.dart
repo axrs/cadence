@@ -26,6 +26,21 @@ String? textOf(String name, Map<String, Object?> item) => attributeOf('S', name,
 /// Gives the number of the attribute [name] of the [item], or 0 if the item does not have the attribute.
 int intOf(String name, Map<String, Object?> item) => int.parse(attributeOf('N', name, item) ?? '0');
 
+/// Gives the items of the [output] of a `Query` or a `Scan`, or an empty list if the output has no items.
+List<Map<String, Object?>> itemsOf(Map<String, Object?> output) => _maps(output['Items']);
+
+/// Gives the items of the [table] in the [output] of a `BatchGetItem`, or an empty list.
+List<Map<String, Object?>> responsesOf(String table, Map<String, Object?> output) => switch (output['Responses']) {
+  final Map<String, Object?> responses => _maps(responses[table]),
+  _ => const [],
+};
+
+/// Gives the maps in the list [value], or an empty list if the [value] is not a list.
+List<Map<String, Object?>> _maps(Object? value) => switch (value) {
+  final List<Object?> list => [...list.whereType<Map<String, Object?>>()],
+  _ => const [],
+};
+
 /// Whether the [issues] tell that a condition of DynamoDB failed.
 bool isConditionFailed(Issues issues) => issues.any(
   (issue) => switch (issue.kind) {
