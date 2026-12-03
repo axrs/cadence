@@ -86,7 +86,7 @@ extension _Settle<R, D> on App<R, D> {
         return (_reject(request, trace, issues, at: .isServiceAvailable, accept: accept, status: 503), false);
       case Pass(value: final begun):
         trace
-          ..workId = begun.id
+          ..recordWork(begun.id)
           ..work(.begin, workId: begun.id);
         return _Attempt(this, exchange, route, accept: accept, begun: begun, deadline: deadline).run(unit);
     }

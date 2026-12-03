@@ -8,10 +8,30 @@ part of 'app.dart';
 /// - `RateLimit` gives the policy with the fewest requests left, with the remaining count `r` and the seconds `t`
 ///   until it resets. For a refused request, it gives the policy that refused it, with `r=0`.
 /// - `Retry-After` is on a `429` and on the `503` of a store that failed with `RateLimitFailure.deny`.
+///
+/// The value does not change. Each step of the rate limits puts a new value in `App._rates`.
 final class _RateHeaders {
-  final List<PolicyState> states = [];
-  (String, Duration)? refused;
-  Duration? retryAfter;
+  const _RateHeaders({this.states = const [], this.refused, this.retryAfter});
+
+  /// The states of the policies that the engine checked.
+  final List<PolicyState> states;
+
+  /// The policy that refused the request, with its wait, or `null`.
+  final (String, Duration)? refused;
+
+  /// The wait of a refused request, or `null`.
+  final Duration? retryAfter;
+
+  /// Gives these headers with the [more] states.
+  _RateHeaders withStates(Iterable<PolicyState> more) =>
+      _RateHeaders(states: [...states, ...more], refused: refused, retryAfter: retryAfter);
+
+  /// Gives these headers for a request that the [policy] refused, with the [wait].
+  _RateHeaders refusedBy(String policy, Duration wait) =>
+      _RateHeaders(states: states, refused: (policy, wait), retryAfter: wait);
+
+  /// Gives these headers for a request that can try again after the [wait].
+  _RateHeaders waitFor(Duration wait) => _RateHeaders(states: states, refused: refused, retryAfter: wait);
 
   Handled apply(Handled handled) {
     final result = states.isEmpty ? handled : _withStates(handled);
@@ -93,17 +113,16 @@ extension _AppRateLimits<R, D> on App<R, D> {
     }
     if (checks.isEmpty) return _enterSlots(slots, trace);
     final now = rateLimits.clock.now();
-    final headers = _rates[trace];
     final list = [for (final (_, check) in checks) check];
     var decided = await _rateStore.consume(list, now: now);
     if (decided case Fail(:final issues)) {
       final modes = {for (final (limit, _) in checks) limit.onStoreFailure ?? rateLimits.onStoreFailure};
       _noteStoreFailed(request, trace, issues);
-      if (modes.contains(RateLimitFailure.deny)) return _denied(list, now, headers);
+      if (modes.contains(RateLimitFailure.deny)) return _denied(list, now, trace);
       if (modes.contains(RateLimitFailure.local)) decided = await _localRates.consume(list, now: now);
     }
-    if (decided case Pass(:final value)) headers?.states.addAll(value.states);
-    if (decided case Pass(value: final Limited limited)) return _refused(checks, trace, (limited, now, headers));
+    if (decided case Pass(:final value)) _changeRates(trace, (headers) => headers.withStates(value.states));
+    if (decided case Pass(value: final Limited limited)) return _refused(checks, trace, (limited, now));
     return _enterSlots(slots, trace);
   }
 
@@ -117,30 +136,31 @@ extension _AppRateLimits<R, D> on App<R, D> {
   }
 
   /// Gives the `503` of a failed store with the mode `deny`. The client can try again after the shortest window.
-  static (Issues, Answer) _denied(List<RateLimitCheck> list, DateTime now, _RateHeaders? headers) {
+  (Issues, Answer) _denied(List<RateLimitCheck> list, DateTime now, TraceRecorder trace) {
     final wait = list.map((check) => check.windowAt(now)).reduce((a, b) => a < b ? a : b);
-    headers?.retryAfter = wait;
+    _changeRates(trace, (headers) => headers.waitFor(wait));
     return (Issues.single(Unavailable(retryAfter: wait)), Answer.fail);
   }
 
   /// Gives the issue of the limit that refused the request, and records its policy in the [trace].
   ///
   /// A quota gives `QuotaExceeded`. Another limit gives `RateLimited`.
-  static (Issues, Answer) _refused(
-    List<(RateLimit, RateLimitCheck)> checks,
-    TraceRecorder trace,
-    (Limited, DateTime, _RateHeaders?) at,
-  ) {
-    final (Limited(:policy, :retryAfter), now, headers) = at;
-    headers
-      ?..refused = (policy, retryAfter)
-      ..retryAfter = retryAfter;
+  (Issues, Answer) _refused(List<(RateLimit, RateLimitCheck)> checks, TraceRecorder trace, (Limited, DateTime) at) {
+    final (Limited(:policy, :retryAfter), now) = at;
+    _changeRates(trace, (headers) => headers.refusedBy(policy, retryAfter));
     final (limit, check) = checks.firstWhere((pair) => pair.$2.policy == policy);
     trace.note('rate_limit.policy', policy);
     final kind = limit.kind == .quota
         ? QuotaExceeded(policy: policy, limit: check.limit, resetsAt: now.add(retryAfter))
         : RateLimited(policy: policy, limit: check.limit, window: check.windowAt(now), retryAfter: retryAfter);
     return (Issues.single(kind), Answer.yes);
+  }
+
+  /// Puts the [change] of the rate-limit headers of the request of the [trace] in `_rates`.
+  ///
+  /// If the request has no headers, for example before the engine found a route, this step does nothing.
+  void _changeRates(TraceRecorder trace, _RateHeaders Function(_RateHeaders headers) change) {
+    if (_rates[trace] case final headers?) _rates[trace] = change(headers);
   }
 
   /// Adds the [change] to the count of the requests in flight, and records the new count as a metric.
@@ -175,7 +195,7 @@ extension _AppRateLimits<R, D> on App<R, D> {
           trace.note('rate_limit.queued', name);
         case .refused:
           final wait = limit.wait!;
-          _rates[trace]?.retryAfter = wait;
+          _changeRates(trace, (headers) => headers.waitFor(wait));
           trace.note('rate_limit.policy', name);
           final kind = limit.key == .endpoint
               ? Unavailable(retryAfter: wait)

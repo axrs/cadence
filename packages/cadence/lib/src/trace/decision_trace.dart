@@ -370,13 +370,16 @@ final class TraceRecorder {
   final DateTime startedAt;
 
   /// The name of the endpoint of the request, or `null` if the engine did not find a route.
-  String? endpoint;
+  String? get endpoint => _endpoint;
+  String? _endpoint;
 
   /// The path template of the route, or `null` if the engine did not find a route.
-  String? routeTemplate;
+  String? get routeTemplate => _routeTemplate;
+  String? _routeTemplate;
 
-  /// The id of the unit of work of the request. The engine sets it when the work begins.
-  String? workId;
+  /// The id of the last unit of work of the request, or `null` before the work begins.
+  String? get workId => _workId;
+  String? _workId;
 
   final Duration Function() _clock;
   final List<TraceStep> _steps = [];
@@ -399,6 +402,20 @@ final class TraceRecorder {
   /// Records that the unit of work did the step [kind].
   void work(WorkEventKind kind, {String? workId, Issues? issues}) =>
       _add(WorkEvent(_clock(), kind, workId: workId, issues: issues));
+
+  /// Records the route of the request: the name of the [endpoint] and the path [template].
+  ///
+  /// The engine calls this method one time, when it finds the route.
+  void recordRoute({required String endpoint, required String template}) {
+    assert(_endpoint == null, 'The trace has a route already.');
+    _endpoint = endpoint;
+    _routeTemplate = template;
+  }
+
+  /// Records the [id] of the unit of work of the request, when the work begins.
+  ///
+  /// A retry begins a new unit of work. Then the trace keeps the id of the last work.
+  void recordWork(String id) => _workId = id;
 
   /// Records that the safety net caught the [error] with its [stackTrace].
   void safetyNet(Object error, StackTrace stackTrace) => _add(SafetyNet.of(_clock(), error, stackTrace));

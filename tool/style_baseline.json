@@ -7,14 +7,6 @@
       "function-length": 59
     }
   },
-  "packages/cadence/lib/src/app/app_rate_limits.dart": {
-    "_RateHeaders.refused": {
-      "mutable-field": 1
-    },
-    "_RateHeaders.retryAfter": {
-      "mutable-field": 1
-    }
-  },
   "packages/cadence/lib/src/app/handled.dart": {
     "SettledEffect._status": {
       "mutable-field": 1
@@ -181,13 +173,13 @@
     "TraceRecorder._dropped": {
       "mutable-field": 1
     },
-    "TraceRecorder.endpoint": {
+    "TraceRecorder._endpoint": {
       "mutable-field": 1
     },
-    "TraceRecorder.routeTemplate": {
+    "TraceRecorder._routeTemplate": {
       "mutable-field": 1
     },
-    "TraceRecorder.workId": {
+    "TraceRecorder._workId": {
       "mutable-field": 1
     }
   },

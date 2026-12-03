@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: make the fields of the trace recorder and the rate-limit headers final
+
 ## 0.13.0
 
 - feature: collect the startup issues with pure checks

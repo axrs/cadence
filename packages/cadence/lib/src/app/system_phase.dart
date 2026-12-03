@@ -549,17 +549,22 @@ extension _SystemPhase<R, D> on App<R, D> {
     (Map<String, String>, ApiVersion) match,
   ) async {
     if (_matchHalt(gate, route) case final handled?) return handled;
-    final rates = _rates[gate.trace] = _RateHeaders();
-    if (await _earlyRateHalt(gate, route) case final handled?) return rates.apply(handled);
+    _rates[gate.trace] = const _RateHeaders();
+    if (await _earlyRateHalt(gate, route) case final handled?) return _withRates(gate.trace, handled);
     final (response, processed) = await _intercepted(gate, route, match);
-    return rates.apply(_interceptedHandled(gate.trace, response, processed));
+    return _withRates(gate.trace, _interceptedHandled(gate.trace, response, processed));
   }
+
+  /// Gives [handled] with the rate-limit headers of the request of the [trace].
+  Handled _withRates(TraceRecorder trace, Handled handled) => switch (_rates[trace]) {
+    final headers? => headers.apply(handled),
+    null => handled,
+  };
 
   /// Notes the route in the trace. Gives a `Handled` for a dot segment that the route refuses, or for a full server.
   Handled? _matchHalt(_Gate<R, D> gate, Route<Object?, D> route) {
     gate.trace
-      ..endpoint = route.endpoint.name
-      ..routeTemplate = route.endpoint.path
+      ..recordRoute(endpoint: route.endpoint.name, template: route.endpoint.path)
       ..visit(.isMethodAllowed, .yes);
     if (gate.dotted) {
       if (!route.allowDotSegments) return gate.refuseDotSegments();
