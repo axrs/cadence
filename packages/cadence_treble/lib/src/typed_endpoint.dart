@@ -75,13 +75,11 @@ final class TypedEndpoint<I, R> {
       codec: codec,
       idempotencyKey: idempotencyKey,
     );
-    final EndpointResponse response;
-    switch (result) {
-      case treble.Err(:final failure):
-        return treble.Err(failure);
-      case treble.Ok(:final value):
-        response = value;
-    }
+    return result.andThen(_typed);
+  }
+
+  /// Gives the typed result of the [response]: the problem, or the value of the function of its status.
+  treble.Result<R> _typed(EndpointResponse response) {
     if (response case final ProblemResponse failed) return treble.Ok(problem(failed));
     final mapper = on[response.status];
     if (mapper == null) return _unexpected(response.status, 'The status ${response.status} has no typed result.');

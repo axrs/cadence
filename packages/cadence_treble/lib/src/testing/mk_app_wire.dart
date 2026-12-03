@@ -29,14 +29,28 @@ final class MkAppWire implements treble.Wire {
   @override
   Future<treble.Result<treble.Response>> send(treble.Request request) async {
     if (request.cancelToken?.isCancelled ?? false) return const treble.Err(treble.CancelledFailure());
-    final treble.EncodedBody encoded;
     switch (request.body.encode()) {
-      case treble.Ok(:final value):
-        encoded = value;
       case treble.Err(:final failure):
         return treble.Err(failure);
+      case treble.Ok(value: final encoded):
+        return _sent(await _mkOf(request, encoded));
     }
+  }
+
+  /// Gives the request of the [MkApp] for the treble [request] with its [encoded] body.
+  static Future<MkRequest> _mkOf(treble.Request request, treble.EncodedBody encoded) async {
     final bytes = encoded.bytes ?? [for (final chunk in await encoded.stream!.toList()) ...chunk];
+    final uri = request.uri;
+    var mk = MkRequest(request.method.toCadence(), uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path);
+    for (final entry in _headersOf(request, encoded).entries) {
+      mk = mk.header(entry.key, entry.value);
+    }
+    if (bytes.isNotEmpty) mk = mk.raw(bytes);
+    return mk;
+  }
+
+  /// Gives the headers of the [request], with the content type and the content encoding of the [encoded] body.
+  static cadence.Headers _headersOf(treble.Request request, treble.EncodedBody encoded) {
     var headers = request.headers.toCadence();
     final header = headers.contains('content-type') ? headers.values('content-type').join(', ') : null;
     final type = encoded.contentTypeFor(header);
@@ -44,12 +58,13 @@ final class MkAppWire implements treble.Wire {
     if (encoded.contentEncoding case final encoding? when !headers.contains('content-encoding')) {
       headers = headers.set('content-encoding', encoding);
     }
-    final uri = request.uri;
-    var mk = MkRequest(request.method.toCadence(), uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path);
-    for (final entry in headers.entries) {
-      mk = mk.header(entry.key, entry.value);
-    }
-    if (bytes.isNotEmpty) mk = mk.raw(bytes);
+    return headers;
+  }
+
+  /// Sends the [mk] request to the app, and gives the treble response.
+  ///
+  /// If the app throws, registers the error with the test, and gives an `Err`.
+  Future<treble.Result<treble.Response>> _sent(MkRequest mk) async {
     try {
       final response = await app.send(mk);
       return treble.Ok(_response(response.response, response.bytes));

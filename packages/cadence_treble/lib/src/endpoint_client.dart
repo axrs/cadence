@@ -17,6 +17,17 @@ import 'problem_reader.dart';
 /// The context of each response body: a newer server can add fields, so the client ignores them.
 const _response = ParseContext(ignoreUnknownFields: true);
 
+/// The options of one call of [EndpointClient.call].
+typedef _CallOptions = ({
+  String? ifMatch,
+  String? ifNoneMatch,
+  String? accept,
+  cadence.Codec? codec,
+  String? idempotencyKey,
+  List<String>? fields,
+  List<String>? excludeFields,
+});
+
 /// Calls an `Endpoint` with a value of its incoming contract.
 extension EndpointClient<I> on Endpoint<I> {
   /// Sends [incoming] to the endpoint through the [client], and reads the response.
@@ -51,13 +62,27 @@ extension EndpointClient<I> on Endpoint<I> {
     List<String>? fields,
     List<String>? excludeFields,
   }) async {
-    final toRequest = this.incoming.toRequest;
+    final options = (
+      ifMatch: ifMatch,
+      ifNoneMatch: ifNoneMatch,
+      accept: accept,
+      codec: codec,
+      idempotencyKey: idempotencyKey,
+      fields: fields,
+      excludeFields: excludeFields,
+    );
+    return _partsOf(incoming).flatMap((found) => _call(client, found, options));
+  }
+
+  /// Gives the parts of the request of the [value], and the path with the parameters filled.
+  treble.Result<(ClientRequestParts, String)> _partsOf(I value) {
+    final toRequest = incoming.toRequest;
     if (toRequest == null) {
-      return treble.Err(treble.InvalidRequestFailure('The contract ${this.incoming.name} has no toRequest function.'));
+      return treble.Err(treble.InvalidRequestFailure('The contract ${incoming.name} has no toRequest function.'));
     }
     final ClientRequestParts parts;
     try {
-      parts = toRequest(incoming);
+      parts = toRequest(value);
     } on Object catch (error) {
       return treble.Err(treble.UnexpectedFailure('The toRequest function of $name threw.', cause: error));
     }
@@ -67,39 +92,79 @@ extension EndpointClient<I> on Endpoint<I> {
         treble.InvalidRequestFailure('A parameter of the path $routeKey has no value, or its value has a dot segment.'),
       );
     }
-    var headers = treble.Headers.of(parts.headers).set('accept', accept ?? client.accept);
+    return treble.Ok((parts, path));
+  }
+
+  /// Sends the request of the [found] parts and path through the [client], with the [options] of the call.
+  Future<treble.Result<EndpointResponse>> _call(
+    CadenceClient client,
+    (ClientRequestParts, String) found,
+    _CallOptions options,
+  ) async {
+    final (parts, path) = found;
+    final headers = _headersOf(client, parts, options);
+    final hasKey = headers.contains(_keyHeader ?? Idempotency.defaultHeader);
+    return _bodyOf(client, parts, options.codec).flatMap((body) {
+      final request = client.api.request(
+        path,
+        method: method.toTreble(),
+        query: {
+          ...parts.query,
+          FieldSelection.parameter: ?_selection(options.fields, options.excludeFields),
+        },
+        headers: headers,
+        body: body,
+      );
+      return _send(client, request, hasKey: hasKey);
+    });
+  }
+
+  /// The header of the idempotency key, if the endpoint declares a required or optional key in a header.
+  String? get _keyHeader => switch (idempotency) {
+    Idempotency(mode: IdempotencyMode.required || IdempotencyMode.optional, key: HeaderKeySource(:final name)) => name,
+    _ => null,
+  };
+
+  /// Gives the headers of the request: the headers of the [parts], and the headers of the [client] and [options].
+  ///
+  /// If the endpoint declares a key header, the headers have a key. The key is the header of the parts, the key of
+  /// the options, or a new key.
+  treble.Headers _headersOf(CadenceClient client, ClientRequestParts parts, _CallOptions options) {
+    var headers = treble.Headers.of(parts.headers).set('accept', options.accept ?? client.accept);
     if (client.apiVersion case final version?) headers = headers.set('api-version', version);
-    if (ifMatch != null) headers = headers.set('if-match', ifMatch);
-    if (ifNoneMatch != null) headers = headers.set('if-none-match', ifNoneMatch);
-    final keyHeader = switch (idempotency) {
-      Idempotency(mode: IdempotencyMode.required || IdempotencyMode.optional, key: HeaderKeySource(:final name)) =>
-        name,
-      _ => null,
-    };
+    if (options.ifMatch case final ifMatch?) headers = headers.set('if-match', ifMatch);
+    if (options.ifNoneMatch case final ifNoneMatch?) headers = headers.set('if-none-match', ifNoneMatch);
+    final keyHeader = _keyHeader;
+    final key = options.idempotencyKey;
     if (keyHeader != null && !headers.contains(keyHeader)) {
-      headers = headers.set(keyHeader, idempotencyKey ?? IdempotencyKey.generate().value);
-    } else if (idempotencyKey != null && !headers.contains(Idempotency.defaultHeader)) {
-      headers = headers.set(keyHeader ?? Idempotency.defaultHeader, idempotencyKey);
+      return headers.set(keyHeader, key ?? IdempotencyKey.generate().value);
     }
-    final hasKey = headers.contains(keyHeader ?? Idempotency.defaultHeader);
-    final treble.RequestBody body;
-    if (parts.body == null) {
-      body = const treble.EmptyBody();
-    } else if (codec ?? client.bodyCodec case final encoder?) {
-      body = CodecBody(parts.body, encoder);
-    } else {
-      return const treble.Err(treble.InvalidRequestFailure('The client has no codec that can encode a body.'));
+    if (key != null && !headers.contains(Idempotency.defaultHeader)) {
+      return headers.set(keyHeader ?? Idempotency.defaultHeader, key);
     }
-    final request = client.api.request(
-      path,
-      method: method.toTreble(),
-      query: {
-        ...parts.query,
-        FieldSelection.parameter: ?_selection(fields, excludeFields),
-      },
-      headers: headers,
-      body: body,
-    );
+    return headers;
+  }
+
+  /// Gives the body of the [parts], encoded with the [codec], or with the first codec of the [client] that can encode.
+  static treble.Result<treble.RequestBody> _bodyOf(
+    CadenceClient client,
+    ClientRequestParts parts,
+    cadence.Codec? codec,
+  ) {
+    if (parts.body == null) return const treble.Ok(treble.EmptyBody());
+    if (codec ?? client.bodyCodec case final encoder?) return treble.Ok(CodecBody(parts.body, encoder));
+    return const treble.Err(treble.InvalidRequestFailure('The client has no codec that can encode a body.'));
+  }
+
+  /// Sends the [request] through the [client], and reads the response.
+  ///
+  /// After a `401`, the client refreshes its credentials one time. The retry policy of the client decides the
+  /// retries. The [hasKey] value tells if the request has an idempotency key.
+  Future<treble.Result<EndpointResponse>> _send(
+    CadenceClient client,
+    treble.Request request, {
+    required bool hasKey,
+  }) async {
     var refreshed = false;
     for (var attempt = 1; ; attempt++) {
       final result = switch (await request.fetch()) {
@@ -158,60 +223,60 @@ extension EndpointClient<I> on Endpoint<I> {
 
   treble.Result<EndpointResponse> _read(CadenceClient client, treble.Response response, Uri uri) {
     final status = response.status;
-    final contentType = response.headers.first('content-type');
-    final decoder = client.codecFor(contentType);
+    final decoder = client.codecFor(response.headers.first('content-type'));
     final data = decoder == null || response.bytes.isEmpty
         ? null
         : decoder.decode(Uint8List.fromList(response.bytes)).valueOrNull;
     final meta = ResponseMeta.of(response, uri, problem: status >= 400 && data is Map<String, Object?> ? data : null);
     if (meta.isDeprecated) client.onDeprecation?.call(name, meta);
-    if (status >= 400) {
-      final issues = issuesOfProblem(status, data, catalog: client.issues);
-      return treble.Ok(
-        ProblemResponse(
-          status,
-          meta,
-          issues ?? unreadableProblem(status, contentType, response.bytes),
-          data: issues == null ? null : data as Map<String, Object?>,
-        ),
-      );
-    }
+    if (status >= 400) return treble.Ok(_problemOf(client, response, meta: meta, data: data));
     if (status == 304) return treble.Ok(NoBody(status, meta));
+    return _answer(response, meta, decoder);
+  }
+
+  /// Gives the problem of the [response] with a status of 400 or more, from its [data].
+  static ProblemResponse _problemOf(
+    CadenceClient client,
+    treble.Response response, {
+    required ResponseMeta meta,
+    required Object? data,
+  }) {
+    final status = response.status;
+    final issues = issuesOfProblem(status, data, catalog: client.issues);
+    return ProblemResponse(
+      status,
+      meta,
+      issues ?? unreadableProblem(status, response.headers.first('content-type'), response.bytes),
+      data: issues == null ? null : data as Map<String, Object?>,
+    );
+  }
+
+  /// Reads the [response] with a status of less than 400 with the contract of its status and the [decoder].
+  treble.Result<EndpointResponse> _answer(treble.Response response, ResponseMeta meta, cadence.Codec? decoder) {
+    final status = response.status;
     final spec = responses[status];
-    if (spec == null) {
-      return treble.Err(UnexpectedResponse('The status $status is not documented.', endpoint: name, status: status));
-    }
-    if (spec.streams) {
-      return treble.Err(
-        UnexpectedResponse('A streamed response needs a stream call.', endpoint: name, status: status),
-      );
-    }
+    if (spec == null) return _unexpected('The status $status is not documented.', status);
+    if (spec.streams) return _unexpected('A streamed response needs a stream call.', status);
     final contract = spec.isByVersion ? _contractByVersion(spec, meta.apiVersion) : spec.contract;
     if (contract == null) return treble.Ok(NoBody(status, meta));
     if (decoder == null) {
-      return treble.Err(
-        UnexpectedResponse(
-          'No codec reads the content type ${contentType ?? 'of the response, because it has none'}.',
-          endpoint: name,
-          status: status,
-        ),
-      );
+      final type = response.headers.first('content-type') ?? 'of the response, because it has none';
+      return _unexpected('No codec reads the content type $type.', status);
     }
-    final decoded = decoder.decode(Uint8List.fromList(response.bytes));
     // Ignore the fields that the contract does not read. A newer server can add fields, and a new field does not
     // break a client.
-    return switch (decoded.andThen((data) => contract.parse(data, context: _response))) {
+    final parsed = decoder
+        .decode(Uint8List.fromList(response.bytes))
+        .andThen((data) => contract.parse(data, context: _response));
+    return switch (parsed) {
       Pass(:final value) => treble.Ok(Answered<Object?>(status, meta, value)),
-      Fail(:final issues) => treble.Err(
-        UnexpectedResponse(
-          'The body does not agree with the contract ${contract.name}.',
-          endpoint: name,
-          status: status,
-          cause: issues,
-        ),
-      ),
+      Fail(:final issues) => _unexpected('The body does not agree with the contract ${contract.name}.', status, issues),
     };
   }
+
+  /// Gives an `Err` with [UnexpectedResponse] for the [status], with the [message] and the [cause].
+  treble.Result<EndpointResponse> _unexpected(String message, int status, [Object? cause]) =>
+      treble.Err(UnexpectedResponse(message, endpoint: name, status: status, cause: cause));
 
   static Contract<Object?>? _contractByVersion(ResponseSpec spec, String? version) {
     final scheme = spec.versions.firstOrNull?.$1.scheme;

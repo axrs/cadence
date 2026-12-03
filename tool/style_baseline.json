@@ -664,29 +664,6 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence_treble/lib/src/endpoint_client.dart": {
-    "EndpointClient._read": {
-      "function-length": 54
-    },
-    "EndpointClient.call": {
-      "function-length": 64
-    }
-  },
-  "packages/cadence_treble/lib/src/operation_wait.dart": {
-    "OperationWait.waitFor": {
-      "function-length": 33
-    }
-  },
-  "packages/cadence_treble/lib/src/testing/mk_app_wire.dart": {
-    "MkAppWire.send": {
-      "function-length": 29
-    }
-  },
-  "packages/cadence_treble/lib/src/typed_endpoint.dart": {
-    "TypedEndpoint.call": {
-      "function-length": 28
-    }
-  },
   "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {
     "InMemoryDeliveryLog._calls": {
       "mutable-field": 1
