@@ -97,15 +97,29 @@ final class _HasMetric extends Matcher {
       MetricRegistry() => item.toData(filter: name),
       _ => null,
     };
-    if (data == null) return null;
+    if (data?[section] case final Map<String, Object?> entries) return _sum(entries);
+    return null;
+  }
+
+  /// Gives the sum of the [field] of each of the [entries] that matches, or `null` if no entry matches.
+  num? _sum(Map<String, Object?> entries) {
     num? total;
-    for (final MapEntry(:key, :value) in (data[section]! as Map<String, Object?>).entries) {
+    for (final MapEntry(:key, :value) in entries.entries) {
       if (_dimensionsOf(key) case final found? when _accepts(found)) {
-        total = (total ?? 0) + (((value! as Map<String, Object?>)[field] as num?) ?? 0);
+        total = (total ?? 0) + _valueOf(value);
       }
     }
     return total;
   }
+
+  /// Gives the number of the [field] in the [entry], or 0 if the entry does not have it.
+  num _valueOf(Object? entry) => switch (entry) {
+    final Map<String, Object?> map => switch (map[field]) {
+      final num value => value,
+      _ => 0,
+    },
+    _ => 0,
+  };
 
   // Gives the dimensions of the entry [key], or `null` if the entry is not of [name].
   Map<String, String>? _dimensionsOf(String key) {
@@ -120,7 +134,7 @@ final class _HasMetric extends Matcher {
   bool _accepts(Map<String, String> found) => dimensions.entries.every((entry) => found[entry.key] == entry.value);
 
   @override
-  bool matches(Object? item, Map<dynamic, dynamic> matchState) {
+  bool matches(Object? item, Map<Object?, Object?> matchState) {
     final total = _total(item);
     return total != null && (expected?.matches(total, matchState) ?? true);
   }
@@ -137,7 +151,7 @@ final class _HasMetric extends Matcher {
   Description describeMismatch(
     Object? item,
     Description mismatchDescription,
-    Map<dynamic, dynamic> matchState,
+    Map<Object?, Object?> matchState,
     bool verbose,
   ) {
     if (item is! MkMetrics && item is! MetricRegistry) return mismatchDescription.add('is not a metric registry');

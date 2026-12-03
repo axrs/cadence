@@ -304,7 +304,7 @@ Future<int> _writeExport(
 int? _most(List<Map<String, Object?>> jobs, Object? queue, String field) {
   final values = [
     for (final job in jobs)
-      if (job['queue'] == queue && job[field] is int) job[field]! as int,
+      if (job[field] case final int value when job['queue'] == queue) value,
   ];
   return values.isEmpty ? null : values.reduce((a, b) => a > b ? a : b);
 }

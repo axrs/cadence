@@ -103,7 +103,7 @@ final class _HasLog extends Matcher {
   final Map<String, Matcher> fields;
 
   @override
-  bool matches(Object? item, Map<dynamic, dynamic> matchState) =>
+  bool matches(Object? item, Map<Object?, Object?> matchState) =>
       item is LogRecord &&
       (level?.matches(item.level, matchState) ?? true) &&
       (message?.matches(item.message, matchState) ?? true) &&
@@ -130,7 +130,7 @@ final class _HasLog extends Matcher {
   Description describeMismatch(
     Object? item,
     Description mismatchDescription,
-    Map<dynamic, dynamic> matchState,
+    Map<Object?, Object?> matchState,
     bool verbose,
   ) => item is LogRecord
       ? mismatchDescription.add('is the line ${item.line}')

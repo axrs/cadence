@@ -74,8 +74,11 @@ final class _ContractFinder {
 
   /// Gives the contracts that this finder found, sorted by name.
   Map<String, ContractUse> uses() {
-    final names = _found.keys.toList()..sort();
-    return {for (final name in names) name: ContractUse(_found[name]!.$1, List.unmodifiable(_found[name]!.$2))};
+    final found = _found.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+    return {
+      for (final MapEntry(key: name, value: (contract, uses)) in found)
+        name: ContractUse(contract, List.unmodifiable(uses)),
+    };
   }
 }
 

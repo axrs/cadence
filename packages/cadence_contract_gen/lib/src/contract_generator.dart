@@ -362,11 +362,14 @@ final class _ClassWriter {
       '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${parameter.displayName}.value${_toSet(parameter.name)}',
   ];
 
+  /// The annotation of the class that gives its kind. The generator reads a class only if it has this annotation.
+  DartObject get _classAnnotation => classAnnotations[kind.annotation]!.$1;
+
   /// Gives the contract of the class of the [shape] for its kind, or `null` if it has a problem.
   ///
   /// The [groups] are the fields that must be present together.
   String? _contractOf(_Shape shape, List<String> groups) {
-    final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
+    final contractName = _string(_classAnnotation, 'name');
     return switch (kind) {
       .incomingRequest => _request(contractName, shape),
       .union => _union(),
@@ -537,7 +540,7 @@ final class _ClassWriter {
   /// Gives the schema of the class: an `ObjectRule`. An `@IncomingBody(strict: false)` or a row is not strict.
   String _objectSchema() {
     final strict = switch (kind) {
-      .incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
+      .incomingBody => _classAnnotation.getField('strict')?.toBoolValue() ?? true,
       .incomingRequest || .outgoing || .row || .union || .variant || .issue => kind != .row,
     };
     return strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
@@ -553,7 +556,7 @@ final class _ClassWriter {
   /// The class must extend `DomainIssue`. The code must not have the prefix `cadence.`, and the status must be from
   /// 400 to 599.
   String? _issue(_Shape shape) {
-    final annotation = classAnnotations[kind.annotation]!.$1;
+    final annotation = _classAnnotation;
     final code = _string(annotation, 'code');
     final status = annotation.getField('status')?.toIntValue() ?? 0;
     if (!_validIssue(code, status)) return null;
@@ -669,8 +672,7 @@ ${toRequest ?? ''}''';
   }
 
   /// The name of the `BodyRule` of the request, for example `required`.
-  String get _bodyRule =>
-      classAnnotations[kind.annotation]!.$1.getField('body')?.getField('_name')?.toStringValue() ?? 'none';
+  String get _bodyRule => _classAnnotation.getField('body')?.getField('_name')?.toStringValue() ?? 'none';
 
   /// Adds an error if the `BodyRule` of the request and its `@Body()` field do not agree.
   void _checkBody(List<FieldElement> fields) {
@@ -759,7 +761,10 @@ ${toRequest ?? ''}''';
       _error('`@Together` needs two or more fields of the class. These names are not fields: ${unknown.join(', ')}.');
       return null;
     }
-    return [for (final name in names) dartLiteral(_key(byName[name]!))];
+    return [
+      for (final name in names)
+        if (byName[name] case final field?) dartLiteral(_key(field)),
+    ];
   }
 
   /// Gives the expression that makes the Data of the [field] of `value`.
