@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: wrap the ids of webhooks and SQS messages in value types
+
 ## 0.4.0
 
 - feature: put the data last in the arguments of aws and lambda

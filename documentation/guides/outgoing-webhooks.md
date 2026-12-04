@@ -201,7 +201,7 @@ test('a shipped order goes to each subscription of order.shipped, signed', () as
   final secret = StandardWebhookSigner.newSecret();
   await deps.store.save(
     WebhookSubscription(
-      id: 'sub_1',
+      id: const SubscriptionId('sub_1'),
       url: Uri.parse('https://customer.example.com/hooks'),
       secrets: [secret],
       eventTypes: const {'order.shipped'},

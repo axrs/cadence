@@ -6,8 +6,8 @@ import 'package:test/test.dart';
 final t0 = DateTime.utc(2026, 12, 13);
 
 WebhookAttempt attempt(int subscription, int minute) => WebhookAttempt(
-  subscriptionId: 'sub_$subscription',
-  messageId: 'msg_${subscription}_$minute',
+  subscriptionId: SubscriptionId('sub_$subscription'),
+  messageId: MessageId('msg_${subscription}_$minute'),
   eventType: 'product.changed',
   attempt: minute,
   at: t0.add(Duration(minutes: minute)),
@@ -15,14 +15,14 @@ WebhookAttempt attempt(int subscription, int minute) => WebhookAttempt(
 );
 
 WebhookSubscription subscription(int id) => WebhookSubscription(
-  id: 'sub_$id',
+  id: SubscriptionId('sub_$id'),
   url: Uri.parse('https://example.com/hooks/$id'),
   secrets: const ['whsec_c2VjcmV0'],
   eventTypes: const {'product.changed'},
 );
 
 Future<List<int>> minutesOf(InMemoryWebhookStore store, int subscription, {int limit = 50}) async => [
-  for (final a in (await store.attempts('sub_$subscription', limit: limit)).valueOrNull!) a.attempt,
+  for (final a in (await store.attempts(SubscriptionId('sub_$subscription'), limit: limit)).valueOrNull!) a.attempt,
 ];
 
 void main() {
@@ -65,8 +65,8 @@ void main() {
     for (final id in [5, 12, 1, 30, 7, 2]) {
       await store.save(subscription(id));
     }
-    await store.disable('sub_7', at: t0, reason: 'failing');
-    await store.delete('sub_2');
+    await store.disable(const SubscriptionId('sub_7'), at: t0, reason: 'failing');
+    await store.delete(const SubscriptionId('sub_2'));
     final ids = [for (final s in (await store.enabledFor('product.changed')).valueOrNull!) s.id];
     expect(ids, ['sub_1', 'sub_12', 'sub_30', 'sub_5']);
     expect(await store.enabledFor('other.type'), isA<Pass<List<WebhookSubscription>>>());

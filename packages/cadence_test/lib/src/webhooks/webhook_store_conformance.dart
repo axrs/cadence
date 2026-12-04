@@ -84,14 +84,14 @@ final class _WebhookSuite {
 
   /// Gives a subscription with the [id], two secrets and the event [types].
   WebhookSubscription subscription(String id, {Set<String> types = const {'product.changed'}}) => .new(
-    id: id,
+    id: SubscriptionId(id),
     url: Uri.parse('https://hooks.example.com/$id?a=1'),
     secrets: const ['whsec_bmV3IHNpZ25pbmcga2V5IDEyMzQ=', 'whsec_b2xkIHNpZ25pbmcga2V5IDEyMzQ='],
     eventTypes: types,
   );
 
   /// Gives the stored subscription [id]. The subscription must be in the store.
-  Future<WebhookSubscription> found(String id) async => (await store.find(id)).valueOrNull!;
+  Future<WebhookSubscription> found(String id) async => (await store.find(SubscriptionId(id))).valueOrNull!;
 
   /// Gives each field of the subscription [s] as text, or `none`.
   String describe(WebhookSubscription? s) => s == null
@@ -109,8 +109,8 @@ final class _WebhookSuite {
 
   /// Gives the attempt [number] of the subscription [subscriptionId], [number] minutes after the start.
   WebhookAttempt attempt(String subscriptionId, int number, {AttemptOutcome outcome = .failed}) => .new(
-    subscriptionId: subscriptionId,
-    messageId: 'msg_1',
+    subscriptionId: SubscriptionId(subscriptionId),
+    messageId: const MessageId('msg_1'),
     eventType: 'product.changed',
     attempt: number,
     at: _start.add(Duration(minutes: number)),
@@ -137,7 +137,7 @@ final class _WebhookSuite {
     final first = subscription('sub_1', types: const {'product.changed', 'product.deleted'});
     expect(await store.save(first), isA<Pass<void>>());
     expect(describe(await found('sub_1')), describe(first));
-    expect((await store.find('sub_9')).valueOrNull, isNull);
+    expect((await store.find(const SubscriptionId('sub_9'))).valueOrNull, isNull);
     final second = subscription('sub_1', types: const {'*'});
     await store.save(second);
     expect(describe(await found('sub_1')), describe(second));
@@ -148,7 +148,7 @@ final class _WebhookSuite {
     await store.save(subscription('sub_1', types: const {'*'}));
     await store.save(subscription('sub_2', types: const {'order.paid'}));
     await store.save(subscription('sub_4'));
-    await store.disable('sub_4', at: _start, reason: 'test');
+    await store.disable(const SubscriptionId('sub_4'), at: _start, reason: 'test');
     final ids = [for (final s in (await store.enabledFor('product.changed')).valueOrNull!) s.id];
     expect(ids, ['sub_1', 'sub_3']);
   }
@@ -156,18 +156,31 @@ final class _WebhookSuite {
   Future<void> failingSinceHolds() async {
     await store.save(subscription('sub_1'));
     final later = _start.add(const Duration(hours: 1));
-    expect((await store.recordOutcome('sub_1', delivered: false, at: _start)).valueOrNull?.failingSince, _start);
-    expect((await store.recordOutcome('sub_1', delivered: false, at: later)).valueOrNull?.failingSince, _start);
+    expect(
+      (await store.recordOutcome(
+        const SubscriptionId('sub_1'),
+        delivered: false,
+        at: _start,
+      )).valueOrNull?.failingSince,
+      _start,
+    );
+    expect(
+      (await store.recordOutcome(const SubscriptionId('sub_1'), delivered: false, at: later)).valueOrNull?.failingSince,
+      _start,
+    );
     expect((await found('sub_1')).failingSince, _start);
-    expect((await store.recordOutcome('sub_1', delivered: true, at: later)).valueOrNull?.failingSince, isNull);
+    expect(
+      (await store.recordOutcome(const SubscriptionId('sub_1'), delivered: true, at: later)).valueOrNull?.failingSince,
+      isNull,
+    );
     expect((await found('sub_1')).failingSince, isNull);
   }
 
   Future<void> disableAndEnable() async {
     await store.save(subscription('sub_1'));
-    await store.recordOutcome('sub_1', delivered: false, at: _start);
+    await store.recordOutcome(const SubscriptionId('sub_1'), delivered: false, at: _start);
     final at = _start.add(const Duration(days: 5));
-    expect(await store.disable('sub_1', at: at, reason: 'failing for 5 days'), isA<Pass<void>>());
+    expect(await store.disable(const SubscriptionId('sub_1'), at: at, reason: 'failing for 5 days'), isA<Pass<void>>());
     final disabled = await found('sub_1');
     expect(
       [disabled.state, disabled.disabledAt, disabled.disabledReason],
@@ -175,10 +188,10 @@ final class _WebhookSuite {
     );
     expect(disabled.failingSince, _start);
     expect(
-      (await store.recordOutcome('sub_1', delivered: false, at: at)).valueOrNull?.state,
+      (await store.recordOutcome(const SubscriptionId('sub_1'), delivered: false, at: at)).valueOrNull?.state,
       SubscriptionState.disabled,
     );
-    expect(await store.enable('sub_1'), isA<Pass<void>>());
+    expect(await store.enable(const SubscriptionId('sub_1')), isA<Pass<void>>());
     expect(describe(await found('sub_1')), describe(subscription('sub_1')));
   }
 
@@ -186,13 +199,16 @@ final class _WebhookSuite {
     await store.save(subscription('sub_1'));
     await store.save(subscription('sub_2'));
     Object? code(Checked<Object?> result) => result.issuesOrNull?.firstOrNull?.code;
-    expect(code(await store.recordOutcome('sub_9', delivered: true, at: _start)), 'cadence.not_found');
-    expect(code(await store.disable('sub_9', at: _start, reason: 'x')), 'cadence.not_found');
-    expect(code(await store.enable('sub_9')), 'cadence.not_found');
-    expect(code(await store.delete('sub_9')), 'cadence.not_found');
-    expect(await store.delete('sub_1'), isA<Pass<void>>());
-    expect((await store.find('sub_1')).valueOrNull, isNull);
-    expect((await store.find('sub_2')).valueOrNull, isNotNull);
+    expect(
+      code(await store.recordOutcome(const SubscriptionId('sub_9'), delivered: true, at: _start)),
+      'cadence.not_found',
+    );
+    expect(code(await store.disable(const SubscriptionId('sub_9'), at: _start, reason: 'x')), 'cadence.not_found');
+    expect(code(await store.enable(const SubscriptionId('sub_9'))), 'cadence.not_found');
+    expect(code(await store.delete(const SubscriptionId('sub_9'))), 'cadence.not_found');
+    expect(await store.delete(const SubscriptionId('sub_1')), isA<Pass<void>>());
+    expect((await store.find(const SubscriptionId('sub_1'))).valueOrNull, isNull);
+    expect((await store.find(const SubscriptionId('sub_2'))).valueOrNull, isNotNull);
   }
 
   Future<void> logNewestFirst() async {
@@ -204,10 +220,10 @@ final class _WebhookSuite {
     ]) {
       expect(await log.record(a), isA<Pass<void>>());
     }
-    final rows = [for (final a in (await log.attempts('sub_1')).valueOrNull!) row(a)];
+    final rows = [for (final a in (await log.attempts(const SubscriptionId('sub_1'))).valueOrNull!) row(a)];
     expect(rows, [row(attempt('sub_1', 3, outcome: .delivered)), row(attempt('sub_1', 2)), row(attempt('sub_1', 1))]);
-    expect((await log.attempts('sub_1', limit: 1)).valueOrNull, hasLength(1));
-    expect((await log.attempts('sub_9')).valueOrNull, isEmpty);
+    expect((await log.attempts(const SubscriptionId('sub_1'), limit: 1)).valueOrNull, hasLength(1));
+    expect((await log.attempts(const SubscriptionId('sub_9'))).valueOrNull, isEmpty);
   }
 
   Future<void> purgeRemovesOld() async {
@@ -215,7 +231,7 @@ final class _WebhookSuite {
       await log.record(attempt('sub_1', i));
     }
     expect((await log.purge(before: _start.add(const Duration(minutes: 3)))).valueOrNull, 2);
-    expect([for (final a in (await log.attempts('sub_1')).valueOrNull!) a.attempt], [4, 3]);
+    expect([for (final a in (await log.attempts(const SubscriptionId('sub_1'))).valueOrNull!) a.attempt], [4, 3]);
   }
 }
 

@@ -54,7 +54,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
       (await client('PutItem', {'TableName': subscriptionTable, 'Item': _itemOf(subscription)})).map((_) {});
 
   @override
-  Future<Checked<WebhookSubscription?>> find(String id) async =>
+  Future<Checked<WebhookSubscription?>> find(SubscriptionId id) async =>
       (await client('GetItem', {
         'TableName': subscriptionTable,
         'Key': _key(id),
@@ -108,18 +108,19 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   })).map((output) => _subscriptionOf(output['Attributes']! as Map<String, Object?>));
 
   @override
-  Future<Checked<void>> disable(String id, {required DateTime at, required String reason}) async => (await _update(id, {
-    'UpdateExpression': 'SET #state = :disabled, disabled_at = :at, disabled_reason = :reason',
-    'ExpressionAttributeNames': {'#state': 'state'},
-    'ExpressionAttributeValues': {
-      ':disabled': {'S': 'disabled'},
-      ':at': millisValue(at),
-      ':reason': {'S': reason},
-    },
-  })).map((_) {});
+  Future<Checked<void>> disable(SubscriptionId id, {required DateTime at, required String reason}) async =>
+      (await _update(id, {
+        'UpdateExpression': 'SET #state = :disabled, disabled_at = :at, disabled_reason = :reason',
+        'ExpressionAttributeNames': {'#state': 'state'},
+        'ExpressionAttributeValues': {
+          ':disabled': {'S': 'disabled'},
+          ':at': millisValue(at),
+          ':reason': {'S': reason},
+        },
+      })).map((_) {});
 
   @override
-  Future<Checked<void>> enable(String id) async => (await _update(id, {
+  Future<Checked<void>> enable(SubscriptionId id) async => (await _update(id, {
     'UpdateExpression': 'SET #state = :enabled REMOVE failing_since, disabled_at, disabled_reason',
     'ExpressionAttributeNames': {'#state': 'state'},
     'ExpressionAttributeValues': {
@@ -128,7 +129,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   })).map((_) {});
 
   @override
-  Future<Checked<void>> delete(String id) async => _orNotFound(
+  Future<Checked<void>> delete(SubscriptionId id) async => _orNotFound(
     id,
     await client('DeleteItem', {'TableName': subscriptionTable, 'Key': _key(id), 'ConditionExpression': _exists}),
   ).map((_) {});
@@ -152,19 +153,20 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   })).map((_) {});
 
   @override
-  Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50}) async => (await client(
-    'Query',
-    {
-      'TableName': attemptTable,
-      'KeyConditionExpression': 'pk = :pk',
-      'ExpressionAttributeValues': {
-        ':pk': {'S': subscriptionId},
-      },
-      'ScanIndexForward': false,
-      'Limit': limit,
-      'ConsistentRead': true,
-    },
-  )).map((output) => [for (final item in itemsOf(output)) _attemptOf(item)]);
+  Future<Checked<List<WebhookAttempt>>> attempts(SubscriptionId subscriptionId, {int limit = 50}) async =>
+      (await client(
+        'Query',
+        {
+          'TableName': attemptTable,
+          'KeyConditionExpression': 'pk = :pk',
+          'ExpressionAttributeValues': {
+            ':pk': {'S': subscriptionId},
+          },
+          'ScanIndexForward': false,
+          'Limit': limit,
+          'ConsistentRead': true,
+        },
+      )).map((output) => [for (final item in itemsOf(output)) _attemptOf(item)]);
 
   @override
   Future<Checked<int>> purge({required DateTime before}) async {
@@ -255,7 +257,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   };
 
   static WebhookSubscription _subscriptionOf(Map<String, Object?> item) => .new(
-    id: _text(item['pk'])!,
+    id: SubscriptionId(_text(item['pk'])!),
     url: Uri.parse(_text(item['url'])!),
     secrets: _texts(item['secrets']),
     eventTypes: _texts(item['event_types']).toSet(),
@@ -266,8 +268,8 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   );
 
   static WebhookAttempt _attemptOf(Map<String, Object?> item) => .new(
-    subscriptionId: _text(item['pk'])!,
-    messageId: _text(item['message_id'])!,
+    subscriptionId: SubscriptionId(_text(item['pk'])!),
+    messageId: MessageId(_text(item['message_id'])!),
     eventType: _text(item['event_type'])!,
     attempt: intOf('attempt', item),
     at: _timeOf(item['started_at'])!,

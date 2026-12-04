@@ -103,10 +103,10 @@ final class WebhookDelivery {
   });
 
   /// The id of the subscription.
-  final String subscriptionId;
+  final SubscriptionId subscriptionId;
 
   /// The `webhook-id` of the message.
-  final String messageId;
+  final MessageId messageId;
 
   /// The event type of the message.
   final String type;
@@ -128,8 +128,8 @@ final class WebhookDelivery {
     final body = f.required('body', const TextRule());
     return f.build(
       () => WebhookDelivery(
-        subscriptionId: subscription.value,
-        messageId: message.value,
+        subscriptionId: SubscriptionId(subscription.value),
+        messageId: MessageId(message.value),
         type: type.value,
         body: body.value,
       ),
@@ -295,19 +295,27 @@ final class _FanOut<D> extends JobHandler<WebhookMessage> {
       case Pass(:final value):
         targets = value;
     }
-    final body = jsonEncode({
-      'type': message.type,
-      'timestamp': ctx.enqueuedAt.toUtc().toIso8601String(),
-      'data': jsonDecode(message.data),
-    });
+    final body = _bodyOf(message, enqueuedAt: ctx.enqueuedAt);
     for (final target in targets) {
       ctx.effects.enqueue(
         webhooks.deliver,
-        WebhookDelivery(subscriptionId: target.id, messageId: 'msg_${ctx.jobId}', type: message.type, body: body),
+        WebhookDelivery(
+          subscriptionId: target.id,
+          messageId: MessageId('msg_${ctx.jobId}'),
+          type: message.type,
+          body: body,
+        ),
       );
     }
     return Pass(JobOutcome.done(note: '${targets.length} subscriptions'));
   }
+
+  /// Gives the JSON body of the [message]: its type, the time [enqueuedAt] and its data.
+  static String _bodyOf(WebhookMessage message, {required DateTime enqueuedAt}) => jsonEncode({
+    'type': message.type,
+    'timestamp': enqueuedAt.toUtc().toIso8601String(),
+    'data': jsonDecode(message.data),
+  });
 }
 
 /// The subscription store, the subscription and the signer of one delivery.

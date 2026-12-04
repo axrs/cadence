@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wrap the ids of webhooks and SQS messages in value types
 - feature: wrap the id of a job in a value type
 
 ## 0.6.0

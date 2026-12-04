@@ -52,7 +52,7 @@ void main() {
       addTearDown(
         () => pool.pool.execute('ALTER TABLE cadence_webhook_attempts_moved RENAME TO cadence_webhook_attempts'),
       );
-      final result = await PgWebhookStore(pool).attempts('sub_1');
+      final result = await PgWebhookStore(pool).attempts(const SubscriptionId('sub_1'));
       expect(result.issuesOrNull?.first.code, 'cadence.upstream_failed');
     });
   });

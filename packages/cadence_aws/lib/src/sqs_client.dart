@@ -10,6 +10,12 @@ import 'aws_endpoint.dart';
 import 'aws_json_client.dart';
 import 'sig_v4.dart';
 
+/// The handle that one receive of an SQS message gives. Use it to delete or release the message.
+///
+/// The type is a view of the text. A `ReceiptHandle` and the URL of a queue are different types, so a call cannot
+/// mix them.
+extension type const ReceiptHandle(String value) implements String {}
+
 /// One message that [SqsClient.receive] gave.
 final class SqsMessage {
   /// Makes the message.
@@ -19,7 +25,7 @@ final class SqsMessage {
   final String messageId;
 
   /// The handle to delete the message or to change its visibility. It is good for this receive only.
-  final String receiptHandle;
+  final ReceiptHandle receiptHandle;
 
   /// The body of the message.
   final String body;
@@ -135,7 +141,7 @@ final class SqsClient {
       })
         SqsMessage(
           messageId: id,
-          receiptHandle: handle,
+          receiptHandle: ReceiptHandle(handle),
           body: body,
           receiveCount: switch (message['Attributes']) {
             {'ApproximateReceiveCount': final String count} => int.tryParse(count),
@@ -145,14 +151,14 @@ final class SqsClient {
   ];
 
   /// Deletes the message of the [receiptHandle] from the queue at [queueUrl].
-  Future<Checked<void>> delete(String queueUrl, String receiptHandle) async =>
+  Future<Checked<void>> delete(String queueUrl, ReceiptHandle receiptHandle) async =>
       switch (await call('DeleteMessage', {'QueueUrl': queueUrl, 'ReceiptHandle': receiptHandle})) {
         Pass() => Checked.ok,
         Fail(:final issues) => Fail(issues),
       };
 
   /// Makes the message of the [receiptHandle] visible again at once, so that the next receive can get it.
-  Future<Checked<void>> release(String queueUrl, String receiptHandle) async =>
+  Future<Checked<void>> release(String queueUrl, ReceiptHandle receiptHandle) async =>
       switch (await call('ChangeMessageVisibility', {
         'QueueUrl': queueUrl,
         'ReceiptHandle': receiptHandle,

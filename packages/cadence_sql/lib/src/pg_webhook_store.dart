@@ -79,7 +79,7 @@ ORDER BY started_at DESC LIMIT @limit''');
   })).map((_) {});
 
   @override
-  Future<Checked<WebhookSubscription?>> find(String id) async =>
+  Future<Checked<WebhookSubscription?>> find(SubscriptionId id) async =>
       (await _run(_find, {'id': id})).map((rows) => rows.map(_subscriptionOf).firstOrNull);
 
   @override
@@ -99,14 +99,14 @@ ORDER BY started_at DESC LIMIT @limit''');
   );
 
   @override
-  Future<Checked<void>> disable(String id, {required DateTime at, required String reason}) async =>
+  Future<Checked<void>> disable(SubscriptionId id, {required DateTime at, required String reason}) async =>
       _changed(id, await _run(_disable, {'id': id, 'at': at.toUtc(), 'reason': reason}));
 
   @override
-  Future<Checked<void>> enable(String id) async => _changed(id, await _run(_enable, {'id': id}));
+  Future<Checked<void>> enable(SubscriptionId id) async => _changed(id, await _run(_enable, {'id': id}));
 
   @override
-  Future<Checked<void>> delete(String id) async => _changed(id, await _run(_delete, {'id': id}));
+  Future<Checked<void>> delete(SubscriptionId id) async => _changed(id, await _run(_delete, {'id': id}));
 
   @override
   Future<Checked<void>> record(WebhookAttempt attempt) async => (await _run(_record, {
@@ -122,7 +122,7 @@ ORDER BY started_at DESC LIMIT @limit''');
   })).map((_) {});
 
   @override
-  Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50}) async =>
+  Future<Checked<List<WebhookAttempt>>> attempts(SubscriptionId subscriptionId, {int limit = 50}) async =>
       (await _run(_attempts, {'subscription': subscriptionId, 'limit': limit})).map(
         (rows) => [for (final row in rows) _attemptOf(row)],
       );
@@ -148,7 +148,7 @@ ORDER BY started_at DESC LIMIT @limit''');
   static WebhookSubscription _subscriptionOf(ResultRow row) {
     final [id, url, secrets, eventTypes, state, failingSince, disabledAt, disabledReason] = row;
     return .new(
-      id: id! as String,
+      id: SubscriptionId(id! as String),
       url: Uri.parse(url! as String),
       secrets: (secrets! as List<Object?>).cast(),
       eventTypes: (eventTypes! as List<Object?>).cast<String>().toSet(),
@@ -162,8 +162,8 @@ ORDER BY started_at DESC LIMIT @limit''');
   static WebhookAttempt _attemptOf(ResultRow row) {
     final [subscriptionId, messageId, eventType, attempt, at, outcome, status, error, durationMs] = row;
     return .new(
-      subscriptionId: subscriptionId! as String,
-      messageId: messageId! as String,
+      subscriptionId: SubscriptionId(subscriptionId! as String),
+      messageId: MessageId(messageId! as String),
       eventType: eventType! as String,
       attempt: attempt! as int,
       at: (at! as DateTime).toUtc(),

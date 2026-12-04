@@ -77,7 +77,7 @@ void main() {
     final deps = _Deps(webhooks, FakeJobStore(now: clock.now));
     await deps.store.save(
       WebhookSubscription(
-        id: 'sub_1',
+        id: const SubscriptionId('sub_1'),
         url: Uri.parse('https://a.example.com/hooks'),
         secrets: const [_secret],
         eventTypes: const {'product.changed'},

@@ -47,7 +47,12 @@ final class _ChangeProduct extends ActionHandler<void> {
 const _secret = 'whsec_c3Vic2NyaXB0aW9uIHNpZ25pbmcga2V5';
 
 WebhookSubscription _subscription(String id, String host, {Set<String> types = const {'product.changed'}}) =>
-    WebhookSubscription(id: id, url: Uri.parse('https://$host/hooks'), secrets: const [_secret], eventTypes: types);
+    WebhookSubscription(
+      id: SubscriptionId(id),
+      url: Uri.parse('https://$host/hooks'),
+      secrets: const [_secret],
+      eventTypes: types,
+    );
 
 void main() {
   late MkClock clock;
@@ -114,7 +119,7 @@ void main() {
       const [_secret],
     );
     expect(outcome, isA<Authenticated>());
-    final log = (await deps.store.attempts('sub_1')).valueOrNull!;
+    final log = (await deps.store.attempts(const SubscriptionId('sub_1'))).valueOrNull!;
     expect([for (final a in log) (a.outcome, a.status, a.attempt)], [(AttemptOutcome.delivered, 204, 1)]);
   });
 
@@ -126,11 +131,11 @@ void main() {
 
     expect(sent.map((s) => (s.headers['webhook-id'], s.body)).toSet(), hasLength(1), reason: 'each retry is the same');
     expect(sent.length, greaterThan(5));
-    final after = (await deps.store.find('sub_1')).valueOrNull!;
+    final after = (await deps.store.find(const SubscriptionId('sub_1'))).valueOrNull!;
     expect(after.state, SubscriptionState.disabled);
     expect(after.disabledAt!.difference(after.failingSince!), greaterThanOrEqualTo(const Duration(days: 5)));
     expect([for (final notice in deps.disabled) notice.subscription.id], ['sub_1']);
-    expect((await deps.store.attempts('sub_1', limit: 100)).valueOrNull, hasLength(sent.length));
+    expect((await deps.store.attempts(const SubscriptionId('sub_1'), limit: 100)).valueOrNull, hasLength(sent.length));
 
     sent.clear();
     await app.send(MkRequest.post('/products/prd_1'));
@@ -144,7 +149,7 @@ void main() {
     await app.jobs.runQueued();
     await app.jobs.runQueued();
     expect(sent, isEmpty);
-    final log = (await deps.store.attempts('sub_1')).valueOrNull!;
+    final log = (await deps.store.attempts(const SubscriptionId('sub_1'))).valueOrNull!;
     expect(log.single.error, contains('private address'));
 
     app = build(allowPrivate: true);

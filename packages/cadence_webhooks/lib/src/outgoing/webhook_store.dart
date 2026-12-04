@@ -14,6 +14,15 @@ enum SubscriptionState {
   disabled,
 }
 
+/// The id of a [WebhookSubscription].
+///
+/// The type is a view of the text. A `SubscriptionId` and a [MessageId] are different types, so a call cannot mix
+/// them.
+extension type const SubscriptionId(String value) implements String {}
+
+/// The id of one message to the subscriptions. Each attempt of the message has the same id.
+extension type const MessageId(String value) implements String {}
+
 /// One endpoint of a customer that gets webhooks of some event types.
 final class WebhookSubscription {
   /// Makes the subscription [id] of the [url], with the [secrets], for the [eventTypes].
@@ -29,7 +38,7 @@ final class WebhookSubscription {
   });
 
   /// The id of the subscription, for example `sub_1`.
-  final String id;
+  final SubscriptionId id;
 
   /// The URL that gets each `POST`.
   final Uri url;
@@ -84,10 +93,10 @@ final class WebhookAttempt {
   });
 
   /// The id of the subscription.
-  final String subscriptionId;
+  final SubscriptionId subscriptionId;
 
   /// The `webhook-id` of the message. Each attempt of the message has the same id.
-  final String messageId;
+  final MessageId messageId;
 
   /// The event type of the message.
   final String eventType;
@@ -124,7 +133,7 @@ abstract interface class SubscriptionStore {
   Future<Checked<void>> save(WebhookSubscription subscription);
 
   /// Gives the subscription [id], or `null` if there is none.
-  Future<Checked<WebhookSubscription?>> find(String id);
+  Future<Checked<WebhookSubscription?>> find(SubscriptionId id);
 
   /// Gives each enabled subscription that gets the events of the [eventType], in the sequence of the ids.
   Future<Checked<List<WebhookSubscription>>> enabledFor(String eventType);
@@ -133,16 +142,20 @@ abstract interface class SubscriptionStore {
   ///
   /// A delivery clears `failingSince`. A failure sets `failingSince` to [at] if it has no value. Thus `failingSince`
   /// is the start of the failures, also after many failures.
-  Future<Checked<WebhookSubscription>> recordOutcome(String id, {required bool delivered, required DateTime at});
+  Future<Checked<WebhookSubscription>> recordOutcome(
+    SubscriptionId id, {
+    required bool delivered,
+    required DateTime at,
+  });
 
   /// Disables the subscription [id] at the time [at], for the [reason].
-  Future<Checked<void>> disable(String id, {required DateTime at, required String reason});
+  Future<Checked<void>> disable(SubscriptionId id, {required DateTime at, required String reason});
 
   /// Enables the subscription [id] again, and clears `failingSince`, `disabledAt` and `disabledReason`.
-  Future<Checked<void>> enable(String id);
+  Future<Checked<void>> enable(SubscriptionId id);
 
   /// Removes the subscription [id].
-  Future<Checked<void>> delete(String id);
+  Future<Checked<void>> delete(SubscriptionId id);
 }
 
 /// Keeps the log of the attempts of outgoing webhooks.
@@ -153,7 +166,7 @@ abstract interface class DeliveryStore {
   Future<Checked<void>> record(WebhookAttempt attempt);
 
   /// Gives the last [limit] attempts of the subscription [subscriptionId], newest first.
-  Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50});
+  Future<Checked<List<WebhookAttempt>>> attempts(SubscriptionId subscriptionId, {int limit = 50});
 
   /// Removes each attempt that started before [before], and gives the number of attempts that it removed.
   Future<Checked<int>> purge({required DateTime before});
@@ -165,7 +178,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
   InMemoryWebhookStore();
 
   /// The subscriptions in the sequence of the ids, so that [enabledFor] does not sort them.
-  final _subscriptions = SplayTreeMap<String, WebhookSubscription>();
+  final _subscriptions = SplayTreeMap<SubscriptionId, WebhookSubscription>();
 
   /// The attempts of each subscription, in the sequence of [record].
   final _attempts = <String, List<WebhookAttempt>>{};
@@ -177,7 +190,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
   }
 
   @override
-  Future<Checked<WebhookSubscription?>> find(String id) async => Pass(_subscriptions[id]);
+  Future<Checked<WebhookSubscription?>> find(SubscriptionId id) async => Pass(_subscriptions[id]);
 
   @override
   Future<Checked<List<WebhookSubscription>>> enabledFor(String eventType) async => Pass(
@@ -185,28 +198,31 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
   );
 
   @override
-  Future<Checked<WebhookSubscription>> recordOutcome(String id, {required bool delivered, required DateTime at}) =>
-      _change(
-        id,
-        (old) => _copy(
-          old,
-          failingSince: delivered ? null : (old.failingSince ?? at),
-          disabledAt: old.disabledAt,
-          disabledReason: old.disabledReason,
-        ),
-      );
+  Future<Checked<WebhookSubscription>> recordOutcome(
+    SubscriptionId id, {
+    required bool delivered,
+    required DateTime at,
+  }) => _change(
+    id,
+    (old) => _copy(
+      old,
+      failingSince: delivered ? null : (old.failingSince ?? at),
+      disabledAt: old.disabledAt,
+      disabledReason: old.disabledReason,
+    ),
+  );
 
   @override
-  Future<Checked<void>> disable(String id, {required DateTime at, required String reason}) => _change(
+  Future<Checked<void>> disable(SubscriptionId id, {required DateTime at, required String reason}) => _change(
     id,
     (old) => _copy(old, state: .disabled, failingSince: old.failingSince, disabledAt: at, disabledReason: reason),
   );
 
   @override
-  Future<Checked<void>> enable(String id) => _change(id, (old) => _copy(old, state: .enabled));
+  Future<Checked<void>> enable(SubscriptionId id) => _change(id, (old) => _copy(old, state: .enabled));
 
   @override
-  Future<Checked<void>> delete(String id) async {
+  Future<Checked<void>> delete(SubscriptionId id) async {
     if (_subscriptions.remove(id) == null) return Fail(Issues.single(NotFound('subscription', id: id)));
     return const Pass(null);
   }
@@ -218,7 +234,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
   }
 
   @override
-  Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50}) async => Pass(
+  Future<Checked<List<WebhookAttempt>>> attempts(SubscriptionId subscriptionId, {int limit = 50}) async => Pass(
     ([...?_attempts[subscriptionId]]..sort((a, b) => b.at.compareTo(a.at))).take(limit).toList(),
   );
 
@@ -235,7 +251,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
   }
 
   Future<Checked<WebhookSubscription>> _change(
-    String id,
+    SubscriptionId id,
     WebhookSubscription Function(WebhookSubscription old) change,
   ) async {
     final old = _subscriptions[id];

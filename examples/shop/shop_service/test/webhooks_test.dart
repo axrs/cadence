@@ -58,7 +58,7 @@ void main() {
 
   Future<void> subscribe(String host) => store.save(
     WebhookSubscription(
-      id: 'sub_$host',
+      id: SubscriptionId('sub_$host'),
       url: Uri.parse('https://$host/hooks'),
       secrets: const [_secret],
       eventTypes: const {'product.changed'},
@@ -109,7 +109,7 @@ void main() {
 
     expect(sent.length, greaterThan(5));
     expect(sent.map((s) => s.body).toSet(), hasLength(1), reason: 'each retry sends the same event');
-    final after = (await store.find('sub_down.example.com')).valueOrNull!;
+    final after = (await store.find(const SubscriptionId('sub_down.example.com'))).valueOrNull!;
     expect(after.state, SubscriptionState.disabled);
   });
 }
