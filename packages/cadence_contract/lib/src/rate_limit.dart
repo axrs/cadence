@@ -95,149 +95,109 @@ final class LimitHook {
   String toString() => 'LimitHook($name)';
 }
 
-/// One limit: at most [limit] requests for each value of the [key] in each window.
+/// One limit of an endpoint: a [WindowLimit], a [ConcurrentLimit] or an [ExemptLimit].
 ///
-/// Give exactly one window: [per] for a window of a fixed length, or [every] for a calendar window. The [name] is
-/// the name of the policy in the headers and in the issues. It must be unique for each endpoint. A
-/// `RateLimit.concurrent` limit has no window: it counts the requests in flight.
+/// A window limit allows at most [limit] requests for each value of the [key] in each window. Give exactly one
+/// window: [per] for a window of a fixed length, or [every] for a calendar window. The [name] is the name of the
+/// policy in the headers and in the issues. It must be unique for each endpoint. A `RateLimit.concurrent` limit has
+/// no window: it counts the requests in flight.
 ///
 /// ```dart
 /// RateLimit.perIp(10, per: Duration(minutes: 5), name: 'login-attempts')
 /// ```
-final class RateLimit {
+sealed class RateLimit {
+  const RateLimit._();
+
   /// Counts the requests of each client address.
-  const RateLimit.perIp(
-    int this.limit, {
-    required String this.name,
-    this.per,
-    this.every,
-    this.cost = 1,
-    this.algorithm,
-    this.kind = LimitKind.rate,
-    this.onStoreFailure,
-    this.sizedBy,
-  }) : key = RateLimitKey.ip,
-       read = null,
-       hook = null,
-       exemptReason = null,
-       queue = null,
-       wait = null;
+  const factory RateLimit.perIp(
+    int limit, {
+    required String name,
+    Duration? per,
+    CalendarWindow? every,
+    int cost,
+    RateLimitAlgorithm? algorithm,
+    LimitKind kind,
+    RateLimitFailure? onStoreFailure,
+    LimitHook? sizedBy,
+  }) = WindowLimit.perIp;
 
   /// Counts the requests of each API key id, after the authenticator verified the key.
   ///
   /// A request with a key that is not valid gets `401` before this limit, so it does not count for the owner of the
   /// key.
-  const RateLimit.perApiKeyId(
-    int this.limit, {
-    required String this.name,
-    this.per,
-    this.every,
-    this.cost = 1,
-    this.algorithm,
-    this.kind = LimitKind.rate,
-    this.onStoreFailure,
-    this.sizedBy,
-  }) : key = RateLimitKey.apiKeyId,
-       read = null,
-       hook = null,
-       exemptReason = null,
-       queue = null,
-       wait = null;
+  const factory RateLimit.perApiKeyId(
+    int limit, {
+    required String name,
+    Duration? per,
+    CalendarWindow? every,
+    int cost,
+    RateLimitAlgorithm? algorithm,
+    LimitKind kind,
+    RateLimitFailure? onStoreFailure,
+    LimitHook? sizedBy,
+  }) = WindowLimit.perApiKeyId;
 
   /// Counts the requests of each subject. For an anonymous caller, the engine counts the client address.
-  const RateLimit.perSubject(
-    int this.limit, {
-    required String this.name,
-    this.per,
-    this.every,
-    this.cost = 1,
-    this.algorithm,
-    this.kind = LimitKind.rate,
-    this.onStoreFailure,
-    this.sizedBy,
-  }) : key = RateLimitKey.subject,
-       read = null,
-       hook = null,
-       exemptReason = null,
-       queue = null,
-       wait = null;
+  const factory RateLimit.perSubject(
+    int limit, {
+    required String name,
+    Duration? per,
+    CalendarWindow? every,
+    int cost,
+    RateLimitAlgorithm? algorithm,
+    LimitKind kind,
+    RateLimitFailure? onStoreFailure,
+    LimitHook? sizedBy,
+  }) = WindowLimit.perSubject;
 
   /// Counts the requests of each tenant.
-  const RateLimit.perTenant(
-    int this.limit, {
-    required String this.name,
-    this.per,
-    this.every,
-    this.cost = 1,
-    this.algorithm,
-    this.kind = LimitKind.rate,
-    this.onStoreFailure,
-    this.sizedBy,
-  }) : key = RateLimitKey.tenant,
-       read = null,
-       hook = null,
-       exemptReason = null,
-       queue = null,
-       wait = null;
+  const factory RateLimit.perTenant(
+    int limit, {
+    required String name,
+    Duration? per,
+    CalendarWindow? every,
+    int cost,
+    RateLimitAlgorithm? algorithm,
+    LimitKind kind,
+    RateLimitFailure? onStoreFailure,
+    LimitHook? sizedBy,
+  }) = WindowLimit.perTenant;
 
   /// Counts the requests of each value that [read] gives. If [read] gives `null`, the limit does not count the
   /// request.
   ///
   /// The engine calls [read] before authentication. Use it to limit the attempts to log in to one account.
-  const RateLimit.byRequest(
-    String this.name,
-    String? Function(RequestParts parts) this.read,
-    int this.limit, {
-    this.per,
-    this.every,
-    this.cost = 1,
-    this.algorithm,
-    this.kind = LimitKind.rate,
-    this.onStoreFailure,
-    this.sizedBy,
-  }) : key = RateLimitKey.request,
-       hook = null,
-       exemptReason = null,
-       queue = null,
-       wait = null;
+  const factory RateLimit.byRequest(
+    String name,
+    String? Function(RequestParts parts) read,
+    int limit, {
+    Duration? per,
+    CalendarWindow? every,
+    int cost,
+    RateLimitAlgorithm? algorithm,
+    LimitKind kind,
+    RateLimitFailure? onStoreFailure,
+    LimitHook? sizedBy,
+  }) = WindowLimit.byRequest;
 
   /// Counts the requests of each value that the key hook [hook] gives. The app gives the function of the hook.
-  const RateLimit.byContext(
-    String this.name,
-    LimitHook this.hook,
-    int this.limit, {
-    this.per,
-    this.every,
-    this.cost = 1,
-    this.algorithm,
-    this.kind = LimitKind.rate,
-    this.onStoreFailure,
-    this.sizedBy,
-  }) : key = RateLimitKey.context,
-       read = null,
-       exemptReason = null,
-       queue = null,
-       wait = null;
+  const factory RateLimit.byContext(
+    String name,
+    LimitHook hook,
+    int limit, {
+    Duration? per,
+    CalendarWindow? every,
+    int cost,
+    RateLimitAlgorithm? algorithm,
+    LimitKind kind,
+    RateLimitFailure? onStoreFailure,
+    LimitHook? sizedBy,
+  }) = WindowLimit.byContext;
 
   /// Removes the limits of the app from the endpoint. The [reason] shows in the route listing.
   ///
   /// Do not put other limits in the same list. `App.build` fails for that list.
-  const RateLimit.exempt({required String reason})
-    : exemptReason = reason,
-      key = null,
-      limit = null,
-      name = null,
-      per = null,
-      every = null,
-      cost = 1,
-      algorithm = null,
-      kind = LimitKind.rate,
-      onStoreFailure = null,
-      sizedBy = null,
-      read = null,
-      hook = null,
-      queue = null,
-      wait = null;
+  const factory RateLimit.exempt({required String reason}) = ExemptLimit;
 
   /// Limits the requests in flight: at most [limit] requests at the same time for each value of the key [by].
   ///
@@ -253,77 +213,62 @@ final class RateLimit {
   /// ```dart
   /// RateLimit.concurrent(4, name: 'exports', queue: 8, wait: Duration(seconds: 2))
   /// ```
-  const RateLimit.concurrent(
-    int this.limit, {
-    required String this.name,
-    RateLimitKey by = .endpoint,
-    int this.queue = 0,
-    Duration this.wait = const Duration(seconds: 1),
-  }) : key = by,
-       per = null,
-       every = null,
-       cost = 1,
-       algorithm = null,
-       kind = LimitKind.rate,
-       onStoreFailure = null,
-       sizedBy = null,
-       read = null,
-       hook = null,
-       exemptReason = null;
+  const factory RateLimit.concurrent(int limit, {required String name, RateLimitKey by, int queue, Duration wait}) =
+      ConcurrentLimit;
 
   /// What the limit counts, or `null` for an exemption.
-  final RateLimitKey? key;
+  RateLimitKey? get key => null;
 
   /// The most requests in a window, or `null` for an exemption. If [sizedBy] gives `null`, the engine uses this value.
   ///
   /// For a `concurrent` limit, it is the most requests in flight.
-  final int? limit;
+  int? get limit => null;
 
   /// The name of the policy, or `null` for an exemption.
-  final String? name;
+  String? get name => null;
 
-  /// The length of the window, or `null` if the limit has a calendar window.
-  final Duration? per;
+  /// The length of the window, or `null` if the limit has a calendar window or no window.
+  Duration? get per => null;
 
-  /// The calendar window, or `null` if the limit has a window of a fixed length.
-  final CalendarWindow? every;
+  /// The calendar window, or `null` if the limit has a window of a fixed length or no window.
+  CalendarWindow? get every => null;
 
   /// The count that one request adds. The default is 1.
-  final int cost;
+  int get cost => 1;
 
   /// The algorithm, or `null` for the default of the [kind].
-  final RateLimitAlgorithm? algorithm;
+  RateLimitAlgorithm? get algorithm => null;
 
   /// Whether the limit is a rate or a quota.
-  final LimitKind kind;
+  LimitKind get kind => LimitKind.rate;
 
   /// What the engine does if the store fails, or `null` for the setting of the app.
-  final RateLimitFailure? onStoreFailure;
+  RateLimitFailure? get onStoreFailure => null;
 
   /// The size hook that gives the limit for each caller, for example from the plan of the tenant, or `null`.
-  final LimitHook? sizedBy;
+  LimitHook? get sizedBy => null;
 
   /// The function of a `byRequest` limit, or `null`.
-  final String? Function(RequestParts parts)? read;
+  String? Function(RequestParts parts)? get read => null;
 
   /// The key hook of a `byContext` limit, or `null`.
-  final LimitHook? hook;
+  LimitHook? get hook => null;
 
   /// The reason for an exemption, or `null` if the limit is not an exemption.
-  final String? exemptReason;
+  String? get exemptReason => null;
 
   /// The most requests that wait for a slot of a `concurrent` limit, or `null` for a limit of another kind.
-  final int? queue;
+  int? get queue => null;
 
   /// The longest time that a request waits for a slot of a `concurrent` limit, or `null` for a limit of another
   /// kind. The `Retry-After` of a refused request has this value.
-  final Duration? wait;
+  Duration? get wait => null;
 
   /// Whether the limit counts the requests in flight, and not the requests in a window.
-  bool get isConcurrent => wait != null;
+  bool get isConcurrent => this is ConcurrentLimit;
 
   /// Whether the limit removes the limits of the app from the endpoint.
-  bool get isExempt => exemptReason != null;
+  bool get isExempt => this is ExemptLimit;
 
   /// The algorithm that the store uses: [algorithm], or the default of the [kind].
   RateLimitAlgorithm get effectiveAlgorithm => algorithm ?? (kind == .quota ? .fixedWindow : .slidingWindow);
@@ -332,47 +277,159 @@ final class RateLimit {
   Iterable<LimitHook> get hooks => [?hook, ?sizedBy];
 
   /// The problems of the declaration, for example a limit of 0. The list is empty if the declaration is correct.
+  List<String> problems();
+
+  /// The limit as Data, for the route listing and the contract snapshot.
+  Map<String, Object?> toData();
+}
+
+/// A limit with a window: at most [limit] requests for each value of the [key] in each window.
+final class WindowLimit extends RateLimit {
+  /// Counts the requests of each client address. See `RateLimit.perIp`.
+  const WindowLimit.perIp(
+    this.limit, {
+    required this.name,
+    this.per,
+    this.every,
+    this.cost = 1,
+    this.algorithm,
+    this.kind = LimitKind.rate,
+    this.onStoreFailure,
+    this.sizedBy,
+  }) : key = RateLimitKey.ip,
+       read = null,
+       hook = null,
+       super._();
+
+  /// Counts the requests of each API key id. See `RateLimit.perApiKeyId`.
+  const WindowLimit.perApiKeyId(
+    this.limit, {
+    required this.name,
+    this.per,
+    this.every,
+    this.cost = 1,
+    this.algorithm,
+    this.kind = LimitKind.rate,
+    this.onStoreFailure,
+    this.sizedBy,
+  }) : key = RateLimitKey.apiKeyId,
+       read = null,
+       hook = null,
+       super._();
+
+  /// Counts the requests of each subject. See `RateLimit.perSubject`.
+  const WindowLimit.perSubject(
+    this.limit, {
+    required this.name,
+    this.per,
+    this.every,
+    this.cost = 1,
+    this.algorithm,
+    this.kind = LimitKind.rate,
+    this.onStoreFailure,
+    this.sizedBy,
+  }) : key = RateLimitKey.subject,
+       read = null,
+       hook = null,
+       super._();
+
+  /// Counts the requests of each tenant. See `RateLimit.perTenant`.
+  const WindowLimit.perTenant(
+    this.limit, {
+    required this.name,
+    this.per,
+    this.every,
+    this.cost = 1,
+    this.algorithm,
+    this.kind = LimitKind.rate,
+    this.onStoreFailure,
+    this.sizedBy,
+  }) : key = RateLimitKey.tenant,
+       read = null,
+       hook = null,
+       super._();
+
+  /// Counts the requests of each value that [read] gives. See `RateLimit.byRequest`.
+  const WindowLimit.byRequest(
+    this.name,
+    String? Function(RequestParts parts) this.read,
+    this.limit, {
+    this.per,
+    this.every,
+    this.cost = 1,
+    this.algorithm,
+    this.kind = LimitKind.rate,
+    this.onStoreFailure,
+    this.sizedBy,
+  }) : key = RateLimitKey.request,
+       hook = null,
+       super._();
+
+  /// Counts the requests of each value that the key hook [hook] gives. See `RateLimit.byContext`.
+  const WindowLimit.byContext(
+    this.name,
+    LimitHook this.hook,
+    this.limit, {
+    this.per,
+    this.every,
+    this.cost = 1,
+    this.algorithm,
+    this.kind = LimitKind.rate,
+    this.onStoreFailure,
+    this.sizedBy,
+  }) : key = RateLimitKey.context,
+       read = null,
+       super._();
+
+  @override
+  final RateLimitKey key;
+
+  @override
+  final int limit;
+
+  @override
+  final String name;
+
+  @override
+  final Duration? per;
+
+  @override
+  final CalendarWindow? every;
+
+  @override
+  final int cost;
+
+  @override
+  final RateLimitAlgorithm? algorithm;
+
+  @override
+  final LimitKind kind;
+
+  @override
+  final RateLimitFailure? onStoreFailure;
+
+  @override
+  final LimitHook? sizedBy;
+
+  @override
+  final String? Function(RequestParts parts)? read;
+
+  @override
+  final LimitHook? hook;
+
+  @override
   List<String> problems() => [
-    if (isExempt && exemptReason!.trim().isEmpty) 'an exemption needs a reason.',
-    if (isConcurrent) ...[
-      if (name!.trim().isEmpty) 'the limit needs a name.',
-      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more.',
-      if (queue! < 0) 'the queue of ${name ?? ''} is ${queue!}, but it must be 0 or more.',
-      if (wait! <= .zero) 'the wait of ${name ?? ''} is ${wait!}, but it must be longer than 0.',
-      if (key == .request || key == .context)
-        'the limit ${name ?? ''} counts by ${key!.name}. A concurrent limit counts by endpoint, ip, apiKeyId, subject '
-            'or tenant.',
-    ],
-    if (!isExempt && !isConcurrent) ...[
-      if (name!.trim().isEmpty) 'the limit needs a name.',
-      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more.',
-      if (cost < 1) 'the cost of ${name ?? ''} is $cost, but it must be 1 or more.',
-      if ((per == null) == (every == null)) 'the limit ${name ?? ''} needs exactly one window: per or every.',
-      if (per case final per? when per <= .zero) 'the window of ${name ?? ''} is $per, but it must be longer than 0.',
-    ],
+    if (name.trim().isEmpty) 'the limit needs a name.',
+    if (limit < 1) 'the limit of $name is $limit, but it must be 1 or more.',
+    if (cost < 1) 'the cost of $name is $cost, but it must be 1 or more.',
+    if ((per == null) == (every == null)) 'the limit $name needs exactly one window: per or every.',
+    if (per case final per? when per <= .zero) 'the window of $name is $per, but it must be longer than 0.',
   ];
 
-  /// The declaration as Data, for a snapshot or a listing.
-  Map<String, Object?> toData() => isExempt
-      ? {'exempt': exemptReason}
-      : isConcurrent
-      ? _concurrentData()
-      : _windowData();
-
-  /// Gives the Data of a concurrent limit.
-  Map<String, Object?> _concurrentData() => {
+  @override
+  Map<String, Object?> toData() => {
     'name': name,
-    'key': key!.name,
-    'limit': limit,
-    'kind': 'concurrent',
-    'queue': queue,
-    'waitMs': wait!.inMilliseconds,
-  };
-
-  /// Gives the Data of a limit of requests in a window of time.
-  Map<String, Object?> _windowData() => {
-    'name': name,
-    'key': key!.name,
+    'key': key.name,
     'hook': ?hook?.name,
     'limit': limit,
     'per': ?per?.inSeconds,
@@ -385,9 +442,77 @@ final class RateLimit {
   };
 
   @override
-  String toString() => switch (this) {
-    _ when isExempt => 'RateLimit.exempt(${exemptReason ?? ''})',
-    _ when isConcurrent => 'RateLimit.concurrent(${name ?? ''}, by: ${key!.name})',
-    _ => 'RateLimit.${key!.name}(${name ?? ''})',
+  String toString() => 'RateLimit.${key.name}($name)';
+}
+
+/// A limit of the requests in flight. See `RateLimit.concurrent`.
+final class ConcurrentLimit extends RateLimit {
+  /// Limits the requests in flight: at most [limit] requests at the same time for each value of the key [by].
+  const ConcurrentLimit(
+    this.limit, {
+    required this.name,
+    RateLimitKey by = .endpoint,
+    this.queue = 0,
+    this.wait = const Duration(seconds: 1),
+  }) : key = by,
+       super._();
+
+  @override
+  final RateLimitKey key;
+
+  @override
+  final int limit;
+
+  @override
+  final String name;
+
+  @override
+  final int queue;
+
+  @override
+  final Duration wait;
+
+  @override
+  List<String> problems() => [
+    if (name.trim().isEmpty) 'the limit needs a name.',
+    if (limit < 1) 'the limit of $name is $limit, but it must be 1 or more.',
+    if (queue < 0) 'the queue of $name is $queue, but it must be 0 or more.',
+    if (wait <= .zero) 'the wait of $name is $wait, but it must be longer than 0.',
+    if (key == .request || key == .context)
+      'the limit $name counts by ${key.name}. A concurrent limit counts by endpoint, ip, apiKeyId, subject or tenant.',
+  ];
+
+  @override
+  Map<String, Object?> toData() => {
+    'name': name,
+    'key': key.name,
+    'limit': limit,
+    'kind': 'concurrent',
+    'queue': queue,
+    'waitMs': wait.inMilliseconds,
   };
+
+  @override
+  String toString() => 'RateLimit.concurrent($name, by: ${key.name})';
+}
+
+/// A limit that removes the limits of the app from the endpoint. See `RateLimit.exempt`.
+final class ExemptLimit extends RateLimit {
+  /// Removes the limits of the app from the endpoint, for the [reason].
+  const ExemptLimit({required this.reason}) : super._();
+
+  /// Why the endpoint has no limits. The route listing shows it.
+  final String reason;
+
+  @override
+  String get exemptReason => reason;
+
+  @override
+  List<String> problems() => [if (reason.trim().isEmpty) 'an exemption needs a reason.'];
+
+  @override
+  Map<String, Object?> toData() => {'exempt': reason};
+
+  @override
+  String toString() => 'RateLimit.exempt($reason)';
 }

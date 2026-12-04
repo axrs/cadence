@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: model the kinds of a rate limit with a sealed type
 - feature: give the schema descriptions typed constraints
 
 ## 0.13.0

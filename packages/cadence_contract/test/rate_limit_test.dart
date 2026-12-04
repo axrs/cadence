@@ -92,4 +92,19 @@ void main() {
       'the limit x counts by request. A concurrent limit counts by endpoint, ip, apiKeyId, subject or tenant.',
     ]);
   });
+
+  test('each constructor makes its kind, with the fields of the kind', () {
+    const window = RateLimit.perIp(10, per: Duration(minutes: 1), name: 'calls');
+    const concurrent = RateLimit.concurrent(4, name: 'exports', queue: 2);
+    const exempt = RateLimit.exempt(reason: 'health check');
+    expect(window, isA<WindowLimit>().having((limit) => limit.key, 'key', RateLimitKey.ip));
+    expect(
+      concurrent,
+      isA<ConcurrentLimit>()
+          .having((limit) => limit.wait, 'wait', const Duration(seconds: 1))
+          .having((limit) => limit.queue, 'queue', 2),
+    );
+    expect(exempt, isA<ExemptLimit>().having((limit) => limit.reason, 'reason', 'health check'));
+    expect([window.isConcurrent, concurrent.isConcurrent, exempt.isExempt], [false, true, true]);
+  });
 }

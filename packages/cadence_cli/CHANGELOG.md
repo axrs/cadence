@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: model the kinds of a rate limit with a sealed type
 - feature: make the fields of the test kit read only
 - feature: make the fields of the trace recorder and the rate-limit headers final
 - feature: give the schema descriptions typed constraints
