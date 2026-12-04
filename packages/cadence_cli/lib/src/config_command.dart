@@ -133,7 +133,7 @@ const _shown = {'default', 'sensitive', 'nullable'};
 
 Map<String, Object?> _describe(ConfigContract<Object?> contract) {
   final description = contract.describe();
-  final required = {...?(description.constraints['required'] as List<Object?>?)};
+  final required = {...?(description.rules.required)};
   return {
     'name': contract.name,
     'variables': [
@@ -142,8 +142,8 @@ Map<String, Object?> _describe(ConfigContract<Object?> contract) {
           'name': name,
           'type': field.type,
           'required': required.contains(name),
-          'secret': field.constraints['sensitive'] == true,
-          if (field.constraints.containsKey('default')) 'default': _plain(field.constraints['default']),
+          'secret': field.rules.sensitive,
+          if (field.constraints.containsKey('default')) 'default': _plain(field.rules.defaultValue),
           if (field.description case final String text) 'description': text,
           'rules': {
             for (final MapEntry(:key, :value) in field.constraints.entries)

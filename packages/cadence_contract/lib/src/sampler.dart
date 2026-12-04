@@ -15,6 +15,7 @@ import 'issue_kind.dart';
 import 'issue_path.dart';
 import 'issues.dart';
 import 'schema.dart';
+import 'schema_constraints.dart';
 
 /// A sampler makes Data that agrees with the description of a schema.
 ///
@@ -146,7 +147,7 @@ final class _Run {
   Random get random => sampler.random;
 
   Object? data(int depth, IssuePath at, SchemaDescription description) {
-    if (description.constraints['nullable'] == true && random.nextInt(10) == 0) return null;
+    if (description.rules.nullable && random.nextInt(10) == 0) return null;
     final examples = description.examples;
     if (examples.isNotEmpty && random.nextInt(4) == 0) return examples[random.nextInt(examples.length)];
     return switch (description.type) {
@@ -161,7 +162,7 @@ final class _Run {
 
   /// Gives a sample of the list, the map, the object, the union or the reference of the [description].
   Object? _nested(int depth, IssuePath at, SchemaDescription description) {
-    final constraints = description.constraints;
+    final constraints = description.rules;
     return switch (description.type) {
       'list' => _list(depth, at, description),
       'map' => _map(depth, at, description),
@@ -169,14 +170,14 @@ final class _Run {
       'union' => _union(depth, at, description),
       // The first reference has the shape. A reference inside the shape finds it by the name.
       _ => _within({
-        constraints['name']! as String: ?description.children['shape'],
-      })._ref(depth, at, constraints['name']! as String),
+        constraints.refName!: ?description.children['shape'],
+      })._ref(depth, at, constraints.refName!),
     };
   }
 
   /// Gives a sample of the value of the [description] that has no items or fields.
   Object? _scalar(IssuePath at, SchemaDescription description) {
-    final SchemaDescription(:constraints, :examples) = description;
+    final SchemaDescription(rules: constraints, :examples) = description;
     return switch (description.type) {
       'string' => _text(constraints, examples, at),
       'integer' => _integer(constraints, at),
@@ -205,11 +206,11 @@ final class _Run {
   }
 
   List<Object?> _list(int depth, IssuePath at, SchemaDescription description) {
-    final constraints = description.constraints;
+    final constraints = description.rules;
     final item = description.children['item']!;
-    final length = _length(constraints['minItems'] as int? ?? 0, constraints['maxItems'] as int?, depth);
-    final uniqueBy = constraints['uniqueBy'] as String?;
-    final unique = constraints['unique'] == true || uniqueBy != null;
+    final length = _length(constraints.minItems ?? 0, constraints.maxItems, depth);
+    final uniqueBy = constraints.uniqueBy;
+    final unique = constraints.unique || uniqueBy != null;
     Object? keyOf(Object? value) => uniqueBy != null && value is Map<String, Object?> ? value[uniqueBy] : value;
     final items = <Object?>[];
     // The index of the item for each key. Thus a check for a duplicate does not search the list. The keys do not
@@ -226,7 +227,7 @@ final class _Run {
   Map<String, Object?> _map(int depth, IssuePath at, SchemaDescription description) {
     final key = description.children['key'];
     final value = description.children['value']!;
-    final length = _length(0, description.constraints['maxKeys'] as int?, depth);
+    final length = _length(0, description.rules.maxKeys, depth);
     final entries = <String, Object?>{};
     for (var tries = 0; entries.length < length && tries < length * 10; tries++) {
       final name = key == null ? _letters(1, 12, _alphabet) : data(depth + 1, at, key);
@@ -238,7 +239,7 @@ final class _Run {
   }
 
   Map<String, Object?> _object(int depth, IssuePath at, SchemaDescription description) {
-    final required = {...?(description.constraints['required'] as List<Object?>?)?.cast<String>()};
+    final required = {...description.rules.required};
     return {
       for (final MapEntry(:key, :value) in description.children.entries)
         if (required.contains(key) || random.nextBool()) key: data(depth + 1, at / key, value),
@@ -246,7 +247,7 @@ final class _Run {
   }
 
   Object _union(int depth, IssuePath at, SchemaDescription description) {
-    final discriminator = description.constraints['discriminator']! as String;
+    final discriminator = description.rules.discriminator!;
     final variants = description.children.entries.toList();
     if (variants.isEmpty) return _none(description.type, 'the union has no variant', at);
     final MapEntry(key: name, value: variant) = variants[random.nextInt(variants.length)];
@@ -263,35 +264,35 @@ final class _Run {
     null => _none(name, 'no shape has the name $name. Give the rule in shapes', at),
   };
 
-  Object? _text(Map<String, Object?> constraints, List<Object?> examples, IssuePath at) {
-    if (constraints['enum'] case final List<Object?> names) return names[random.nextInt(names.length)];
-    if (constraints['pattern'] case final String pattern) {
+  Object? _text(SchemaConstraints constraints, List<Object?> examples, IssuePath at) {
+    if (constraints.choices case final names?) return names[random.nextInt(names.length)];
+    if (constraints.pattern case final pattern?) {
       return examples.isEmpty
           ? _none('string', 'the sampler cannot make a text for the pattern $pattern. Give examples to the rule', at)
           : examples[random.nextInt(examples.length)];
     }
-    final minLength = constraints['minLength'] as int? ?? 0;
-    final maxLength = constraints['maxLength'] as int?;
-    return switch (constraints['format']) {
+    final minLength = constraints.minLength ?? 0;
+    final maxLength = constraints.maxLength;
+    return switch (constraints.format) {
       'uuid' => '${_hex(8)}-${_hex(4)}-4${_hex(3)}-${'89ab'[random.nextInt(4)]}${_hex(3)}-${_hex(12)}',
       'email' => '${_letters(1, 12, _lower)}@${_letters(1, 12, _lower)}.example',
       'timestamp' => _time().toIso8601String(),
       'date' => _time().toIso8601String().substring(0, 10),
       'uri' => _uri(constraints, maxLength),
-      _ => _letters(minLength, _upTo(minLength, maxLength), constraints['lowerCase'] == true ? _lower : _alphabet),
+      _ => _letters(minLength, _upTo(minLength, maxLength), constraints.lowerCase ? _lower : _alphabet),
     };
   }
 
-  String _uri(Map<String, Object?> constraints, int? maxLength) {
-    final schemes = (constraints['schemes'] as List<Object?>?)?.cast<String>() ?? const ['https'];
+  String _uri(SchemaConstraints constraints, int? maxLength) {
+    final schemes = constraints.schemes.isEmpty ? const ['https'] : constraints.schemes;
     final uri = '${schemes[random.nextInt(schemes.length)]}://host.example/${_letters(0, size, _lower)}';
     return maxLength == null || uri.length <= maxLength ? uri : uri.substring(0, maxLength);
   }
 
-  Object _integer(Map<String, Object?> constraints, IssuePath at) {
-    final step = constraints['multipleOf'] as int? ?? 1;
-    final minimum = constraints['minimum'] as int?;
-    final maximum = constraints['maximum'] as int?;
+  Object _integer(SchemaConstraints constraints, IssuePath at) {
+    final step = constraints.multipleOf ?? 1;
+    final minimum = constraints.minimum?.toInt();
+    final maximum = constraints.maximum?.toInt();
     final low = minimum == null ? null : (minimum / step).ceil();
     final high = maximum == null ? null : (maximum / step).floor();
     if (minimum != null && maximum != null && (minimum / step).ceil() > (maximum / step).floor()) {
@@ -307,19 +308,19 @@ final class _Run {
     return from + random.nextInt(min(to - from, 1 << 31) + 1);
   }
 
-  double _number(Map<String, Object?> constraints) {
-    final minimum = (constraints['minimum'] as num?)?.toDouble();
-    final maximum = (constraints['maximum'] as num?)?.toDouble();
+  double _number(SchemaConstraints constraints) {
+    final minimum = constraints.minimum?.toDouble();
+    final maximum = constraints.maximum?.toDouble();
     final from = minimum ?? (maximum == null ? -1000.0 : maximum - 1000);
     final to = maximum ?? (from + 2000);
     return from + random.nextDouble() * (to - from);
   }
 
-  String _decimal(Map<String, Object?> constraints, IssuePath at) {
-    final scale = min(constraints['maxScale'] as int? ?? 2, 6);
+  String _decimal(SchemaConstraints constraints, IssuePath at) {
+    final scale = min(constraints.maxScale ?? 2, 6);
     final factor = pow(10, scale);
-    final minimum = constraints['minimum'] as String?;
-    final maximum = constraints['maximum'] as String?;
+    final minimum = constraints.decimalMinimum;
+    final maximum = constraints.decimalMaximum;
     final low = minimum == null ? null : (num.parse(minimum) * factor).ceil();
     final high = maximum == null ? null : (num.parse(maximum) * factor).floor();
     if (minimum != null &&
@@ -334,9 +335,9 @@ final class _Run {
     return '${units < 0 ? '-' : ''}${digits.substring(0, point)}.${digits.substring(point)}';
   }
 
-  List<int> _bytes(Map<String, Object?> constraints) {
-    final minLength = constraints['minLength'] as int? ?? 0;
-    final length = minLength + random.nextInt(_upTo(minLength, constraints['maxLength'] as int?) - minLength + 1);
+  List<int> _bytes(SchemaConstraints constraints) {
+    final minLength = constraints.minLength ?? 0;
+    final length = minLength + random.nextInt(_upTo(minLength, constraints.maxLength) - minLength + 1);
     return [for (var i = 0; i < length; i++) random.nextInt(256)];
   }
 

@@ -112,7 +112,7 @@ Iterable<String> _samples(List<NameMatcher> matchers) => [
 /// The Data with a canary in each sensitive field of [description], or `null` if it has no sensitive field.
 Object? _sensitive(SchemaDescription? description, {String at = 'body'}) {
   if (description == null) return null;
-  if (description.constraints['sensitive'] == true) return '$redactionCanary$at';
+  if (description.rules.sensitive) return '$redactionCanary$at';
   return switch (description.type) {
     'object' => _sensitiveObject(description, at),
     'list' => switch (_sensitive(description.children.values.firstOrNull, at: '$at.0')) {
@@ -141,7 +141,7 @@ Object? _sensitiveObject(SchemaDescription description, String at) {
 ///
 /// A union with a discriminator also needs its value.
 Object? _sensitiveUnion(SchemaDescription description, String at) {
-  final discriminator = description.constraints['discriminator'];
+  final discriminator = description.rules.discriminator;
   for (final MapEntry(key: name, value: variant) in description.children.entries) {
     if (_sensitive(variant, at: '$at.$name') case final found?) {
       return discriminator is String && found is Map<String, Object?> ? {discriminator: name, ...found} : found;

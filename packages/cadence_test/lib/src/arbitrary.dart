@@ -89,31 +89,30 @@ Generator<Object?> arbitraryData(SchemaDescription description, {Map<String, Sch
 /// `ref` can find its shape.
 Generator<Object?> _data(SchemaDescription description, Map<String, SchemaDescription> named, {bool orNull = true}) {
   final inside = description.name == null ? named : {...named, description.name!: description};
-  final constraints = description.constraints;
+  final constraints = description.rules;
   final Generator<Object?> generator = switch (description.type) {
     'list' => _list(description, inside),
     'map' => _map(description, inside),
     'object' => _object(description.children, constraints, inside),
     'union' => _union(description, inside),
-    'ref' => _ref(constraints['name']! as String, {
+    'ref' => _ref(constraints.refName!, {
       ...inside,
       // The first reference has the shape. A reference inside the shape finds it by the name.
-      constraints['name']! as String: ?description.children['shape'],
+      constraints.refName!: ?description.children['shape'],
     }),
     _ => _atLeastOne(_scalar(description)),
   };
-  return orNull && constraints['nullable'] == true ? _sometimesNull(generator) : generator;
+  return orNull && constraints.nullable ? _sometimesNull(generator) : generator;
 }
 
 /// Gives the groups of the constraint `together` of an object: the keys that come all together or not at all.
-List<List<String>> togetherGroups(Map<String, Object?> constraints) => [
-  for (final group in constraints['together'] as List<Object?>? ?? const [])
-    if (group is List<Object?>) group.whereType<String>().toList(),
+List<List<String>> togetherGroups(SchemaConstraints constraints) => [
+  for (final group in constraints.together) group,
 ];
 
 /// The generator of a description that has no children.
 Generator<Object?> _scalar(SchemaDescription description) {
-  final constraints = description.constraints;
+  final constraints = description.rules;
   return switch (description.type) {
     'string' => _text(constraints, description.examples),
     'integer' => _integer(constraints),
@@ -134,12 +133,12 @@ Generator<Object?> _atLeastOne(Generator<Object?> generator) =>
 const _maxItems = 8;
 
 Generator<Object?> _list(SchemaDescription description, Map<String, SchemaDescription> named) {
-  final constraints = description.constraints;
+  final constraints = description.rules;
   final item = _data(description.children['item']!, named);
-  final min = constraints['minItems'] as int? ?? 0;
-  final max = constraints['maxItems'] as int? ?? (min + _maxItems);
-  final uniqueBy = constraints['uniqueBy'] as String?;
-  final unique = constraints['unique'] == true || uniqueBy != null;
+  final min = constraints.minItems ?? 0;
+  final max = constraints.maxItems ?? (min + _maxItems);
+  final uniqueBy = constraints.uniqueBy;
+  final unique = constraints.unique || uniqueBy != null;
   return (random, size) {
     final length = min + random.nextInt(max - min + 1).clamp(0, size);
     final items = <Shrinkable<Object?>>[];
@@ -159,7 +158,7 @@ Generator<Object?> _map(SchemaDescription description, Map<String, SchemaDescrip
     final key? => _data(key, named),
     null => _letterText(1, 12),
   };
-  final max = description.constraints['maxKeys'] as int? ?? _maxItems;
+  final max = description.rules.maxKeys ?? _maxItems;
   return (random, size) {
     final length = random.nextInt(max + 1).clamp(0, size);
     final entries = <String, Shrinkable<Object?>>{};
@@ -174,7 +173,7 @@ Generator<Object?> _map(SchemaDescription description, Map<String, SchemaDescrip
 
 Generator<Object?> _object(
   Map<String, SchemaDescription> children,
-  Map<String, Object?> constraints,
+  SchemaConstraints constraints,
   Map<String, SchemaDescription> named, {
   Map<String, Object?> fixed = const {},
 }) {
@@ -182,7 +181,7 @@ Generator<Object?> _object(
   final grouped = {for (final group in groups) ...group};
   // A key of a group gets no `null` of its own: the group gives `null` to each key or to no key.
   return _ObjectGenerator(
-    required: {...?(constraints['required'] as List<Object?>?)?.cast<String>()},
+    required: {...constraints.required},
     groups: groups,
     fields: {
       for (final MapEntry(:key, :value) in children.entries)
@@ -191,14 +190,14 @@ Generator<Object?> _object(
     values: {for (final key in grouped) key: _data(children[key]!, named, orNull: false)},
     nullable: {
       for (final key in grouped)
-        if (children[key]?.constraints['nullable'] == true) key,
+        if (children[key]?.rules.nullable ?? false) key,
     },
     fixed: fixed,
   ).generate;
 }
 
 /// Gives the groups of keys that the [constraints] keep together, with only the keys of the [children].
-List<List<String>> _groupsOf(Map<String, SchemaDescription> children, Map<String, Object?> constraints) => [
+List<List<String>> _groupsOf(Map<String, SchemaDescription> children, SchemaConstraints constraints) => [
   for (final group in togetherGroups(constraints))
     [
       for (final key in group)
@@ -262,10 +261,10 @@ final class _ObjectGenerator {
 }
 
 Generator<Object?> _union(SchemaDescription description, Map<String, SchemaDescription> named) {
-  final discriminator = description.constraints['discriminator']! as String;
+  final discriminator = description.rules.discriminator!;
   final variants = {
     for (final MapEntry(:key, :value) in description.children.entries)
-      key: _object(value.children, value.constraints, named, fixed: {discriminator: key}),
+      key: _object(value.children, value.rules, named, fixed: {discriminator: key}),
   };
   if (variants.isEmpty) return _never('the union has no variant');
   final names = variants.keys.toList();
@@ -281,10 +280,10 @@ Generator<Object?> _ref(String name, Map<String, SchemaDescription> named) {
   return (random, size) => (generator ??= _data(shape, named))(random, size ~/ 2);
 }
 
-Generator<Object?> _text(Map<String, Object?> constraints, List<Object?> examples) {
-  if (constraints['enum'] case final List<Object?> names) return _pick(names);
-  if (constraints['pattern'] case final String pattern) return _fromExamples(examples, 'the pattern $pattern');
-  return switch (constraints['format']) {
+Generator<Object?> _text(SchemaConstraints constraints, List<Object?> examples) {
+  if (constraints.choices case final List<Object?> names) return _pick(names);
+  if (constraints.pattern case final String pattern) return _fromExamples(examples, 'the pattern $pattern');
+  return switch (constraints.format) {
     'uuid' => _uuid,
     'email' => _email,
     'timestamp' => _timestamp,
@@ -301,8 +300,8 @@ Generator<String> _letterText(int? min, int? max, {String chars = _letters}) => 
     .listWithLengthInRange(min ?? 0, max == null ? null : max + 1, _pick(chars.split('')))
     .map((letters) => letters.join());
 
-Generator<Object?> _plainText(Map<String, Object?> constraints) =>
-    _letterText(constraints['minLength'] as int?, constraints['maxLength'] as int?);
+Generator<Object?> _plainText(SchemaConstraints constraints) =>
+    _letterText(constraints.minLength, constraints.maxLength);
 
 Generator<Object?> _fromExamples(List<Object?> examples, String what) {
   if (examples.isNotEmpty) return _pick(examples);
@@ -347,9 +346,9 @@ final Generator<Object?> _timestamp = _simple((random, _) => _time(random).toIso
 
 final Generator<Object?> _date = _simple((random, _) => _time(random).toIso8601String().substring(0, 10));
 
-Generator<Object?> _uri(Map<String, Object?> constraints) {
-  final schemes = (constraints['schemes'] as List<Object?>?)?.cast<String>() ?? const ['https'];
-  final maxLength = constraints['maxLength'] as int?;
+Generator<Object?> _uri(SchemaConstraints constraints) {
+  final schemes = constraints.schemes.isEmpty ? const ['https'] : constraints.schemes;
+  final maxLength = constraints.maxLength;
   return _simple((random, size) {
     final scheme = schemes[random.nextInt(schemes.length)];
     final path = [for (var i = 0; i < random.nextInt(size + 1); i++) _lowerLetters[random.nextInt(26)]].join();
@@ -360,10 +359,10 @@ Generator<Object?> _uri(Map<String, Object?> constraints) {
   });
 }
 
-Generator<Object?> _integer(Map<String, Object?> constraints) {
-  final min = constraints['minimum'] as int?;
-  final max = constraints['maximum'] as int?;
-  final step = constraints['multipleOf'] as int? ?? 1;
+Generator<Object?> _integer(SchemaConstraints constraints) {
+  final min = constraints.minimum?.toInt();
+  final max = constraints.maximum?.toInt();
+  final step = constraints.multipleOf ?? 1;
   final low = min == null ? null : (min / step).ceil();
   final high = max == null ? null : (max / step).floor();
   if (low != null && high != null && low > high) {
@@ -372,18 +371,18 @@ Generator<Object?> _integer(Map<String, Object?> constraints) {
   return any.intInRange(low, high == null ? null : high + 1).map((value) => value * step);
 }
 
-Generator<Object?> _number(Map<String, Object?> constraints) {
-  final min = (constraints['minimum'] as num?)?.toDouble();
-  final max = (constraints['maximum'] as num?)?.toDouble();
+Generator<Object?> _number(SchemaConstraints constraints) {
+  final min = (constraints.minimum)?.toDouble();
+  final max = (constraints.maximum)?.toDouble();
   if (min != null && max != null && min == max) return any.always(min);
   return any.doubleInRange(min, max);
 }
 
-Generator<Object?> _decimal(Map<String, Object?> constraints) {
-  final scale = min(constraints['maxScale'] as int? ?? 2, 6);
+Generator<Object?> _decimal(SchemaConstraints constraints) {
+  final scale = min(constraints.maxScale ?? 2, 6);
   final factor = pow(10, scale);
-  final minimum = constraints['minimum'] as String?;
-  final maximum = constraints['maximum'] as String?;
+  final minimum = constraints.decimalMinimum;
+  final maximum = constraints.decimalMaximum;
   final low = minimum == null ? null : _units(minimum, scale, factor, up: true);
   final high = maximum == null ? null : _units(maximum, scale, factor, up: false);
   if (low != null && high != null && low > high) {
@@ -424,9 +423,9 @@ String _decimalText(int units, int scale) {
   return '${units < 0 ? '-' : ''}${digits.substring(0, point)}.${digits.substring(point)}';
 }
 
-Generator<Object?> _bytes(Map<String, Object?> constraints) {
-  final min = constraints['minLength'] as int?;
-  final max = constraints['maxLength'] as int?;
+Generator<Object?> _bytes(SchemaConstraints constraints) {
+  final min = constraints.minLength;
+  final max = constraints.maxLength;
   return any
       .listWithLengthInRange(min ?? 0, max == null ? null : max + 1, any.intInRange(0, 256))
       .map((bytes) => base64Url.encode(bytes));

@@ -216,7 +216,7 @@ List<_Change> _collect(_Place place, SchemaDescription description, Object? valu
 /// shape, gives `null`.
 _Shape? _resolve(Map<String, SchemaDescription> named, SchemaDescription description) {
   if (description.type != 'ref') return _shapeOf(named, description);
-  final name = description.constraints['name'];
+  final name = description.rules.refName;
   final found = description.children['shape'] ?? named[name];
   if (found == null) return null;
   return _shapeOf(name is String ? {...named, name: found} : named, found);
@@ -243,11 +243,11 @@ _Change? _typeChange(List<Object> path, String type) {
 /// Gives the changes of the [value] that the type of the [shape] allows, and the changes of the values in it.
 List<_Change> _valueChanges(_Place place, SchemaDescription shape, Object value) {
   final (:path, named: _) = place;
-  final constraints = shape.constraints;
+  final constraints = shape.rules;
   return switch ((shape.type, value)) {
     ('string', String()) => _text(path, constraints),
     ('integer', final int number) => _integer(path, constraints, number),
-    ('number', num()) => _range(path, constraints['minimum'] as num?, constraints['maximum'] as num?),
+    ('number', num()) => _range(path, constraints.minimum, constraints.maximum),
     ('decimal', final String text) => _decimal(path, constraints, text),
     ('bytes', _) => _bytes(path, constraints),
     ('list', final List<Object?> items) => _list(place, shape, items),
@@ -264,7 +264,7 @@ List<_Change> _valueChanges(_Place place, SchemaDescription shape, Object value)
 /// Gives the changes of a text: a text that is not a choice, a text with no format, or a text out of its length.
 ///
 /// A text with a pattern has no change.
-List<_Change> _text(List<Object> path, Map<String, Object?> constraints) => switch (constraints) {
+List<_Change> _text(List<Object> path, SchemaConstraints constraints) => switch (constraints) {
   {'enum': final List<Object?> names} => [
     _Change(
       path,
@@ -300,15 +300,15 @@ Format? _knownFormat(String format) => switch (format) {
 };
 
 /// Gives the changes to a text one longer than `maxLength`, and one shorter than `minLength`.
-List<_Change> _textLength(List<Object> path, Map<String, Object?> constraints) => [
-  if (constraints['maxLength'] case final int max)
+List<_Change> _textLength(List<Object> path, SchemaConstraints constraints) => [
+  if (constraints.maxLength case final int max)
     _Change(
       path,
       change: (_) => 'a' * (max + 1),
       kind: TooLarge(Bound(measure: .length, limit: max)),
       what: 'a text one longer than maxLength',
     ),
-  if (constraints['minLength'] case final int min when min > 0)
+  if (constraints.minLength case final int min when min > 0)
     _Change(
       path,
       change: (_) => 'a' * (min - 1),
@@ -318,10 +318,10 @@ List<_Change> _textLength(List<Object> path, Map<String, Object?> constraints) =
 ];
 
 /// Gives the changes of the integer [number]: out of its range, or not a multiple of its step.
-List<_Change> _integer(List<Object> path, Map<String, Object?> constraints, int number) {
-  final min = constraints['minimum'] as int?;
-  final max = constraints['maximum'] as int?;
-  final step = constraints['multipleOf'] as int?;
+List<_Change> _integer(List<Object> path, SchemaConstraints constraints, int number) {
+  final min = constraints.minimum?.toInt();
+  final max = constraints.maximum?.toInt();
+  final step = constraints.multipleOf;
   if (step == null) return _range(path, min, max);
   final other = number + 1 <= (max ?? (number + 1)) ? number + 1 : number - 1;
   if (step <= 1 || other < (min ?? other)) return const [];
@@ -349,9 +349,9 @@ List<_Change> _range(List<Object> path, num? min, num? max) => [
 ];
 
 /// Gives the changes of the decimal [text]: below the minimum, above the maximum, or with too many digits.
-List<_Change> _decimal(List<Object> path, Map<String, Object?> constraints, String text) => [
-  if ((constraints['minimum'] as String?) case final minimum?) _decimalBelow(path, num.parse(minimum)),
-  if ((constraints['maximum'] as String?) case final maximum?) _decimalAbove(path, num.parse(maximum)),
+List<_Change> _decimal(List<Object> path, SchemaConstraints constraints, String text) => [
+  if (constraints.decimalMinimum case final minimum?) _decimalBelow(path, num.parse(minimum)),
+  if (constraints.decimalMaximum case final maximum?) _decimalAbove(path, num.parse(maximum)),
   ?_scaleChange(path, constraints, text),
 ];
 
@@ -374,14 +374,14 @@ _Change _decimalAbove(List<Object> path, num limit) => _Change(
 /// Gives the change to the decimal [text] with one more digit than `maxScale`.
 ///
 /// If the decimal with the digit is out of the range, gives `null`. Thus the schema gives only one issue.
-_Change? _scaleChange(List<Object> path, Map<String, Object?> constraints, String text) {
-  final scale = constraints['maxScale'];
+_Change? _scaleChange(List<Object> path, SchemaConstraints constraints, String text) {
+  final scale = constraints.maxScale;
   if (scale is! int) return null;
   final digits = text.contains('.') ? text.length - text.indexOf('.') - 1 : 0;
   final longer = '$text${text.contains('.') ? '' : '.'}${'0' * (scale - digits)}1';
   final value = num.parse(longer);
-  final minimum = constraints['minimum'] as String?;
-  final maximum = constraints['maximum'] as String?;
+  final minimum = constraints.decimalMinimum;
+  final maximum = constraints.decimalMaximum;
   final inside = value >= num.parse(minimum ?? '$value') && value <= num.parse(maximum ?? '$value');
   if (!inside) return null;
   return _Change(
@@ -393,15 +393,15 @@ _Change? _scaleChange(List<Object> path, Map<String, Object?> constraints, Strin
 }
 
 /// Gives the changes to bytes one longer than `maxLength`, and one shorter than `minLength`.
-List<_Change> _bytes(List<Object> path, Map<String, Object?> constraints) => [
-  if (constraints['maxLength'] case final int max)
+List<_Change> _bytes(List<Object> path, SchemaConstraints constraints) => [
+  if (constraints.maxLength case final int max)
     _Change(
       path,
       change: (_) => base64Url.encode(List.filled(max + 1, 0)),
       kind: TooLarge(Bound(measure: .bytes, limit: max)),
       what: 'bytes one longer than maxLength',
     ),
-  if (constraints['minLength'] case final int min when min > 0)
+  if (constraints.minLength case final int min when min > 0)
     _Change(
       path,
       change: (_) => base64Url.encode(List.filled(min - 1, 0)),
@@ -412,24 +412,24 @@ List<_Change> _bytes(List<Object> path, Map<String, Object?> constraints) => [
 
 /// Gives the changes of the list [items] out of its size, and the changes of each item.
 List<_Change> _list(_Place place, SchemaDescription shape, List<Object?> items) => [
-  ..._listSize(place.path, shape.constraints, items),
+  ..._listSize(place.path, shape.rules, items),
   for (final (index, item) in items.indexed) ..._collect(_inside(place, index), shape.children['item']!, item),
 ];
 
 /// Gives the changes to a list with one item fewer than `minItems`, and one item more than `maxItems`.
 ///
 /// A list of unique items has no change for `maxItems`. A copy of an item would give a second issue.
-List<_Change> _listSize(List<Object> path, Map<String, Object?> constraints, List<Object?> items) {
-  final unique = constraints['unique'] == true || constraints['uniqueBy'] != null;
+List<_Change> _listSize(List<Object> path, SchemaConstraints constraints, List<Object?> items) {
+  final unique = constraints.unique || constraints.uniqueBy != null;
   return [
-    if (constraints['minItems'] case final int min when min > 0)
+    if (constraints.minItems case final int min when min > 0)
       _Change(
         path,
         change: (_) => items.take(min - 1).toList(),
         kind: TooSmall(Bound(measure: .items, limit: min)),
         what: 'a list with one item fewer than minItems',
       ),
-    if (constraints['maxItems'] case final int max when !unique && items.isNotEmpty)
+    if (constraints.maxItems case final int max when !unique && items.isNotEmpty)
       _Change(
         path,
         change: (_) => [...items, for (var i = items.length; i <= max; i++) items.first],
@@ -441,8 +441,7 @@ List<_Change> _listSize(List<Object> path, Map<String, Object?> constraints, Lis
 
 /// The changes of an [object] with the description [shape], and of the values in it.
 final class _ObjectChanges {
-  _ObjectChanges(this.place, this.shape, this.object)
-    : required = {...?(shape.constraints['required'] as List<Object?>?)?.cast<String>()};
+  _ObjectChanges(this.place, this.shape, this.object) : required = {...shape.rules.required};
 
   /// The place of the object.
   final _Place place;
@@ -458,13 +457,13 @@ final class _ObjectChanges {
 
   /// Gives each change: the changes of each field, of each group, and a field that is not known.
   List<_Change> all() {
-    final groups = togetherGroups(shape.constraints);
+    final groups = togetherGroups(shape.rules);
     final grouped = {for (final group in groups) ...group};
     return [
       for (final MapEntry(:key, value: child) in shape.children.entries)
         ..._field(key, child, grouped: grouped.contains(key)),
       for (final group in groups) ..._group(group),
-      if (shape.constraints['strict'] != false) _unknown(),
+      if (shape.rules.strict != false) _unknown(),
     ];
   }
 
@@ -476,7 +475,7 @@ final class _ObjectChanges {
   List<_Change> _field(String key, SchemaDescription child, {required bool grouped}) => [
     if (required.contains(key) && !grouped) ...[
       _without(key, kind: const Required(), what: 'no $key'),
-      if (child.constraints['nullable'] != true) _withNull(key, kind: const NullNotAllowed(), what: 'null for $key'),
+      if (!child.rules.nullable) _withNull(key, kind: const NullNotAllowed(), what: 'null for $key'),
     ],
     if (object.containsKey(key)) ..._collect(_inside(place, key), child, object[key]),
   ];
@@ -500,7 +499,7 @@ final class _ObjectChanges {
   }
 
   /// Whether the description of the field [key] allows `null`.
-  bool _nullable(String key) => shape.children[key]?.constraints['nullable'] == true;
+  bool _nullable(String key) => shape.children[key]?.rules.nullable ?? false;
 
   /// Gives the change that removes the field [key].
   _Change _without(String key, {required IssueKind kind, required String what}) => _Change(
@@ -535,10 +534,10 @@ final class _ObjectChanges {
 
 /// Gives the changes of a union: a discriminator that is not a variant, and the changes of the fields of the variant.
 List<_Change> _union(_Place place, SchemaDescription shape, Map<String, Object?> object) {
-  final constraints = shape.constraints;
-  final discriminator = constraints['discriminator']! as String;
+  final constraints = shape.rules;
+  final discriminator = constraints.discriminator!;
   final variant = shape.children[object[discriminator]];
-  final closed = constraints['acceptsUnknown'] != true && constraints['tryEach'] != true;
+  final closed = !constraints.acceptsUnknown && !constraints.tryEach;
   return [
     if (closed)
       _Change(
@@ -548,7 +547,7 @@ List<_Change> _union(_Place place, SchemaDescription shape, Map<String, Object?>
         what: 'a discriminator that is not a variant',
         issueAt: [discriminator],
       ),
-    if (variant != null && constraints['keepsFailures'] != true)
+    if (variant != null && !constraints.keepsFailures)
       ..._ObjectChanges(place, variant, {...object}..remove(discriminator)).all(),
   ];
 }

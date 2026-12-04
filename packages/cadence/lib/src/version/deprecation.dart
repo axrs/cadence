@@ -56,7 +56,7 @@ const _sources = {
 
 /// Whether [description], or a description in it, has the constraint `deprecated: true`.
 bool hasDeprecatedField(SchemaDescription description) =>
-    description.constraints['deprecated'] == true || description.children.values.any(hasDeprecatedField);
+    description.rules.deprecated || description.children.values.any(hasDeprecatedField);
 
 /// Finds each field of [description] with the constraint `deprecated: true` that [parts] has.
 ///
@@ -83,13 +83,13 @@ typedef _Where = ({IssuePath at, IssuePath pattern});
 
 /// Gives each deprecated field of [data] at the place [where].
 Iterable<DeprecatedUse> _walk(_Where where, SchemaDescription description, Object? data) sync* {
-  final constraints = description.constraints;
-  if (constraints['deprecated'] == true) {
+  final constraints = description.rules;
+  if (constraints.deprecated) {
     yield DeprecatedUse(
       field: where.at.pointer,
       fieldPattern: where.pattern.pointer,
-      since: parseIsoDate(constraints['deprecatedSince']),
-      sunset: parseIsoDate(constraints['sunset']),
+      since: parseIsoDate(constraints.deprecatedSince),
+      sunset: parseIsoDate(constraints.sunset),
     );
   }
   for (final (place, child, value) in _childrenOf(where, description, data)) {

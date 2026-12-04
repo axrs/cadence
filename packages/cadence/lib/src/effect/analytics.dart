@@ -153,7 +153,7 @@ final class AnalyticsPolicy {
 
   Object? _apply(SchemaDescription? description, Object? data) {
     if (description == null || data == null) return data;
-    if (description.constraints['personal'] == true) return _personal(data);
+    if (description.rules.personal) return _personal(data);
     final children = description.children;
     return switch ((description.type, data)) {
       ('object', final Map<Object?, Object?> map) => {
@@ -195,7 +195,7 @@ final class AnalyticsPolicy {
   /// the result.
   Object? _applyUnion(SchemaDescription description, Map<Object?, Object?> map) {
     final children = description.children;
-    final discriminator = description.constraints['discriminator'];
+    final discriminator = description.rules.discriminator;
     final variant = discriminator is String ? children['${map[discriminator] ?? 'null'}'] : null;
     if (variant != null) return _apply(variant, map);
     Object? result = map;
@@ -209,7 +209,7 @@ final class AnalyticsPolicy {
   ///
   /// An analytics event must not have a sensitive field. `App.build` fails for an analytics route with one.
   static List<String> sensitivePaths(SchemaDescription description, {String at = ''}) => [
-    if (description.constraints['sensitive'] == true) at.isEmpty ? '(the event)' : at,
+    if (description.rules.sensitive) at.isEmpty ? '(the event)' : at,
     for (final MapEntry(:key, :value) in description.children.entries)
       ...sensitivePaths(value, at: at.isEmpty ? key : '$at.$key'),
   ];

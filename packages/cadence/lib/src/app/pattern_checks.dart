@@ -37,6 +37,4 @@ Iterable<List<String>> _unboundedPatterns(List<String> path, SchemaDescription d
 
 /// Whether [description] is a text rule with a pattern and no maximum length.
 bool _isUnbounded(SchemaDescription description) =>
-    description.type == 'string' &&
-    description.constraints['pattern'] != null &&
-    description.constraints['maxLength'] == null;
+    description.type == 'string' && description.rules.pattern != null && description.rules.maxLength == null;

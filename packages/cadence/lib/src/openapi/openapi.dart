@@ -194,7 +194,7 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
     if (parameters.isNotEmpty) 'parameters': parameters,
     if (incoming.children['body'] case final body?)
       'requestBody': {
-        'required': incoming.constraints['body'] == 'required',
+        'required': incoming.rules.body == 'required',
         'content': {
           for (final type in _consumes(endpoint) ?? ctx.mediaTypes) type: {'schema': ctx.writer.schema(body)},
         },
@@ -220,7 +220,7 @@ List<Map<String, Object?>> _parameters(
           'in': source,
           'required': source == 'path' || _required(part).contains(field),
           'schema': writer.schema(schema),
-          if (schema.constraints['csv'] == true) ...{'style': 'form', 'explode': false},
+          if (schema.rules.csv) ...{'style': 'form', 'explode': false},
         },
   if (_fields(endpoint) case final paths?) _fieldsParameter(paths),
 ];
@@ -320,7 +320,7 @@ String _words(String name) {
   ].join(' ');
 }
 
-List<Object?> _required(SchemaDescription part) => part.constraints['required'] as List<Object?>? ?? const [];
+List<Object?> _required(SchemaDescription part) => part.rules.required;
 
 /// The problem type of the body type [type], for example `application/problem+json` for `application/json`.
 String _problemType(String type) => switch (type.split('/')) {

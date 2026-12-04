@@ -126,18 +126,18 @@ final class CddlWriter {
   }
 
   String _object(SchemaDescription d, {Map<String, String> first = const {}}) {
-    final required = {...?d.constraints['required'] as List<Object?>?};
+    final required = {...d.rules.required};
     final members = [
       for (final MapEntry(:key, :value) in first.entries) '${_key(key)}: $value',
       for (final MapEntry(:key, :value) in d.children.entries)
         '${required.contains(key) || d.type == 'request' ? '' : '? '}${_key(key)}: ${type(value)}',
-      if (d.constraints['strict'] == false) '* tstr => any',
+      if (d.rules.strict == false) '* tstr => any',
     ];
     return members.isEmpty ? '{}' : '{ ${members.join(', ')} }';
   }
 
   String _union(SchemaDescription d) {
-    final discriminator = d.constraints['discriminator'] as String?;
+    final discriminator = d.rules.discriminator;
     return [
       for (final MapEntry(:key, :value) in d.children.entries)
         discriminator == null ? type(value) : _object(value, first: {discriminator: _literal(key)}),

@@ -62,7 +62,7 @@ Future<void> expectPagination<D>(
     await run.inserted(insert);
   }
   if (firstNext != null) await run.badCursors(firstNext);
-  if (query['limit']?.constraints['maximum'] case final int maxLimit) await run.tooLarge(maxLimit);
+  if (query['limit']?.rules.maximum case final int maxLimit) await run.tooLarge(maxLimit);
 }
 
 /// Reads the sort values of an item for a sort.
