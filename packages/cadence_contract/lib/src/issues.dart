@@ -105,7 +105,7 @@ final class Issues extends Iterable<Issue> {
     final deciding = errors.isEmpty ? _items : errors.toList();
     var winner = deciding.first;
     for (final issue in deciding.skip(1)) {
-      if (_node(issue.kind) < _node(winner.kind)) winner = issue;
+      if (_node(issue.kind).index < _node(winner.kind).index) winner = issue;
     }
     return _isValidation(winner.kind) ? validationStatus : winner.status;
   }
@@ -116,7 +116,7 @@ final class Issues extends Iterable<Issue> {
   /// these issues.
   Issues get public => _items.any((issue) => issue.visibility == .internal) ? .single(const Internal()) : this;
 
-  /// The position of the node of the decision diagram that gives [kind]. A lower node is earlier.
+  /// The stage of the decision diagram that gives [kind]. An earlier stage wins.
   ///
   /// The order has these steps:
   ///
@@ -127,48 +127,48 @@ final class Issues extends Iterable<Issue> {
   /// 5. `403` and `404` for the tenant.
   /// 6. `402`, `406`, the idempotency kinds, `410`, `412`, `409`.
   /// 7. `502` and `504`.
-  static int _node(IssueKind kind) => switch (kind) {
-    Unavailable() => 0,
-    NotImplemented() || MethodNotAllowed() || RateLimited() || QuotaExceeded() => 1,
-    VersionRequired() || UnsupportedVersion() || VersionConflict() || VersionRetired() => 2,
-    CrossSiteRequest() || AuthenticationRequired() || AuthenticationInvalid() || InsufficientUserAuthentication() => 3,
-    IdentityUnresolvable() || InsufficientScope() => 4,
-    PayloadTooLarge() || ResponseTooLarge() || RequestTimedOut() => 5,
-    UnsupportedMediaType() => 6,
-    Malformed() || FieldNotSelectable() => 7,
-    _ when _isValidation(kind) => 7,
-    PreconditionRequired() => 8,
-    Forbidden() || NotFound() => 9,
-    PaymentRequired() => 10,
-    NotAcceptable() => 11,
-    IdempotencyInProgress() || IdempotencyKeyReused() => 12,
-    Gone() => 14,
-    PreconditionFailed() => 15,
-    Conflict() => 16,
-    UpstreamFailed() || UpstreamTimedOut() || UpstreamUnavailable() || DeadlineExceeded() => 18,
+  static _Stage _node(IssueKind kind) => switch (kind) {
+    Unavailable() => .unavailable,
+    NotImplemented() || MethodNotAllowed() || RateLimited() || QuotaExceeded() => .routing,
+    VersionRequired() || UnsupportedVersion() || VersionConflict() || VersionRetired() => .version,
+    CrossSiteRequest() || AuthenticationRequired() => .authentication,
+    AuthenticationInvalid() || InsufficientUserAuthentication() => .authentication,
+    IdentityUnresolvable() || InsufficientScope() => .identity,
+    PayloadTooLarge() || ResponseTooLarge() || RequestTimedOut() => .size,
+    UnsupportedMediaType() => .mediaType,
+    _ when kind is Malformed || kind is FieldNotSelectable || _isValidation(kind) => .validation,
+    PreconditionRequired() => .preconditionRequired,
+    Forbidden() || NotFound() => .tenant,
+    PaymentRequired() => .payment,
+    NotAcceptable() => .acceptable,
+    IdempotencyInProgress() || IdempotencyKeyReused() => .idempotency,
+    Gone() => .gone,
+    PreconditionFailed() => .preconditionFailed,
+    Conflict() => .conflict,
+    UpstreamFailed() || UpstreamTimedOut() || UpstreamUnavailable() || DeadlineExceeded() => .upstream,
     DomainIssue(:final status) => _nodeOfStatus(status),
     // An issue has many kinds, and an app adds its own. The other kinds share one answer.
     // ignore: avoid-wildcard-cases-with-sealed-classes
-    _ => 19,
+    _ => .other,
   };
 
-  /// The position for a kind of an app, from its [status].
-  static int _nodeOfStatus(int status) => switch (status) {
-    503 => 0,
-    501 || 405 => 1,
-    401 => 3,
-    408 || 413 => 5,
-    415 => 6,
-    400 || 422 => 7,
-    428 => 8,
-    403 || 404 => 9,
-    402 => 10,
-    406 => 11,
-    410 => 14,
-    412 => 15,
-    409 => 16,
-    502 || 504 => 18,
-    _ => 17,
+  /// The stage of a kind of an app, from its [status].
+  static _Stage _nodeOfStatus(int status) => switch (status) {
+    503 => .unavailable,
+    501 || 405 => .routing,
+    401 => .authentication,
+    408 || 413 => .size,
+    415 => .mediaType,
+    400 || 422 => .validation,
+    428 => .preconditionRequired,
+    403 || 404 => .tenant,
+    402 => .payment,
+    406 => .acceptable,
+    410 => .gone,
+    412 => .preconditionFailed,
+    409 => .conflict,
+    502 || 504 => .upstream,
+    _ => .appStatus,
   };
 
   static bool _isValidation(IssueKind kind) => switch (kind) {
@@ -209,4 +209,64 @@ final class Issues extends Iterable<Issue> {
 
   @override
   String toString() => 'Issues(${_items.map((i) => i.describe()).join('; ')})';
+}
+
+/// The stages of the decision diagram that give an issue, in the order of the diagram. An earlier stage wins.
+enum _Stage {
+  /// `503`: the service is not available.
+  unavailable,
+
+  /// `501`, `405` and `429`: the route, the method and the rate limits.
+  routing,
+
+  /// The version kinds (`400` and `410`).
+  version,
+
+  /// `401`, and a cross-site write.
+  authentication,
+
+  /// `403` for the identity and the scopes.
+  identity,
+
+  /// `408` and `413`: the time and the size of the request.
+  size,
+
+  /// `415`: the media type of the body.
+  mediaType,
+
+  /// `400` and `422`: the request cannot be read, or its values are not valid.
+  validation,
+
+  /// `428`: the request needs a precondition.
+  preconditionRequired,
+
+  /// `403` and `404` for the tenant and the resource.
+  tenant,
+
+  /// `402`: the request needs a payment.
+  payment,
+
+  /// `406`: no representation is acceptable.
+  acceptable,
+
+  /// The idempotency kinds.
+  idempotency,
+
+  /// `410`: the resource is gone.
+  gone,
+
+  /// `412`: a precondition failed.
+  preconditionFailed,
+
+  /// `409`: the request conflicts with the state of the resource.
+  conflict,
+
+  /// Another status of a kind of an app.
+  appStatus,
+
+  /// `502` and `504`: another system failed.
+  upstream,
+
+  /// Each other kind.
+  other,
 }
