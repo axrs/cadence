@@ -95,7 +95,7 @@ void expectRateLimitHeaders<D>(MkApp<D> app) {
       final name? =>
         app.app.rateLimits
             .of(app.app.routes.firstWhere((route) => route.endpoint.name == name).endpoint)
-            .any((limit) => !limit.isConcurrent),
+            .any((limit) => limit is! ConcurrentLimit),
       null => false,
     },
   );

@@ -63,7 +63,8 @@ Set<String> _allowedCodes(
 ) => {
   for (final info in endpoint.documentedIssues[at.status] ?? const <IssueInfo>{}) info.code,
   if (at.status == 429 && at.limits.isNotEmpty) RateLimited.info.code,
-  if (at.status == 429 && at.limits.any((limit) => limit.kind == .quota)) QuotaExceeded.info.code,
+  if (at.status == 429 && at.limits.any((limit) => limit is WindowLimit && limit.kind == .quota))
+    QuotaExceeded.info.code,
   // The check of a write from another site depends on the authenticator of the app, not on the endpoint.
   if (trace.terminalNode == .isCrossSiteWrite) CrossSiteRequest.info.code,
   // The check of the dot segments depends on the path and the settings of the app, not on the endpoint.

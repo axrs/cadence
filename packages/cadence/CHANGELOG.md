@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: read the sealed kinds of a rate limit
 - feature: declare the strict query in the request contract
 - feature: wrap the id of a job in a value type
 - feature: make the fields of the test kit read only

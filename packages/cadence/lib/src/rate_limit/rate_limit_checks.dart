@@ -19,7 +19,10 @@ import 'rate_limits.dart';
 ///
 /// A limit by API key id is not early. The id of a key that is not verified is only a claim of the caller. If the
 /// engine counted it, an anonymous caller could use the limit of the owner of the key.
-bool checksEarly(RateLimit limit) => (limit.key == .ip || limit.key == .endpoint) && limit.sizedBy == null;
+bool checksEarly(RateLimit limit) => switch (limit) {
+  WindowLimit(:final key, sizedBy: null) || ConcurrentLimit(:final key) => key == .ip || key == .endpoint,
+  WindowLimit() || ExemptLimit() => false,
+};
 
 /// Gives the check of each limit in [limits] for one request, with the limit. A `concurrent` limit has no check of
 /// the store, so the result does not have it. See [concurrentBuckets].
@@ -36,7 +39,7 @@ bool checksEarly(RateLimit limit) => (limit.key == .ip || limit.key == .endpoint
 /// A default limit of [app] uses one counter for all endpoints. A limit of the endpoint uses a counter for the
 /// endpoint only. For an anonymous caller, a limit by subject counts by the client address. A limit by API key id
 /// counts only a caller that an API key authenticated.
-List<(RateLimit, RateLimitCheck)> rateLimitChecks(
+List<(WindowLimit, RateLimitCheck)> rateLimitChecks(
   Iterable<RateLimit> limits, {
   required RateLimits app,
   required Endpoint<Object?> endpoint,
@@ -45,12 +48,8 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
   RequestContext? ctx,
 }) => [
   for (final (limit, bucket) in _buckets(
-    limits.where((limit) => !limit.isConcurrent),
-    app: app,
-    endpoint: endpoint,
-    request: request,
-    parts: parts,
-    ctx: ctx,
+    limits.whereType<WindowLimit>(),
+    (app: app, endpoint: endpoint, request: request, parts: parts, ctx: ctx),
   ))
     (
       limit,
@@ -69,49 +68,61 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
 ///
 /// The keys are the same as in [rateLimitChecks]. A limit by endpoint counts each endpoint separately, also a
 /// default limit of [app].
-List<(RateLimit, String)> concurrentBuckets(
+List<(ConcurrentLimit, String)> concurrentBuckets(
   Iterable<RateLimit> limits, {
   required RateLimits app,
   required Endpoint<Object?> endpoint,
   required RawRequest request,
   RequestContext? ctx,
 }) => _buckets(
-  limits.where((limit) => limit.isConcurrent),
-  app: app,
-  endpoint: endpoint,
-  request: request,
-  ctx: ctx,
+  limits.whereType<ConcurrentLimit>(),
+  (app: app, endpoint: endpoint, request: request, parts: null, ctx: ctx),
 ).toList();
 
-/// Gives the counter of each limit in [limits] that has a value for its key.
-Iterable<(RateLimit, String)> _buckets(
-  Iterable<RateLimit> limits, {
-  required RateLimits app,
-  required Endpoint<Object?> endpoint,
-  required RawRequest request,
+/// The values of one request that the keys of its limits read. A limit that is not early also reads the `parts` and
+/// the context.
+typedef _Scope = ({
+  RateLimits app,
+  Endpoint<Object?> endpoint,
+  RawRequest request,
   RequestParts? parts,
   RequestContext? ctx,
-}) sync* {
-  String? as(String prefix, String? value) => value == null ? null : '$prefix:$value';
-  final ip = 'ip:${addressKey(request.meta.clientIp)}';
+});
+
+/// Gives the counter of each limit in [limits] that has a value for its key in the [scope].
+Iterable<(L, String)> _buckets<L extends RateLimit>(Iterable<L> limits, _Scope scope) sync* {
+  final (:app, :endpoint, :request, parts: _, ctx: _) = scope;
   for (final limit in limits) {
-    final value = switch (limit.key!) {
+    final value = _valueOf(limit, scope, ip: 'ip:${addressKey(request.meta.clientIp)}');
+    final name = switch (limit) {
+      WindowLimit(:final name) || ConcurrentLimit(:final name) => name,
+      ExemptLimit() => null,
+    };
+    if (value == null || name == null) continue;
+    final shared = app.defaults.any((shared) => identical(shared, limit));
+    yield (limit, shared ? '$name|$value' : '${endpoint.name}|$name|$value');
+  }
+}
+
+/// Gives the value of the key of the [limit] in the [scope], or `null` if the request has no value for the key.
+///
+/// The [ip] is the key of the client address. An exemption has no key.
+String? _valueOf(RateLimit limit, _Scope scope, {required String ip}) {
+  final (:app, :endpoint, :request, :parts, :ctx) = scope;
+  String? as(String prefix, String? value) => value == null ? null : '$prefix:$value';
+  return switch (limit) {
+    WindowLimit(key: .request, :final read?) => as('req', read(parts!)),
+    WindowLimit(key: .context, :final hook?) => as('ctx', _hook<KeyHook>(app, hook.name).read(ctx!)),
+    WindowLimit(:final key) || ConcurrentLimit(:final key) => switch (key) {
       .ip => ip,
       .apiKeyId => ctx!.identity?.kind == .apiKey ? as('key', app.apiKeyIdOf?.call(request)) : null,
-      .request => as('req', limit.read!(parts!)),
       .subject => as('sub', ctx!.identity?.subject) ?? ip,
       .tenant => as('tenant', ctx!.identity?.tenant),
-      .context => as('ctx', _hook<KeyHook>(app, limit.hook!.name).read(ctx!)),
       .endpoint => 'endpoint:${endpoint.name}',
-    };
-    if (value == null) continue;
-    yield (
-      limit,
-      app.defaults.any((shared) => identical(shared, limit))
-          ? '${limit.name ?? 'null'}|$value'
-          : '${endpoint.name}|${limit.name ?? 'null'}|$value',
-    );
-  }
+      .request || .context => null,
+    },
+    ExemptLimit() => null,
+  };
 }
 
 /// Gives the part of the client address [ip] that a limit by address counts.

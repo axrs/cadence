@@ -47,12 +47,11 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
           'scopes': [...entry.scopes],
           'streams': entry.streams,
           'rateLimits': [
-            for (final limit in endpoints[entry.endpoint]?.rateLimits ?? const <RateLimit>[])
-              if (limit.limit case final count? when !limit.isConcurrent)
-                {
+            for (final limit in (endpoints[entry.endpoint]?.rateLimits ?? const <RateLimit>[]).whereType<WindowLimit>())
+              {
                   'name': limit.name,
-                  'key': limit.key?.name,
-                  'limit': count,
+                  'key': limit.key.name,
+                  'limit': limit.limit,
                   'kind': limit.kind.name,
                   if (limit.per case final per?) 'perSeconds': per.inSeconds,
                   if (limit.every case final every?) 'every': every.name,

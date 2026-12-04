@@ -97,8 +97,8 @@ final class LimitHook {
 
 /// One limit of an endpoint: a [WindowLimit], a [ConcurrentLimit] or an [ExemptLimit].
 ///
-/// A window limit allows at most [limit] requests for each value of the [key] in each window. Give exactly one
-/// window: [per] for a window of a fixed length, or [every] for a calendar window. The [name] is the name of the
+/// A window limit allows at most `limit` requests for each value of the `key` in each window. Give exactly one
+/// window: `per` for a window of a fixed length, or `every` for a calendar window. The `name` is the name of the
 /// policy in the headers and in the issues. It must be unique for each endpoint. A `RateLimit.concurrent` limit has
 /// no window: it counts the requests in flight.
 ///
@@ -216,66 +216,6 @@ sealed class RateLimit {
   const factory RateLimit.concurrent(int limit, {required String name, RateLimitKey by, int queue, Duration wait}) =
       ConcurrentLimit;
 
-  /// What the limit counts, or `null` for an exemption.
-  RateLimitKey? get key => null;
-
-  /// The most requests in a window, or `null` for an exemption. If [sizedBy] gives `null`, the engine uses this value.
-  ///
-  /// For a `concurrent` limit, it is the most requests in flight.
-  int? get limit => null;
-
-  /// The name of the policy, or `null` for an exemption.
-  String? get name => null;
-
-  /// The length of the window, or `null` if the limit has a calendar window or no window.
-  Duration? get per => null;
-
-  /// The calendar window, or `null` if the limit has a window of a fixed length or no window.
-  CalendarWindow? get every => null;
-
-  /// The count that one request adds. The default is 1.
-  int get cost => 1;
-
-  /// The algorithm, or `null` for the default of the [kind].
-  RateLimitAlgorithm? get algorithm => null;
-
-  /// Whether the limit is a rate or a quota.
-  LimitKind get kind => LimitKind.rate;
-
-  /// What the engine does if the store fails, or `null` for the setting of the app.
-  RateLimitFailure? get onStoreFailure => null;
-
-  /// The size hook that gives the limit for each caller, for example from the plan of the tenant, or `null`.
-  LimitHook? get sizedBy => null;
-
-  /// The function of a `byRequest` limit, or `null`.
-  String? Function(RequestParts parts)? get read => null;
-
-  /// The key hook of a `byContext` limit, or `null`.
-  LimitHook? get hook => null;
-
-  /// The reason for an exemption, or `null` if the limit is not an exemption.
-  String? get exemptReason => null;
-
-  /// The most requests that wait for a slot of a `concurrent` limit, or `null` for a limit of another kind.
-  int? get queue => null;
-
-  /// The longest time that a request waits for a slot of a `concurrent` limit, or `null` for a limit of another
-  /// kind. The `Retry-After` of a refused request has this value.
-  Duration? get wait => null;
-
-  /// Whether the limit counts the requests in flight, and not the requests in a window.
-  bool get isConcurrent => this is ConcurrentLimit;
-
-  /// Whether the limit removes the limits of the app from the endpoint.
-  bool get isExempt => this is ExemptLimit;
-
-  /// The algorithm that the store uses: [algorithm], or the default of the [kind].
-  RateLimitAlgorithm get effectiveAlgorithm => algorithm ?? (kind == .quota ? .fixedWindow : .slidingWindow);
-
-  /// The hooks that the limit names.
-  Iterable<LimitHook> get hooks => [?hook, ?sizedBy];
-
   /// The problems of the declaration, for example a limit of 0. The list is empty if the declaration is correct.
   List<String> problems();
 
@@ -381,41 +321,47 @@ final class WindowLimit extends RateLimit {
        read = null,
        super._();
 
-  @override
+  /// What the limit counts.
   final RateLimitKey key;
 
-  @override
+  /// The most requests in a window. If [sizedBy] gives `null`, the engine uses this value.
   final int limit;
 
-  @override
+  /// The name of the policy, for the headers and the issues.
   final String name;
 
-  @override
+  /// The length of the window, or `null` if the limit has a calendar window.
   final Duration? per;
 
-  @override
+  /// The calendar window, or `null` if the limit has a window of a fixed length.
   final CalendarWindow? every;
 
-  @override
+  /// The count that one request adds. The default is 1.
   final int cost;
 
-  @override
+  /// The algorithm, or `null` for the default of the [kind].
   final RateLimitAlgorithm? algorithm;
 
-  @override
+  /// Whether the limit is a rate or a quota.
   final LimitKind kind;
 
-  @override
+  /// What the engine does if the store fails, or `null` for the setting of the app.
   final RateLimitFailure? onStoreFailure;
 
-  @override
+  /// The size hook that gives the limit for each caller, for example from the plan of the tenant, or `null`.
   final LimitHook? sizedBy;
 
-  @override
+  /// The function of a `byRequest` limit, or `null`.
   final String? Function(RequestParts parts)? read;
 
-  @override
+  /// The key hook of a `byContext` limit, or `null`.
   final LimitHook? hook;
+
+  /// The algorithm that the store uses: [algorithm], or the default of the [kind].
+  RateLimitAlgorithm get effectiveAlgorithm => algorithm ?? (kind == .quota ? .fixedWindow : .slidingWindow);
+
+  /// The hooks that the limit names.
+  Iterable<LimitHook> get hooks => [?hook, ?sizedBy];
 
   @override
   List<String> problems() => [
@@ -457,19 +403,19 @@ final class ConcurrentLimit extends RateLimit {
   }) : key = by,
        super._();
 
-  @override
+  /// What the limit counts: the endpoint, or a key of the caller.
   final RateLimitKey key;
 
-  @override
+  /// The most requests in flight at the same time.
   final int limit;
 
-  @override
+  /// The name of the policy, for the headers and the issues.
   final String name;
 
-  @override
+  /// The most requests that wait for a slot.
   final int queue;
 
-  @override
+  /// The longest time that a request waits for a slot. The `Retry-After` of a refused request is this time.
   final Duration wait;
 
   @override
@@ -503,9 +449,6 @@ final class ExemptLimit extends RateLimit {
 
   /// Why the endpoint has no limits. The route listing shows it.
   final String reason;
-
-  @override
-  String get exemptReason => reason;
 
   @override
   List<String> problems() => [if (reason.trim().isEmpty) 'an exemption needs a reason.'];

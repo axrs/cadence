@@ -117,7 +117,7 @@ void main() {
 
   test('a calendar month in UTC is a fixed window that starts on the first day of the month', () async {
     final quota = RateLimitCheck.of(
-      const RateLimit.perTenant(2, every: .month, name: 'monthly', kind: .quota),
+      const WindowLimit.perTenant(2, every: .month, name: 'monthly', kind: .quota),
       bucket: 'monthly|t1',
     );
     final late = DateTime.utc(2026, 12, 31, 23, 59);
@@ -130,7 +130,7 @@ void main() {
   });
 
   test('RateLimitCheck.of takes the size and the cost of a hook in place of the declaration', () {
-    const limit = RateLimit.perIp(10, per: Duration(minutes: 1), name: 'per-ip', cost: 2);
+    const limit = WindowLimit.perIp(10, per: Duration(minutes: 1), name: 'per-ip', cost: 2);
     final made = RateLimitCheck.of(limit, bucket: 'per-ip|x', size: 50, cost: 5);
     expect((made.policy, made.limit, made.cost, made.algorithm), ('per-ip', 50, 5, RateLimitAlgorithm.slidingWindow));
     expect(RateLimitCheck.of(limit, bucket: 'b').limit, 10);

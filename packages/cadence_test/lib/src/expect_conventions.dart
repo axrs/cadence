@@ -174,7 +174,7 @@ final class _ConventionRun<D> {
     final core = app.app;
     final limited = [
       for (final route in core.routes)
-        if (core.rateLimits.of(route.endpoint).any((limit) => !limit.isConcurrent)) route.endpoint,
+        if (core.rateLimits.of(route.endpoint).any((limit) => limit is! ConcurrentLimit)) route.endpoint,
     ];
     if (limited.isEmpty) return skipped.add('the rate-limit headers: no route has rate limits');
     await run('the rate-limit headers', () => _checkRateLimitHeaders(app, limited, seeds.authenticate));

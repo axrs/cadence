@@ -22,9 +22,9 @@ final class RateLimitCheck {
   /// Makes the check of the declaration [limit] for the counter [bucket].
   ///
   /// The [size] replaces the limit of the declaration, for example the size from a size hook.
-  RateLimitCheck.of(RateLimit limit, {required this.bucket, int? size, int? cost})
-    : policy = limit.name!,
-      limit = size ?? limit.limit!,
+  RateLimitCheck.of(WindowLimit limit, {required this.bucket, int? size, int? cost})
+    : policy = limit.name,
+      limit = size ?? limit.limit,
       per = limit.per,
       every = limit.every,
       cost = cost ?? limit.cost,

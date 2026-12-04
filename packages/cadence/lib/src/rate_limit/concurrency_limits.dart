@@ -84,18 +84,18 @@ final class ConcurrencyLimits {
   /// If a slot is free, the result is [SlotEntry.now]. If the queue has space, the request waits for a slot for a
   /// maximum of `RateLimit.wait`. If it gets a slot, the result is [SlotEntry.afterWait]. Else the result is
   /// [SlotEntry.refused]. This method does not throw.
-  Future<SlotEntry> enter(ConcurrencyLease lease, RateLimit limit, String bucket, {required String endpoint}) {
+  Future<SlotEntry> enter(ConcurrencyLease lease, ConcurrentLimit limit, String bucket, {required String endpoint}) {
     if (lease.isClosed) return Future.value(SlotEntry.refused);
-    final gate = _gates[bucket] ??= _Gate(this, bucket: bucket, limit: limit.limit!, queue: limit.queue!);
+    final gate = _gates[bucket] ??= _Gate(this, bucket: bucket, limit: limit.limit, queue: limit.queue);
     if (gate.active < gate.limit) {
-      gate.take(lease, endpoint, limit.name!);
+      gate.take(lease, endpoint, limit.name);
       return Future.value(SlotEntry.now);
     }
     if (gate.waiters.length >= gate.queue) return Future.value(SlotEntry.refused);
-    final waiter = _Waiter(gate, lease, endpoint: endpoint, policy: limit.name!);
+    final waiter = _Waiter(gate, lease, endpoint: endpoint, policy: limit.name);
     gate.waiters.add(waiter);
     lease._waiting.add(waiter);
-    waiter.timer = Timer(limit.wait!, () => waiter.give(granted: false));
+    waiter.timer = Timer(limit.wait, () => waiter.give(granted: false));
     return waiter.done.future;
   }
 

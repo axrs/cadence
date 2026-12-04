@@ -101,11 +101,11 @@ extension _AppRateLimits<R, D> on App<R, D> {
   ///
   /// After the store, the request takes a slot of each `concurrent` limit in [slots]. See [_enterSlots].
   Future<(Issues, Answer)?> _rateLimit(
-    List<(RateLimit, RateLimitCheck)> checks,
+    List<(WindowLimit, RateLimitCheck)> checks,
     RawRequest request,
     TraceRecorder trace, {
     required bool declared,
-    List<(RateLimit, String)> slots = const [],
+    List<(ConcurrentLimit, String)> slots = const [],
   }) async {
     if (checks.isEmpty && slots.isEmpty) {
       if (declared) trace.visit(.isRateLimited, .skipped);
@@ -145,7 +145,7 @@ extension _AppRateLimits<R, D> on App<R, D> {
   /// Gives the issue of the limit that refused the request, and records its policy in the [trace].
   ///
   /// A quota gives `QuotaExceeded`. Another limit gives `RateLimited`.
-  (Issues, Answer) _refused(List<(RateLimit, RateLimitCheck)> checks, TraceRecorder trace, (Limited, DateTime) at) {
+  (Issues, Answer) _refused(List<(WindowLimit, RateLimitCheck)> checks, TraceRecorder trace, (Limited, DateTime) at) {
     final (Limited(:policy, :retryAfter), now) = at;
     _changeRates(trace, (headers) => headers.refusedBy(policy, retryAfter));
     final (limit, check) = checks.firstWhere((pair) => pair.$2.policy == policy);
@@ -184,22 +184,22 @@ extension _AppRateLimits<R, D> on App<R, D> {
   ///   same time.
   ///
   /// The request keeps its slots until the response ends. See [_freeSlots].
-  Future<(Issues, Answer)?> _enterSlots(List<(RateLimit, String)> slots, TraceRecorder trace) async {
+  Future<(Issues, Answer)?> _enterSlots(List<(ConcurrentLimit, String)> slots, TraceRecorder trace) async {
     for (final (limit, bucket) in slots) {
       final lease = _leases[trace] ??= ConcurrencyLease();
-      final name = limit.name!;
+      final name = limit.name;
       switch (await _concurrency.enter(lease, limit, bucket, endpoint: trace.endpoint ?? '')) {
         case .now:
           break;
         case .afterWait:
           trace.note('rate_limit.queued', name);
         case .refused:
-          final wait = limit.wait!;
+          final wait = limit.wait;
           _changeRates(trace, (headers) => headers.waitFor(wait));
           trace.note('rate_limit.policy', name);
           final kind = limit.key == .endpoint
               ? Unavailable(retryAfter: wait)
-              : RateLimited(policy: name, limit: limit.limit!, window: wait, retryAfter: wait);
+              : RateLimited(policy: name, limit: limit.limit, window: wait, retryAfter: wait);
           return (Issues.single(kind), Answer.yes);
       }
     }

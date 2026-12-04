@@ -98,9 +98,10 @@ extension EndpointIssues on Endpoint<Object?> {
   /// The issues of the rate limits. A concurrent limit of the endpoint gives `Unavailable` in place of
   /// `RateLimited`.
   Set<IssueInfo> get _rateLimitIssues => {
-    if (rateLimits.any((limit) => !limit.isExempt && !(limit.isConcurrent && limit.key == .endpoint))) RateLimited.info,
-    if (rateLimits.any((limit) => limit.isConcurrent && limit.key == .endpoint)) Unavailable.info,
-    if (rateLimits.any((limit) => limit.kind == .quota)) QuotaExceeded.info,
+    if (rateLimits.any((limit) => limit is WindowLimit || limit is ConcurrentLimit && limit.key != .endpoint))
+      RateLimited.info,
+    if (rateLimits.any((limit) => limit is ConcurrentLimit && limit.key == .endpoint)) Unavailable.info,
+    if (rateLimits.any((limit) => limit is WindowLimit && limit.kind == .quota)) QuotaExceeded.info,
   };
 
   /// The issue kinds of this endpoint, grouped by status, in the sequence of the status. This is what clients can

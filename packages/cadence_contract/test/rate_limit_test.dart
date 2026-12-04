@@ -5,24 +5,24 @@ String? _email(RequestParts parts) => parts.headers['x-email']?.first;
 
 void main() {
   test('the key tells if the limit needs the identity', () {
-    expect(const RateLimit.perIp(1, per: Duration(seconds: 1), name: 'a').key!.afterAuthentication, isFalse);
-    expect(const RateLimit.byRequest('b', _email, 1, per: Duration(seconds: 1)).key!.afterAuthentication, isFalse);
-    expect(const RateLimit.perSubject(1, per: Duration(seconds: 1), name: 'c').key!.afterAuthentication, isTrue);
+    expect(const WindowLimit.perIp(1, per: Duration(seconds: 1), name: 'a').key.afterAuthentication, isFalse);
+    expect(const WindowLimit.byRequest('b', _email, 1, per: Duration(seconds: 1)).key.afterAuthentication, isFalse);
+    expect(const WindowLimit.perSubject(1, per: Duration(seconds: 1), name: 'c').key.afterAuthentication, isTrue);
     expect(
-      const RateLimit.byContext('d', LimitHook('team'), 1, per: Duration(seconds: 1)).key!.afterAuthentication,
+      const WindowLimit.byContext('d', LimitHook('team'), 1, per: Duration(seconds: 1)).key.afterAuthentication,
       isTrue,
     );
   });
 
   test('a quota counts in fixed windows, and a rate in sliding windows, unless the limit names an algorithm', () {
-    const quota = RateLimit.perTenant(100, every: .month, name: 'monthly', kind: .quota);
+    const quota = WindowLimit.perTenant(100, every: .month, name: 'monthly', kind: .quota);
     expect(quota.effectiveAlgorithm, RateLimitAlgorithm.fixedWindow);
     expect(
-      const RateLimit.perIp(1, per: Duration(seconds: 1), name: 'a').effectiveAlgorithm,
+      const WindowLimit.perIp(1, per: Duration(seconds: 1), name: 'a').effectiveAlgorithm,
       RateLimitAlgorithm.slidingWindow,
     );
     expect(
-      const RateLimit.perIp(
+      const WindowLimit.perIp(
         1,
         per: Duration(seconds: 1),
         name: 'a',
@@ -44,7 +44,7 @@ void main() {
   });
 
   test('toData describes the declaration for a snapshot', () {
-    const plan = RateLimit.perTenant(
+    const plan = WindowLimit.perTenant(
       1000,
       every: .month,
       name: 'monthly-quota',
@@ -66,8 +66,7 @@ void main() {
   });
 
   test('a concurrent limit counts the requests in flight, by endpoint by default', () {
-    const limit = RateLimit.concurrent(4, name: 'exports', queue: 8, wait: Duration(milliseconds: 1500));
-    expect(limit.isConcurrent, isTrue);
+    const limit = ConcurrentLimit(4, name: 'exports', queue: 8, wait: Duration(milliseconds: 1500));
     expect(limit.key, RateLimitKey.endpoint);
     expect(RateLimitKey.endpoint.afterAuthentication, isFalse);
     expect(limit.problems(), isEmpty);
@@ -80,7 +79,6 @@ void main() {
       'waitMs': 1500,
     });
     expect('$limit', 'RateLimit.concurrent(exports, by: endpoint)');
-    expect(const RateLimit.perIp(1, per: Duration(seconds: 1), name: 'a').isConcurrent, isFalse);
   });
 
   test('problems lists each wrong value of a concurrent limit', () {
@@ -105,6 +103,5 @@ void main() {
           .having((limit) => limit.queue, 'queue', 2),
     );
     expect(exempt, isA<ExemptLimit>().having((limit) => limit.reason, 'reason', 'health check'));
-    expect([window.isConcurrent, concurrent.isConcurrent, exempt.isExempt], [false, true, true]);
   });
 }
