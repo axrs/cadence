@@ -135,9 +135,6 @@ abstract interface class RequestReader {
   /// The issues have the pointer `/query/filter/field/op`, for example `/query/filter/price/gte`.
   Field<T> filters<T>(FilterSet<T> filters);
 
-  /// Makes each query parameter that no read named an `UnknownField`. The check occurs in [build].
-  void rejectUnknownQuery();
-
   /// Gives a `Fail` with all issues, or a `Pass` with the value that [construct] makes.
   ///
   /// The reader calls [construct] only if there are no issues.
@@ -153,11 +150,13 @@ abstract interface class RequestReader {
 final class RequestContract<I> {
   /// Makes the contract [name] with the [read] function, and the [toRequest] function for a client.
   ///
-  /// The [body] rule tells if the request can have a body. The default is [BodyRule.none].
+  /// The [body] rule tells if the request can have a body. The default is [BodyRule.none]. If [strictQuery] is
+  /// `true`, each query parameter that [read] does not read is an issue.
   const RequestContract({
     required this.name,
     required RequestBuilder<I> read,
     this.body = BodyRule.none,
+    this.strictQuery = false,
     ClientRequestParts Function(I value)? toRequest,
   }) : _read = read,
        _toRequest = toRequest,
@@ -179,12 +178,14 @@ final class RequestContract<I> {
       _toRequest = null,
       _bodyContract = contract,
       body = BodyRule.required,
+      strictQuery = false,
       upgradedFrom = null;
 
   RequestContract._upgraded(
     this.name,
     RequestBuilder<I> read,
     this.body, {
+    required this.strictQuery,
     required RequestContract<Object?> this.upgradedFrom,
   }) : _read = read,
        _toRequest = null,
@@ -204,6 +205,11 @@ final class RequestContract<I> {
 
   /// What the contract permits for the body.
   final BodyRule body;
+
+  /// If `true`, each query parameter that [read] does not read is an `UnknownField`, with a `DidYouMean` hint.
+  ///
+  /// The reader adds the issues in `build`. The description of the query then has `strict: true`.
+  final bool strictQuery;
 
   /// Makes the parts of a request on a client, or `null` if the contract is for the server only.
   ClientRequestParts Function(I value)? get toRequest => _bodyContract == null ? _toRequest : _bodyRequest;
@@ -227,7 +233,7 @@ final class RequestContract<I> {
   /// If [read] throws, the result is an `Unexpected` issue. This method does not throw.
   Checked<I> parse(RequestParts parts, {ContractPolicy policy = const ContractPolicy()}) {
     try {
-      return read(_Reader(parts, policy, body));
+      return read(_Reader(parts, policy, body, strictQuery: strictQuery));
     } on Object catch (error, stackTrace) {
       return Fail(Issues.single(Unexpected(error, stackTrace)));
     }
@@ -241,7 +247,7 @@ final class RequestContract<I> {
   /// - Each part except `body` is an object with a child for each parameter, in the sequence of the reads.
   /// - The constraint `required` of the `path` lists all path parameters.
   /// - A parameter with a fallback has `default`, if the fallback is Data.
-  /// - The `query` has `strict: true` if [read] calls `rejectUnknownQuery`.
+  /// - The `query` has `strict: true` if [strictQuery] is `true`.
   /// - The constraint `body` of the request is the name of the [body] rule.
   ///
   /// The description is the same on each run, so a contract snapshot can compare it.
@@ -249,7 +255,7 @@ final class RequestContract<I> {
     'request',
     name: name,
     constraints: {'body': body.name},
-    children: _partsOf(_readAll()),
+    children: _partsOf(_readAll(), strictQuery: strictQuery),
   );
 
   /// Runs [read] on a describer, and gives the describer with the reads.
@@ -264,7 +270,7 @@ final class RequestContract<I> {
   }
 
   /// Gives the description of each part of the request that the [reader] read.
-  static Map<String, SchemaDescription> _partsOf(_Describer reader) => {
+  static Map<String, SchemaDescription> _partsOf(_Describer reader, {required bool strictQuery}) => {
     if (reader.paths.isNotEmpty)
       'path': SchemaDescription(
         'object',
@@ -276,7 +282,7 @@ final class RequestContract<I> {
     if (reader.queries.isNotEmpty)
       'query': SchemaDescription(
         'object',
-        constraints: {if (reader.strictQuery) 'strict': true},
+        constraints: {if (strictQuery) 'strict': true},
         children: reader.queries,
       ),
     if (reader.headers.isNotEmpty) 'headers': SchemaDescription('object', children: reader.headers),
@@ -303,7 +309,7 @@ final class RequestContract<I> {
   /// The engine calls [upgrade] only after a parse with no issues. Thus each issue refers to the old shape. The
   /// result has no `toRequest`. A client uses [upgradedFrom].
   RequestContract<J> upgrade<J>(J Function(I value) upgrade) =>
-      ._upgraded(name, (r) => read(r).map(upgrade), body, upgradedFrom: this);
+      ._upgraded(name, (r) => read(r).map(upgrade), body, strictQuery: strictQuery, upgradedFrom: this);
 
   @override
   String toString() => upgradedFrom == null ? 'RequestContract($name)' : 'RequestContract($name, upgraded)';
@@ -316,7 +322,6 @@ final class _Describer implements RequestReader {
   final Map<String, SchemaDescription> headers = {};
   final Map<String, SchemaDescription> cookies = {};
   SchemaDescription? bodyDescription;
-  bool strictQuery = false;
 
   static SchemaDescription _describe(Schema<Object?> schema, {Object? fallback}) =>
       Data.isData(fallback) && fallback != null
@@ -368,15 +373,13 @@ final class _Describer implements RequestReader {
   }
 
   @override
-  void rejectUnknownQuery() => strictQuery = true;
-
-  @override
   Checked<T> build<T>(T Function() construct) => Fail(Issues.single(const Internal()));
 }
 
 final class _Reader implements RequestReader {
-  _Reader(this._parts, ContractPolicy policy, this._rule)
-    : _context = ParseContext.forSource(.query, policy: policy),
+  _Reader(this._parts, ContractPolicy policy, this._rule, {required bool strictQuery})
+    : _strictQuery = strictQuery,
+      _context = ParseContext.forSource(.query, policy: policy),
       _bodyContext = ParseContext.forSource(
         .body,
         textBody: _parts.body?.textOnly ?? false,
@@ -398,7 +401,7 @@ final class _Reader implements RequestReader {
   final ParseContext _bodyContext;
   final List<Issue> _issues = [];
   final Set<String> _readQuery = {};
-  bool _rejectUnknownQuery = false;
+  final bool _strictQuery;
 
   @override
   Field<T> path<T>(String name, Schema<T> schema) => switch (_parts.path[name]) {
@@ -475,11 +478,8 @@ final class _Reader implements RequestReader {
   };
 
   @override
-  void rejectUnknownQuery() => _rejectUnknownQuery = true;
-
-  @override
   Checked<T> build<T>(T Function() construct) {
-    if (_rejectUnknownQuery) {
+    if (_strictQuery) {
       for (final name in _parts.query.keys.where((name) => !_readQuery.contains(name))) {
         final near = nearestKey(_readQuery, name);
         _issues.add(

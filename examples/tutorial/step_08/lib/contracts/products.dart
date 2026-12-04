@@ -104,7 +104,11 @@ final class IncomingSearchProducts {
   final int limit;
 
   /// The contract of the search.
-  static const contract = RequestContract<IncomingSearchProducts>(name: 'IncomingSearchProducts', read: _read);
+  static const contract = RequestContract<IncomingSearchProducts>(
+    name: 'IncomingSearchProducts',
+    read: _read,
+    strictQuery: true,
+  );
 
   /// The rule of `?q=`.
   static const textRule = TextRule(trim: true, minLength: 2, maxLength: 100);
@@ -118,7 +122,6 @@ final class IncomingSearchProducts {
     final minPriceCents = r.query('minPriceCents', ProductRules.priceCents);
     final maxPriceCents = r.query('maxPriceCents', ProductRules.priceCents);
     final limit = r.queryOr('limit', limitRule, 20);
-    r.rejectUnknownQuery();
     return r.build(
       () => IncomingSearchProducts(
         text: text.value,

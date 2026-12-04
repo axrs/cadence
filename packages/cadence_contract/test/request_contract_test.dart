@@ -103,8 +103,8 @@ void main() {
   });
 
   group('RequestReader', () {
-    Checked<Object?> readWith(RequestBuilder<Object?> read, RequestParts parts) =>
-        RequestContract<Object?>(name: 'Test', read: read).parse(parts);
+    Checked<Object?> readWith(RequestBuilder<Object?> read, RequestParts parts, {bool strictQuery = false}) =>
+        RequestContract<Object?>(name: 'Test', read: read, strictQuery: strictQuery).parse(parts);
 
     test('a missing path parameter is Required at its pointer', () {
       final result = readWith((r) {
@@ -199,11 +199,10 @@ void main() {
       expect(found(bad), [('/cookie/session', 'cadence.too_small')]);
     });
 
-    test('rejectUnknownQuery makes each unread parameter an UnknownField, with a hint', () {
+    test('a strict query makes each unread parameter an UnknownField, with a hint', () {
       final result = readWith(
         (r) {
           final page = r.query('page', const Integer());
-          r.rejectUnknownQuery();
           return r.build(() => page.value);
         },
         const RequestParts(
@@ -213,13 +212,14 @@ void main() {
             'zzz': ['3'],
           },
         ),
+        strictQuery: true,
       );
       expect(found(result), [('/query/pag', 'cadence.unknown_field'), ('/query/zzz', 'cadence.unknown_field')]);
       expect((result.issuesOrNull!.first.hint! as DidYouMean).candidate, 'page');
       expect(result.issuesOrNull!.last.hint, isNull);
     });
 
-    test('without rejectUnknownQuery, an unread parameter is not an issue', () {
+    test('without a strict query, an unread parameter is not an issue', () {
       final result = readWith(
         (r) => r.build(() => 1),
         const RequestParts(
@@ -341,14 +341,14 @@ void main() {
       final contract = RequestContract<void>(
         name: 'IncomingNote',
         body: .required,
+        strictQuery: true,
         read: (r) {
           r
             ..query('q', const TextRule())
             ..queryOr('limit', const Integer(), 20)
             ..header('X-Trace', const TextRule())
             ..cookie('session', const TextRule())
-            ..body(const TextRule())
-            ..rejectUnknownQuery();
+            ..body(const TextRule());
           return r.build(() => built = true);
         },
       );

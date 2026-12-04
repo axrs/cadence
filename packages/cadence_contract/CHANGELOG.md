@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: declare the strict query in the request contract
 - feature: model the kinds of a rate limit with a sealed type
 - feature: give the schema descriptions typed constraints
 

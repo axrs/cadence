@@ -27,8 +27,8 @@ typedef ListProducts = ({PageRequest<ProductSort> page, ProductFilter filter});
 
 final listProducts = RequestContract<ListProducts>(
   name: 'IncomingListProducts',
+  strictQuery: true,
   read: (r) {
-    r.rejectUnknownQuery();
     final page = r.page(paging);
     final filter = r.filters(productFilter);
     return r.build(() => (page: page.value, filter: filter.value));
@@ -296,7 +296,7 @@ void main() {
       expect('${issues.last.hint}', '${const DidYouMean('status')}');
     });
 
-    test('rejectUnknownQuery accepts the page and filter parameters, and refuses other parameters', () {
+    test('a strict query accepts the page and filter parameters, and refuses other parameters', () {
       expect(
         parse({
           'limit': ['5'],

@@ -14,8 +14,8 @@ const paging = Paging<StaffSort>.offset(
 
 final listStaff = RequestContract<PageRequest<StaffSort>>(
   name: 'IncomingListStaff',
+  strictQuery: true,
   read: (r) {
-    r.rejectUnknownQuery();
     final page = r.page(paging);
     return r.build(() => page.value);
   },
@@ -105,8 +105,8 @@ void main() {
   test('cursor paging does not accept offset', () {
     final cursorOnly = RequestContract<PageRequest<StaffSort>>(
       name: 'IncomingListStaff',
+      strictQuery: true,
       read: (r) {
-        r.rejectUnknownQuery();
         final page = r.page(const Paging.cursor(sorts: StaffSort.values, defaultSort: 'name', tieBreaker: 'id'));
         return r.build(() => page.value);
       },

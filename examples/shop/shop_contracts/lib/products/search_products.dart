@@ -67,6 +67,7 @@ final class IncomingSearchProducts {
   static const contract = RequestContract<IncomingSearchProducts>(
     name: 'IncomingSearchProducts',
     read: _read,
+    strictQuery: true,
     toRequest: _toRequest,
   );
 
@@ -91,7 +92,6 @@ final class IncomingSearchProducts {
     final sort = r.queryOr('sort', sortRule, ProductSort.name);
     final limit = r.queryOr('limit', limitRule, 20);
     final include = r.queryOr('include', IncomingGetProduct.includeRule, const <ProductInclude>[]);
-    r.rejectUnknownQuery();
     return r.build(
       () => IncomingSearchProducts(
         text: text.value,

@@ -234,7 +234,7 @@ curl -s 'localhost:8080/products?currency=EUR&minPrice=20.00&sort=-price&limit=5
 
 The parameters are checked in two steps.
 
-1. **The contract** (`IncomingSearchProducts` in `shop_contracts`) checks each parameter alone. A query string has only texts, so the contract also changes each text into its type: `limit` becomes an `int`, and `sort` becomes a `ProductSort`. A parameter that the contract does not know is an issue too (`rejectUnknownQuery`). All issues come back in one `422`, and the handler does not run:
+1. **The contract** (`IncomingSearchProducts` in `shop_contracts`) checks each parameter alone. A query string has only texts, so the contract also changes each text into its type: `limit` becomes an `int`, and `sort` becomes a `ProductSort`. A parameter that the contract does not know is an issue too (`strictQuery: true`). All issues come back in one `422`, and the handler does not run:
 
    ```sh
    curl -s 'localhost:8080/products?q=&limit=500&sort=cheapest&colour=red'

@@ -23,7 +23,7 @@ products by name and price.
 ## Rules for each parameter
 
 The incoming contract reads each parameter with a rule. `query` gives `null` when the parameter is not there, and
-`queryOr` gives a default. `rejectUnknownQuery` makes a parameter that the contract does not know an issue, so a
+`queryOr` gives a default. With `strictQuery: true`, a parameter that the contract does not know is an issue, so a
 typo such as `?limt=5` does not pass without a word:
 
 <!-- sample: ../../examples/tutorial/step_02/lib/contracts/products.dart#search -->
@@ -46,7 +46,11 @@ final class IncomingSearchProducts {
   final int limit;
 
   /// The contract of the search.
-  static const contract = RequestContract<IncomingSearchProducts>(name: 'IncomingSearchProducts', read: _read);
+  static const contract = RequestContract<IncomingSearchProducts>(
+    name: 'IncomingSearchProducts',
+    read: _read,
+    strictQuery: true,
+  );
 
   /// The rule of `?q=`.
   static const textRule = TextRule(trim: true, minLength: 2, maxLength: 100);
@@ -60,7 +64,6 @@ final class IncomingSearchProducts {
     final minPriceCents = r.query('minPriceCents', ProductRules.priceCents);
     final maxPriceCents = r.query('maxPriceCents', ProductRules.priceCents);
     final limit = r.queryOr('limit', limitRule, 20);
-    r.rejectUnknownQuery();
     return r.build(
       () => IncomingSearchProducts(
         text: text.value,

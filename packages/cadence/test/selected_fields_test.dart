@@ -49,7 +49,6 @@ Map<String, Object?> _same(Map<String, Object?> value) => value;
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  r.rejectUnknownQuery();
   return r.build(() => id.value);
 }
 
@@ -91,7 +90,7 @@ final MkApp<String> app = MkApp(
       const Endpoint<String>.get(
         '/notes/:id',
         name: 'GetNote',
-        incoming: RequestContract(name: 'IncomingGetNote', read: readId),
+        incoming: RequestContract(name: 'IncomingGetNote', read: readId, strictQuery: true),
         authentication: .none,
         responses: {200: ResponseSpec.of(SelectedFieldsTest.note), 304: ResponseSpec.empty()},
         fields: SelectedFieldsTest.selection,

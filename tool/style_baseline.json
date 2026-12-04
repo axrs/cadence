@@ -244,12 +244,6 @@
   "packages/cadence_contract/lib/src/request/request_contract.dart": {
     "_Describer.bodyDescription": {
       "mutable-field": 1
-    },
-    "_Describer.strictQuery": {
-      "mutable-field": 1
-    },
-    "_Reader._rejectUnknownQuery": {
-      "mutable-field": 1
     }
   },
   "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
