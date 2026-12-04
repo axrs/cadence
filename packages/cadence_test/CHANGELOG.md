@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wrap the id of a job in a value type
 - feature: make the fields of the test kit read only
 
 ## 0.13.0

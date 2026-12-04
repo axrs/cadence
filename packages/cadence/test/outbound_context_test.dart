@@ -237,7 +237,7 @@ void main() {
       );
       if (app case Fail(:final issues)) fail('$issues');
       await JobRunner.of(app.valueOrNull!, clock: clock).attempt(
-        QueuedJob(jobId: 'job_1', name: 'Run', input: 'a', enqueuedAt: _start, dueAt: _start),
+        QueuedJob(jobId: const JobId('job_1'), name: 'Run', input: 'a', enqueuedAt: _start, dueAt: _start),
       );
       final ctx = contexts.single;
       final span = spans.spans.single;

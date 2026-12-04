@@ -82,7 +82,7 @@ void main() {
       final notes = <String, Object?>{};
       final progress = <(double, String?)>[];
       final ctx = JobContext(
-        jobId: 'job_1',
+        jobId: const JobId('job_1'),
         name: 'GenerateThumbnails',
         attempt: 2,
         enqueuedAt: DateTime.utc(2026, 12, 8),
@@ -101,7 +101,7 @@ void main() {
 
     test('works with no runner callbacks', () async {
       final ctx = JobContext(
-        jobId: 'job_1',
+        jobId: const JobId('job_1'),
         name: 'Cleanup',
         attempt: 1,
         enqueuedAt: DateTime.utc(2026),
@@ -128,7 +128,7 @@ void main() {
       final runs = <String>[];
       final handler = thumbnails.create(runs);
       final ctx = JobContext(
-        jobId: 'j',
+        jobId: const JobId('j'),
         name: thumbnails.name,
         attempt: 1,
         enqueuedAt: DateTime.utc(2026),

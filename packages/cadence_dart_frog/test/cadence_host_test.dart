@@ -99,7 +99,9 @@ void main() {
     expect(host.relayWorker, isNull, reason: 'the built-in job of the app delivers the outbox');
     expect(await statusOf(server), 404);
     final now = DateTime.now().toUtc();
-    await jobStore.enqueue(QueuedJob(jobId: 'job_1', name: _job.name, input: 'a', enqueuedAt: now, dueAt: now));
+    await jobStore.enqueue(
+      QueuedJob(jobId: const JobId('job_1'), name: _job.name, input: 'a', enqueuedAt: now, dueAt: now),
+    );
     await until(() => ran.isNotEmpty);
     expect(ran, ['a']);
     expect(await host.stop(), isTrue);

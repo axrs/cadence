@@ -120,7 +120,7 @@ final class _JobSuite {
     String? dedupeKey,
     DateTime? scheduledFor,
   }) => .new(
-    jobId: id,
+    jobId: JobId(id),
     name: name,
     input: {'to': 'ada@example.com', 'id': id},
     enqueuedAt: underTest.now,
@@ -169,7 +169,7 @@ final class _JobSuite {
 
   /// Gives a job with a value in each field, and an input with each kind of `Data`.
   QueuedJob _fullJob() => QueuedJob(
-    jobId: 'job_1',
+    jobId: const JobId('job_1'),
     name: 'SendEmail',
     input: {
       'to': 'ada@example.com',
@@ -247,8 +247,8 @@ final class _JobSuite {
     await enqueue(job('done'));
     await enqueue(job('cancelled'));
     await claim();
-    await passes(store.finish('done', state: .done));
-    await passes(store.finish('cancelled', state: .cancelled, note: 'the order is closed'));
+    await passes(store.finish(const JobId('done'), state: .done));
+    await passes(store.finish(const JobId('cancelled'), state: .cancelled, note: 'the order is closed'));
     underTest.advance(_lease * 2);
     expect(await claim(), isEmpty);
   }
@@ -258,7 +258,9 @@ final class _JobSuite {
     await enqueue(job('job_1'));
     await claim();
     final issues = Issues.single(const UpstreamFailed('mail'));
-    await passes(store.requeue('job_1', at: underTest.now.add(const Duration(seconds: 30)), issues: issues));
+    await passes(
+      store.requeue(const JobId('job_1'), at: underTest.now.add(const Duration(seconds: 30)), issues: issues),
+    );
     expect(await claim(), isEmpty, reason: 'the job is not due');
     underTest.advance(const Duration(seconds: 30));
     final again = (await claim()).single;
@@ -269,7 +271,7 @@ final class _JobSuite {
   Future<void> requeueKeepsAttempt() async {
     await enqueue(job('job_1'));
     await claim();
-    await passes(store.requeue('job_1', at: underTest.now, countsAttempt: false));
+    await passes(store.requeue(const JobId('job_1'), at: underTest.now, countsAttempt: false));
     expect((await claim()).single.attempt, 1);
   }
 
@@ -277,7 +279,7 @@ final class _JobSuite {
   Future<void> deadJobIsNotClaimed() async {
     await enqueue(job('job_1'));
     await claim();
-    await passes(store.dead('job_1', issues: Issues.single(const UpstreamFailed('mail'))));
+    await passes(store.dead(const JobId('job_1'), issues: Issues.single(const UpstreamFailed('mail'))));
     underTest.advance(_lease * 2);
     expect(await claim(), isEmpty);
   }
@@ -293,9 +295,9 @@ final class _JobSuite {
     for (final call in _lateCalls(first.attempt)) {
       expect(kindsOf(await call), [JobStore.claimLost]);
     }
-    await passes(store.finish('job_1', state: .done, attempt: second.attempt));
+    await passes(store.finish(const JobId('job_1'), state: .done, attempt: second.attempt));
     expect(
-      kindsOf(await store.finish('job_1', state: .done, attempt: second.attempt)),
+      kindsOf(await store.finish(const JobId('job_1'), state: .done, attempt: second.attempt)),
       [JobStore.claimLost],
       reason: 'a finished job is not claimed',
     );
@@ -307,9 +309,9 @@ final class _JobSuite {
   List<Future<Checked<void>>> _lateCalls(int attempt) {
     final issues = Issues.single(const UpstreamFailed('mail'));
     return [
-      store.finish('job_1', state: .done, attempt: attempt),
-      store.requeue('job_1', at: underTest.now, issues: issues, attempt: attempt),
-      store.dead('job_1', issues: issues, attempt: attempt),
+      store.finish(const JobId('job_1'), state: .done, attempt: attempt),
+      store.requeue(const JobId('job_1'), at: underTest.now, issues: issues, attempt: attempt),
+      store.dead(const JobId('job_1'), issues: issues, attempt: attempt),
     ];
   }
 
@@ -317,10 +319,10 @@ final class _JobSuite {
   Future<void> finishWithAttemptZero() async {
     await enqueue(job('job_1'));
     await enqueue(job('job_2'));
-    await passes(store.finish('job_1', state: .cancelled, attempt: 0));
+    await passes(store.finish(const JobId('job_1'), state: .cancelled, attempt: 0));
     await claimOne();
     expect(
-      kindsOf(await store.finish('job_2', state: .cancelled, attempt: 0)),
+      kindsOf(await store.finish(const JobId('job_2'), state: .cancelled, attempt: 0)),
       [JobStore.claimLost],
       reason: 'a worker claimed the job',
     );
@@ -329,9 +331,9 @@ final class _JobSuite {
   /// The test: finish, requeue and dead give NotFound for a job that is not there.
   Future<void> missingJobGivesNotFound() async {
     final calls = [
-      store.finish('none', state: .done),
-      store.requeue('none', at: underTest.now),
-      store.dead('none', issues: Issues.single(const UpstreamFailed('mail'))),
+      store.finish(const JobId('none'), state: .done),
+      store.requeue(const JobId('none'), at: underTest.now),
+      store.dead(const JobId('none'), issues: Issues.single(const UpstreamFailed('mail'))),
     ];
     for (final call in calls) {
       expect((await call).issuesOrNull?.single.kind, isA<NotFound>());
@@ -349,9 +351,9 @@ final class _JobSuite {
     await enqueue(job('plain', name: 'Report'));
     expect((await store.lastScheduled('Report')).valueOrNull, ScheduledRun(second, .queued, openSlot: first));
     // A cancelled latest slot does not hide the run of an older slot that is not finished.
-    await passes(store.finish('Report@10', state: .cancelled, note: 'skipped'));
+    await passes(store.finish(const JobId('Report@10'), state: .cancelled, note: 'skipped'));
     expect((await store.lastScheduled('Report')).valueOrNull, ScheduledRun(second, .cancelled, openSlot: first));
-    await passes(store.finish('Report@09', state: .done));
+    await passes(store.finish(const JobId('Report@09'), state: .done));
     expect((await store.lastScheduled('Report')).valueOrNull, ScheduledRun(second, .cancelled));
   }
 
@@ -361,7 +363,7 @@ final class _JobSuite {
     await enqueue(job('Report@10', name: 'Report', scheduledFor: slot));
     await enqueue(job('Report@10', name: 'Report', scheduledFor: slot));
     expect(await claimIds(), ['Report@10']);
-    await passes(store.finish('Report@10', state: .done));
+    await passes(store.finish(const JobId('Report@10'), state: .done));
     await enqueue(job('Report@10', name: 'Report', scheduledFor: slot));
     underTest.advance(_lease * 2);
     expect(await claimIds(), isEmpty, reason: 'a finished slot is not added again');

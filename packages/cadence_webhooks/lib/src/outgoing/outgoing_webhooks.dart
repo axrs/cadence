@@ -53,7 +53,7 @@ final class WebhookEvent<E extends Object> {
   ///
   /// The job has the id of the effect, and it is due at once.
   QueuedJob _queuedJob<D>(Job<WebhookMessage, D> fanOut, EffectContext ctx, Object? data) => QueuedJob(
-    jobId: ctx.effectId,
+    jobId: JobId(ctx.effectId),
     name: fanOut.name,
     input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: jsonEncode(data))),
     enqueuedAt: ctx.recordedAt,

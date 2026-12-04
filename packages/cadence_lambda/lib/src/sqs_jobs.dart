@@ -66,7 +66,7 @@ abstract final class SqsJobMessage {
     if (jobId == null || name == null || enqueuedAt == null || dueAt == null) return malformedEvent(_noFields);
     return Pass(
       QueuedJob(
-        jobId: jobId,
+        jobId: JobId(jobId),
         name: name,
         input: data['input'],
         enqueuedAt: enqueuedAt.toUtc(),

@@ -138,7 +138,7 @@ String _jobId(Random bits) =>
 String _messageOf(String jobId, String job, Map<String, Object?> checked, {required DateTime at}) =>
     SqsJobMessage.encode(
       QueuedJob(
-        jobId: jobId,
+        jobId: JobId(jobId),
         name: job,
         input: checked['input'],
         enqueuedAt: at,

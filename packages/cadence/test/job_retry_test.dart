@@ -79,7 +79,7 @@ void main() {
     Duration delay = .zero,
   }) => store.enqueue(
     QueuedJob(
-      jobId: id,
+      jobId: JobId(id),
       name: queue == 'emails' ? 'Email' : 'Reindex',
       input: input,
       enqueuedAt: clock.now(),
@@ -179,7 +179,7 @@ void main() {
 
   test('a failed record rolls back the attempt, and the result tells it', () async {
     final orphan = QueuedJob(
-      jobId: 'job_x',
+      jobId: const JobId('job_x'),
       name: 'Reindex',
       input: 'ok',
       enqueuedAt: clock.now(),
@@ -205,7 +205,13 @@ void main() {
       work: work,
     );
     expect((await bare.runOnce()).issuesOrNull!.single.at.pointer, '/store');
-    final orphan = QueuedJob(jobId: 'j', name: 'Reindex', input: 'ok', enqueuedAt: clock.now(), dueAt: clock.now());
+    final orphan = QueuedJob(
+      jobId: const JobId('j'),
+      name: 'Reindex',
+      input: 'ok',
+      enqueuedAt: clock.now(),
+      dueAt: clock.now(),
+    );
     final result = await bare.run(ClaimedJob(orphan, attempt: 1));
     expect(result.decision.next, JobNext.dead);
   });

@@ -198,8 +198,13 @@ void main() {
   });
 
   group('isJob', () {
-    QueuedJob queued(String name, Object? input) =>
-        QueuedJob(jobId: 'j', name: name, input: input, enqueuedAt: DateTime.utc(2026), dueAt: DateTime.utc(2026));
+    QueuedJob queued(String name, Object? input) => QueuedJob(
+      jobId: const JobId('j'),
+      name: name,
+      input: input,
+      enqueuedAt: DateTime.utc(2026),
+      dueAt: DateTime.utc(2026),
+    );
 
     String mismatch(Matcher matcher, Object? item) {
       final state = <Object?, Object?>{};
@@ -249,12 +254,18 @@ void main() {
     test('failNext fails the next call, and the call does not change the store', () async {
       final store = FakeJobStore();
       store.failNext(Issues.single(const Unavailable()));
-      final job = QueuedJob(jobId: 'a', name: 'A', input: 1, enqueuedAt: DateTime.utc(2026), dueAt: DateTime.utc(2026));
+      final job = QueuedJob(
+        jobId: const JobId('a'),
+        name: 'A',
+        input: 1,
+        enqueuedAt: DateTime.utc(2026),
+        dueAt: DateTime.utc(2026),
+      );
       expect((await store.enqueue(job)).isFail, isTrue);
       expect(store.jobs, isEmpty);
       expect((await store.enqueue(job)).isPass, isTrue);
       expect(store.log, ['enqueue a']);
-      expect((await store.finish('missing', state: .done)).issuesOrNull!.single.code, 'cadence.not_found');
+      expect((await store.finish(const JobId('missing'), state: .done)).issuesOrNull!.single.code, 'cadence.not_found');
       expect('$store', 'FakeJobStore(1 jobs)');
       expect('${store.jobs['a']}', 'FakeJob(A, a, queued)');
     });

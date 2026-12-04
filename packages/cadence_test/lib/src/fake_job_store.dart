@@ -120,7 +120,7 @@ final class FakeJobStore implements JobStore {
   }
 
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) => _change(
+  Future<Checked<void>> finish(JobId jobId, {required JobState state, String? note, int? attempt}) => _change(
     jobId,
     attempt: attempt,
     entry: 'finish $jobId ${state.name}',
@@ -131,7 +131,7 @@ final class FakeJobStore implements JobStore {
 
   @override
   Future<Checked<void>> requeue(
-    String jobId, {
+    JobId jobId, {
     required DateTime at,
     Issues? issues,
     bool countsAttempt = true,
@@ -145,7 +145,7 @@ final class FakeJobStore implements JobStore {
   });
 
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) => _change(
+  Future<Checked<void>> dead(JobId jobId, {required Issues issues, int? attempt}) => _change(
     jobId,
     attempt: attempt,
     entry: 'dead $jobId',

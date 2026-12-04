@@ -58,7 +58,7 @@ void main() {
     final (logger, lines) = _capture({'requestId': 'req_7'});
     final now = DateTime.utc(2026, 12, 8);
     JobContext(
-      jobId: 'job_1',
+      jobId: const JobId('job_1'),
       name: 'Reindex',
       attempt: 2,
       enqueuedAt: now,

@@ -133,7 +133,7 @@ void main() {
   });
 
   QueuedJob queued(String input, {String name = 'Reindex'}) => QueuedJob(
-    jobId: 'job_1',
+    jobId: const JobId('job_1'),
     name: name,
     input: input,
     enqueuedAt: DateTime.utc(2026, 12, 8, 9),

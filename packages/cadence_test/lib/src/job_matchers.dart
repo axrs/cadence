@@ -155,7 +155,7 @@ final class JobProbe<I> {
     notes.clear();
     final now = clock.now();
     final ctx = JobContext(
-      jobId: jobId,
+      jobId: JobId(jobId),
       name: name,
       attempt: attempt,
       enqueuedAt: now,

@@ -302,7 +302,7 @@ final class _RacingStore extends MemoryJobStore {
       race = false;
       await enqueue(
         QueuedJob(
-          jobId: '$name@${slot.toIso8601String()}',
+          jobId: JobId('$name@${slot.toIso8601String()}'),
           name: name,
           input: ScheduledJob.slotData(slot),
           enqueuedAt: slot,

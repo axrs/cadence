@@ -171,7 +171,7 @@ void main() {
       expect(runner.maxEffects, 2);
       final attempt = await runner.attempt(
         QueuedJob(
-          jobId: 'job_1',
+          jobId: const JobId('job_1'),
           name: 'PurgeAll',
           input: '3',
           enqueuedAt: DateTime.utc(2026, 12, 13),

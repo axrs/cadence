@@ -120,7 +120,7 @@ LIMIT 1''';
   /// Records that the job [jobId] is `JobState.done` or `JobState.cancelled`, with an optional [note]. If there is
   /// no job [jobId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) =>
+  Future<Checked<void>> finish(JobId jobId, {required JobState state, String? note, int? attempt}) =>
       _change(_finish, jobId, [state.name, note, attempt], attempt: attempt);
 
   /// Makes the job [jobId] queued again, and ready [at]. If there is no job [jobId], gives `Fail` with `NotFound`.
@@ -128,7 +128,7 @@ LIMIT 1''';
   /// If [issues] is `null`, the job keeps the issues of its last failed attempt.
   @override
   Future<Checked<void>> requeue(
-    String jobId, {
+    JobId jobId, {
     required DateTime at,
     Issues? issues,
     bool countsAttempt = true,
@@ -146,7 +146,7 @@ LIMIT 1''';
   /// Records that the job [jobId] is dead, with its [issues]. If there is no job [jobId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) =>
+  Future<Checked<void>> dead(JobId jobId, {required Issues issues, int? attempt}) =>
       _change(_dead, jobId, [_issuesText(issues), attempt], attempt: attempt);
 
   @override
@@ -204,7 +204,7 @@ LIMIT 1''';
 
   static ClaimedJob _claimedOf(Map<String, Object?> row) => .new(
     QueuedJob(
-      jobId: row['job_id'] as String? ?? '',
+      jobId: JobId(row['job_id'] as String? ?? ''),
       name: row['name'] as String? ?? '',
       input: StoredData.fromText(row['input']),
       enqueuedAt: _time(row['enqueued_at']),

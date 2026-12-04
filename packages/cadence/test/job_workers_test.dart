@@ -98,7 +98,7 @@ void main() {
   }
 
   Future<void> enqueue(String id, String name, {String queue = 'standard'}) => store.enqueue(
-    QueuedJob(jobId: id, name: name, input: id, enqueuedAt: clock.now(), dueAt: clock.now(), queue: queue),
+    QueuedJob(jobId: JobId(id), name: name, input: id, enqueuedAt: clock.now(), dueAt: clock.now(), queue: queue),
   );
 
   test('the workers run the jobs of each queue, with the concurrency of the queue', () async {
@@ -145,7 +145,7 @@ void main() {
     final failures = <String>[];
     final failing = FakeJobStore(now: clock.now);
     await failing.enqueue(
-      QueuedJob(jobId: 'a', name: 'Standard', input: 'a', enqueuedAt: clock.now(), dueAt: clock.now()),
+      QueuedJob(jobId: const JobId('a'), name: 'Standard', input: 'a', enqueuedAt: clock.now(), dueAt: clock.now()),
     );
     failing.failNext(Issues.single(const Unavailable()));
     final workers = workersOf(

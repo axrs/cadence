@@ -49,7 +49,7 @@ final class MkJobs<D> {
     };
     final now = clock.now();
     final queued = QueuedJob(
-      jobId: 'job_${++_count}',
+      jobId: JobId('job_${++_count}'),
       name: job.name,
       input: data,
       enqueuedAt: now,

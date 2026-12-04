@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../effect/outbox_store.dart';
 import '../job/job.dart';
+import '../job/job_id.dart';
 import '../job/job_runner.dart';
 import '../job/job_store.dart';
 import '../job/outbox_relay_job.dart';
@@ -112,7 +113,7 @@ final class DevActivity {
     if (attempt == null || !scheduled) return Fail(Issues.single(NotFound('job', id: name)));
     final now = clock.now().toUtc();
     final job = QueuedJob(
-      jobId: '$name@${now.toIso8601String()}/now',
+      jobId: JobId('$name@${now.toIso8601String()}/now'),
       name: name,
       input: ScheduledJob.slotData(now),
       enqueuedAt: now,
@@ -237,7 +238,7 @@ final class _ObservedJobs implements JobStore {
   }
 
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) async {
+  Future<Checked<void>> finish(JobId jobId, {required JobState state, String? note, int? attempt}) async {
     final result = await _inner.finish(jobId, state: state, note: note, attempt: attempt);
     if (result is Pass) _activity._change(jobId, state.name, note: note);
     return result;
@@ -245,7 +246,7 @@ final class _ObservedJobs implements JobStore {
 
   @override
   Future<Checked<void>> requeue(
-    String jobId, {
+    JobId jobId, {
     required DateTime at,
     Issues? issues,
     bool countsAttempt = true,
@@ -257,7 +258,7 @@ final class _ObservedJobs implements JobStore {
   }
 
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) async {
+  Future<Checked<void>> dead(JobId jobId, {required Issues issues, int? attempt}) async {
     final result = await _inner.dead(jobId, issues: issues, attempt: attempt);
     if (result is Pass) _activity._change(jobId, 'dead', issues: issues);
     return result;

@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'job_id.dart';
+
 /// A job in the queue, as the job store keeps it.
 final class QueuedJob {
   /// Makes the queued job.
@@ -21,7 +23,7 @@ final class QueuedJob {
   });
 
   /// The id of the job. It is the id of the effect that enqueued the job, so it does not change across attempts.
-  final String jobId;
+  final JobId jobId;
 
   /// The name of the job.
   final String name;
@@ -198,7 +200,7 @@ abstract interface class JobStore {
   ///
   /// An [attempt] of 0 changes the job only if the job is queued and has no attempts. A scheduler uses it to cancel a
   /// slot that no worker claimed.
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt});
+  Future<Checked<void>> finish(JobId jobId, {required JobState state, String? note, int? attempt});
 
   /// Puts the job [jobId] in the queue again, due [at].
   ///
@@ -210,7 +212,7 @@ abstract interface class JobStore {
   /// `Fail` with [claimLost]: the lease ended, and another worker claimed the job. A worker gives the attempt of its
   /// claim, so it cannot change a job that it does not hold.
   Future<Checked<void>> requeue(
-    String jobId, {
+    JobId jobId, {
     required DateTime at,
     Issues? issues,
     bool countsAttempt = true,
@@ -225,7 +227,7 @@ abstract interface class JobStore {
   /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
   /// `Fail` with [claimLost]: the lease ended, and another worker claimed the job. A worker gives the attempt of its
   /// claim, so it cannot change a job that it does not hold.
-  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt});
+  Future<Checked<void>> dead(JobId jobId, {required Issues issues, int? attempt});
 
   /// Gives the job with the name [name] that has the latest `scheduledFor`, or `null` if there is no such job.
   ///

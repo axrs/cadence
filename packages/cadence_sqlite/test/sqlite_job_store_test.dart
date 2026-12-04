@@ -57,7 +57,7 @@ void main() {
     for (final id in ['a', 'b', 'c', 'd']) {
       final added = await setup.enqueue(
         QueuedJob(
-          jobId: id,
+          jobId: JobId(id),
           name: 'SendEmail',
           input: const <String, Object?>{},
           enqueuedAt: clock.now(),
@@ -85,7 +85,7 @@ void main() {
     final slot = DateTime.utc(2026, 12, 6, 11, 59, 0, 0, 7);
     await store.enqueue(
       QueuedJob(
-        jobId: 'Report@slot',
+        jobId: const JobId('Report@slot'),
         name: 'Report',
         input: const <String, Object?>{},
         enqueuedAt: clock.now(),

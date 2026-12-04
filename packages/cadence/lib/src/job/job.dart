@@ -10,6 +10,7 @@ import '../telemetry/logger.dart';
 import '../trace/outbound_context.dart';
 import '../trace/span_context.dart';
 import '../work/work_options.dart';
+import 'job_id.dart';
 import 'schedule.dart';
 
 export 'schedule.dart';
@@ -131,7 +132,7 @@ final class JobContext {
   /// systems.
   ///
   /// The id is the id of the effect that enqueued the job, or the id of the slot of a scheduled job.
-  final String jobId;
+  final JobId jobId;
 
   /// The name of the job.
   final String name;

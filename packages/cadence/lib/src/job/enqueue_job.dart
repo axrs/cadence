@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
 import 'job.dart';
+import 'job_id.dart';
 import 'job_store.dart';
 
 /// The effect that puts a job in the queue after the request commits.
@@ -116,7 +117,7 @@ Checked<Map<String, Object?>> _encode(List<String> names, EnqueueJob effect) {
 
 /// Gives the queued job of the [effect], with the id, the time and the trace of the effect context [ctx].
 QueuedJob _queued<D>(JobRegistry<D> jobs, EffectContext ctx, EnqueueJob effect) => QueuedJob(
-  jobId: ctx.effectId,
+  jobId: JobId(ctx.effectId),
   name: effect.job,
   input: effect.input.valueOrNull,
   enqueuedAt: ctx.recordedAt,

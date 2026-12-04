@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wrap the id of a job in a value type
 - feature: make the fields of the test kit read only
 - feature: make the fields of the trace recorder and the rate-limit headers final
 

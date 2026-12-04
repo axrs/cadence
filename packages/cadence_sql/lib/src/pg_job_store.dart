@@ -144,7 +144,7 @@ LIMIT 1''');
   /// Records that the job [jobId] is `JobState.done` or `JobState.cancelled`, with an optional [note]. If there is
   /// no job [jobId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) =>
+  Future<Checked<void>> finish(JobId jobId, {required JobState state, String? note, int? attempt}) =>
       _change(_finish, jobId, {'state': state.name, 'note': note}, attempt: attempt);
 
   /// Makes the job [jobId] queued again, and ready [at]. If there is no job [jobId], gives `Fail` with `NotFound`.
@@ -152,7 +152,7 @@ LIMIT 1''');
   /// If [issues] is `null`, the job keeps the issues of its last failed attempt.
   @override
   Future<Checked<void>> requeue(
-    String jobId, {
+    JobId jobId, {
     required DateTime at,
     Issues? issues,
     bool countsAttempt = true,
@@ -166,7 +166,7 @@ LIMIT 1''');
   /// Records that the job [jobId] is dead, with its [issues]. If there is no job [jobId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) =>
+  Future<Checked<void>> dead(JobId jobId, {required Issues issues, int? attempt}) =>
       _change(_dead, jobId, {'issues': StoredIssue.toJson(issues)}, attempt: attempt);
 
   @override
@@ -201,7 +201,7 @@ LIMIT 1''');
     final [jobId, name, input, queue, dedupeKey, requestId, traceId] = row.sublist(0, 7);
     final [traceparent, scheduledFor, enqueuedAt, dueAt, readyAt, attempts, issues] = row.sublist(7);
     final job = QueuedJob(
-      jobId: jobId! as String,
+      jobId: JobId(jobId! as String),
       name: name! as String,
       input: input,
       enqueuedAt: (enqueuedAt! as DateTime).toUtc(),

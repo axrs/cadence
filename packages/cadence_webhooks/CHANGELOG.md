@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: wrap the id of a job in a value type
+
 ## 0.7.0
 
 - feature: put the data last in the arguments of sql, sqlite, auth, webhooks, uploads and treble

@@ -42,7 +42,7 @@ abstract final class SchedulerEvent {
     if (job == null) return _unknownJob(scheduled, name);
     return Pass(
       QueuedJob(
-        jobId: job.slotId(slot),
+        jobId: JobId(job.slotId(slot)),
         name: job.name,
         input: ScheduledJob.slotData(slot),
         enqueuedAt: (now ?? DateTime.now()).toUtc(),

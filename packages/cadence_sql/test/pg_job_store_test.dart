@@ -125,7 +125,7 @@ void main() {
     }
 
     QueuedJob job(String id, {Object? input}) =>
-        QueuedJob(jobId: id, name: 'SendEmail', input: input ?? {'id': id}, enqueuedAt: start, dueAt: start);
+        QueuedJob(jobId: JobId(id), name: 'SendEmail', input: input ?? {'id': id}, enqueuedAt: start, dueAt: start);
 
     Future<void> enqueue(List<QueuedJob> jobs) async {
       final store = await storeIn();
@@ -146,7 +146,7 @@ void main() {
     });
 
     QueuedJob keyed(String id) => QueuedJob(
-      jobId: id,
+      jobId: JobId(id),
       name: 'SendEmail',
       input: {'id': id},
       enqueuedAt: start,
@@ -189,7 +189,7 @@ void main() {
       expect((await worker.tx.commit()).isPass, isTrue);
       await enqueue([keyed('b')]);
       final retry = await storeIn();
-      expect((await retry.requeue('a', at: start, attempt: 1)).isPass, isTrue);
+      expect((await retry.requeue(const JobId('a'), at: start, attempt: 1)).isPass, isTrue);
       expect((await retry.tx.commit()).isPass, isTrue);
       expect(await queuedIds(), ['a', 'b']);
       await enqueue([keyed('c')]);
@@ -230,7 +230,7 @@ void main() {
       final store = work.deps;
       expect((await store.enqueue(job('a'))).issuesOrNull!.single.kind, isA<WorkClosed>());
       expect((await store.claim(queue: 'standard', limit: 1, lease: lease)).isPass, isFalse);
-      expect((await store.finish('a', state: .done)).issuesOrNull!.single.kind, isA<WorkClosed>());
+      expect((await store.finish(const JobId('a'), state: .done)).issuesOrNull!.single.kind, isA<WorkClosed>());
       expect((await store.lastScheduled('Report')).issuesOrNull!.single.kind, isA<WorkClosed>());
     });
 

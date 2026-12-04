@@ -48,7 +48,7 @@ App<String, String> jobsApp() => App.build<String, String>(
 ).valueOrNull!;
 
 QueuedJob job(String input, {String name = 'Reindex'}) => QueuedJob(
-  jobId: 'job_$input',
+  jobId: JobId('job_$input'),
   name: name,
   input: input,
   enqueuedAt: DateTime.utc(2026, 12, 9),

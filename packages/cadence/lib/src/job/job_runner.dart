@@ -18,6 +18,7 @@ import '../trace/span_context.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
 import 'job.dart';
+import 'job_id.dart';
 import 'job_store.dart';
 
 /// The result of one attempt of a job.
@@ -1086,7 +1087,7 @@ final class _SlotPass<D> {
   /// Enqueues the [slot] with the id `ScheduledJob.slotId`. A skipped slot is then cancelled.
   Future<Checked<void>> _enqueue(DateTime slot, ScheduleAction action) async {
     final queued = QueuedJob(
-      jobId: job.slotId(slot),
+      jobId: JobId(job.slotId(slot)),
       name: job.name,
       input: ScheduledJob.slotData(slot),
       enqueuedAt: now,

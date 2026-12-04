@@ -196,7 +196,7 @@ void main() {
     });
 
     QueuedJob queued(String input, {String? traceparent}) => QueuedJob(
-      jobId: 'job_1',
+      jobId: const JobId('job_1'),
       name: 'Reindex',
       input: input,
       enqueuedAt: _start,
