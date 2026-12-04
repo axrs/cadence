@@ -20,10 +20,18 @@ final class MkFlags implements FlagSource {
   final Map<String, Object?> _values;
 
   /// Whether [read] gives a `Fail`.
-  bool failing = false;
+  bool get failing => _failing;
+  bool _failing = false;
 
   /// The number of calls of [read].
-  int reads = 0;
+  int get reads => _reads;
+  int _reads = 0;
+
+  /// Makes each next [read] give a `Fail`, as a remote source that is not available.
+  void fail() => _failing = true;
+
+  /// Makes each next [read] give the values again.
+  void recover() => _failing = false;
 
   /// Gives the [flag] the [value] for the next requests.
   void set<T extends Object>(FeatureFlag<T> flag, T value) => _values[flag.name] = value;
@@ -33,8 +41,8 @@ final class MkFlags implements FlagSource {
 
   @override
   Future<Checked<FlagSnapshot>> read() async {
-    reads++;
-    if (failing) {
+    _reads++;
+    if (_failing) {
       return Fail(Issues.single(const Unavailable(), hint: const Because('MkFlags.failing is true.')));
     }
     return FlagSource.fixed({..._values}).read();

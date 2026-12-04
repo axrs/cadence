@@ -401,10 +401,10 @@
     }
   },
   "packages/cadence_test/lib/src/fake_event_publisher.dart": {
-    "FakeEventPublisher.calls": {
+    "FakeEventPublisher._calls": {
       "mutable-field": 1
     },
-    "FakeEventPublisher.failure": {
+    "FakeEventPublisher._failure": {
       "mutable-field": 1
     }
   },
@@ -479,10 +479,10 @@
     }
   },
   "packages/cadence_test/lib/src/handler_probe.dart": {
-    "HandlerProbe._runs": {
+    "HandlerProbe._lastContext": {
       "mutable-field": 1
     },
-    "HandlerProbe.lastContext": {
+    "HandlerProbe._runs": {
       "mutable-field": 1
     }
   },
@@ -512,7 +512,7 @@
     "JobMatcher.describeMismatch": {
       "positional-parameters": 4
     },
-    "JobProbe.lastContext": {
+    "JobProbe._lastContext": {
       "mutable-field": 1
     },
     "_AllJobsDone.describeMismatch": {
@@ -563,10 +563,10 @@
     }
   },
   "packages/cadence_test/lib/src/mk_flags.dart": {
-    "MkFlags.failing": {
+    "MkFlags._failing": {
       "mutable-field": 1
     },
-    "MkFlags.reads": {
+    "MkFlags._reads": {
       "mutable-field": 1
     }
   },
@@ -586,9 +586,6 @@
     }
   },
   "packages/cadence_test/lib/src/mk_queue.dart": {
-    "MkQueue.verboseLog": {
-      "mutable-field": 1
-    },
     "_AllAnswersUsed.describeMismatch": {
       "positional-parameters": 4
     },

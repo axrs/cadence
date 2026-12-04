@@ -120,7 +120,7 @@ void main() {
     });
 
     test('if the source fails, each flag has its fallback, the request passes, and the app logs a warning', () async {
-      final flags = MkFlags(values: {'new-greeting': true})..failing = true;
+      final flags = MkFlags(values: {'new-greeting': true})..fail();
       final app = MkApp(
         routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
         deps: 'deps',

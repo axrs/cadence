@@ -51,7 +51,7 @@ void main() {
 
   test('a failed refresh keeps the last snapshot, and logs a warning', () async {
     await flags.read();
-    remote.failing = true;
+    remote.fail();
     clock.advance(RefreshedFlagsTest.every);
     expect(await flags.refresh(), isA<Pass<FlagSnapshot>>());
     expect(await RefreshedFlagsTest.betaOf(flags), isTrue);
@@ -60,9 +60,9 @@ void main() {
   });
 
   test('if the first read fails, the source gives a Fail, and the next read tries again', () async {
-    remote.failing = true;
+    remote.fail();
     expect(await flags.read(), isA<Fail<FlagSnapshot>>());
-    remote.failing = false;
+    remote.recover();
     expect(await RefreshedFlagsTest.betaOf(flags), isTrue);
   });
 

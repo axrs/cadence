@@ -15,11 +15,19 @@ final class FakeEventPublisher implements EventPublisher {
   /// The events that the publisher took, in sequence.
   final events = <CloudEvent>[];
 
-  /// The issues that each call gives, or `null` to take the events.
-  Issues? failure;
+  /// The issues that each call gives, or `null` if the publisher takes the events.
+  Issues? get failure => _failure;
+  Issues? _failure;
 
   /// The number of calls, also the calls that failed.
-  int calls = 0;
+  int get calls => _calls;
+  int _calls = 0;
+
+  /// Makes each next call give a `Fail` with the [issues].
+  void failWith(Issues issues) => _failure = issues;
+
+  /// Makes each next call take its event again.
+  void succeed() => _failure = null;
 
   /// The events on the [topic], in sequence.
   List<CloudEvent> on(String topic) => [
@@ -29,8 +37,8 @@ final class FakeEventPublisher implements EventPublisher {
 
   @override
   Future<Checked<void>> publish(CloudEvent event) async {
-    calls++;
-    if (failure case final issues?) return Fail(issues);
+    _calls++;
+    if (_failure case final issues?) return Fail(issues);
     events.add(event);
     return const Pass(null);
   }

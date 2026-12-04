@@ -51,7 +51,8 @@ final class HandlerProbe<I> {
   var _runs = 0;
 
   /// The context of the last [run], or `null` before the first run. It has the effects that the handler recorded.
-  RequestContext? lastContext;
+  RequestContext? get lastContext => _lastContext;
+  RequestContext? _lastContext;
 
   /// The lines that the handler wrote with `ctx.logger` in each [run]. Each line has the `requestId` of its run.
   final logs = MkLogger();
@@ -76,7 +77,7 @@ final class HandlerProbe<I> {
       headers: headers,
       logger: logs.logger.child({'requestId': requestId, 'endpoint': endpoint.name}),
     );
-    lastContext = ctx;
+    _lastContext = ctx;
     return switch (handler) {
       final ActionHandler<I> action => action.handle(incoming, ctx),
       final ResourceHandler<Object?, Object?> resource => _retrieve(resource, incoming, ctx),

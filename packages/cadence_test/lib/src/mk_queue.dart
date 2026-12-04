@@ -225,7 +225,7 @@ final class MkQueue<Q, A> {
   ///
   /// The steps are the answers that [next] adds, the answers that each call examines, and the calls that [take]
   /// and [takeAll] read. Each line starts with the name of the queue in brackets.
-  void Function(String message)? verboseLog;
+  final void Function(String message)? verboseLog;
 
   final List<_Conditional<A>> _answers = [];
   final List<_Served<Q, A>> _served = [];

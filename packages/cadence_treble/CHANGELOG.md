@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: make the fields of the test kit read only
+
 ## 0.6.0
 
 - feature: put the data last in the arguments of sql, sqlite, auth, webhooks, uploads and treble

@@ -83,7 +83,7 @@ void main() {
   test('a publisher that fails makes the relay try the effect again, with the same id', () async {
     final clock = MkClock(_at);
     final outbox = FakeOutboxStore(clock: clock);
-    final publisher = FakeEventPublisher()..failure = Issues.single(const UpstreamFailed('broker'));
+    final publisher = FakeEventPublisher()..failWith(Issues.single(const UpstreamFailed('broker')));
     final relay = OutboxRelay<FakeEventPublisher, FakeEventPublisher>(
       root: publisher,
       work: FakeUnitOfWork<FakeEventPublisher>(),
@@ -107,7 +107,7 @@ void main() {
       ),
     ]);
     expect((await relay.runOnce()).valueOrNull?.failed, 1);
-    publisher.failure = null;
+    publisher.succeed();
     clock.advance(const Duration(seconds: 2));
     expect((await relay.runOnce()).valueOrNull?.delivered, 1);
     expect((publisher.calls, publisher.events.single.id), (2, 'eff_3'));

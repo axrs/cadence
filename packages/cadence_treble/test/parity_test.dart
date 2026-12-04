@@ -181,7 +181,7 @@ void main() {
 
   test('mock vocabulary: MkWire and MkQueue have the same shared members', () {
     final wire = treble_mock.MkWire()..verboseLog = (_) {};
-    final queue = cadence_test.MkQueue<String, int>()..verboseLog = (_) {};
+    final queue = cadence_test.MkQueue<String, int>(verboseLog: (_) {});
     wire.next(treble_mock.MkAnswer());
     queue.next(const cadence_test.MkReply.value(1));
 

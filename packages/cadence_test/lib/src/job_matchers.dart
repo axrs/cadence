@@ -138,7 +138,8 @@ final class JobProbe<I> {
   final Duration timeout;
 
   /// The context of the last [run], or `null` before the first run.
-  JobContext? lastContext;
+  JobContext? get lastContext => _lastContext;
+  JobContext? _lastContext;
 
   /// The notes of the last [run].
   final Map<String, Object?> notes = {};
@@ -164,7 +165,7 @@ final class JobProbe<I> {
       scheduledFor: scheduledFor,
       onNote: (key, value) => notes[key] = value,
     );
-    lastContext = ctx;
+    _lastContext = ctx;
     try {
       return await handler.run(input, ctx);
     } on Object catch (error, stackTrace) {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: make the fields of the test kit read only
 - feature: make the fields of the trace recorder and the rate-limit headers final
 
 ## 0.13.0
