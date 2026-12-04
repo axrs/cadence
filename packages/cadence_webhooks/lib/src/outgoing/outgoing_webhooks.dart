@@ -345,25 +345,30 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
     return _outcome(to.store, attempt);
   }
 
-  /// Gives the attempt of the [delivery] to the [target], from the status and the error that [sent] has.
+  /// Gives the attempt of the [delivery] to the [target] from the result that [sent] gives.
+  ///
+  /// Only a `2xx` status makes a delivered attempt. Each other attempt has an error.
   static WebhookAttempt _attemptOf(
     WebhookDelivery delivery,
     JobContext ctx, {
     required WebhookSubscription target,
     required DateTime started,
-    required (int?, String?) sent,
+    required _SendResult sent,
   }) {
-    final (status, error) = sent;
-    final delivered = status != null && status >= 200 && status < 300;
+    final (status, error) = switch (sent) {
+      _Answered(:final status) when status >= 200 && status < 300 => (status, null),
+      _Answered(:final status) => (status, 'the status $status is not 2xx'),
+      _NotSent(:final reason) => (null, reason),
+    };
     return WebhookAttempt(
       subscriptionId: target.id,
       messageId: delivery.messageId,
       eventType: delivery.type,
       attempt: ctx.attempt,
       at: started,
-      outcome: delivered ? .delivered : .failed,
+      outcome: error == null ? .delivered : .failed,
       status: status,
-      error: error ?? (delivered ? null : 'the status ${status ?? 'with no number'} is not 2xx'),
+      error: error,
       duration: ctx.clock.now().difference(started),
     );
   }
@@ -388,19 +393,19 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
     );
   }
 
-  /// Gives the status, or the reason that the request was not sent or not answered.
-  Future<(int?, String?)> _send(Uri url, Map<String, String> headers, List<int> body) async {
-    if (await webhooks.refusal(url) case final reason?) return (null, reason);
+  /// Gives the status of the answer, or the reason that the request was not sent or not answered.
+  Future<_SendResult> _send(Uri url, Map<String, String> headers, List<int> body) async {
+    if (await webhooks.refusal(url) case final reason?) return _NotSent(reason);
     return switch (await webhooks.post(
       url,
       {...headers, 'content-type': 'application/json'},
       body,
       timeout: webhooks.timeout,
     )) {
-      Pass(:final value) => (value, null),
+      Pass(:final value) => _Answered(value),
       // An `Issues` always has one issue or more.
       // ignore: avoid-unsafe-collection-methods
-      Fail(:final issues) => (null, issues.first.code),
+      Fail(:final issues) => _NotSent(issues.first.code),
     };
   }
 
@@ -474,4 +479,23 @@ Future<Checked<int>> httpWebhookPost(
   } finally {
     client.close(force: true);
   }
+}
+
+/// The result of one request to the target of a subscription.
+sealed class _SendResult {
+  const _SendResult();
+}
+
+/// The target answered with the [status].
+final class _Answered extends _SendResult {
+  const _Answered(this.status);
+
+  final int status;
+}
+
+/// The request was not sent, or the target did not answer. The [reason] tells why.
+final class _NotSent extends _SendResult {
+  const _NotSent(this.reason);
+
+  final String reason;
 }

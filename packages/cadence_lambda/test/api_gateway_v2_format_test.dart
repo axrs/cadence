@@ -241,28 +241,24 @@ void main() {
         EventFormats.auto(),
         Invocation(requestId: 'inv_1', deadline: DateTime.utc(2030), functionArn: 'arn:test', payload: v2Event()),
       );
-      final payload = (reply as Pass<LambdaReply>).value.payload! as Map<String, Object?>;
+      final payload = ((reply as Pass<LambdaReply>).value as BufferedReply).payload! as Map<String, Object?>;
       expect(payload['statusCode'], 200);
       expect(payload['cookies'], ['a=1', 'b=2']);
       expect(jsonDecode(payload['body']! as String), {'name': 'ann', 'q': '1', 'tag': 'blue', 'session': 's1'});
     });
 
     test('a binary response is base64, and an unknown path is a 404 response, not an error', () async {
-      Future<Map<String, Object?>> answer(String path) async =>
-          ((await LambdaRuntime.answer(
-                        echoApp(),
-                        EventFormats.auto(),
-                        Invocation(
-                          requestId: 'inv_1',
-                          deadline: DateTime.utc(2030),
-                          functionArn: 'arn:test',
-                          payload: v2Event(path: path, query: ''),
-                        ),
-                      ))
-                      as Pass<LambdaReply>)
-                  .value
-                  .payload!
-              as Map<String, Object?>;
+      Future<Map<String, Object?>> answer(String path) async {
+        final invocation = Invocation(
+          requestId: 'inv_1',
+          deadline: DateTime.utc(2030),
+          functionArn: 'arn:test',
+          payload: v2Event(path: path, query: ''),
+        );
+        final reply = (await LambdaRuntime.answer(echoApp(), EventFormats.auto(), invocation)).valueOrNull;
+        return (reply! as BufferedReply).payload! as Map<String, Object?>;
+      }
+
       final bytes = await answer('/bytes');
       expect(bytes['isBase64Encoded'], isTrue);
       expect(base64Decode(bytes['body']! as String), [0, 1, 255]);

@@ -99,7 +99,7 @@ void main() {
       );
       final reply = (await LambdaRuntime.answer(orders, EventFormats.auto(), invocation)).valueOrNull!;
       await reply.afterResponse?.call();
-      return reply.payload! as Map<String, Object?>;
+      return (reply as BufferedReply).payload! as Map<String, Object?>;
     }
 
     final started = await invoke(_gatewayEvent('POST', '/order-exports', body: {'month': '2026-11'}));

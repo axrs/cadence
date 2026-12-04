@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: model the states of the other packages with sealed types
 - feature: wrap the id of a job in a value type
 
 ## 0.6.0

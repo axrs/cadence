@@ -3578,7 +3578,10 @@ void main() {
       payload: event('/notes/nte_1'),
     );
     final reply = (await LambdaRuntime.answer(app, EventFormats.auto(), invocation)).valueOrNull!;
-    expect(reply.payload, isA<Map<String, Object?>>().having((payload) => payload['statusCode'], 'statusCode', 200));
+    expect(
+      reply,
+      isA<BufferedReply>().having((reply) => (reply.payload! as Map<String, Object?>)['statusCode'], 'statusCode', 200),
+    );
   });
 }
 ''',

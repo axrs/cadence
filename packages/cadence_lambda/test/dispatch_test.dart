@@ -20,7 +20,7 @@ Future<Object?> statusOf(Dispatch dispatch, Map<String, Object?> event, {App<Obj
     dispatcher: dispatcher,
   );
   return switch (reply) {
-    Pass(:final value) => (value.payload! as Map<String, Object?>)['statusCode'],
+    Pass(:final value) => ((value as BufferedReply).payload! as Map<String, Object?>)['statusCode'],
     Fail(:final issues) => issues,
   };
 }

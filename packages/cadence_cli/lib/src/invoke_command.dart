@@ -53,7 +53,11 @@ Future<Map<String, Object?>> _run(App<Object?, Object?> app) async {
       return {'issues': const <Object?>[], 'refused': _issues(issues)};
     case Pass(:final value):
       await value.afterResponse?.call();
-      return {'issues': const <Object?>[], 'reply': value.payload};
+      final reply = switch (value) {
+        lambda.BufferedReply(:final payload) => payload,
+        lambda.StreamedReply() => null,
+      };
+      return {'issues': const <Object?>[], 'reply': reply};
   }
 }
 ''';

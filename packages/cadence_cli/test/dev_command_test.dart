@@ -136,7 +136,7 @@ void main() {
         dev: FunctionRef(appFile.absolute.uri, 'jobsRoot'),
       );
       await script.parent.create(recursive: true);
-      await script.writeAsString(devRunnerSource(config, clockSpeed: 60));
+      await script.writeAsString(devRunnerSource(config, devRoot: config.dev!, clockSpeed: 60));
       final socket = await ServerSocket.bind('localhost', 0);
       final port = socket.port;
       await socket.close();
@@ -316,7 +316,7 @@ $marker
         devAuth: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devAuthenticator'),
       );
       await script.parent.create(recursive: true);
-      await script.writeAsString(devRunnerSource(config));
+      await script.writeAsString(devRunnerSource(config, devRoot: config.dev!));
       final socket = await ServerSocket.bind('localhost', 0);
       port = socket.port;
       await socket.close();
@@ -489,7 +489,13 @@ $marker
       expect(await localIssuerSeed(service), isA<Pass<List<int>>>());
       final script = File('${service.path}/.dart_tool/cadence/dev_local_test.dart');
       await script.parent.create(recursive: true);
-      await script.writeAsString(devRunnerSource(config, localSeedFile: localIssuerFile(service)));
+      await script.writeAsString(
+        devRunnerSource(
+          config,
+          devRoot: config.dev!,
+          localAuth: (authenticator: config.localAuth!, seedFile: localIssuerFile(service)),
+        ),
+      );
       final socket = await ServerSocket.bind('localhost', 0);
       final port = socket.port;
       await socket.close();

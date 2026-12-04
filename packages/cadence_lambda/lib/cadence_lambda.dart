@@ -34,7 +34,8 @@ export 'src/event_format.dart' show EventFormat, EventFormats, isTextType;
 export 'src/gateway_claims_authenticator.dart' show GatewayClaimsAuthenticator;
 export 'src/invocation.dart' show Invocation;
 export 'src/lambda_error.dart' show LambdaError;
-export 'src/lambda_runtime.dart' show LambdaHandle, LambdaInit, LambdaReply, LambdaRuntime;
+export 'src/lambda_runtime.dart'
+    show BufferedReply, LambdaHandle, LambdaInit, LambdaReply, LambdaRuntime, StreamedReply;
 export 'src/payload_limits.dart' show lambdaBodyLimit;
 export 'src/response_stream.dart' show InvokeMode, describeOnLambda, httpIntegrationResponseType;
 export 'src/runtime_client.dart' show HttpLambdaRuntimeClient, LambdaRuntimeClient;

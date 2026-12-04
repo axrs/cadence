@@ -185,7 +185,7 @@ void main() {
         payload: albEvent(many: true),
       ),
     );
-    final payload = (reply as Pass<LambdaReply>).value.payload! as Map<String, Object?>;
+    final payload = ((reply as Pass<LambdaReply>).value as BufferedReply).payload! as Map<String, Object?>;
     expect(payload['statusCode'], 200);
     expect((payload['multiValueHeaders']! as Map)['set-cookie'], ['a=1', 'b=2']);
     expect(jsonDecode(payload['body']! as String), {'name': 'ann', 'q': '1', 'tag': 'blue', 'session': 's1'});

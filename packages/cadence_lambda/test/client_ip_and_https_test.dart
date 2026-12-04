@@ -102,16 +102,16 @@ void main() {
   });
 
   group('through the app', () {
-    Future<Map<String, Object?>> answer(App<Object?, Object?> app, Map<String, Object?> event) async =>
-        ((await LambdaRuntime.answer(
-                      app,
-                      EventFormats.auto(),
-                      Invocation(requestId: 'inv_1', deadline: DateTime.utc(2030), functionArn: 'arn', payload: event),
-                    ))
-                    as Pass<LambdaReply>)
-                .value
-                .payload!
-            as Map<String, Object?>;
+    Future<Map<String, Object?>> answer(App<Object?, Object?> app, Map<String, Object?> event) async {
+      final invocation = Invocation(
+        requestId: 'inv_1',
+        deadline: DateTime.utc(2030),
+        functionArn: 'arn',
+        payload: event,
+      );
+      final reply = (await LambdaRuntime.answer(app, EventFormats.auto(), invocation)).valueOrNull;
+      return (reply! as BufferedReply).payload! as Map<String, Object?>;
+    }
 
     test('an API Gateway response has Strict-Transport-Security', () async {
       final payload = await answer(limitedApp(), v2Event(query: ''));

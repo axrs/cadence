@@ -97,7 +97,7 @@ void main() {
       final config = CadenceConfig.parse(File('${service.path}/cadence.yaml').readAsStringSync()).valueOrNull!;
       final script = File('${service.path}/.dart_tool/cadence/dev.dart');
       await script.parent.create(recursive: true);
-      await script.writeAsString(devRunnerSource(config));
+      await script.writeAsString(devRunnerSource(config, devRoot: config.dev!));
       final socket = await ServerSocket.bind('localhost', 0);
       final port = socket.port;
       await socket.close();

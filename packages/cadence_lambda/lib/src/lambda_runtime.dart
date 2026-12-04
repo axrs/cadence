@@ -17,28 +17,44 @@ import 'payload_limits.dart';
 import 'response_stream.dart';
 import 'runtime_client.dart';
 
-/// The answer of one invocation: the [payload] or the streamed [body] of the response, and the work after the
-/// response.
-final class LambdaReply {
-  /// Makes the answer with the [payload]. The runtime runs [afterResponse] after it sends the payload.
-  const LambdaReply(this.payload, {this.afterResponse}) : body = null, contentType = null;
+/// The answer of one invocation: a [BufferedReply] with a payload, or a [StreamedReply] with a streamed body.
+sealed class LambdaReply {
+  /// Makes a [BufferedReply] with the [payload]. The runtime runs [afterResponse] after it sends the payload.
+  const factory LambdaReply(Object? payload, {Future<void> Function()? afterResponse}) = BufferedReply;
 
-  /// Makes the answer with a streamed [body] of the [contentType]. The runtime runs [afterResponse] after the last
+  /// Makes a [StreamedReply] with the [body] of the [contentType]. The runtime runs [afterResponse] after the last
   /// chunk.
-  const LambdaReply.streamed(Stream<List<int>> this.body, {required String this.contentType, this.afterResponse})
-    : payload = null;
+  const factory LambdaReply.streamed(
+    Stream<List<int>> body, {
+    required String contentType,
+    Future<void> Function()? afterResponse,
+  }) = StreamedReply;
 
-  /// The response of the invocation. The client encodes it as JSON. It is `null` for a streamed reply.
-  final Object? payload;
-
-  /// The bytes of a streamed response, or `null` if the reply has a [payload].
-  final Stream<List<int>>? body;
-
-  /// The content type of the streamed [body], or `null` if the reply has a [payload].
-  final String? contentType;
+  const LambdaReply._({this.afterResponse});
 
   /// The work after the response, for example the `afterCommit` effects, or `null`.
   final Future<void> Function()? afterResponse;
+}
+
+/// The answer of one invocation with a payload. The client encodes the payload as JSON.
+final class BufferedReply extends LambdaReply {
+  /// Makes the answer with the [payload].
+  const BufferedReply(this.payload, {super.afterResponse}) : super._();
+
+  /// The response of the invocation.
+  final Object? payload;
+}
+
+/// The answer of one invocation with the streamed [body] of a response.
+final class StreamedReply extends LambdaReply {
+  /// Makes the answer with the [body] of the [contentType].
+  const StreamedReply(this.body, {required this.contentType, super.afterResponse}) : super._();
+
+  /// The bytes of the response.
+  final Stream<List<int>> body;
+
+  /// The content type of the [body].
+  final String contentType;
 }
 
 /// Makes the state of a warm execution environment, for example the `App`. The runtime calls it one time.
@@ -365,7 +381,7 @@ final class LambdaRuntime {
   static Future<Checked<void>> _send(LambdaRuntimeClient client, Invocation invocation, LambdaReply reply) async {
     Object? bodyError;
     final sent = switch (reply) {
-      LambdaReply(:final body?, :final contentType?) => client.stream(
+      StreamedReply(:final body, :final contentType) => client.stream(
         invocation.requestId,
         body.handleError((Object error, StackTrace stackTrace) {
           bodyError = error;
@@ -373,7 +389,7 @@ final class LambdaRuntime {
         }),
         contentType: contentType,
       ),
-      _ => client.respond(invocation.requestId, reply.payload),
+      BufferedReply(:final payload) => client.respond(invocation.requestId, payload),
     };
     if (await sent case Fail(:final issues)) {
       // A failure of the body is a failure of this invocation only, not of the Runtime API. Write it to the log,

@@ -542,7 +542,10 @@ const rebuildExtension = 'ext.cadence.rebuild';
 /// Gives the [text] as a Dart string literal, with each special character escaped.
 String _dartString(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
 
-/// Gives the source of the runner of `cadence dev` for the [config]. The [config] must have a dev root.
+/// The function of `auth.local`, and the file that holds the seed of the local issuer.
+typedef DevLocalAuth = ({FunctionRef authenticator, File seedFile});
+
+/// Gives the source of the runner of `cadence dev` for the [config] and its [devRoot].
 ///
 /// The runner calls the dev root, and builds the app with these arguments:
 ///
@@ -559,19 +562,18 @@ String _dartString(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
 /// runner calls the dev root as `devRoot(clock: clock)`, and the workers use the same clock. If the dev root has no
 /// `clock` parameter, the app does not build.
 ///
-/// If [localSeedFile] is not `null`, the runner reads the seed from the file when it starts, and makes the
+/// If [localAuth] is not `null`, the runner reads the seed from its file when it starts, and makes the
 /// `LocalIssuer` with it. The source of the runner does not hold the seed. The runner gives the dev root and
 /// the issuer to the function of `auth.local`, and uses the result in place of the authenticator of `auth.dev`. The
-/// [config] must then have `auth.local`, and the package of the service must have `cadence_auth`.
+/// package of the service must then have `cadence_auth`.
 ///
 /// If the app does not build at the start, the runner writes each issue, and stops with 78. If the port does not
 /// open, the runner stops with 1.
-String devRunnerSource(CadenceConfig config, {num? clockSpeed, File? localSeedFile}) {
-  final local = localSeedFile == null ? null : config.localAuth!;
+String devRunnerSource(CadenceConfig config, {required FunctionRef devRoot, num? clockSpeed, DevLocalAuth? localAuth}) {
   return _filled(_devRunnerText, {
-    ..._devAppValues(config, local),
-    ..._devIssuerValues(localSeedFile, local),
-    ..._devClockValues(config.dev!, clockSpeed),
+    ..._devAppValues(config, devRoot, localAuth?.authenticator),
+    ..._devIssuerValues(localAuth),
+    ..._devClockValues(devRoot, clockSpeed),
     ..._explorerValues(),
   });
 }
@@ -583,8 +585,7 @@ String _filled(String text, Map<String, String> values) =>
 /// Gives the values of the libraries, the names and the authenticator of the dev runner.
 ///
 /// The [local] function of `auth.local` takes the place of the function of `auth.dev`.
-Map<String, String> _devAppValues(CadenceConfig config, FunctionRef? local) {
-  final dev = config.dev!;
+Map<String, String> _devAppValues(CadenceConfig config, FunctionRef dev, FunctionRef? local) {
   final auth = local ?? config.devAuth;
   return {
     'appLibrary': '${config.app.library}',
@@ -604,14 +605,14 @@ Map<String, String> _devAppValues(CadenceConfig config, FunctionRef? local) {
   };
 }
 
-/// Gives the values of the local issuer of the dev runner. With no [local] function, the runner has no issuer.
-Map<String, String> _devIssuerValues(File? seedFile, FunctionRef? local) => {
+/// Gives the values of the local issuer of the dev runner. With no [local] authentication, the runner has no issuer.
+Map<String, String> _devIssuerValues(DevLocalAuth? local) => {
   'issuer': local == null
       ? ''
       : _filled(_devIssuerText, {
           'localIssuerUrl': localIssuerUrl,
           'localAudience': localAudience,
-          'path': _dartString(seedFile?.absolute.path ?? ''),
+          'path': _dartString(local.seedFile.absolute.path),
         }),
   'issuerLine': local == null
       ? ''

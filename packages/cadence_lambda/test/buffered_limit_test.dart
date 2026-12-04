@@ -54,7 +54,7 @@ Future<Map<String, Object?>> answerOf(int size) async {
       payload: v2Event(path: '/sized/$size', query: ''),
     ),
   );
-  return (reply as Pass<LambdaReply>).value.payload! as Map<String, Object?>;
+  return ((reply as Pass<LambdaReply>).value as BufferedReply).payload! as Map<String, Object?>;
 }
 
 void main() {

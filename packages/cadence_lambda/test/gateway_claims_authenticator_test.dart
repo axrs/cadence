@@ -230,7 +230,7 @@ void main() {
           ),
         ),
       );
-      return ((reply as Pass<LambdaReply>).value.payload! as Map<String, Object?>)['statusCode'];
+      return (((reply as Pass<LambdaReply>).value as BufferedReply).payload! as Map<String, Object?>)['statusCode'];
     }
 
     expect(await status(null), 401);

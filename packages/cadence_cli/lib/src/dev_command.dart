@@ -38,27 +38,30 @@ Future<int> dev(
   bool localAuth = false,
   int? port,
 }) async {
-  if (config.dev == null) {
+  final devRoot = config.dev;
+  if (devRoot == null) {
     err.writeln(
       '  - cadence.required at /roots/dev: cadence dev needs a dev root. Add roots.dev to ${CadenceConfig.fileName}',
     );
     return exitConfig;
   }
-  File? seedFile;
+  DevLocalAuth? local;
   if (localAuth) {
-    final (code, file) = await _localSeed(config, directory, err);
+    final (code, auth) = await _localSeed(config, directory, err);
     if (code != null) return code;
-    seedFile = file;
+    local = auth;
   }
-  final source = devRunnerSource(config, clockSpeed: clockSpeed, localSeedFile: seedFile);
+  final source = devRunnerSource(config, devRoot: devRoot, clockSpeed: clockSpeed, localAuth: local);
   return runner.serve(directory, 'dev', source, environment: {if (port != null) 'PORT': '$port'});
 }
 
-/// Makes the key of the local issuer for `cadence dev --auth local`, and gives the file that holds it.
+/// Makes the key of the local issuer for `cadence dev --auth local`. Gives the function of `auth.local`, and the file
+/// that holds the key.
 ///
 /// If the config has no `auth.local`, or the key cannot be made, writes why to [err] and gives the exit code.
-Future<(int?, File?)> _localSeed(CadenceConfig config, Directory directory, StringSink err) async {
-  if (config.localAuth == null) {
+Future<(int?, DevLocalAuth?)> _localSeed(CadenceConfig config, Directory directory, StringSink err) async {
+  final authenticator = config.localAuth;
+  if (authenticator == null) {
     err.writeln(
       '  - cadence.required at /auth/local: cadence dev --auth local needs auth.local in ${CadenceConfig.fileName}',
     );
@@ -73,6 +76,6 @@ Future<(int?, File?)> _localSeed(CadenceConfig config, Directory directory, Stri
       return (exitProblem, null);
     case Pass():
       // The runner reads the seed from the file. Thus its source does not hold the seed.
-      return (null, localIssuerFile(directory));
+      return (null, (authenticator: authenticator, seedFile: localIssuerFile(directory)));
   }
 }

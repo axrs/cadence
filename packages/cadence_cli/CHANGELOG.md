@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: model the states of the other packages with sealed types
 - feature: wrap the id of a job in a value type
 - feature: model the kinds of a rate limit with a sealed type
 - feature: make the fields of the test kit read only
