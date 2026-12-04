@@ -40,20 +40,22 @@ final class RefreshedFlags implements FlagSource {
   /// The logger of the failed refreshes.
   final Logger logger;
 
-  FlagSnapshot? _last;
-  DateTime? _refreshedAt;
+  _Cache _last = const _NoRead();
   Future<Checked<FlagSnapshot>>? _pending;
 
   /// The time of the last refresh, with or without a failure, or `null` before the first refresh.
-  DateTime? get refreshedAt => _refreshedAt;
+  DateTime? get refreshedAt => switch (_last) {
+    _NoRead() => null,
+    _FailedRead(:final at) || _Snapshot(:final at) => at,
+  };
 
   @override
   Future<Checked<FlagSnapshot>> read() async {
-    final last = _last;
-    if (last == null) return refresh();
-    final readAt = _refreshedAt;
-    if (readAt == null || !clock.now().isBefore(readAt.add(every))) unawaited(refresh());
-    return Pass(last);
+    if (_last case _Snapshot(:final snapshot, :final at)) {
+      if (!clock.now().isBefore(at.add(every))) unawaited(refresh());
+      return Pass(snapshot);
+    }
+    return refresh();
   }
 
   /// Reads the [source] now, and gives the new snapshot, or the last snapshot if the read fails.
@@ -69,21 +71,57 @@ final class RefreshedFlags implements FlagSource {
     } on Object catch (error, stackTrace) {
       read = Fail(Issues.single(Unexpected(error, stackTrace)));
     }
-    _refreshedAt = clock.now();
+    final at = clock.now();
     switch (read) {
       case Pass(:final value):
-        _last = value;
+        _last = _Snapshot(value, at: at);
         return read;
       case Fail(:final issues):
-        final last = _last;
-        logger.warn(
-          'flags.refresh_failed',
-          fields: {'source': source.toString(), 'kept': last != null, 'issues': '$issues'},
-        );
-        return last == null ? read : Pass(last);
+        return _keepLast(issues, at: at);
     }
+  }
+
+  /// Records a read that failed [at] a time with the [issues], and writes a warning to the log.
+  ///
+  /// Gives the last snapshot, if there is one. Else gives a `Fail` with the [issues].
+  Checked<FlagSnapshot> _keepLast(Issues issues, {required DateTime at}) {
+    final last = switch (_last) {
+      _Snapshot(:final snapshot) => snapshot,
+      _NoRead() || _FailedRead() => null,
+    };
+    _last = last == null ? _FailedRead(at) : _Snapshot(last, at: at);
+    logger.warn(
+      'flags.refresh_failed',
+      fields: {'source': source.toString(), 'kept': last != null, 'issues': '$issues'},
+    );
+    return last == null ? Fail(issues) : Pass(last);
   }
 
   @override
   String toString() => 'RefreshedFlags($source, every: $every)';
+}
+
+/// What [RefreshedFlags] knows from its last read of the source.
+sealed class _Cache {
+  const _Cache();
+}
+
+/// The source was not read yet.
+final class _NoRead extends _Cache {
+  const _NoRead();
+}
+
+/// The last read of the source failed [at] a time, and no read passed before it.
+final class _FailedRead extends _Cache {
+  const _FailedRead(this.at);
+
+  final DateTime at;
+}
+
+/// The last [snapshot] that a read gave. [at] is the time of the last read, also of a read that failed.
+final class _Snapshot extends _Cache {
+  const _Snapshot(this.snapshot, {required this.at});
+
+  final FlagSnapshot snapshot;
+  final DateTime at;
 }

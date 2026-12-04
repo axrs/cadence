@@ -73,20 +73,25 @@ final class CircuitBreaker {
   final Clock clock;
 
   final _results = <(DateTime, bool)>[];
-  var _state = BreakerState.closed;
-  DateTime? _openedAt;
-  var _trials = 0;
-  var _passedTrials = 0;
-  var _generation = 0;
+  _Phase _state = const _Closed(0);
 
   /// The state now. An open breaker is half open after [openFor].
   BreakerState get state {
-    if (_state == .open && !clock.now().isBefore(_openedAt!.add(openFor))) _change(.halfOpen);
-    return _state;
+    if (_state case _Open(:final openedAt) when !clock.now().isBefore(openedAt.add(openFor))) {
+      _move((generation) => _HalfOpen(generation));
+    }
+    return switch (_state) {
+      _Closed() => .closed,
+      _Open() => .open,
+      _HalfOpen() => .halfOpen,
+    };
   }
 
   /// The time until an open breaker is half open, or `null` if the breaker is not open.
-  Duration? get retryAfter => state == .open ? _openedAt!.add(openFor).difference(clock.now()) : null;
+  Duration? get retryAfter => switch ((state, _state)) {
+    (.open, _Open(:final openedAt)) => openedAt.add(openFor).difference(clock.now()),
+    _ => null,
+  };
 
   /// Runs the [call] if the breaker lets it through, and counts its result.
   ///
@@ -96,11 +101,11 @@ final class CircuitBreaker {
   Future<Checked<T>> run<T>(Future<Checked<T>> Function() call) async {
     final current = state;
     if (current == .open) return _refuse(retryAfter);
-    if (current == .halfOpen) {
-      if (_trials >= halfOpenCalls) return _refuse(null);
-      _trials++;
+    if (_state case final _HalfOpen half) {
+      if (half.trials >= halfOpenCalls) return _refuse(null);
+      _state = half.withTrial();
     }
-    final generation = _generation;
+    final generation = _state.generation;
     Checked<T> result;
     try {
       result = await call();
@@ -108,7 +113,7 @@ final class CircuitBreaker {
       result = Fail(Issues.single(Unexpected(error, stackTrace)));
     }
     // A result from before a change of the state does not count.
-    if (generation == _generation) _count(failed: isFailure(result));
+    if (generation == _state.generation) _count(failed: isFailure(result));
     return result;
   }
 
@@ -139,33 +144,27 @@ final class CircuitBreaker {
   void _count({required bool failed}) {
     final now = clock.now();
     switch (_state) {
-      case .halfOpen:
-        if (failed) {
-          _open(now);
-        } else if (++_passedTrials >= halfOpenCalls) {
-          _change(.closed);
-        }
-      case .closed:
+      case final _HalfOpen half:
+        if (failed) return _open(now);
+        final passed = half.withPass();
+        _state = passed;
+        if (passed.passed >= halfOpenCalls) _move(_Closed.new);
+      case _Closed():
         _results
           ..add((now, failed))
           ..removeWhere((result) => !result.$1.isAfter(now.subtract(window)));
         final failures = _results.where((result) => result.$2).length;
         if (_results.length >= minimumCalls && failures > 0 && failures >= failureRate * _results.length) _open(now);
-      case .open:
+      case _Open():
         break;
     }
   }
 
-  void _open(DateTime now) {
-    _change(.open);
-    _openedAt = now;
-  }
+  void _open(DateTime now) => _move((generation) => _Open(generation, openedAt: now));
 
-  void _change(BreakerState next) {
-    _state = next;
-    _generation++;
-    _trials = 0;
-    _passedTrials = 0;
+  /// Moves to the phase that [next] makes with the next generation, and forgets the results of the window.
+  void _move(_Phase Function(int generation) next) {
+    _state = next(_state.generation + 1);
     _results.clear();
   }
 
@@ -217,4 +216,38 @@ final class Bulkhead {
 
   @override
   String toString() => 'Bulkhead($name, $_active of $maxConcurrent)';
+}
+
+/// The phase of a [CircuitBreaker]. Each change of the phase has a new [generation].
+sealed class _Phase {
+  const _Phase(this.generation);
+
+  /// The number of the phase. A result from an older generation does not count.
+  final int generation;
+}
+
+/// The breaker lets each call through, and counts the failures in the window.
+final class _Closed extends _Phase {
+  const _Closed(super.generation);
+}
+
+/// The breaker refuses each call since [openedAt].
+final class _Open extends _Phase {
+  const _Open(super.generation, {required this.openedAt});
+
+  final DateTime openedAt;
+}
+
+/// The breaker lets a few trial calls through. [trials] is the number of calls, and [passed] the calls that passed.
+final class _HalfOpen extends _Phase {
+  const _HalfOpen(super.generation, {this.trials = 0, this.passed = 0});
+
+  final int trials;
+  final int passed;
+
+  /// Gives this phase with one more trial call.
+  _HalfOpen withTrial() => _HalfOpen(generation, trials: trials + 1, passed: passed);
+
+  /// Gives this phase with one more trial call that passed.
+  _HalfOpen withPass() => _HalfOpen(generation, trials: trials, passed: passed + 1);
 }

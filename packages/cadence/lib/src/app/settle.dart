@@ -53,15 +53,15 @@ final class _Held<D> {
   final Work<D> work;
   final RawRequest request;
 
-  /// The stream that settles the work when it ends.
-  Stream<List<int>>? stream;
+  /// The stream that settles the work when it ends. The engine sets it one time, after it makes the held work.
+  late final Stream<List<int>> stream;
 
-  /// `true` after a listener starts to read the [stream].
-  bool started = false;
-
-  /// `true` after the work commits or rolls back.
-  bool settled = false;
+  /// The phase of the work: it waits for a listener, a listener reads the [stream], or the work settled.
+  _HeldPhase phase = .waiting;
 }
+
+/// The phase of a held work.
+enum _HeldPhase { waiting, reading, settled }
 
 /// The steps of [App] that run an attempt, settle the unit of work and dispatch the effects.
 extension _Settle<R, D> on App<R, D> {
@@ -97,7 +97,7 @@ extension _Settle<R, D> on App<R, D> {
   /// If the stream ends normally, the work commits. If the client stops the stream, or the stream gives an error,
   /// the work rolls back. A failure of the settle step goes to the log, because the response is sent already.
   Stream<List<int>> _heldFor(Stream<List<int>> body, _Held<D> held) async* {
-    held.started = true;
+    if (held.phase == .waiting) held.phase = .reading;
     var complete = false;
     try {
       yield* body;
@@ -109,8 +109,8 @@ extension _Settle<R, D> on App<R, D> {
 
   /// Commits or rolls back the work of [held] one time. A failure goes to the log.
   Future<void> _settleHeld(_Held<D> held, {required bool commit}) async {
-    if (held.settled) return;
-    held.settled = true;
+    if (held.phase == .settled) return;
+    held.phase = .settled;
     final work = held.work;
     final settled = commit ? await work.commit() : await work.rollback();
     if (settled case Fail(:final issues)) {
@@ -131,7 +131,7 @@ extension _Settle<R, D> on App<R, D> {
   /// client reads the stream, so the work does not settle at the end of the stream.
   Future<void> _dropHeld(TraceRecorder trace, RawResponse response) async {
     final held = _held[trace];
-    if (held == null || held.started || identical(response.body.stream, held.stream)) return;
+    if (held == null || held.phase != .waiting || identical(response.body.stream, held.stream)) return;
     await _settleHeld(held, commit: false);
   }
 

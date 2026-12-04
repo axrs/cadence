@@ -18,13 +18,7 @@
     }
   },
   "packages/cadence/lib/src/app/settle.dart": {
-    "_Held.settled": {
-      "mutable-field": 1
-    },
-    "_Held.started": {
-      "mutable-field": 1
-    },
-    "_Held.stream": {
+    "_Held.phase": {
       "mutable-field": 1
     }
   },
@@ -38,9 +32,6 @@
       "mutable-field": 1
     },
     "RefreshedFlags._pending": {
-      "mutable-field": 1
-    },
-    "RefreshedFlags._refreshedAt": {
       "mutable-field": 1
     }
   },
@@ -114,19 +105,7 @@
     "Bulkhead._active": {
       "mutable-field": 1
     },
-    "CircuitBreaker._generation": {
-      "mutable-field": 1
-    },
-    "CircuitBreaker._openedAt": {
-      "mutable-field": 1
-    },
-    "CircuitBreaker._passedTrials": {
-      "mutable-field": 1
-    },
     "CircuitBreaker._state": {
-      "mutable-field": 1
-    },
-    "CircuitBreaker._trials": {
       "mutable-field": 1
     }
   },

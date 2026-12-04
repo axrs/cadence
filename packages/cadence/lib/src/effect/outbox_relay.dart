@@ -203,9 +203,9 @@ final class OutboxRelay<R, D> {
       if (envelope.orderingKey case final key? when batch.stopped.contains(key)) continue;
       final route = effects.routeNamed(envelope.type);
       switch (await _deliver(entry, route, deadline: leaseEnds)) {
-        case null:
+        case _Delivered():
           batch.delivered.add(envelope.effectId);
-        case (final issues, final retryable):
+        case _Failed(:final issues, :final retryable):
           batch.failures[envelope.effectId] = issues;
           if (envelope.orderingKey case final key?) batch.stopped.add(key);
           await _recordFailure(batch, entry, (issues: issues, retryable: retryable, policy: route?.retry ?? retry));
@@ -268,21 +268,19 @@ final class OutboxRelay<R, D> {
     }
   }
 
-  /// Delivers the [entry] with the [route]. Gives `null` if the delivery passed.
-  ///
-  /// Else gives the issues, and whether a later attempt can pass.
-  Future<(Issues, bool)?> _deliver(OutboxEntry entry, EffectRoute<D>? route, {required DateTime deadline}) async {
+  /// Delivers the [entry] with the [route]. Gives `_Delivered`, or `_Failed` with the issues.
+  Future<_Delivery> _deliver(OutboxEntry entry, EffectRoute<D>? route, {required DateTime deadline}) async {
     switch (_decode(entry.envelope, route)) {
       case Fail(:final issues):
-        return (issues, false);
+        return _Failed(issues, retryable: false);
       case Pass(value: (final route, final effect)):
         final (started, span) = (clock.now(), SpanContext.of(null));
         final ctx = _contextOf(entry, route.name, span: span, deadline: deadline);
         final (result, thrown) = await _handleIn(entry, (route, effect), ctx);
         _recordSpan(span, entry, started: started, failed: result is Fail);
         return switch (result) {
-          Pass() => null,
-          Fail(:final issues) => (issues, thrown || issues.every(_retryable)),
+          Pass() => const _Delivered(),
+          Fail(:final issues) => _Failed(issues, retryable: thrown || issues.every(_retryable)),
         };
     }
   }
@@ -481,4 +479,22 @@ final class _Waker {
     }
     _signals.clear();
   }
+}
+
+/// The outcome of one delivery of the relay.
+sealed class _Delivery {
+  const _Delivery();
+}
+
+/// The handler took the effect, and the store recorded it as delivered.
+final class _Delivered extends _Delivery {
+  const _Delivered();
+}
+
+/// The delivery failed with the [issues]. If [retryable] is `true`, a later attempt can pass.
+final class _Failed extends _Delivery {
+  const _Failed(this.issues, {required this.retryable});
+
+  final Issues issues;
+  final bool retryable;
 }
