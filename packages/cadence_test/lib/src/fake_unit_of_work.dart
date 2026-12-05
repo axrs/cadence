@@ -23,7 +23,7 @@ final class StoreCalledOutsideWork extends DomainIssue {
   final String call;
 
   /// The id of the work, which is the id of its request.
-  final String workId;
+  final WorkId workId;
 
   @override
   IssueInfo<StoreCalledOutsideWork> get descriptor => info;
@@ -46,7 +46,7 @@ final class WorkNotSettled extends DomainIssue {
   static const info = IssueInfo<WorkNotSettled>('cadence_test.work_not_settled', status: 500);
 
   /// The id of the work.
-  final String workId;
+  final WorkId workId;
 
   /// The state of the work.
   final WorkState state;
@@ -116,7 +116,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
       log.add('begin failed');
       return Fail(Issues.single(kind));
     }
-    final work = FakeWork._(this, works.length + 1, id: requestId, deps: root, options: options);
+    final work = FakeWork._(this, works.length + 1, id: WorkId(requestId), deps: root, options: options);
     works.add(work);
     log.add('begin#${work.number}');
     return Pass(work);
@@ -152,7 +152,7 @@ final class FakeWork<D> implements Work<D> {
   final int number;
 
   @override
-  final String id;
+  final WorkId id;
 
   @override
   final D deps;

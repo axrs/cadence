@@ -105,7 +105,7 @@ final class BatchedUnitOfWork<R, D> implements UnitOfWork<R, D> {
 
   @override
   Future<Checked<Work<D>>> begin(R root, {required String requestId, WorkOptions options = const WorkOptions()}) async {
-    final work = _BatchedWork<D>(requestId, _client(root), _random);
+    final work = _BatchedWork<D>(WorkId(requestId), _client(root), _random);
     work.deps = _bind(root, work.batch, work);
     return Pass(work);
   }
@@ -117,7 +117,7 @@ final class _BatchedWork<D> implements Work<D> {
   }
 
   @override
-  final String id;
+  final WorkId id;
 
   // The `bind` function makes the dependencies after the work. Thus the field is late.
   @override

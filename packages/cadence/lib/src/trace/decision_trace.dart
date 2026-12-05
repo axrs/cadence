@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../http/request_id.dart';
 import '../telemetry/redaction.dart';
+import '../work/unit_of_work.dart' show WorkId;
 import 'node.dart';
 import 'span_context.dart';
 
@@ -119,7 +120,7 @@ final class WorkEvent extends TraceStep {
   final WorkEventKind kind;
 
   /// The id of the work, or `null` if the work did not begin.
-  final String? workId;
+  final WorkId? workId;
 
   /// The issues of the step, or `null` if the step passed.
   final Issues? issues;
@@ -285,7 +286,7 @@ final class DecisionTrace {
   final String? routeTemplate;
 
   /// The id of the unit of work of the request, or `null` if the request had no work.
-  final String? workId;
+  final WorkId? workId;
 
   /// The status of the response.
   final int status;
@@ -379,8 +380,8 @@ final class TraceRecorder {
   String? _routeTemplate;
 
   /// The id of the last unit of work of the request, or `null` before the work begins.
-  String? get workId => _workId;
-  String? _workId;
+  WorkId? get workId => _workId;
+  WorkId? _workId;
 
   final Duration Function() _clock;
   final List<TraceStep> _steps = [];
@@ -401,7 +402,7 @@ final class TraceRecorder {
       _add(InterceptorRan(startedAt, name, _clock() - startedAt, swappedRoot: swappedRoot, calledNext: calledNext));
 
   /// Records that the unit of work did the step [kind].
-  void work(WorkEventKind kind, {String? workId, Issues? issues}) =>
+  void work(WorkEventKind kind, {WorkId? workId, Issues? issues}) =>
       _add(WorkEvent(_clock(), kind, workId: workId, issues: issues));
 
   /// Records the route of the request: the name of the [endpoint] and the path [template].
@@ -416,7 +417,7 @@ final class TraceRecorder {
   /// Records the [id] of the unit of work of the request, when the work begins.
   ///
   /// A retry begins a new unit of work. Then the trace keeps the id of the last work.
-  void recordWork(String id) => _workId = id;
+  void recordWork(WorkId id) => _workId = id;
 
   /// Records that the safety net caught the [error] with its [stackTrace].
   void safetyNet(Object error, StackTrace stackTrace) => _add(SafetyNet.of(_clock(), error, stackTrace));

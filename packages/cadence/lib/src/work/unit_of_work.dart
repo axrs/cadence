@@ -8,6 +8,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../support/retry_policy.dart';
 import 'work_options.dart';
 
+/// The id of a unit of work. The trace and the logs show it.
+///
+/// The type is a view of the text, so each read of a `String` also works. A `WorkId` and the id of another kind of
+/// record are different types, so a call cannot mix them.
+extension type const WorkId(String value) implements String {}
+
 /// The state of a [Work]. A work goes from [open] to [settling] to [closed], and does not go back.
 enum WorkState {
   /// The work accepts calls. The stores of the request can use it.
@@ -123,7 +129,7 @@ abstract interface class Work<D> {
   }
 
   /// The id of the work. The trace and the logs show it.
-  String get id;
+  WorkId get id;
 
   /// The state of the work.
   WorkState get state;
@@ -215,7 +221,7 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: final transaction):
-        final work = _TransactionWork<D, T>(requestId, transaction, commit: _commit, rollback: _rollback);
+        final work = _TransactionWork<D, T>(WorkId(requestId), transaction, commit: _commit, rollback: _rollback);
         try {
           work.deps = _bind(root, transaction, work);
         } on Object catch (error, stackTrace) {
@@ -243,7 +249,7 @@ final class _TransactionWork<D, T> implements Work<D> {
        _rollback = rollback;
 
   @override
-  final String id;
+  final WorkId id;
 
   // The `bind` function makes the dependencies after the work. Thus the field is late.
   @override
