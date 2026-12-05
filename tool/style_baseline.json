@@ -465,12 +465,6 @@
     "_HasIssue.describeMismatch": {
       "positional-parameters": 4
     },
-    "_HasProblem.describeMismatch": {
-      "positional-parameters": 4
-    },
-    "_OnChecked.describeMismatch": {
-      "positional-parameters": 4
-    },
     "_OnIssues.describeMismatch": {
       "positional-parameters": 4
     }
@@ -568,6 +562,14 @@
   "packages/cadence_test/lib/src/mk_runtime_api.dart": {
     "MkRuntimeApi._count": {
       "mutable-field": 1
+    }
+  },
+  "packages/cadence_test/lib/src/problem_matchers.dart": {
+    "_HasProblem.describeMismatch": {
+      "positional-parameters": 4
+    },
+    "_OnChecked.describeMismatch": {
+      "positional-parameters": 4
     }
   },
   "packages/cadence_test/lib/src/response_matchers.dart": {

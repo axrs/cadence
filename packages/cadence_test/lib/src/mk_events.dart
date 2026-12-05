@@ -10,23 +10,7 @@ import 'package:matcher/expect.dart';
 
 import 'mk_request.dart';
 
-/// The Lambda integrations that [MkEvents] makes events for.
-enum MkEventKind {
-  /// API Gateway REST APIs, payload 1.0.
-  apiGatewayV1,
-
-  /// API Gateway HTTP APIs, payload 2.0.
-  apiGatewayV2,
-
-  /// Lambda Function URLs. The format is the format of payload 2.0.
-  functionUrl,
-
-  /// An Application Load Balancer with multi-value headers.
-  alb,
-
-  /// An Application Load Balancer without multi-value headers.
-  albSingleValue,
-}
+part 'mk_event_kind.dart';
 
 /// Makes the Lambda event that an integration sends for a request, as the AWS documentation shows it.
 ///
