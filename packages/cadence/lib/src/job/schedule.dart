@@ -461,9 +461,7 @@ final class _Field {
       final range = match == null ? null : _rangeOf(match, spec, offset: offset);
       if (range == null) return null;
       final (from, to, step) = range;
-      for (var v = from; v <= to; v += step) {
-        values.add(v);
-      }
+      values.addAll([for (var v = from; v <= to; v += step) v]);
     }
     return _Field(values, star: text.startsWith('*'));
   }

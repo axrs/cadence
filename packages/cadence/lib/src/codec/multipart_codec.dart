@@ -202,22 +202,26 @@ final class MultipartCodec implements Codec {
     if (header == null) return null;
     final match = _formData.firstMatch(header);
     if (match == null) return null;
-    final parameters = <String, String>{};
-    for (final parameter in _parameter.allMatches(header.substring(match.end))) {
-      final quoted = parameter.group(2);
-      // A browser writes a quote, CR and LF as `%22`, `%0D` and `%0A`, and a backslash as it is (WHATWG). Thus a
-      // backslash is not an escape, and a file name such as `C:\dir\a.txt` keeps it.
-      parameters[parameter.group(1)!.toLowerCase()] = quoted == null
-          ? parameter.group(3)!
-          : quoted.replaceAllMapped(
-              _percent,
-              (escaped) => String.fromCharCode(int.parse(escaped.group(1)!, radix: 16)),
-            );
-    }
+    final parameters = {
+      for (final parameter in _parameter.allMatches(header.substring(match.end)))
+        parameter.group(1)!.toLowerCase(): _valueOf(parameter),
+    };
     final name = parameters['name'];
     if (name == null || name.isEmpty) return null;
     return (name, parameters['filename']);
   }
+
+  /// Gives the value of a [parameter] of the disposition, with no quotes.
+  ///
+  /// A browser writes a quote, CR and LF as `%22`, `%0D` and `%0A`, and a backslash as it is (WHATWG). Thus a
+  /// backslash is not an escape, and a file name such as `C:\dir\a.txt` keeps it.
+  static String _valueOf(RegExpMatch parameter) => switch (parameter.group(2)) {
+    null => parameter.group(3)!,
+    final quoted => quoted.replaceAllMapped(
+      _percent,
+      (escaped) => String.fromCharCode(int.parse(escaped.group(1)!, radix: 16)),
+    ),
+  };
 
   static final _formData = RegExp(r'^\s*form-data\s*', caseSensitive: false);
   static final _parameter = RegExp(r';\s*([A-Za-z0-9!#$%&*+.^_`|~-]+)\s*=\s*(?:"([^"]*)"|([^;\s]*))');

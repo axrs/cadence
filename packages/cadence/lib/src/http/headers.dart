@@ -20,14 +20,13 @@ final class Headers {
   ///
   /// If a value is an [Iterable], each item becomes one header value. Each other value becomes text with `toString`.
   factory Headers.of(Map<String, Object> values) {
-    final entries = <MapEntry<String, String>>[];
-    for (final MapEntry(:key, :value) in values.entries) {
-      if (value is Iterable<Object?>) {
-        entries.addAll(value.map((item) => MapEntry(key, '${item ?? 'null'}')));
-      } else {
-        entries.add(MapEntry(key, '$value'));
-      }
-    }
+    final entries = [
+      for (final MapEntry(:key, :value) in values.entries)
+        if (value is Iterable<Object?>)
+          for (final item in value) MapEntry(key, '${item ?? 'null'}')
+        else
+          MapEntry(key, '$value'),
+    ];
     return Headers._(List.unmodifiable(entries));
   }
 

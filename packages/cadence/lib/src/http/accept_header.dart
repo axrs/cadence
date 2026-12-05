@@ -38,19 +38,20 @@ final class AcceptHeader {
   /// not parse is 1. If no range parses, the result accepts nothing. This method does not throw.
   static AcceptHeader parse(String? header) {
     if (header == null || header.trim().isEmpty) return any;
-    final ranges = <MediaRange>[];
-    for (final part in header.split(',')) {
-      final type = MediaType.parse(part);
-      if (type == null) continue;
-      final q = double.tryParse(type.parameters['q'] ?? '1') ?? 1;
-      ranges.add(
-        MediaRange(
-          MediaType(type.type, type.subtype, parameters: Map.of(type.parameters)..remove('q')),
-          q: q.clamp(0, 1).toDouble(),
-        ),
-      );
-    }
+    final ranges = [
+      for (final part in header.split(','))
+        if (MediaType.parse(part) case final type?) _rangeOf(type),
+    ];
     return AcceptHeader._(header, List.unmodifiable(ranges));
+  }
+
+  /// Gives the range of the media [type], with the quality of its `q` parameter. The range has no `q` parameter.
+  static MediaRange _rangeOf(MediaType type) {
+    final q = double.tryParse(type.parameters['q'] ?? '1') ?? 1;
+    return MediaRange(
+      MediaType(type.type, type.subtype, parameters: Map.of(type.parameters)..remove('q')),
+      q: q.clamp(0, 1).toDouble(),
+    );
   }
 
   /// The text of the header.

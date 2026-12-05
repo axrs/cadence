@@ -68,11 +68,10 @@ final class JobWorkers<R, D> {
   /// If the workers started before, does nothing and gives `false`. This method does not throw.
   bool start() {
     if (_loops.isNotEmpty || _stopping.isCompleted) return false;
-    for (final MapEntry(key: queue, value: count) in queues.entries) {
-      for (var i = 0; i < count; i++) {
-        _loops.add(_work(queue));
-      }
-    }
+    _loops.addAll([
+      for (final MapEntry(key: queue, value: count) in queues.entries)
+        for (var i = 0; i < count; i++) _work(queue),
+    ]);
     if (schedules) _loops.add(_schedule());
     return true;
   }
