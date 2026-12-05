@@ -16,12 +16,12 @@ extension type const IdempotencyKey(String value) implements Object {
   /// Makes a new random key: a UUID of version 4, from a secure random source.
   factory IdempotencyKey.generate({Random? random}) {
     final source = random ?? Random.secure();
-    final bytes = [for (var i = 0; i < 16; i++) source.nextInt(256)];
+    final bytes = [for (var i = 0; i < _uuidBytes; i++) source.nextInt(_byteValues)];
     // The list has a fixed length, so the index is always in the range.
     // ignore: avoid-unsafe-collection-methods
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[_versionByte] = (bytes[_versionByte] & 0x0f) | 0x40;
     // ignore: avoid-unsafe-collection-methods
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    bytes[_variantByte] = (bytes[_variantByte] & 0x3f) | 0x80;
     final hex = [for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0')].join();
     return IdempotencyKey(
       '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
@@ -136,3 +136,15 @@ final class ClientRetry {
   @override
   String toString() => 'ClientRetry($maxAttempts attempts)';
 }
+
+/// The length in bytes of a UUID.
+const _uuidBytes = 16;
+
+/// The number of values of a byte.
+const _byteValues = 256;
+
+/// The index of the byte that holds the version of a UUID (RFC 9562, section 4.2).
+const _versionByte = 6;
+
+/// The index of the byte that holds the variant of a UUID (RFC 9562, section 4.1).
+const _variantByte = 8;

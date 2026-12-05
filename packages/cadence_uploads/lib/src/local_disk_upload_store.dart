@@ -73,11 +73,7 @@ final class LocalDiskUploadStore implements UploadStore {
   }) async {
     final base = baseUri ?? baseUrl;
     if (base == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'baseUri'));
-    if (secret.length < 32) {
-      return Fail(
-        Issues.single(const TooSmall(Bound(measure: .bytes, limit: 32)), at: IssuePath.root / 'secret'),
-      );
-    }
+    if (secret.length < _minSecretBytes) return Fail(Issues.single(_shortSecret, at: IssuePath.root / 'secret'));
     final root = Directory(directory);
     for (final name in const ['records', 'objects', 'tmp']) {
       final child = Directory('${root.path}${Platform.pathSeparator}$name');
@@ -338,3 +334,9 @@ final class _PutInterceptor<R> implements Interceptor<R> {
     );
   }
 }
+
+/// The minimum length in bytes of the secret that signs an upload.
+const _minSecretBytes = 32;
+
+/// The issue of a secret that is shorter than [_minSecretBytes].
+const _shortSecret = TooSmall(Bound(measure: .bytes, limit: _minSecretBytes));

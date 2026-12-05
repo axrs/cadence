@@ -90,7 +90,7 @@ final class RsaJwk extends Jwk {
     }
     // The salt of PS256 has the length of the SHA-256 digest. The verification does not use the random source.
     final signer = PSSSigner(RSAEngine(), SHA256Digest(), SHA256Digest())
-      ..init(false, ParametersWithSaltConfiguration(key, FortunaRandom(), 32));
+      ..init(false, ParametersWithSaltConfiguration(key, FortunaRandom(), _sha256Bytes));
     return signer.verifySignature(input, PSSSignature(signature));
   }
 }
@@ -119,7 +119,7 @@ final class EcJwk extends Jwk {
       ..init(false, PublicKeyParameter<ECPublicKey>(ECPublicKey(point, domain)));
     return signer.verifySignature(
       input,
-      ECSignature(_unsigned(signature.sublist(0, 32)), _unsigned(signature.sublist(32))),
+      ECSignature(_unsigned(signature.sublist(0, _p256Bytes)), _unsigned(signature.sublist(_p256Bytes))),
     );
   }
 }
@@ -262,9 +262,9 @@ final class _KeyReader {
   /// Reads an Ed25519 key. A key that does not have 32 bytes is a problem.
   OkpJwk? okp() {
     final x = bytes('x');
-    if (x != null && x.length != 32) {
-      const bound = Bound(measure: .bytes, limit: 32);
-      issues.add(Issue(x.length < 32 ? const TooSmall(bound) : const TooLarge(bound), at: at / 'x'));
+    if (x != null && x.length != _ed25519Bytes) {
+      const bound = Bound(measure: .bytes, limit: _ed25519Bytes);
+      issues.add(Issue(x.length < _ed25519Bytes ? const TooSmall(bound) : const TooLarge(bound), at: at / 'x'));
     }
     return x == null ? null : OkpJwk(x: x, keyId: keyId, algorithm: algorithm);
   }
@@ -295,3 +295,12 @@ DataType _typeOf(Object? value) => switch (value) {
   List() => .array,
   _ => .object,
 };
+
+/// The length in bytes of a SHA-256 digest.
+const _sha256Bytes = 32;
+
+/// The length in bytes of each half of an ES256 signature: the length of a P-256 coordinate.
+const _p256Bytes = 32;
+
+/// The length in bytes of an Ed25519 public key.
+const _ed25519Bytes = 32;

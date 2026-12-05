@@ -189,7 +189,7 @@ final class _RsaKey implements _Key {
 
   static List<int> _secureBytes() {
     final random = Random.secure();
-    return [for (var i = 0; i < 32; i++) random.nextInt(256)];
+    return [for (var i = 0; i < _seedBytes; i++) random.nextInt(_byteValues)];
   }
 
   static List<int> _bytes(BigInt value) {
@@ -198,3 +198,9 @@ final class _RsaKey implements _Key {
     return [for (var i = 0; i < even.length; i += 2) int.parse(even.substring(i, i + 2), radix: 16)];
   }
 }
+
+/// The length in bytes of the seed of a key.
+const _seedBytes = 32;
+
+/// The number of values of a byte.
+const _byteValues = 256;

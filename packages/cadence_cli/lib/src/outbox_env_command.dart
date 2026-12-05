@@ -13,7 +13,7 @@ import 'exit_codes.dart';
 /// The options of `cadence outbox`.
 final class OutboxOptions {
   /// Makes the options.
-  const OutboxOptions({required this.environment, this.failed = false, this.json = false, this.limit = 50});
+  const OutboxOptions({required this.environment, this.failed = false, this.json = false, this.limit = _defaultLimit});
 
   /// Reads the options from [arguments]: `--env <name> [--failed] [--json] [--limit <n>]`. Gives `null` if they are
   /// not correct. The `--env` option is necessary. There is no default environment.
@@ -25,7 +25,7 @@ final class OutboxOptions {
       environment: environment,
       failed: values.containsKey('--failed'),
       json: values.containsKey('--json'),
-      limit: int.parse(values['--limit'] ?? '50'),
+      limit: int.parse(values['--limit'] ?? '$_defaultLimit'),
     );
   }
 
@@ -172,7 +172,10 @@ String _entryLine(OutboxRecord record, {required bool failed}) => [
 String _duration(Duration duration) {
   if (duration.isNegative) return '0s';
   final hours = duration.inHours;
-  final minutes = duration.inMinutes % 60;
-  final seconds = duration.inSeconds % 60;
+  final minutes = duration.inMinutes % Duration.minutesPerHour;
+  final seconds = duration.inSeconds % Duration.secondsPerMinute;
   return [if (hours > 0) '${hours}h', if (hours > 0 || minutes > 0) '${minutes}m', '${seconds}s'].join(' ');
 }
+
+/// The number of entries that `cadence outbox` shows with no `--limit`.
+const _defaultLimit = 50;

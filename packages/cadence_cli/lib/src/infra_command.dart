@@ -94,8 +94,8 @@ List<String>? schedulerExpressions(Map<String, Object?> schedule) {
     case {'cron': final String cron}:
       return _cronExpression(cron);
     case {'every': final int seconds}:
-      if (seconds < 60 || seconds % 60 != 0) return null;
-      final minutes = seconds ~/ 60;
+      if (seconds < Duration.secondsPerMinute || seconds % Duration.secondsPerMinute != 0) return null;
+      final minutes = seconds ~/ Duration.secondsPerMinute;
       return ['rate($minutes ${minutes == 1 ? 'minute' : 'minutes'})'];
     case {'at': final List<Object?> times}:
       return [

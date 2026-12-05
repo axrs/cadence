@@ -59,7 +59,7 @@ Future<Checked<List<int>>?> _storedSeed(File file) async {
   final data = jsonDecode(await file.readAsString());
   if (data case {'seed': final String text}) {
     final seed = base64Url.decode(text);
-    if (seed.length == 32) return Pass(seed);
+    if (seed.length == _seedBytes) return Pass(seed);
   }
   return null;
 }
@@ -70,7 +70,7 @@ Future<Checked<List<int>>?> _storedSeed(File file) async {
 /// gives the `Fail`. This function can throw.
 Future<Checked<List<int>>> _newSeed(File file) async {
   final random = Random.secure();
-  final seed = [for (var i = 0; i < 32; i++) random.nextInt(256)];
+  final seed = [for (var i = 0; i < _seedBytes; i++) random.nextInt(_byteValues)];
   await file.writeAsString('');
   if (await _ownerOnly('600', file.path) case final failed?) {
     await file.delete();
@@ -114,3 +114,9 @@ String _windowsUser() {
 
 /// Makes the local issuer with the [seed]. The tokens of the issuer have [localIssuerUrl] and [localAudience].
 LocalIssuer localIssuer(List<int> seed) => .new(issuer: localIssuerUrl, audience: localAudience, seed: seed);
+
+/// The length in bytes of the seed of the local issuer.
+const _seedBytes = 32;
+
+/// The number of values of a byte.
+const _byteValues = 256;
