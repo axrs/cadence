@@ -181,7 +181,7 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_cbor/lib/src/cbor_codec.dart": {
+  "packages/cadence_cbor/lib/src/cbor_reader.dart": {
     "_Reader._nodes": {
       "mutable-field": 1
     },
