@@ -12,7 +12,7 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/app/settle.dart": {
+  "packages/cadence/lib/src/app/settle_attempt.dart": {
     "_Held.phase": {
       "mutable-field": 1
     }

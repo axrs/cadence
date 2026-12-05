@@ -104,6 +104,13 @@ part 'system_post.dart';
 part 'system_access.dart';
 part 'request_process.dart';
 part 'request_gate.dart';
+part 'app_parts.dart';
+part 'app_handle.dart';
+part 'startup_policy_checks.dart';
+part 'startup_route_checks.dart';
+part 'build_checks.dart';
+part 'settle_attempt.dart';
+part 'settle_dispatch.dart';
 
 /// An app whose root and dependencies of one request have the same type [D].
 ///
@@ -291,26 +298,6 @@ final class App<R, D> {
   /// The language tag of [messages].
   String get defaultLanguage => _parts.defaultLanguage;
 
-  /// The language tag and the messages that the `Accept-Language` of [request] chooses.
-  ///
-  /// If the app has no [languages], or the header agrees with no language, the result is the [defaultLanguage].
-  ///
-  /// The app chooses the language one time for each request, and keeps the result.
-  (String, IssueMessages) _languageOf(RawRequest request) {
-    if (languages.isEmpty) return (defaultLanguage, messages);
-    if (_chosenLanguages[request] case final (String, IssueMessages) chosen) return chosen;
-    final tag = chooseLanguage([defaultLanguage, ...languages.keys], request.header('accept-language'));
-    final chosen = switch (languages[tag]) {
-      final found? => (tag!, found),
-      null => (defaultLanguage, messages),
-    };
-    _chosenLanguages[request] = chosen;
-    return chosen;
-  }
-
-  /// The language of each request, after the first call of [_languageOf].
-  final _chosenLanguages = Expando<(String, IssueMessages)>();
-
   /// The root dependencies.
   R get root => _parts.root;
 
@@ -322,10 +309,6 @@ final class App<R, D> {
 
   /// The options of the work of each request. `Route.work` replaces each option for one route.
   WorkOptions get workDefaults => _parts.workDefaults;
-
-  /// Whether [route] runs with no work, although the app has a unit of work.
-  bool _noWork(Route<Object?, D> route) =>
-      work != null && work is! NoUnitOfWork && _scopeOf(route, workDefaults) == .none;
 
   /// The authenticator of the app. A route can replace it with `Route.authenticator`.
   Authenticator<D> get authenticator => _parts.authenticator;
@@ -386,6 +369,9 @@ final class App<R, D> {
 
   /// The namespace of the codes of the framework in a problem. `App.build(namespace:)` gives it.
   String get namespace => _parts.namespace;
+
+  /// The language of each request, after the first call of [_languageOf].
+  final _chosenLanguages = Expando<(String, IssueMessages)>();
 
   /// The rate-limit headers of each request, by the trace of the request.
   final Expando<_RateHeaders> _rates = Expando('rate limit headers');
@@ -587,99 +573,6 @@ final class App<R, D> {
   /// The reason is that the rate limit store has no check that does not count. The interceptors run.
   Future<Handled> explain(RawRequest received) => _handle(received, explain: true);
 
-  Future<Handled> _handle(RawRequest received, {required bool explain}) async {
-    final (request, trace) = _opened(received, explain: explain);
-    final handled = await _guarded(request, trace);
-    return _afterAnswer(request, trace, handled);
-  }
-
-  /// Gives the request with its id and trace id, and the recorder of its trace.
-  (RawRequest, TraceRecorder) _opened(RawRequest received, {required bool explain}) {
-    final parent = _parentSpan(received);
-    final identified = _withRequestId(received);
-    final request = parent == null
-        ? identified
-        : identified.copyWith(meta: identified.meta.withTraceId(parent.traceId));
-    final trace = TraceRecorder(
-      requestId: request.meta.requestId,
-      traceId: request.meta.traceId,
-      parentSpanId: parent?.spanId,
-      tracestate: parent?.tracestate,
-    );
-    if (!identical(request, received)) trace.note('request_id.adapter', received.meta.requestId);
-    if (explain) {
-      _explaining[trace] = true;
-      trace.note('explain', true);
-    }
-    return (request, trace);
-  }
-
-  /// Answers the request in a guarded zone. An error gives the response of the safety net.
-  ///
-  /// An error after the response goes only to the log.
-  Future<Handled> _guarded(RawRequest request, TraceRecorder trace) {
-    final done = Completer<Handled>();
-    runZonedGuarded(
-      () async {
-        final Handled handled;
-        try {
-          handled = await _answer(request, trace);
-        } on Object catch (error, stackTrace) {
-          return _complete(done, () => _safetyNet(request, trace, error, stackTrace: stackTrace));
-        }
-        _complete(done, () => _withSafeHeaders(request, trace, handled));
-      },
-      (error, stackTrace) {
-        if (done.isCompleted) return _logThrown(request, error, stackTrace, afterResponse: true);
-        done.complete(_safetyNet(request, trace, error, stackTrace: stackTrace));
-      },
-    );
-    return done.future;
-  }
-
-  /// Gives the [handled] response, or a `500` from the safety net if a header of the response is not safe.
-  ///
-  /// A header with CR, LF or NUL can split the response. A server also refuses a name that is not a token, and a
-  /// value with a character that is not visible ASCII.
-  Handled _withSafeHeaders(RawRequest request, TraceRecorder trace, Handled handled) {
-    final name = _unsafeHeader(handled.response.headers);
-    if (name == null) return handled;
-    final error = StateError('the response header $name is not a token, or its value is not visible ASCII');
-    return _safetyNet(request, trace, error, stackTrace: .current);
-  }
-
-  /// Runs the steps after the answer. These steps are:
-  ///
-  /// - the post steps.
-  /// - the release of the held work and the slots.
-  /// - the log, the metrics and the trace.
-  /// - the write timeout.
-  Future<Handled> _afterAnswer(RawRequest request, TraceRecorder trace, Handled handled) async {
-    final posted = _posted(request, handled);
-    await _dropHeld(trace, posted.response);
-    final result = _freeSlots(request, trace, posted);
-    _logSummary(request, result);
-    final kept = _keepTrace(request, _measure(request, result));
-    return kept.withWriteTimeout(_writeTimeouts[kept.trace.endpoint] ?? _writeTimeout);
-  }
-
-  /// Gives the [handled] response after the post steps. If a post step throws, gives the response without the post
-  /// steps, because `handle` does not throw.
-  Handled _posted(RawRequest request, Handled handled) {
-    try {
-      return _undeclared(request, _post(request, handled));
-    } on Object {
-      return handled;
-    }
-  }
-
-  /// Writes the summary of the request to the log, if the policy of the logs asks for it.
-  void _logSummary(RawRequest request, Handled result) {
-    final logs = observability.logs;
-    if (!logs.summary) return;
-    RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
-  }
-
   /// The write timeout of each endpoint, by the name of the endpoint.
   late final Map<String, Duration?> _writeTimeouts = {
     for (final route in _table.routes) route.endpoint.name: security.limits.timeoutsOf(route.endpoint).write,
@@ -725,83 +618,4 @@ final class App<R, D> {
 
   @override
   String toString() => 'App(${_table.routes.length} routes)';
-}
-
-/// Completes [done] with the response of [make], if [done] is not complete.
-void _complete(Completer<Handled> done, Handled Function() make) {
-  if (!done.isCompleted) done.complete(make());
-}
-
-/// The settings of an [App], except its routes. `App.build` makes them one time. A copy of the app with other
-/// routes keeps the same settings.
-final class _AppParts<R, D> {
-  _AppParts({
-    required this.root,
-    required this.work,
-    required this.workDefaults,
-    required this.commitWhen,
-    required this.unboundDeps,
-    required this.effectRegistry,
-    required this.jobRegistry,
-    required this.jobStore,
-    required this.effectDeps,
-    required this.authenticator,
-    required this.codecs,
-    required this.system,
-    required this.versions,
-    required this.idempotencyPolicy,
-    required this.idempotency,
-    required this.outbox,
-    required this.security,
-    required this.contracts,
-    required this.warnings,
-    required this.encoder,
-    required this.observability,
-    required this.interceptors,
-    required this.messages,
-    required this.languages,
-    required this.defaultLanguage,
-    required this.paging,
-    required this.rateLimits,
-    required this.rateStore,
-    required this.clock,
-    required this.namespace,
-    required this.flags,
-    required this.operationsBuilder,
-    required this.maxEffects,
-  });
-
-  final R root;
-  final UnitOfWork<R, D>? work;
-  final WorkOptions workDefaults;
-  final CommitWhen commitWhen;
-  final D Function(R root)? unboundDeps;
-  final EffectRegistry<D> effectRegistry;
-  final JobRegistry<D> jobRegistry;
-  final JobStore Function(D deps)? jobStore;
-  final D Function(R root)? effectDeps;
-  final Authenticator<D> authenticator;
-  final CodecRegistry codecs;
-  final SystemPolicy system;
-  final VersionPolicy versions;
-  final IdempotencyPolicy idempotencyPolicy;
-  final IdempotencyStore Function(D deps)? idempotency;
-  final OutboxStore Function(D deps)? outbox;
-  final SecurityPolicy security;
-  final ContractPolicy contracts;
-  final List<Issue> warnings;
-  final ReplyEncoder encoder;
-  final Observability observability;
-  final List<Interceptor<R>> interceptors;
-  final IssueMessages messages;
-  final Map<String, IssueMessages> languages;
-  final String defaultLanguage;
-  final PagingPolicy paging;
-  final RateLimits rateLimits;
-  final RateLimitStore rateStore;
-  final Clock clock;
-  final String namespace;
-  final FlagSource? flags;
-  final OperationStore Function(D deps)? operationsBuilder;
-  final int maxEffects;
 }
