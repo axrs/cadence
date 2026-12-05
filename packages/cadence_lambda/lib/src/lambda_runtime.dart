@@ -256,10 +256,14 @@ final class LambdaRuntime {
         ),
       );
     }
-    var encoded = await format.encode(event, handled.response);
-    if (encoded case Pass(:final value) when utf8.encode(jsonEncode(value)).length > bufferedPayloadLimit) {
-      encoded = await format.encode(event, _tooLarge(served.namespace, request));
-    }
+    // A buffered integration cannot carry a large response. Then the reply is the `413` problem.
+    final encoded = switch (await format.encode(event, handled.response)) {
+      Pass(:final value) when utf8.encode(jsonEncode(value)).length > bufferedPayloadLimit => await format.encode(
+        event,
+        _tooLarge(served.namespace, request),
+      ),
+      final other => other,
+    };
     return encoded.map((value) => LambdaReply(value, afterResponse: handled.afterResponse));
   }
 
