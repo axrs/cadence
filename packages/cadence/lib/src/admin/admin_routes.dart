@@ -95,7 +95,7 @@ List<Route<Object?, D>> adminRoutes<D>({
 /// The endpoint and the handler of one admin route.
 typedef _AdminSpec = ({
   String name,
-  Checked<Object?> Function(RequestReader r) read,
+  Checked<Object?> Function(RequestReader reader) read,
   ApiHandler<Object?> handler,
   Set<IssueInfo> issues,
   String description,
@@ -164,17 +164,17 @@ final class _AdminRouter<D> {
   }
 }
 
-Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
+Checked<Object?> _readNothing(RequestReader reader) => reader.build(() => null);
 
-Checked<Object?> _readOnly(RequestReader r) {
-  final only = r.query('only', const TextRule(minLength: 1));
-  return r.build(() => only.value);
+Checked<Object?> _readOnly(RequestReader reader) {
+  final only = reader.query('only', const TextRule(minLength: 1));
+  return reader.build(() => only.value);
 }
 
-Checked<Object?> _readFilter(RequestReader r) {
-  final filter = r.queryOr('filter', const TextRule(), '');
-  final admin = r.queryOr('admin', const Flag(), false);
-  return r.build(() => (filter.value, admin.value));
+Checked<Object?> _readFilter(RequestReader reader) {
+  final filter = reader.queryOr('filter', const TextRule(), '');
+  final admin = reader.queryOr('admin', const Flag(), false);
+  return reader.build(() => (filter.value, admin.value));
 }
 
 Reply _json(Object? data) => .ok(

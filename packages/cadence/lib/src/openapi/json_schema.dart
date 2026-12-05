@@ -90,52 +90,52 @@ final class JsonSchemaWriter {
     return {r'$ref': '$refPrefix$name'};
   }
 
-  Map<String, Object?> _schema(SchemaDescription d) {
-    final keywords = _Keywords(d.constraints);
+  Map<String, Object?> _schema(SchemaDescription description) {
+    final keywords = _Keywords(description.constraints);
     final nullable = keywords.remove('nullable') == true;
-    _typeKeywords(d, keywords);
+    _typeKeywords(description, keywords);
     keywords
       ..take('default')
       ..flag('deprecated', to: 'deprecated');
     final extra = {
-      if (!_knownTypes.contains(d.type)) 'type': d.type,
+      if (!_knownTypes.contains(description.type)) 'type': description.type,
       for (final MapEntry(:key, :value) in keywords.rest.entries) key: _json(value),
     };
     final described = {
       ...keywords.schema,
-      'description': ?d.description,
-      if (d.examples.isNotEmpty) 'examples': _json(d.examples),
+      'description': ?description.description,
+      if (description.examples.isNotEmpty) 'examples': _json(description.examples),
       if (extra.isNotEmpty) extension: extra,
     };
     return nullable ? _nullable(described) : described;
   }
 
-  /// Adds the keywords of the type of [d] to the [keywords].
-  void _typeKeywords(SchemaDescription d, _Keywords keywords) {
-    if (_fixedTypes[d.type] case final fixed?) return keywords.schema.addAll(fixed);
-    switch (d.type) {
+  /// Adds the keywords of the type of [description] to the [keywords].
+  void _typeKeywords(SchemaDescription description, _Keywords keywords) {
+    if (_fixedTypes[description.type] case final fixed?) return keywords.schema.addAll(fixed);
+    switch (description.type) {
       case 'string':
         _stringKeywords(keywords);
       case 'integer' || 'number':
-        keywords.schema['type'] = d.type;
+        keywords.schema['type'] = description.type;
         keywords.takeAll(const ['minimum', 'maximum', 'multipleOf']);
       case 'list':
-        _listKeywords(d, keywords);
+        _listKeywords(description, keywords);
       case 'map':
-        _mapKeywords(d, keywords);
+        _mapKeywords(description, keywords);
       case 'object' || 'request':
-        _objectKeywords(d, keywords);
+        _objectKeywords(description, keywords);
       case 'union':
-        _unionKeywords(d, keywords);
+        _unionKeywords(description, keywords);
       case 'ref':
-        _refKeywords(d, keywords);
+        _refKeywords(description, keywords);
     }
   }
 
   /// Adds the `$ref` of a reference, and puts its shape into the definitions.
-  void _refKeywords(SchemaDescription d, _Keywords keywords) {
+  void _refKeywords(SchemaDescription description, _Keywords keywords) {
     final name = '${keywords.remove('name') ?? 'null'}';
-    if (d.children['shape'] case final shape?) _named(name, shape);
+    if (description.children['shape'] case final shape?) _named(name, shape);
     keywords.schema[r'$ref'] = '$refPrefix$name';
   }
 
@@ -149,18 +149,18 @@ final class JsonSchemaWriter {
     }
   }
 
-  void _listKeywords(SchemaDescription d, _Keywords keywords) {
+  void _listKeywords(SchemaDescription description, _Keywords keywords) {
     keywords.schema['type'] = 'array';
-    if (d.children['item'] case final item?) keywords.schema['items'] = schema(item);
+    if (description.children['item'] case final item?) keywords.schema['items'] = schema(item);
     keywords
       ..takeAll(const ['minItems', 'maxItems'])
       ..flag('unique', to: 'uniqueItems');
   }
 
-  void _mapKeywords(SchemaDescription d, _Keywords keywords) {
+  void _mapKeywords(SchemaDescription description, _Keywords keywords) {
     keywords.schema['type'] = 'object';
-    if (d.children['value'] case final value?) keywords.schema['additionalProperties'] = schema(value);
-    if (d.children['key'] case final key?) keywords.schema['propertyNames'] = schema(key);
+    if (description.children['value'] case final value?) keywords.schema['additionalProperties'] = schema(value);
+    if (description.children['key'] case final key?) keywords.schema['propertyNames'] = schema(key);
     keywords.take('maxKeys', to: 'maxProperties');
   }
 
@@ -169,13 +169,15 @@ final class JsonSchemaWriter {
   /// A request has the parts `path`, `query` and `body`. Its constraint `body` is `required` or `optional`. The
   /// constraint `together` stays in the extension too. JSON Schema cannot tell that the keys of a group are all
   /// `null` or all with values.
-  void _objectKeywords(SchemaDescription d, _Keywords keywords) {
+  void _objectKeywords(SchemaDescription description, _Keywords keywords) {
     final schema = keywords.schema..['type'] = 'object';
-    if (d.children.isNotEmpty) {
-      schema['properties'] = {for (final MapEntry(:key, :value) in d.children.entries) key: this.schema(value)};
+    if (description.children.isNotEmpty) {
+      schema['properties'] = {
+        for (final MapEntry(:key, :value) in description.children.entries) key: this.schema(value),
+      };
     }
     keywords.take('required');
-    if (d.type == 'request') {
+    if (description.type == 'request') {
       if (keywords.remove('body') == 'required') schema['required'] = ['body'];
     } else if (keywords.remove('strict') != false) {
       schema['additionalProperties'] = false;
@@ -183,10 +185,10 @@ final class JsonSchemaWriter {
     if (_dependentRequired(keywords.rest['together']) case final dependent?) schema['dependentRequired'] = dependent;
   }
 
-  void _unionKeywords(SchemaDescription d, _Keywords keywords) {
+  void _unionKeywords(SchemaDescription description, _Keywords keywords) {
     final discriminator = keywords.rest['discriminator'] as String?;
     keywords.schema['oneOf'] = [
-      for (final MapEntry(:key, :value) in d.children.entries)
+      for (final MapEntry(:key, :value) in description.children.entries)
         discriminator == null ? schema(value) : _variant(discriminator, key, value),
     ];
   }

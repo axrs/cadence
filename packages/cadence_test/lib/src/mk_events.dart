@@ -34,23 +34,29 @@ enum MkEventKind {
 /// the test fails. A body that is text stays text.
 /// Each other body is base64.
 abstract final class MkEvents {
-  /// Makes the REST API event of [r]. The [claims] are the claims of a Cognito authorizer. The default [claims] are
-  /// the claims of the principal of [r]. The default [resource] is `/{proxy+}`.
-  static Future<Map<String, Object?>> apiGatewayV1(MkRequest r, {Map<String, Object?>? claims, String? resource}) =>
-      _of(.apiGatewayV1, r, claims: claims, routeKey: resource);
+  /// Makes the REST API event of [request]. The [claims] are the claims of a Cognito authorizer. The default [claims] are
+  /// the claims of the principal of [request]. The default [resource] is `/{proxy+}`.
+  static Future<Map<String, Object?>> apiGatewayV1(
+    MkRequest request, {
+    Map<String, Object?>? claims,
+    String? resource,
+  }) => _of(.apiGatewayV1, request, claims: claims, routeKey: resource);
 
-  /// Makes the HTTP API event of [r]. The [claims] are the claims of a JWT authorizer. The default [claims] are the
-  /// claims of the principal of [r]. The default [routeKey] is `$default`.
-  static Future<Map<String, Object?>> apiGatewayV2(MkRequest r, {String? routeKey, Map<String, Object?>? claims}) =>
-      _of(.apiGatewayV2, r, claims: claims, routeKey: routeKey);
+  /// Makes the HTTP API event of [request]. The [claims] are the claims of a JWT authorizer. The default [claims] are the
+  /// claims of the principal of [request]. The default [routeKey] is `$default`.
+  static Future<Map<String, Object?>> apiGatewayV2(
+    MkRequest request, {
+    String? routeKey,
+    Map<String, Object?>? claims,
+  }) => _of(.apiGatewayV2, request, claims: claims, routeKey: routeKey);
 
-  /// Makes the Function URL event of [r].
-  static Future<Map<String, Object?>> functionUrl(MkRequest r) => _of(.functionUrl, r);
+  /// Makes the Function URL event of [request].
+  static Future<Map<String, Object?>> functionUrl(MkRequest request) => _of(.functionUrl, request);
 
-  /// Makes the load balancer event of [r]. If [multiValueHeaders] is `false`, the target group has no multi-value
+  /// Makes the load balancer event of [request]. If [multiValueHeaders] is `false`, the target group has no multi-value
   /// headers.
-  static Future<Map<String, Object?>> alb(MkRequest r, {bool multiValueHeaders = true}) =>
-      _of(multiValueHeaders ? .alb : .albSingleValue, r);
+  static Future<Map<String, Object?>> alb(MkRequest request, {bool multiValueHeaders = true}) =>
+      _of(multiValueHeaders ? .alb : .albSingleValue, request);
 
   /// Makes the event that EventBridge Scheduler sends for the [slot] of the scheduled job [job]
   /// (`SchedulerEvent.input`, with the time in place of the context attribute).
@@ -91,15 +97,15 @@ abstract final class MkEvents {
 
   static Future<Map<String, Object?>> _of(
     MkEventKind kind,
-    MkRequest r, {
+    MkRequest request, {
     Map<String, Object?>? claims,
     String? routeKey,
   }) async {
-    final raw = switch (r.toRaw()) {
+    final raw = switch (request.toRaw()) {
       Pass(:final value) => value,
-      Fail(:final issues) => fail('$r does not encode: ${issues.map((issue) => issue.code).toList()}'),
+      Fail(:final issues) => fail('$request does not encode: ${issues.map((issue) => issue.code).toList()}'),
     };
-    return eventOf(kind, raw, claims: claims ?? r.principal?.claims, routeKey: routeKey);
+    return eventOf(kind, raw, claims: claims ?? request.principal?.claims, routeKey: routeKey);
   }
 
   /// Makes the event of the [kind] for the [request]. The conformance adapters of Lambda use it.

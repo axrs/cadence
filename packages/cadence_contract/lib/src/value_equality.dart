@@ -14,23 +14,23 @@ library;
 abstract final class ValueEquality {
   /// Whether [a] and [b] are equal values. A collection is equal to a collection of the same kind with equal items.
   static bool equals(Object? a, Object? b) => switch ((a, b)) {
-    (final List<Object?> l, final List<Object?> r) =>
+    (final List<Object?> left, final List<Object?> right) =>
       // The check above keeps the index in the range of the list.
       // ignore: avoid-unsafe-collection-methods
-      l.length == r.length && Iterable<int>.generate(l.length).every((i) => equals(l[i], r[i])),
-    (final Set<Object?> l, final Set<Object?> r) => l.length == r.length && _sameItems(l, r),
-    (final Map<Object?, Object?> l, final Map<Object?, Object?> r) =>
-      l.length == r.length && l.keys.every((key) => r.containsKey(key) && equals(l[key], r[key])),
+      left.length == right.length && Iterable<int>.generate(left.length).every((i) => equals(left[i], right[i])),
+    (final Set<Object?> left, final Set<Object?> right) => left.length == right.length && _sameItems(left, right),
+    (final Map<Object?, Object?> left, final Map<Object?, Object?> right) =>
+      left.length == right.length && left.keys.every((key) => right.containsKey(key) && equals(left[key], right[key])),
     _ => a == b,
   };
 
-  /// Whether each item of [l] is equal to a different item of [r]. The sets have the same length.
+  /// Whether each item of [left] is equal to a different item of [right]. The sets have the same length.
   ///
-  /// Each item of [r] matches one item of [l] only. Thus `{[1], [1]}` is not equal to `{[1], [2]}`, in the two
+  /// Each item of [right] matches one item of [left] only. Thus `{[1], [1]}` is not equal to `{[1], [2]}`, in the two
   /// directions.
-  static bool _sameItems(Set<Object?> l, Set<Object?> r) {
-    final open = [...r];
-    for (final item in l) {
+  static bool _sameItems(Set<Object?> left, Set<Object?> right) {
+    final open = [...right];
+    for (final item in left) {
       final index = open.indexWhere((other) => equals(item, other));
       if (index < 0) return false;
       open.removeAt(index);

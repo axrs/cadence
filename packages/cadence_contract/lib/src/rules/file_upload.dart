@@ -417,23 +417,23 @@ bool _isText(List<int> bytes) {
   return size;
 }
 
-int _le16(List<int> b, int at) => b[at] | b[at + 1] << 8;
-int _le24(List<int> b, int at) => b[at] | b[at + 1] << 8 | b[at + 2] << 16;
-int _le32(List<int> b, int at) => _le24(b, at) | b[at + 3] << 24;
-int _be16(List<int> b, int at) => b[at] << 8 | b[at + 1];
-int _be32(List<int> b, int at) => _be16(b, at) << 16 | _be16(b, at + 2);
+int _le16(List<int> bytes, int at) => bytes[at] | bytes[at + 1] << 8;
+int _le24(List<int> bytes, int at) => bytes[at] | bytes[at + 1] << 8 | bytes[at + 2] << 16;
+int _le32(List<int> bytes, int at) => _le24(bytes, at) | bytes[at + 3] << 24;
+int _be16(List<int> bytes, int at) => bytes[at] << 8 | bytes[at + 1];
+int _be32(List<int> bytes, int at) => _be16(bytes, at) << 16 | _be16(bytes, at + 2);
 
 /// Reads the `IHDR` chunk. It must be the first chunk.
-(int, int)? _png(List<int> b) {
-  if (b.length < 24 || ascii.decode(b.sublist(12, 16), allowInvalid: true) != 'IHDR') return null;
-  return (_be32(b, 16), _be32(b, 20));
+(int, int)? _png(List<int> bytes) {
+  if (bytes.length < 24 || ascii.decode(bytes.sublist(12, 16), allowInvalid: true) != 'IHDR') return null;
+  return (_be32(bytes, 16), _be32(bytes, 20));
 }
 
 /// Reads the markers until the first start of frame (`SOF`).
-(int, int)? _jpeg(List<int> b) {
+(int, int)? _jpeg(List<int> bytes) {
   var at = 2;
-  while (at + 3 < b.length) {
-    final (:next, :size) = _jpegMarker(at, b);
+  while (at + 3 < bytes.length) {
+    final (:next, :size) = _jpegMarker(at, bytes);
     if (next == null) return size;
     at = next;
   }
@@ -443,23 +443,23 @@ int _be32(List<int> b, int at) => _be16(b, at) << 16 | _be16(b, at + 2);
 /// The result of a JPEG marker that stops the read with no size.
 const _jpegEnd = (next: null, size: null);
 
-/// Reads the marker at [at] of the JPEG bytes [b].
+/// Reads the marker at [at] of the JPEG bytes [bytes].
 ///
 /// Gives the index of the next marker. At a start of frame, gives no index and the size of the image. If the bytes
 /// are not correct, gives no index and no size.
-({int? next, (int, int)? size}) _jpegMarker(int at, List<int> b) {
+({int? next, (int, int)? size}) _jpegMarker(int at, List<int> bytes) {
   // The loop of `_jpeg` keeps the index in the range of the list.
   // ignore: avoid-unsafe-collection-methods
-  if (b[at] != 0xff) return _jpegEnd;
+  if (bytes[at] != 0xff) return _jpegEnd;
   // ignore: avoid-unsafe-collection-methods
-  final marker = b[at + 1];
+  final marker = bytes[at + 1];
   if (marker == 0xff) return (next: at + 1, size: null);
   if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd8)) return (next: at + 2, size: null);
   if (marker == 0xd9 || marker == 0xda) return _jpegEnd;
-  final length = _be16(b, at + 2);
+  final length = _be16(bytes, at + 2);
   if (length < 2) return _jpegEnd;
   if (!_isStartOfFrame(marker)) return (next: at + 2 + length, size: null);
-  return (next: null, size: at + 9 > b.length ? null : (_be16(b, at + 7), _be16(b, at + 5)));
+  return (next: null, size: at + 9 > bytes.length ? null : (_be16(bytes, at + 7), _be16(bytes, at + 5)));
 }
 
 /// Whether the JPEG [marker] is a start of frame (`SOF`). `C4`, `C8` and `CC` are other markers.
@@ -467,22 +467,22 @@ bool _isStartOfFrame(int marker) =>
     marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc;
 
 /// Reads the first chunk: `VP8 ` (lossy), `VP8L` (lossless) or `VP8X` (extended).
-(int, int)? _webp(List<int> b) {
-  if (b.length < 30) return null;
-  switch (ascii.decode(b.sublist(12, 16), allowInvalid: true)) {
+(int, int)? _webp(List<int> bytes) {
+  if (bytes.length < 30) return null;
+  switch (ascii.decode(bytes.sublist(12, 16), allowInvalid: true)) {
     case 'VP8 ':
       // The check above keeps the index in the range of the list.
       // ignore: avoid-unsafe-collection-methods
-      if (b[23] != 0x9d || b[24] != 0x01 || b[25] != 0x2a) return null;
-      return (_le16(b, 26) & 0x3fff, _le16(b, 28) & 0x3fff);
+      if (bytes[23] != 0x9d || bytes[24] != 0x01 || bytes[25] != 0x2a) return null;
+      return (_le16(bytes, 26) & 0x3fff, _le16(bytes, 28) & 0x3fff);
     case 'VP8L':
       // The check above keeps the index in the range of the list.
       // ignore: avoid-unsafe-collection-methods
-      if (b[20] != 0x2f) return null;
-      final bits = _le32(b, 21);
+      if (bytes[20] != 0x2f) return null;
+      final bits = _le32(bytes, 21);
       return ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
     case 'VP8X':
-      return (_le24(b, 24) + 1, _le24(b, 27) + 1);
+      return (_le24(bytes, 24) + 1, _le24(bytes, 27) + 1);
     default:
       return null;
   }
