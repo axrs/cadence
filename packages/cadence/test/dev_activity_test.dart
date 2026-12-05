@@ -69,7 +69,7 @@ void main() {
 
   Future<void> append(String id) => outbox.append([
     EffectEnvelope(
-      effectId: id,
+      effectId: EffectId(id),
       type: 'Created',
       data: {'id': id},
       eager: false,

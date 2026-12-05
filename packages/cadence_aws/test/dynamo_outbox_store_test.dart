@@ -13,7 +13,7 @@ const lease = Duration(minutes: 2);
 const grace = Duration(seconds: 30);
 
 EffectEnvelope envelope(String id) => EffectEnvelope(
-  effectId: id,
+  effectId: EffectId(id),
   type: 'ProductCreated',
   data: {'id': 'prd_$id'},
   eager: false,
@@ -87,7 +87,10 @@ void main() {
       test('inspect gives the open entries oldest first, or the dead entries with their issue codes', () async {
         expect(await underTest.appendInWork([envelope('a'), envelope('b'), envelope('c')], commit: true), isPass());
         await underTest.store.claim(limit: 1, lease: lease, eagerGrace: grace);
-        expect(await underTest.store.dead('a', issues: Issues.single(Unexpected(StateError('no route')))), isPass());
+        expect(
+          await underTest.store.dead(const EffectId('a'), issues: Issues.single(Unexpected(StateError('no route')))),
+          isPass(),
+        );
         final open = (await underTest.store.inspect()).valueOrNull!;
         expect([for (final record in open) record.effectId], unorderedEquals(['b', 'c']));
         expect(open.first.toData(), containsPair('endpoint', 'CreateProduct'));
@@ -99,7 +102,7 @@ void main() {
 
       test('data that is not Data gives a Fail, and the store writes no entry of the batch', () async {
         final bad = EffectEnvelope(
-          effectId: 'x',
+          effectId: const EffectId('x'),
           type: 'ProductCreated',
           data: {'at': Object()},
           eager: false,
@@ -115,7 +118,10 @@ void main() {
       test('a dead entry keeps its issues, and leaves the index of the open entries', () async {
         expect(await underTest.appendInWork([envelope('b')], commit: true), isPass());
         await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace);
-        expect(await underTest.store.dead('b', issues: Issues.single(Unexpected(StateError('no route')))), isPass());
+        expect(
+          await underTest.store.dead(const EffectId('b'), issues: Issues.single(Unexpected(StateError('no route')))),
+          isPass(),
+        );
         final read = await underTest.client('GetItem', {
           'TableName': underTest.table,
           'Key': {
@@ -132,7 +138,7 @@ void main() {
         expect(await underTest.appendInWork([envelope('a')], commit: true), isPass());
         await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace);
         final issues = Issues.single(const NotFound('note', id: 'nte_1'));
-        expect(await underTest.store.retryLater('a', at: start, issues: issues), isPass());
+        expect(await underTest.store.retryLater(const EffectId('a'), at: start, issues: issues), isPass());
         final updated = await underTest.client('UpdateItem', {
           'TableName': underTest.table,
           'Key': {
@@ -170,7 +176,7 @@ void main() {
           await store.claim(limit: 1, lease: lease, eagerGrace: grace),
           isFail(hasIssue(code: 'cadence.work_closed')),
         );
-        expect(await store.delivered('a'), isFail(hasIssue(code: 'cadence.work_closed')));
+        expect(await store.delivered(const EffectId('a')), isFail(hasIssue(code: 'cadence.work_closed')));
       });
     });
   });

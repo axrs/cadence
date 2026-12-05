@@ -165,7 +165,7 @@ final class InMemoryOutboxStore implements OutboxStore {
 
   /// Gives the envelope of the effect [id] from its [row].
   static EffectEnvelope _envelopeOf(String id, Map<String, Object?> row) => EffectEnvelope(
-    effectId: id,
+    effectId: EffectId(id),
     type: row['type']! as String,
     data: row['data'],
     eager: row['eager']! as bool,

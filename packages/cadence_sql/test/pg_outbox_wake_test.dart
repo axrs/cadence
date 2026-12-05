@@ -32,7 +32,7 @@ var _count = 0;
 EffectEnvelope _envelope() {
   final id = 'eff_${++_count}';
   return EffectEnvelope(
-    effectId: id,
+    effectId: EffectId(id),
     type: 'Pinged',
     data: {'id': id},
     eager: false,

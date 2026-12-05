@@ -9,7 +9,7 @@ const _grace = Duration(seconds: 30);
 
 /// An envelope of the effect [id], recorded [after] the start.
 EffectEnvelope _envelope(String id, {Duration after = .zero, bool eager = false, String? key}) => EffectEnvelope(
-  effectId: id,
+  effectId: EffectId(id),
   type: 'ProductCreated',
   data: {'productId': 'prd_$id'},
   eager: eager,
@@ -67,11 +67,11 @@ void main() {
     ]);
     clock.advance(const Duration(seconds: 3));
     expect(await claim(), [('a1', 1), ('b1', 1)]);
-    await outbox.retryLater('a1', at: clock.now(), issues: Issues.single(const Unavailable()));
+    await outbox.retryLater(const EffectId('a1'), at: clock.now(), issues: Issues.single(const Unavailable()));
     expect(await claim(), [('a1', 2)], reason: 'a2 waits for a1, also when a1 waits for a retry');
-    await outbox.delivered('a1');
+    await outbox.delivered(const EffectId('a1'));
     expect(await claim(), [('a2', 1)]);
-    await outbox.dead('a2', issues: Issues.single(const NotFound('product')));
+    await outbox.dead(const EffectId('a2'), issues: Issues.single(const NotFound('product')));
     expect(await claim(), [('a3', 1)], reason: 'a dead entry does not stop the next entry');
   });
 
@@ -80,7 +80,10 @@ void main() {
     clock.advance(_grace);
     await claim();
     final failure = Issues.single(const Unavailable());
-    expect(await outbox.retryLater('a', at: clock.now().add(const Duration(minutes: 1)), issues: failure), isPass());
+    expect(
+      await outbox.retryLater(const EffectId('a'), at: clock.now().add(const Duration(minutes: 1)), issues: failure),
+      isPass(),
+    );
     expect(outbox.pending.single.issues, failure);
     expect(await claim(), isEmpty, reason: 'the entry is not due');
     clock.advance(const Duration(minutes: 1));
@@ -91,8 +94,8 @@ void main() {
   test('a delivered entry and a dead entry are not claimed again; a dead entry keeps its issues', () async {
     await outbox.append([_envelope('a'), _envelope('b')]);
     await claim();
-    expect(await outbox.delivered('a'), isPass());
-    expect(await outbox.dead('b', issues: Issues.single(const NotFound('product'))), isPass());
+    expect(await outbox.delivered(const EffectId('a')), isPass());
+    expect(await outbox.dead(const EffectId('b'), issues: Issues.single(const NotFound('product'))), isPass());
     clock.advance(_lease);
     expect(await claim(), isEmpty);
     expect(outbox.withStatus(.delivered).single.envelope.effectId, 'a');

@@ -63,15 +63,15 @@ final class SqliteOutboxStoreUnderTest implements OutboxStoreUnderTest, OutboxSt
 
   @override
   Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
-      _in((inner) => inner.delivered(effectId, attempt: attempt));
+      _in((inner) => inner.delivered(EffectId(effectId), attempt: attempt));
 
   @override
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
-      _in((inner) => inner.retryLater(effectId, at: at, issues: issues, attempt: attempt));
+      _in((inner) => inner.retryLater(EffectId(effectId), at: at, issues: issues, attempt: attempt));
 
   @override
   Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
-      _in((inner) => inner.dead(effectId, issues: issues, attempt: attempt));
+      _in((inner) => inner.dead(EffectId(effectId), issues: issues, attempt: attempt));
 }
 
 void main() {
@@ -96,7 +96,7 @@ void main() {
     final at = DateTime.utc(2026, 12, 6, 11, 59, 59, 123, 456);
     final appended = await outbox.append([
       EffectEnvelope(
-        effectId: 'eff_1',
+        effectId: const EffectId('eff_1'),
         type: 'NoteAdded',
         data: const {'id': 'nte_1'},
         requestId: 'req_1',
@@ -122,7 +122,7 @@ void main() {
   test('reads the issues of a row in the stored form of an earlier version', () async {
     final outbox = SqliteOutboxStoreUnderTest(db);
     final recorded = EffectEnvelope(
-      effectId: 'eff_1',
+      effectId: const EffectId('eff_1'),
       type: 'NoteAdded',
       data: const {'id': 'nte_1'},
       requestId: 'req_1',

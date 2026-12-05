@@ -111,8 +111,12 @@ void main() {
 
     setUp(() => views = TaskViewStore(database));
 
-    EffectContext context(String effectId) =>
-        EffectContext(effectId: effectId, type: 'TaskChanged', requestId: 'req_1', recordedAt: DateTime.utc(2026));
+    EffectContext context(String effectId) => EffectContext(
+      effectId: EffectId(effectId),
+      type: 'TaskChanged',
+      requestId: 'req_1',
+      recordedAt: DateTime.utc(2026),
+    );
 
     const created = TaskChanged(taskId: 'tsk_1', change: .created, version: 1, title: 'a', done: false);
     const updated = TaskChanged(taskId: 'tsk_1', change: .updated, version: 2, title: 'b', done: true);

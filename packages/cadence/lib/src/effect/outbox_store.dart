@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../job/job_store.dart';
+import 'effect_id.dart';
 
 /// One recorded effect, as the outbox keeps it.
 ///
@@ -27,7 +28,7 @@ final class EffectEnvelope {
   });
 
   /// The id of the effect, a ULID. Use it as the idempotency key of the delivery.
-  final String effectId;
+  final EffectId effectId;
 
   /// The name of the contract of the effect, for example `ProductCreated`.
   final String type;
@@ -120,7 +121,7 @@ abstract interface class OutboxStore {
   ///
   /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
   /// `Fail` with [claimLost]: the lease ended, and another relay claimed the entry.
-  Future<Checked<void>> delivered(String effectId, {int? attempt});
+  Future<Checked<void>> delivered(EffectId effectId, {int? attempt});
 
   /// Records that the delivery of [effectId] failed with [issues]. The entry is pending again, and due [at].
   ///
@@ -128,7 +129,7 @@ abstract interface class OutboxStore {
   ///
   /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
   /// `Fail` with [claimLost]: the lease ended, and another relay claimed the entry.
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt});
+  Future<Checked<void>> retryLater(EffectId effectId, {required DateTime at, required Issues issues, int? attempt});
 
   /// Records that the delivery of [effectId] failed with [issues], and must not be tried again.
   ///
@@ -137,7 +138,7 @@ abstract interface class OutboxStore {
   ///
   /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
   /// `Fail` with [claimLost]: the lease ended, and another relay claimed the entry.
-  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt});
+  Future<Checked<void>> dead(EffectId effectId, {required Issues issues, int? attempt});
 
   /// Adds each of the [envelopes] with [add], one after the other.
   ///

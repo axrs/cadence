@@ -9,6 +9,7 @@ import '../telemetry/logger.dart';
 import '../trace/outbound_context.dart';
 import '../trace/span_context.dart';
 import 'analytics.dart';
+import 'effect_id.dart';
 import 'event_publisher.dart';
 
 /// The facts that an effect handler gets about the effect.
@@ -28,7 +29,7 @@ final class EffectContext {
   }) : _logger = logger;
 
   /// The id of the effect, a ULID. It does not change across retries. Use it as the idempotency key downstream.
-  final String effectId;
+  final EffectId effectId;
 
   /// The name of the type of the effect: the name of the contract, or the name of the route.
   final String type;

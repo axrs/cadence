@@ -191,7 +191,7 @@ void main() {
     test('trace comes from the traceparent and tracestate, and timeLeft from the deadline', () {
       final clock = MkClock(_start);
       final ctx = EffectContext(
-        effectId: 'eff_1',
+        effectId: const EffectId('eff_1'),
         type: 'Called',
         requestId: 'req_1',
         recordedAt: _start,
@@ -207,7 +207,12 @@ void main() {
     });
 
     test('a context with no traceparent has no trace, and no trace headers', () {
-      final ctx = EffectContext(effectId: 'eff_1', type: 'Called', requestId: 'req_1', recordedAt: _start);
+      final ctx = EffectContext(
+        effectId: const EffectId('eff_1'),
+        type: 'Called',
+        requestId: 'req_1',
+        recordedAt: _start,
+      );
       expect(ctx.trace, isNull);
       expect(ctx.outboundHeaders(), isEmpty);
       expect(ctx.timeLeft(), isNull);

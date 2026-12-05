@@ -175,7 +175,7 @@ App<Object?, Object?> _appWithoutOutbox() => App.build(
 ).valueOrNull!;
 
 EffectEnvelope _envelope(String id) => .new(
-  effectId: id,
+  effectId: EffectId(id),
   type: 'Note',
   data: id,
   eager: false,

@@ -63,6 +63,7 @@ export 'src/codec/multipart_codec.dart';
 export 'src/codec/unwritable_value.dart';
 export 'src/config/config_source.dart';
 export 'src/effect/analytics.dart';
+export 'src/effect/effect_id.dart';
 export 'src/effect/effect_registry.dart';
 export 'src/effect/effects.dart';
 export 'src/effect/event_publisher.dart';

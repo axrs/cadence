@@ -39,7 +39,7 @@ void main() {
     final publisher = FakeEventPublisher();
     final route = _route();
     final ctx = EffectContext(
-      effectId: 'eff_1',
+      effectId: const EffectId('eff_1'),
       type: 'ProductCreated',
       requestId: 'req_1',
       recordedAt: _at,
@@ -75,7 +75,12 @@ void main() {
 
   test('an event with no trace has no traceparent', () async {
     final publisher = FakeEventPublisher();
-    final ctx = EffectContext(effectId: 'eff_2', type: 'ProductCreated', requestId: 'req_2', recordedAt: _at);
+    final ctx = EffectContext(
+      effectId: const EffectId('eff_2'),
+      type: 'ProductCreated',
+      requestId: 'req_2',
+      recordedAt: _at,
+    );
     await _route().handle(const ProductCreated('prd_2'), ctx, publisher);
     expect(publisher.events.single.toData().containsKey('traceparent'), isFalse);
   });
@@ -97,7 +102,7 @@ void main() {
     );
     await outbox.append([
       EffectEnvelope(
-        effectId: 'eff_3',
+        effectId: const EffectId('eff_3'),
         type: 'ProductCreated',
         data: const {'productId': 'prd_3'},
         eager: false,

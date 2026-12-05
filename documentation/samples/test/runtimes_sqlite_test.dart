@@ -35,7 +35,7 @@ void main() {
     )).valueOrNull!;
     final added = await SqliteOutboxStore(work.deps.tx!).append([
       EffectEnvelope(
-        effectId: 'eff_1',
+        effectId: const EffectId('eff_1'),
         type: 'ProductCreated',
         data: const <String, Object?>{'id': 'prd_1'},
         eager: false,

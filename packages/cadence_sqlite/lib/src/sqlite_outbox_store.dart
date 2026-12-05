@@ -118,19 +118,19 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
 
   /// Records that the effect [effectId] was delivered. If there is no entry [effectId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+  Future<Checked<void>> delivered(EffectId effectId, {int? attempt}) =>
       _finish(_delivered, effectId, [attempt], attempt: attempt);
 
   /// Makes the entry [effectId] pending again, and due [at]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+  Future<Checked<void>> retryLater(EffectId effectId, {required DateTime at, required Issues issues, int? attempt}) =>
       _finish(_retryLater, effectId, [_us(at), _issuesText(issues), attempt], attempt: attempt);
 
   /// Records that the entry [effectId] is dead, with its [issues]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+  Future<Checked<void>> dead(EffectId effectId, {required Issues issues, int? attempt}) =>
       _finish(_dead, effectId, [_issuesText(issues), attempt], attempt: attempt);
 
   /// Runs the [statement] that changes the entry [effectId]. If it changes no row, gives `Fail`: with `Conflict` if
@@ -173,7 +173,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
 
   static OutboxEntry _entryOf(Map<String, Object?> row) => .new(
     EffectEnvelope(
-      effectId: row['effect_id'] as String? ?? '',
+      effectId: EffectId(row['effect_id'] as String? ?? ''),
       type: row['type'] as String? ?? '',
       data: StoredData.fromText(row['data']),
       eager: row['eager'] == 1,

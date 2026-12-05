@@ -16,7 +16,7 @@ const lease = Duration(minutes: 2);
 const grace = Duration(seconds: 30);
 
 EffectEnvelope envelope(String id) => EffectEnvelope(
-  effectId: id,
+  effectId: EffectId(id),
   type: 'ProductCreated',
   data: {'id': 'prd_$id'},
   eager: false,
@@ -87,15 +87,15 @@ final class PgOutboxStoreUnderTest implements OutboxStoreUnderTest, OutboxStore 
 
   @override
   Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
-      _in((store) => store.delivered(effectId, attempt: attempt));
+      _in((store) => store.delivered(EffectId(effectId), attempt: attempt));
 
   @override
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
-      _in((store) => store.retryLater(effectId, at: at, issues: issues, attempt: attempt));
+      _in((store) => store.retryLater(EffectId(effectId), at: at, issues: issues, attempt: attempt));
 
   @override
   Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
-      _in((store) => store.dead(effectId, issues: issues, attempt: attempt));
+      _in((store) => store.dead(EffectId(effectId), issues: issues, attempt: attempt));
 }
 
 void main() {
@@ -179,7 +179,7 @@ void main() {
       final store = work.deps;
       expect((await store.append([envelope('a')])).issuesOrNull!.single.kind, isA<WorkClosed>());
       expect((await store.claim(limit: 1, lease: lease, eagerGrace: grace)).isPass, isFalse);
-      expect((await store.delivered('a')).issuesOrNull!.single.kind, isA<WorkClosed>());
+      expect((await store.delivered(const EffectId('a'))).issuesOrNull!.single.kind, isA<WorkClosed>());
     });
   });
 }

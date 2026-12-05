@@ -138,7 +138,7 @@ void main() {
     expect((parsed.event as ProductViewed).productId, 'prd_2');
     expect(route.decode({'productId': ''}).isFail, isTrue);
     final ctx = EffectContext(
-      effectId: 'eff_1',
+      effectId: const EffectId('eff_1'),
       type: 'ProductViewed',
       requestId: 'req_9',
       recordedAt: DateTime.utc(2026),
@@ -157,7 +157,7 @@ void main() {
     final event = AnalyticsEvent(
       name: 'ProductViewed',
       data: const {},
-      effectId: 'eff_1',
+      effectId: const EffectId('eff_1'),
       requestId: 'req_1',
       recordedAt: DateTime.utc(2026),
     );
@@ -166,7 +166,7 @@ void main() {
     final timed = AnalyticsEvent(
       name: 'ProductViewed',
       data: {'at': DataTimestamp(DateTime.utc(2026, 12, 8)), 'price': DataDecimal(BigInt.from(1250), 2)},
-      effectId: 'eff_1',
+      effectId: const EffectId('eff_1'),
       requestId: 'req_1',
       recordedAt: DateTime.utc(2026),
     );
@@ -232,7 +232,12 @@ final class Paid {
 Future<AnalyticsEvent> _deliver(AnalyticsPolicy policy) async {
   final sent = <AnalyticsEvent>[];
   final route = EffectRoute.analytics<Shared, Object?>(Shared.contract, sink: (_) => _Keep(sent), policy: policy);
-  final ctx = EffectContext(effectId: 'eff_1', type: 'Shared', requestId: 'req_1', recordedAt: DateTime.utc(2026));
+  final ctx = EffectContext(
+    effectId: const EffectId('eff_1'),
+    type: 'Shared',
+    requestId: 'req_1',
+    recordedAt: DateTime.utc(2026),
+  );
   await route.handle(const Analytics(Shared('usr_1', ['a@example.com', 'b@example.com'])), ctx, null);
   return sent.single;
 }

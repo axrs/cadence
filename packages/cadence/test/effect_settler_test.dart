@@ -188,7 +188,7 @@ void main() {
   group('EffectSettler', () {
     const settler = EffectSettler<String>(EffectRegistry.none(), maxEffects: 1);
     final at = DateTime.utc(2026, 12, 13);
-    RecordedEffect record(Object effect, String id) => RecordedEffect(effect, effectId: id, recordedAt: at);
+    RecordedEffect record(Object effect, String id) => RecordedEffect(effect, effectId: EffectId(id), recordedAt: at);
     final full = EffectSettler<String>(registry, maxEffects: 10);
 
     test('check gives the limit first, then each type with no route', () {

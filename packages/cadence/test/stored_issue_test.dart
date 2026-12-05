@@ -17,7 +17,7 @@ final class Stocked extends DomainIssue {
 }
 
 EffectEnvelope envelope(String id) => EffectEnvelope(
-  effectId: id,
+  effectId: EffectId(id),
   type: 'ProductCreated',
   data: {'id': id},
   eager: false,

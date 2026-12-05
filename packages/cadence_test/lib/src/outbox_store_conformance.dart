@@ -142,7 +142,7 @@ final class _OutboxSuite {
 
   /// Gives an envelope with the effect [id], recorded [after] the start.
   EffectEnvelope envelope(String id, {Duration after = .zero, bool eager = false, String? orderingKey}) => .new(
-    effectId: id,
+    effectId: EffectId(id),
     type: 'ProductCreated',
     data: {
       'id': 'prd_$id',
@@ -254,9 +254,9 @@ final class _OutboxSuite {
     ]);
     underTest.advance(const Duration(seconds: 5));
     expect(await claimIds(), ['a1#1', 'b1#1']);
-    await passes(underTest.store.delivered('a1'));
+    await passes(underTest.store.delivered(const EffectId('a1')));
     expect(await claimIds(), ['a2#1']);
-    await passes(underTest.store.dead('a2', issues: Issues.single(const UpstreamFailed('payments'))));
+    await passes(underTest.store.dead(const EffectId('a2'), issues: Issues.single(const UpstreamFailed('payments'))));
     expect(await claimIds(), ['a3#1']);
   }
 
@@ -265,7 +265,9 @@ final class _OutboxSuite {
     await append([envelope('a')]);
     await claimIds();
     final issues = Issues.single(const NotFound('product', id: 'prd_a'));
-    await passes(underTest.store.retryLater('a', at: start.add(const Duration(minutes: 5)), issues: issues));
+    await passes(
+      underTest.store.retryLater(const EffectId('a'), at: start.add(const Duration(minutes: 5)), issues: issues),
+    );
     underTest.advance(const Duration(minutes: 4));
     expect(await claimIds(), isEmpty);
     underTest.advance(const Duration(minutes: 1));
@@ -280,8 +282,8 @@ final class _OutboxSuite {
   Future<void> deliveredAndDeadAreNotClaimed() async {
     await append([envelope('a'), envelope('b')]);
     await claimIds();
-    await passes(underTest.store.delivered('a'));
-    await passes(underTest.store.dead('b', issues: Issues.single(Unexpected(StateError('no route')))));
+    await passes(underTest.store.delivered(const EffectId('a')));
+    await passes(underTest.store.dead(const EffectId('b'), issues: Issues.single(Unexpected(StateError('no route')))));
     underTest.advance(_lease);
     expect(await claimIds(), isEmpty);
   }
@@ -294,12 +296,12 @@ final class _OutboxSuite {
     expect(await claimIds(), ['a#2']);
     final issues = Issues.single(const UpstreamFailed('payments'));
     final lost = failsWith(equals(OutboxStore.claimLost));
-    expect(await underTest.store.delivered('a', attempt: 1), lost);
-    expect(await underTest.store.retryLater('a', at: start, issues: issues, attempt: 1), lost);
-    expect(await underTest.store.dead('a', issues: issues, attempt: 1), lost);
-    await passes(underTest.store.delivered('a', attempt: 2));
+    expect(await underTest.store.delivered(const EffectId('a'), attempt: 1), lost);
+    expect(await underTest.store.retryLater(const EffectId('a'), at: start, issues: issues, attempt: 1), lost);
+    expect(await underTest.store.dead(const EffectId('a'), issues: issues, attempt: 1), lost);
+    await passes(underTest.store.delivered(const EffectId('a'), attempt: 2));
     expect(
-      await underTest.store.retryLater('a', at: start, issues: issues, attempt: 2),
+      await underTest.store.retryLater(const EffectId('a'), at: start, issues: issues, attempt: 2),
       lost,
       reason: 'a delivered entry is not claimed',
     );
@@ -311,9 +313,9 @@ final class _OutboxSuite {
   Future<void> unknownEntryIsNotFound() async {
     final issues = Issues.single(const UpstreamFailed('payments'));
     final notFound = failsWith(isA<NotFound>());
-    expect(await underTest.store.delivered('none'), notFound);
-    expect(await underTest.store.retryLater('none', at: start, issues: issues), notFound);
-    expect(await underTest.store.dead('none', issues: issues), notFound);
+    expect(await underTest.store.delivered(const EffectId('none')), notFound);
+    expect(await underTest.store.retryLater(const EffectId('none'), at: start, issues: issues), notFound);
+    expect(await underTest.store.dead(const EffectId('none'), issues: issues), notFound);
   }
 
   /// The test: a second entry with the same effect id is a Conflict.

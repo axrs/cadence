@@ -1,6 +1,7 @@
 /// The effects that a handler records.
 library;
 
+import 'effect_id.dart';
 import 'ulid.dart';
 
 /// An effect that a handler recorded, with the id and the time of the record.
@@ -12,7 +13,7 @@ final class RecordedEffect {
   final Object effect;
 
   /// The id of the effect, a ULID. It does not change across retries. Use it as the idempotency key downstream.
-  final String effectId;
+  final EffectId effectId;
 
   /// The time of the record.
   final DateTime recordedAt;
@@ -42,7 +43,7 @@ final class Effects {
   /// Gives the record, with the id of the effect. This method does not fail. If the registry has no route for the
   /// type of [effect], the engine finds the problem when it settles the request.
   RecordedEffect record(Object effect) {
-    final entry = RecordedEffect(effect, effectId: _newId(), recordedAt: _clock());
+    final entry = RecordedEffect(effect, effectId: EffectId(_newId()), recordedAt: _clock());
     _records.add(entry);
     return entry;
   }

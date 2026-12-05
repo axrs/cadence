@@ -19,7 +19,12 @@ final class Deps {
   final List<String> purged = [];
 }
 
-final context = EffectContext(effectId: 'eff_1', type: 'CachePurged', requestId: 'req_1', recordedAt: _epoch);
+final context = EffectContext(
+  effectId: const EffectId('eff_1'),
+  type: 'CachePurged',
+  requestId: 'req_1',
+  recordedAt: _epoch,
+);
 final _epoch = DateTime.utc(2026);
 
 void main() {

@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 
 import '../support/json_value.dart';
 import '../telemetry/logger.dart';
+import 'effect_id.dart';
 import 'effects.dart';
 
 /// The effect of one analytics event. Record it with `ctx.effects.analytics(event)`.
@@ -55,7 +56,7 @@ final class AnalyticsEvent {
 
   /// The id of the effect. A sink can use it to remove a duplicate, because delivery through the outbox is at
   /// least one time.
-  final String effectId;
+  final EffectId effectId;
 
   /// The id of the request that recorded the event.
   final String requestId;

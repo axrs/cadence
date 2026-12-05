@@ -33,7 +33,7 @@ void main() {
   test('an EffectContext adds the fields of the effect, and keeps the request id of the logger of the engine', () {
     final (logger, lines) = _capture({'requestId': 'req_7', 'method': 'POST'});
     EffectContext(
-      effectId: 'eff_1',
+      effectId: const EffectId('eff_1'),
       type: 'ProductCreated',
       requestId: 'job_1',
       traceId: 'trace_7',
@@ -49,7 +49,12 @@ void main() {
   });
 
   test('an EffectContext with no logger drops each line, and gives the request id of the effect', () {
-    final ctx = EffectContext(effectId: 'eff_1', type: 'T', requestId: 'req_1', recordedAt: DateTime.utc(2026));
+    final ctx = EffectContext(
+      effectId: const EffectId('eff_1'),
+      type: 'T',
+      requestId: 'req_1',
+      recordedAt: DateTime.utc(2026),
+    );
     expect(ctx.logger.context, containsPair('requestId', 'req_1'));
     ctx.logger.info('x');
   });

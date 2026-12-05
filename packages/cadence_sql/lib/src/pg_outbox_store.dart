@@ -123,19 +123,19 @@ RETURNING 1''');
 
   /// Records that the effect [effectId] was delivered. If there is no entry [effectId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+  Future<Checked<void>> delivered(EffectId effectId, {int? attempt}) =>
       _finish(_delivered, effectId, const {}, attempt: attempt);
 
   /// Makes the entry [effectId] pending again, and due [at]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+  Future<Checked<void>> retryLater(EffectId effectId, {required DateTime at, required Issues issues, int? attempt}) =>
       _finish(_retryLater, effectId, {'at': at.toUtc(), 'issues': StoredIssue.toJson(issues)}, attempt: attempt);
 
   /// Records that the entry [effectId] is dead, with its [issues]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+  Future<Checked<void>> dead(EffectId effectId, {required Issues issues, int? attempt}) =>
       _finish(_dead, effectId, {'issues': StoredIssue.toJson(issues)}, attempt: attempt);
 
   /// Runs the [statement] that changes the entry [effectId]. If it changes no row, gives `Fail`: with `Conflict` if
@@ -172,7 +172,7 @@ RETURNING 1''');
     final [effectId, type, data, eager, requestId, endpoint, recordedAt] = row.sublist(0, 7);
     final [orderingKey, traceId, traceparent, subject, version] = row.sublist(7, 12);
     return EffectEnvelope(
-      effectId: effectId! as String,
+      effectId: EffectId(effectId! as String),
       type: type! as String,
       data: data,
       eager: eager! as bool,

@@ -244,7 +244,7 @@ final class DynamoOutboxStore implements OutboxStore {
   };
 
   @override
-  Future<Checked<void>> delivered(String effectId, {int? attempt}) => _close(
+  Future<Checked<void>> delivered(EffectId effectId, {int? attempt}) => _close(
     'SET #status = :status REMOVE #open, leaseUntil',
     {':status': textValue('delivered')},
     effectId,
@@ -252,7 +252,7 @@ final class DynamoOutboxStore implements OutboxStore {
   );
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+  Future<Checked<void>> retryLater(EffectId effectId, {required DateTime at, required Issues issues, int? attempt}) =>
       _close(
         'SET #status = :status, due = :due, issues = :issues REMOVE leaseUntil',
         {
@@ -265,7 +265,7 @@ final class DynamoOutboxStore implements OutboxStore {
       );
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) => _close(
+  Future<Checked<void>> dead(EffectId effectId, {required Issues issues, int? attempt}) => _close(
     'SET #status = :status, issues = :issues REMOVE #open, leaseUntil',
     {':status': textValue('dead'), ':issues': textValue(jsonEncode(StoredIssue.toJson(issues)))},
     effectId,
@@ -375,7 +375,7 @@ final class DynamoOutboxStore implements OutboxStore {
   static EffectEnvelope _envelopeOf(Map<String, Object?> item) {
     final stored = _json('envelope', item)! as Map<String, Object?>;
     return EffectEnvelope(
-      effectId: textOf('pk', item)!,
+      effectId: EffectId(textOf('pk', item)!),
       type: stored['type']! as String,
       data: stored['data'],
       eager: _bool('eager', item),

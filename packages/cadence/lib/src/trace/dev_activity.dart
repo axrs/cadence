@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../effect/effect_id.dart';
 import '../effect/outbox_store.dart';
 import '../job/job.dart';
 import '../job/job_id.dart';
@@ -300,7 +301,7 @@ final class _ObservedOutbox implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId, {int? attempt}) async {
+  Future<Checked<void>> delivered(EffectId effectId, {int? attempt}) async {
     final result = await _inner.delivered(effectId, attempt: attempt);
     if (result is Pass) _activity._entry(effectId, 'delivered');
     return result;
@@ -308,7 +309,7 @@ final class _ObservedOutbox implements OutboxStore {
 
   @override
   Future<Checked<void>> retryLater(
-    String effectId, {
+    EffectId effectId, {
     required DateTime at,
     required Issues issues,
     int? attempt,
@@ -319,7 +320,7 @@ final class _ObservedOutbox implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) async {
+  Future<Checked<void>> dead(EffectId effectId, {required Issues issues, int? attempt}) async {
     final result = await _inner.dead(effectId, issues: issues, attempt: attempt);
     if (result is Pass) _activity._entry(effectId, 'dead', issues: issues);
     return result;

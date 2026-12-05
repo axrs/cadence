@@ -119,7 +119,7 @@ void main() {
 
   group('InMemoryOutboxStore', () {
     EffectEnvelope envelope(String id, {String? key, int second = 0}) => EffectEnvelope(
-      effectId: id,
+      effectId: EffectId(id),
       type: 'ProductCreated',
       data: {'productId': id},
       eager: false,
@@ -157,8 +157,8 @@ void main() {
           entry.envelope.effectId,
       ];
       expect(await claim(), ['a1', 'b1']);
-      await outbox.delivered('a1');
-      await outbox.dead('b1', issues: Issues.single(const NotFound('product')));
+      await outbox.delivered(const EffectId('a1'));
+      await outbox.dead(const EffectId('b1'), issues: Issues.single(const NotFound('product')));
       expect(await claim(), ['a2']);
       await work.commit();
       expect(root.database!.outbox.entries.map((e) => e.status), ['delivered', 'dead', 'claimed']);

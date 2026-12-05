@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wrap the id of an effect in a value type
 - feature: wrap the ids of webhooks and SQS messages in value types
 - feature: wrap the id of a job in a value type
 

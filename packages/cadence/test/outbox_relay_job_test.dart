@@ -83,7 +83,7 @@ void main() {
   Future<void> append(List<String> ids) => outbox.append([
     for (final id in ids)
       EffectEnvelope(
-        effectId: id,
+        effectId: EffectId(id),
         type: 'ProductCreated',
         data: {'productId': id},
         eager: false,
@@ -196,13 +196,14 @@ final class _FlakyOutbox implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId, {int? attempt}) => inner.delivered(effectId, attempt: attempt);
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      inner.delivered(EffectId(effectId), attempt: attempt);
 
   @override
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
-      inner.retryLater(effectId, at: at, issues: issues, attempt: attempt);
+      inner.retryLater(EffectId(effectId), at: at, issues: issues, attempt: attempt);
 
   @override
   Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
-      inner.dead(effectId, issues: issues, attempt: attempt);
+      inner.dead(EffectId(effectId), issues: issues, attempt: attempt);
 }

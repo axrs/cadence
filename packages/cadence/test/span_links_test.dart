@@ -130,7 +130,7 @@ void main() {
     );
 
     EffectEnvelope envelope({String? traceparent}) => EffectEnvelope(
-      effectId: 'eff_1',
+      effectId: const EffectId('eff_1'),
       type: 'Indexed',
       data: {'key': 'a'},
       eager: false,

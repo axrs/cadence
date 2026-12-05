@@ -38,7 +38,7 @@ EffectEnvelope _envelope(
   String? key,
   Duration after = .zero,
 }) => EffectEnvelope(
-  effectId: id,
+  effectId: EffectId(id),
   type: type,
   data: data ?? {'productId': 'prd_$id'},
   eager: eager,

@@ -31,7 +31,7 @@ final effects = EffectRegistry<String>([
 ]);
 
 EffectEnvelope envelope(String id) => EffectEnvelope(
-  effectId: id,
+  effectId: EffectId(id),
   type: 'Note',
   data: id,
   eager: false,
