@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: wrap the id of an upload in a value type
 
 ## 0.6.0

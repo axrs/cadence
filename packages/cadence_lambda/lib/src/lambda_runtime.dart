@@ -10,52 +10,14 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'dispatch.dart';
 import 'event_format.dart';
-
 import 'invocation.dart';
 import 'lambda_error.dart';
 import 'payload_limits.dart';
 import 'response_stream.dart';
 import 'runtime_client.dart';
 
-/// The answer of one invocation: a [BufferedReply] with a payload, or a [StreamedReply] with a streamed body.
-sealed class LambdaReply {
-  /// Makes a [BufferedReply] with the [payload]. The runtime runs [afterResponse] after it sends the payload.
-  const factory LambdaReply(Object? payload, {Future<void> Function()? afterResponse}) = BufferedReply;
-
-  /// Makes a [StreamedReply] with the [body] of the [contentType]. The runtime runs [afterResponse] after the last
-  /// chunk.
-  const factory LambdaReply.streamed(
-    Stream<List<int>> body, {
-    required String contentType,
-    Future<void> Function()? afterResponse,
-  }) = StreamedReply;
-
-  const LambdaReply._({this.afterResponse});
-
-  /// The work after the response, for example the `afterCommit` effects, or `null`.
-  final Future<void> Function()? afterResponse;
-}
-
-/// The answer of one invocation with a payload. The client encodes the payload as JSON.
-final class BufferedReply extends LambdaReply {
-  /// Makes the answer with the [payload].
-  const BufferedReply(this.payload, {super.afterResponse}) : super._();
-
-  /// The response of the invocation.
-  final Object? payload;
-}
-
-/// The answer of one invocation with the streamed [body] of a response.
-final class StreamedReply extends LambdaReply {
-  /// Makes the answer with the [body] of the [contentType].
-  const StreamedReply(this.body, {required this.contentType, super.afterResponse}) : super._();
-
-  /// The bytes of the response.
-  final Stream<List<int>> body;
-
-  /// The content type of the [body].
-  final String contentType;
-}
+part 'lambda_reply.dart';
+part 'invocation_loop.dart';
 
 /// Makes the state of a warm execution environment, for example the `App`. The runtime calls it one time.
 typedef LambdaInit<S> = FutureOr<Checked<S>> Function();
@@ -317,126 +279,6 @@ final class LambdaRuntime {
       Pass(value: final state) => _loop(client, state, handle),
     };
   }
-
-  /// Calls [init] one time. If [init] gives a `Fail` or throws, reports each issue to `/init/error`.
-  static Future<Checked<S>> _start<S>(LambdaRuntimeClient client, LambdaInit<S> init) async {
-    final Checked<S> started;
-    try {
-      started = await init();
-    } on Object catch (error, stackTrace) {
-      final failure = LambdaError('Runtime.InitError', 'init threw: $error', stackTrace: _lines(stackTrace));
-      return _failInit(client, failure, Issues.single(Unexpected(error, stackTrace)));
-    }
-    return switch (started) {
-      Pass() => started,
-      Fail(:final issues) => _failInit(client, LambdaError('Runtime.InitError', describeIssues(issues)), issues),
-    };
-  }
-
-  /// Gets each next invocation, and answers it with [handle] and the [state]. Stops only if the Runtime API fails.
-  static Future<Checked<void>> _loop<S>(LambdaRuntimeClient client, S state, LambdaHandle<S> handle) async {
-    while (true) {
-      final Invocation invocation;
-      switch (await client.next()) {
-        case Pass(:final value):
-          invocation = value;
-        case Fail(:final issues):
-          return Fail(issues);
-      }
-      if (await _invoke(client, invocation, () => handle(state, invocation)) case Fail(:final issues)) {
-        return Fail(issues);
-      }
-    }
-  }
-
-  /// Answers the [invocation] with the reply of [run], and then runs the work after the response.
-  ///
-  /// If [run] gives a `Fail` or throws, sends the error of the invocation. Gives a `Fail` only if the Runtime API
-  /// fails.
-  static Future<Checked<void>> _invoke(
-    LambdaRuntimeClient client,
-    Invocation invocation,
-    Future<Checked<LambdaReply>> Function() run,
-  ) async {
-    final LambdaReply reply;
-    try {
-      switch (await _within(invocation, run)) {
-        case Pass(:final value):
-          reply = value;
-        case Fail(:final issues):
-          return await client.error(
-            invocation.requestId,
-            LambdaError('Runtime.InvocationError', describeIssues(issues)),
-          );
-      }
-    } on Object catch (error, stackTrace) {
-      final failure = LambdaError('Runtime.Unexpected', 'handle threw: $error', stackTrace: _lines(stackTrace));
-      return client.error(invocation.requestId, failure);
-    }
-    if (await _send(client, invocation, reply) case Fail(:final issues)) return Fail(issues);
-    if (reply.afterResponse case final work?) await _after(invocation, work);
-    return Checked.ok;
-  }
-
-  /// Sends the [reply] of the [invocation]: its payload, or its streamed body.
-  ///
-  /// A failure of the streamed body is a failure of this invocation only. Then the error goes to the log, and the
-  /// result is a `Pass`.
-  static Future<Checked<void>> _send(LambdaRuntimeClient client, Invocation invocation, LambdaReply reply) async {
-    Object? bodyError;
-    final sent = switch (reply) {
-      StreamedReply(:final body, :final contentType) => client.stream(
-        invocation.requestId,
-        body.handleError((Object error, StackTrace stackTrace) {
-          bodyError = error;
-          Error.throwWithStackTrace(error, stackTrace);
-        }),
-        contentType: contentType,
-      ),
-      BufferedReply(:final payload) => client.respond(invocation.requestId, payload),
-    };
-    if (await sent case Fail(:final issues)) {
-      // A failure of the body is a failure of this invocation only, not of the Runtime API. Write it to the log,
-      // and continue the loop. The work after the response still runs, because the handler finished.
-      if (bodyError == null) return Fail(issues);
-      _logBodyError(invocation, bodyError);
-    }
-    return Checked.ok;
-  }
-
-  // A closure sets the error, so the check before the call cannot make its type not null.
-  static void _logBodyError(Invocation invocation, Object? error) => stderr.writeln(
-    'cadence: the streamed body of the invocation ${invocation.requestId} failed: ${error ?? 'an unknown error'}',
-  );
-
-  static Future<T> _within<T>(Invocation invocation, Future<T> Function() run) =>
-      runZoned(run, zoneValues: {_invocationKey: invocation});
-
-  /// Runs the [work] after the response of [invocation], until it completes or until the margin before the
-  /// deadline. The client has its response, so an exception of the work does not stop the loop.
-  static Future<void> _after(Invocation invocation, Future<void> Function() work) async {
-    final Future<void> done;
-    try {
-      done = _within(invocation, work).catchError((Object _) {});
-    } on Object {
-      return;
-    }
-    final left = invocation.deadline.subtract(afterResponseMargin).difference(DateTime.now().toUtc());
-    if (left <= .zero) return;
-    await done.timeout(left, onTimeout: () {});
-  }
-
-  /// Reports the [failure] of the start to `/init/error`, and gives the [issues] with the issues of the report.
-  static Future<Fail<Never>> _failInit(LambdaRuntimeClient client, LambdaError failure, Issues issues) async {
-    final reported = await client.initError(failure);
-    return Fail(switch (reported) {
-      Fail(issues: final more) => issues + more,
-      Pass() => issues,
-    });
-  }
-
-  static List<String> _lines(StackTrace stackTrace) =>
-      '$stackTrace'.split('\n').where((line) => line.trim().isNotEmpty).toList();
 }
 
 /// Gives one line for each issue of [issues]: the code, the pointer in the request, and the hint.

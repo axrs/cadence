@@ -578,7 +578,7 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {
+  "packages/cadence_webhooks/lib/src/delivery_log.dart": {
     "InMemoryDeliveryLog._calls": {
       "mutable-field": 1
     }

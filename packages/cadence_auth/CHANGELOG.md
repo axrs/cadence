@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: name the magic numbers of the other packages
 - feature: wrap the hash of a session in a value type
 - feature: wrap the id of a request in a value type
