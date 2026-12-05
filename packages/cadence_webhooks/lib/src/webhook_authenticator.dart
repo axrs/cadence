@@ -281,11 +281,12 @@ final class ReplayWindow {
   /// The log keeps the [key] for the [duration]. If [signedAt] and [tolerance] have values, the log keeps the [key]
   /// at a minimum until the tolerance of [signedAt] ends, plus one second. A copy after that time fails the tolerance.
   Future<Checked<bool>> _first(String key, DateTime now, {DateTime? signedAt, Duration? tolerance}) {
-    var expiresAt = now.add(duration);
-    if ((signedAt, tolerance) case (final signed?, final limit?)) {
-      final end = signed.add(limit).add(const Duration(seconds: 1));
-      if (end.isAfter(expiresAt)) expiresAt = end;
-    }
+    final kept = now.add(duration);
+    final end = switch ((signedAt, tolerance)) {
+      (final signed?, final limit?) => signed.add(limit).add(const Duration(seconds: 1)),
+      _ => null,
+    };
+    final expiresAt = end != null && end.isAfter(kept) ? end : kept;
     return log.record(key, now: now, expiresAt: expiresAt);
   }
 

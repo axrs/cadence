@@ -88,10 +88,7 @@ extension CadenceRelicApp on relic.RelicApp {
     AfterResponseQueue? afterResponse,
     ClientIp clientIp = const ClientIp.socket(),
   }) {
-    var mount = path.startsWith('/') ? path : '/$path';
-    while (mount.endsWith('/')) {
-      mount = mount.substring(0, mount.length - 1);
-    }
+    final mount = (path.startsWith('/') ? path : '/$path').replaceFirst(_trailingSlashes, '');
     final handler = toRelic(app, mountPath: mount, afterResponse: afterResponse, clientIp: clientIp);
     any(mount.isEmpty ? '/' : mount, handler);
     any('$mount/**', handler);
@@ -166,6 +163,9 @@ relic.BodyType? _bodyType(String? contentType) {
     return null;
   }
 }
+
+/// The `/` characters at the end of a mount path.
+final _trailingSlashes = RegExp(r'/+$');
 
 /// A charset that `dart:convert` does not know. It keeps the name of the charset in the `Content-Type` header.
 ///

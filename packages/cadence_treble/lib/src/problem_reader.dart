@@ -14,13 +14,11 @@ import 'issue_catalog.dart';
 /// Each issue keeps its source, pointer and severity.
 Issues? issuesOfProblem(int status, Object? data, {IssueCatalog catalog = const IssueCatalog.empty()}) {
   if (data case {'issues': final List<Object?> items} when items.isNotEmpty) {
-    final issues = <Issue>[];
-    for (final item in items) {
-      if (item case {'code': final String code} && final Map<String, Object?> map) {
-        issues.add(issueOfData(status, code, map, catalog: catalog));
-      }
-    }
-    return Issues.tryOf(issues);
+    return Issues.tryOf([
+      for (final item in items)
+        if (item case {'code': final String code} && final Map<String, Object?> map)
+          issueOfData(status, code, map, catalog: catalog),
+    ]);
   }
   return null;
 }
@@ -54,15 +52,17 @@ Issue issueOfData(
 /// If the [source] is in the request, the first segment of the pointer is the name of the source. A segment of
 /// digits becomes an item index.
 IssuePath pathOfPointer(String? pointer, IssueSource? source) {
-  var path = source == null ? IssuePath.root : IssuePath.from(source);
-  if (pointer == null || pointer.isEmpty) return path;
-  var segments = pointer.split('/').skip(1).map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
-  if (source != null && source.inRequest && segments.firstOrNull == source.name) segments = segments.skip(1);
-  for (final segment in segments) {
-    final index = int.tryParse(segment);
-    path = path / (index != null && '$index' == segment ? index : segment);
-  }
-  return path;
+  final start = source == null ? IssuePath.root : IssuePath.from(source);
+  if (pointer == null || pointer.isEmpty) return start;
+  final segments = pointer.split('/').skip(1).map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
+  final named = source != null && source.inRequest && segments.firstOrNull == source.name;
+  return (named ? segments.skip(1) : segments).fold(start, _withSegment);
+}
+
+/// Gives the [path] with the [segment]. A segment of digits only is an item index.
+IssuePath _withSegment(IssuePath path, String segment) {
+  final index = int.tryParse(segment);
+  return path / (index != null && '$index' == segment ? index : segment);
 }
 
 /// Gives the one issue for a body that is not a cadence problem: an [UnreadableProblem] with the start of the

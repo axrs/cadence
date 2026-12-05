@@ -41,12 +41,11 @@ final class MkAppWire implements treble.Wire {
   static Future<MkRequest> _mkOf(treble.Request request, treble.EncodedBody encoded) async {
     final bytes = encoded.bytes ?? [for (final chunk in await encoded.stream!.toList()) ...chunk];
     final uri = request.uri;
-    var mk = MkRequest(request.method.toCadence(), uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path);
-    for (final entry in _headersOf(request, encoded).entries) {
-      mk = mk.header(entry.key, entry.value);
-    }
-    if (bytes.isNotEmpty) mk = mk.raw(bytes);
-    return mk;
+    final mk = _headersOf(request, encoded).entries.fold(
+      MkRequest(request.method.toCadence(), uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path),
+      (mk, entry) => mk.header(entry.key, entry.value),
+    );
+    return bytes.isEmpty ? mk : mk.raw(bytes);
   }
 
   /// Gives the headers of the [request], with the content type and the content encoding of the [encoded] body.
