@@ -444,13 +444,17 @@ final class _ClaimRun {
     return Pass(claimed);
   }
 
+  /// Whether an earlier open entry has the ordering [key]. Then the entry with the key waits.
+  bool _heldBack(String? key) => key != null && blocked.contains(key);
+
   /// Claims each due entry of the [items] that no earlier open entry holds back, until the run has [limit] entries.
   Future<Checked<void>> _claimEach(Iterable<Map<String, Object?>> items) async {
     for (final item in items) {
       if (claimed.length >= limit) return Checked.ok;
       final key = textOf('orderingKey', item);
       // An earlier open entry with the same key holds this entry back.
-      if (key != null && !blocked.add(key)) continue;
+      if (_heldBack(key)) continue;
+      if (key != null) blocked.add(key);
       if (DynamoOutboxStore._dueOf(item, eagerGrace) > now) continue;
       switch (await _store._claimOne(item, now: now, lease: lease)) {
         case Fail(:final issues):

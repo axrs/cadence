@@ -209,7 +209,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     if (stored == null) return _refuse('unknown_key');
     final now = clock.now();
     if (_refusal(stored, key, matches: matches, now: now) case final reason?) return _refuse(reason);
-    await _touch(deps, stored, now);
+    await _recordUse(deps, stored, now);
     return Authenticated(_identityOf(stored));
   }
 
@@ -247,7 +247,10 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     return bearer.isEmpty ? null : (bearer.length == 1 ? bearer.single : '');
   }
 
-  Future<void> _touch(D deps, StoredApiKey stored, DateTime now) async {
+  /// Records the last use of the [stored] key at [now] with `touch`.
+  ///
+  /// The design keeps the last use of a key. A key gets a maximum of one write for each `touchInterval`.
+  Future<void> _recordUse(D deps, StoredApiKey stored, DateTime now) async {
     final write = touch;
     if (write == null) return;
     final last = _touched[stored.keyId] ?? stored.lastUsedAt;
