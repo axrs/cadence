@@ -6,7 +6,7 @@ import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 /// An export that keeps each span.
-final class _Spans extends SpanExport {
+final class _Spans implements SpanExport {
   final spans = <Span>[];
 
   @override

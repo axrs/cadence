@@ -66,7 +66,7 @@ final class _Run extends JobHandler<String> {
 }
 
 /// An export that keeps each span.
-final class _Spans extends SpanExport {
+final class _Spans implements SpanExport {
   final spans = <Span>[];
 
   @override

@@ -41,7 +41,7 @@ final class _Purge extends ActionHandler<String> {
 }
 
 /// An export that keeps each measurement.
-final class _Keep extends MetricExport {
+final class _Keep implements MetricExport {
   final metrics = <Metric>[];
 
   @override

@@ -102,7 +102,7 @@ Iterable<String> _dimensionProblems(String metric, ({String key, String value}) 
   if (seen.ids.contains(dimension.value)) '$metric: the dimension ${dimension.key} has the id ${dimension.value}.',
 ];
 
-final class _KeepExport extends MetricExport {
+final class _KeepExport implements MetricExport {
   _KeepExport(this.metrics);
 
   final List<Metric> metrics;

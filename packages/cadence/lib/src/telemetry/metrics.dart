@@ -62,10 +62,7 @@ final class Metric {
 /// - [MetricExport.none] drops each measurement.
 /// - [MetricExport.stdout] writes each measurement as one JSON object on one line.
 /// - [MetricExport.composite] gives each measurement to each of its exports.
-abstract class MetricExport {
-  /// Lets a subclass have a `const` constructor.
-  const MetricExport();
-
+abstract interface class MetricExport {
   /// Drops each measurement.
   const factory MetricExport.none() = _NoExport;
 
@@ -80,14 +77,14 @@ abstract class MetricExport {
   void record(Metric metric);
 }
 
-final class _NoExport extends MetricExport {
+final class _NoExport implements MetricExport {
   const _NoExport();
 
   @override
   void record(Metric metric) {}
 }
 
-final class _LineExport extends MetricExport {
+final class _LineExport implements MetricExport {
   const _LineExport({this.write = print});
 
   final LineWriter write;
@@ -102,7 +99,7 @@ final class _LineExport extends MetricExport {
   }
 }
 
-final class _CompositeExport extends MetricExport {
+final class _CompositeExport implements MetricExport {
   const _CompositeExport(this.exports);
 
   final List<MetricExport> exports;

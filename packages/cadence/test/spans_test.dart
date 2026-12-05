@@ -25,7 +25,7 @@ final class _Empty extends ActionHandler<String> {
 }
 
 /// An export that keeps each span.
-final class _Keep extends SpanExport {
+final class _Keep implements SpanExport {
   final spans = <Span>[];
 
   @override
@@ -183,7 +183,7 @@ void main() {
   });
 }
 
-final class _Throws extends SpanExport {
+final class _Throws implements SpanExport {
   const _Throws();
 
   @override

@@ -24,7 +24,7 @@ typedef OtlpSend = Future<int> Function(Uri url, Map<String, String> headers, Li
 /// - If the collector does not give a `2xx` status, the export drops the batch.
 ///
 /// [dropped] counts the spans that the export dropped.
-final class OtlpSpanExport extends SpanExport {
+final class OtlpSpanExport implements SpanExport {
   /// Makes the export to the collector at [endpoint], for example `http://localhost:4318`.
   ///
   /// If the path of [endpoint] does not end with `/v1/traces`, the export adds it.

@@ -42,7 +42,7 @@ sealed class ApiHandler<I> {
 ///   Future<Reply> handle(IncomingCreateRefund incoming, RequestContext ctx) async => …;
 /// }
 /// ```
-abstract class ActionHandler<I> extends ApiHandler<I> {
+abstract base class ActionHandler<I> extends ApiHandler<I> {
   /// Makes the handler.
   const ActionHandler();
 
@@ -64,7 +64,7 @@ abstract class ActionHandler<I> extends ApiHandler<I> {
 /// 4. If the resource is not there and the `Lookup` has no kind, [handleMissing] makes the reply.
 ///
 /// Do not throw from these methods. Return a `Lookup.failed` or a `Reply.fail` instead.
-abstract class ResourceHandler<I, R> extends ApiHandler<I> {
+abstract base class ResourceHandler<I, R> extends ApiHandler<I> {
   /// Makes the handler.
   const ResourceHandler();
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give each class of core a modifier
 - feature: name the magic numbers of the other packages
 
 ## 0.4.0

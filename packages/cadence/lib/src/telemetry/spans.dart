@@ -156,10 +156,7 @@ final class Span {
 /// - [SpanExport.none] drops each span. This is the default of `Observability.spans`.
 /// - [SpanExport.stdout] writes each span as one JSON object on one line.
 /// - [SpanExport.composite] gives each span to each of its exports.
-abstract class SpanExport {
-  /// Lets a subclass have a `const` constructor.
-  const SpanExport();
-
+abstract interface class SpanExport {
   /// Drops each span.
   const factory SpanExport.none() = _NoSpans;
 
@@ -173,14 +170,14 @@ abstract class SpanExport {
   void record(Span span);
 }
 
-final class _NoSpans extends SpanExport {
+final class _NoSpans implements SpanExport {
   const _NoSpans();
 
   @override
   void record(Span span) {}
 }
 
-final class _LineSpans extends SpanExport {
+final class _LineSpans implements SpanExport {
   const _LineSpans({this.write = print});
 
   final LineWriter write;
@@ -195,7 +192,7 @@ final class _LineSpans extends SpanExport {
   }
 }
 
-final class _CompositeSpans extends SpanExport {
+final class _CompositeSpans implements SpanExport {
   const _CompositeSpans(this.exports);
 
   final List<SpanExport> exports;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give each class of core a modifier
 - feature: name the magic numbers of the other packages
 - feature: wrap the id of a work in a value type
 - feature: wrap the hash of a session in a value type

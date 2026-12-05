@@ -89,10 +89,7 @@ final class AnalyticsEvent {
 ///
 /// - [AnalyticsSink.stdout] writes each event as one JSON object on one line.
 /// - [AnalyticsSink.none] drops each event.
-abstract class AnalyticsSink {
-  /// Lets a subclass have a `const` constructor.
-  const AnalyticsSink();
-
+abstract interface class AnalyticsSink {
   /// Writes each event as one JSON object on one line, with [write]. The default writer is `print`.
   const factory AnalyticsSink.stdout({LineWriter write}) = _LineSink;
 
@@ -103,7 +100,7 @@ abstract class AnalyticsSink {
   Future<Checked<void>> send(AnalyticsEvent event);
 }
 
-final class _LineSink extends AnalyticsSink {
+final class _LineSink implements AnalyticsSink {
   const _LineSink({this.write = print});
 
   final LineWriter write;
@@ -120,7 +117,7 @@ final class _LineSink extends AnalyticsSink {
   }
 }
 
-final class _NoSink extends AnalyticsSink {
+final class _NoSink implements AnalyticsSink {
   const _NoSink();
 
   @override

@@ -55,7 +55,7 @@ const _endpoint = Endpoint<String>(
 );
 
 /// An export that keeps each span.
-final class _Spans extends SpanExport {
+final class _Spans implements SpanExport {
   final spans = <Span>[];
 
   @override

@@ -19,7 +19,7 @@ import 'mk_clock.dart';
 /// await app.send(MkRequest.get('/products/prd_1'));
 /// expect(metrics, hasTimer('http.server.request.duration', count: 1));
 /// ```
-final class MkMetrics extends MetricExport {
+final class MkMetrics implements MetricExport {
   /// Makes the registry on the [clock]. The default clock gives 2026-01-01 in UTC.
   ///
   /// The [seed] sets the `Random` that chooses the samples of each histogram.

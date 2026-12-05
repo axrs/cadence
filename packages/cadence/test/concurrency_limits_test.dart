@@ -56,7 +56,7 @@ final class HeaderAuth implements Authenticator<String> {
 }
 
 /// Keeps each value of the gauge of the requests in flight.
-final class Gauges extends MetricExport {
+final class Gauges implements MetricExport {
   final values = <int>[];
 
   @override

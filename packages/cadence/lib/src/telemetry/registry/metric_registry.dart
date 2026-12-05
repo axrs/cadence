@@ -26,7 +26,7 @@ import 'registry_metrics.dart';
 /// registry.gauge('outbox.pending', () => pending);
 /// App.build(observability: Observability(metrics: registry), ...);
 /// ```
-final class MetricRegistry extends MetricExport {
+final class MetricRegistry implements MetricExport {
   /// Makes an empty registry.
   MetricRegistry({this.clock = const Clock.system(), math.Random? random}) : _random = random ?? math.Random();
 

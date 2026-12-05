@@ -41,7 +41,7 @@ const _reindex = Job<String, String>(name: 'Reindex', incoming: _command, create
 JobHandler<String> _create(String _) => const _Index();
 
 /// An export that keeps each span.
-final class _Keep extends SpanExport {
+final class _Keep implements SpanExport {
   final spans = <Span>[];
 
   @override

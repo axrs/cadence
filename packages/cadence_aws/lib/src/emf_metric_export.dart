@@ -19,7 +19,7 @@ import 'package:cadence/cadence.dart';
 /// Each dimension of the measurement and each of the [dimensions] of the export becomes one dimension of the
 /// metric. CloudWatch allows a maximum of 30 dimensions. If a measurement has more, or its value is not finite,
 /// the export drops it. This export does not throw.
-final class EmfMetricExport extends MetricExport {
+final class EmfMetricExport implements MetricExport {
   /// Makes the export for the CloudWatch [namespace], for example `Shop`.
   ///
   /// The [dimensions] go on each metric, for example `{'service': 'shop'}`. The default [write] is `print`, and the

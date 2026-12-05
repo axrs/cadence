@@ -220,7 +220,7 @@ final class JobContext {
 ///   Future<Checked<JobOutcome>> run(IncomingCleanup job, JobContext ctx) async => …;
 /// }
 /// ```
-abstract class JobHandler<I> {
+abstract base class JobHandler<I> {
   /// Makes the handler.
   const JobHandler();
 

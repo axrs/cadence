@@ -25,7 +25,7 @@ final class _Empty extends ActionHandler<String> {
 }
 
 /// An export that keeps each measurement.
-final class _Keep extends MetricExport {
+final class _Keep implements MetricExport {
   final metrics = <Metric>[];
 
   @override
@@ -33,7 +33,7 @@ final class _Keep extends MetricExport {
 }
 
 /// An export that throws.
-final class _Throws extends MetricExport {
+final class _Throws implements MetricExport {
   const _Throws();
 
   @override

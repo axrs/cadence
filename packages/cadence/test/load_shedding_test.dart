@@ -45,7 +45,7 @@ final class SlowHandler extends ActionHandler<String> {
 }
 
 /// Keeps each value of the gauge of the requests in flight of the process.
-final class Gauges extends MetricExport {
+final class Gauges implements MetricExport {
   final values = <int>[];
 
   @override

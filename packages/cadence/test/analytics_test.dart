@@ -178,7 +178,7 @@ void main() {
   });
 }
 
-final class _Keep extends AnalyticsSink {
+final class _Keep implements AnalyticsSink {
   _Keep(this.sent);
 
   final List<AnalyticsEvent> sent;
@@ -190,7 +190,7 @@ final class _Keep extends AnalyticsSink {
   }
 }
 
-final class _KeepMetrics extends MetricExport {
+final class _KeepMetrics implements MetricExport {
   final metrics = <Metric>[];
 
   @override
