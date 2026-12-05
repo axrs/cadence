@@ -96,6 +96,14 @@ part 'app_rate_limits.dart';
 part 'process_phase.dart';
 part 'settle.dart';
 part 'handled.dart';
+part 'process_steps.dart';
+part 'process_content.dart';
+part 'process_reply.dart';
+part 'system_records.dart';
+part 'system_post.dart';
+part 'system_access.dart';
+part 'request_process.dart';
+part 'request_gate.dart';
 
 /// An app whose root and dependencies of one request have the same type [D].
 ///
