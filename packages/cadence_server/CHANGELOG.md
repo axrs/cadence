@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the magic numbers of the other packages
+
 ## 0.6.0
 
 - feature: put the data last in the arguments of the servers, adapters, codecs and generators

@@ -42,7 +42,7 @@ final class StripeWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
   ///
   /// Stripe signs in the same way. Use it to send a test delivery, for example with `cadence webhook send`.
   static String signatureHeader(String secret, DateTime at, List<int> body) {
-    final t = at.millisecondsSinceEpoch ~/ 1000;
+    final t = at.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond;
     final v1 = Hmac(sha256, utf8.encode(secret)).convert([...utf8.encode('$t.'), ...body]);
     return 't=$t,v1=$v1';
   }
@@ -62,12 +62,12 @@ final class StripeWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
           if (hexBytes(value) case final bytes when bytes.isNotEmpty) signatures.add(bytes);
       }
     }
-    // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. A larger `t` is not a time.
-    if (t == null || t < 0 || t > 8640000000000 || signatures.isEmpty) return null;
+    // A larger `t` than `_maxEpochSeconds` is not a time.
+    if (t == null || t < 0 || t > _maxEpochSeconds || signatures.isEmpty) return null;
     return WebhookSignature(
       payload: [...utf8.encode('$t.'), ...body],
       signatures: signatures,
-      signedAt: DateTime.fromMillisecondsSinceEpoch(t * 1000, isUtc: true),
+      signedAt: DateTime.fromMillisecondsSinceEpoch(t * Duration.millisecondsPerSecond, isUtc: true),
     );
   }
 }
@@ -137,9 +137,10 @@ sealed class IncomingStripeEvent {
     return reader.build(() => value.value);
   }
 
-  static DateTime _time(int seconds) => .fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
+  static DateTime _time(int seconds) =>
+      .fromMillisecondsSinceEpoch(seconds * Duration.millisecondsPerSecond, isUtc: true);
 
-  static int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
+  static int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond;
 
   Map<String, Object?> _data(Map<String, Object?> object) => {
     'id': id,
@@ -326,3 +327,6 @@ final class UnreadableStripeEvent extends IncomingStripeEvent {
 }
 
 int _int(Object? value) => value is int ? value : 0;
+
+/// The largest number of seconds from the epoch that a `DateTime` can hold.
+const _maxEpochSeconds = 8640000000000;

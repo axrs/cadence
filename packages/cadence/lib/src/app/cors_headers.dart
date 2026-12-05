@@ -104,7 +104,7 @@ extension _CorsHeaders<R, D> on App<R, D> {
     final authenticated = trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject');
     final setsCookie = headers.contains('set-cookie');
     final policy = _caches[trace.endpoint];
-    if (policy != null && ((status >= 200 && status < 300) || status == 304)) {
+    if (policy != null && (StatusClass.of(status) == .success || status == 304)) {
       if (!(authenticated || setsCookie) || policy.scope == .private) {
         return headers.set('Cache-Control', policy.headerValue!);
       }

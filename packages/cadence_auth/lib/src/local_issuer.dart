@@ -137,7 +137,7 @@ String encodePart(Object? value) => _base64(utf8.encode(jsonEncode(value)));
 
 String _base64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
-int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
+int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond;
 
 /// A private key that signs, and its public JWK.
 sealed class _Key {

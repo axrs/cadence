@@ -182,7 +182,7 @@ final class _SecureRun<D> {
     if (authenticate == null || endpoint.authentication == .none) return;
     final response = await _send(authenticate(base));
     if (response.status == 401) return;
-    final success = (response.status >= 200 && response.status < 300) || response.status == 304;
+    final success = response.isSuccess || response.status == 304;
     final expected = success && endpoint.cache.scope == .private ? endpoint.cache.headerValue : 'no-store';
     final actual = response.headers.first('cache-control');
     _expect(

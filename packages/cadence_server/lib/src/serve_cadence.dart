@@ -63,7 +63,7 @@ enum PortMode {
 Future<void> serveCadence<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
-  int port = 8080,
+  int port = defaultPort,
   int? workers,
   ClientIp clientIp = const ClientIp.socket(),
   PortMode portMode = .shared,
@@ -249,7 +249,7 @@ Future<Checked<ServerWorker>> startWorker<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   required int index,
   Object host = 'localhost',
-  int port = 8080,
+  int port = defaultPort,
   ClientIp clientIp = const ClientIp.socket(),
   String? proxySecret,
   ServerTimeouts timeouts = .standard,

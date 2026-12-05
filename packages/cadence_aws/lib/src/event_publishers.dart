@@ -34,7 +34,7 @@ final class EventBridgePublisher implements EventPublisher {
       'Source': event.source,
       'DetailType': event.type,
       'Detail': jsonEncode(event.toData()),
-      'Time': event.time.millisecondsSinceEpoch ~/ 1000,
+      'Time': event.time.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond,
     };
     return switch (await client('PutEvents', {
       'Entries': [entry],

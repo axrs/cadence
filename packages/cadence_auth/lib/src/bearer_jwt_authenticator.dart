@@ -137,7 +137,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
       tenant: tenantClaim == null ? null : _text(jwt.claims[tenantClaim]),
       // A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
       authenticatedAt: authTime is int && authTime.abs() <= _maxSeconds
-          ? .fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true)
+          ? .fromMillisecondsSinceEpoch(authTime * Duration.millisecondsPerSecond, isUtc: true)
           : null,
       claims: jwt.claims,
       user: user,

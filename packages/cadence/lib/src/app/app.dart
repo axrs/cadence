@@ -31,6 +31,7 @@ import '../http/media_type.dart';
 import '../http/query.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
+import '../http/status_class.dart';
 import '../idempotency/idempotency_fingerprint.dart';
 import '../idempotency/idempotency_key.dart';
 import '../idempotency/idempotency_store.dart';

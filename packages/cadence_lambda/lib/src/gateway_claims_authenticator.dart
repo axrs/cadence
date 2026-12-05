@@ -92,9 +92,9 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
   /// A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
   static DateTime? _authTimeOf(Object? value) {
     final seconds = switch (value) {
-      final int seconds when seconds.abs() <= 8640000000000 => seconds,
+      final int seconds when seconds.abs() <= _maxEpochSeconds => seconds,
       final String text => switch (int.tryParse(text)) {
-        final int seconds when seconds.abs() <= 8640000000000 => seconds,
+        final int seconds when seconds.abs() <= _maxEpochSeconds => seconds,
         _ => null,
       },
       _ => null,
@@ -121,3 +121,6 @@ Set<String> claimValues(Object? value) => switch (value) {
 };
 
 String? _text(Object? value) => value is String && value.isNotEmpty ? value : null;
+
+/// The largest number of seconds from the epoch that a `DateTime` can hold.
+const _maxEpochSeconds = 8640000000000;

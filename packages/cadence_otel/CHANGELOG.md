@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the magic numbers of the other packages
+
 ## 0.4.0
 
 - feature: name the optional arguments of the issue kinds

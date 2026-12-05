@@ -343,13 +343,16 @@ final class DynamoOutboxStore implements OutboxStore {
     }),
   };
 
+  /// The width of the record time in a sort key. A time in milliseconds has at most 15 digits until the year 33658.
+  static const _timeWidth = 15;
+
   static Map<String, Object?> _itemOf(EffectEnvelope envelope, Object? data) {
     final recorded = envelope.recordedAt.toUtc().millisecondsSinceEpoch;
     return {
       'pk': textValue(envelope.effectId),
       'open': textValue('open'),
       // The record time first, with a fixed width, so the index sorts the entries by time.
-      'sk': textValue('${recorded.toString().padLeft(15, '0')}#${envelope.effectId}'),
+      'sk': textValue('${recorded.toString().padLeft(_timeWidth, '0')}#${envelope.effectId}'),
       'status': textValue('pending'),
       'attempts': numberValue(0),
       'due': numberValue(recorded),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the magic numbers of the other packages
 - feature: wrap the id of a request in a value type
 - feature: wrap the ids of webhooks and SQS messages in value types
 - feature: model the states of the other packages with sealed types

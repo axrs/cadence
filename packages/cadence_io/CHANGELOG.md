@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the magic numbers of the other packages
 - feature: wrap the id of a request in a value type
 
 ## 0.5.0

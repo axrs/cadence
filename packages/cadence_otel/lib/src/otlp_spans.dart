@@ -121,7 +121,7 @@ final class OtlpSpanExport extends SpanExport {
         jsonEncode(otlpTraces(spans, serviceName: serviceName, resource: resource)),
       );
       final status = await _send(url, {...headers, 'content-type': 'application/json'}, body).timeout(timeout);
-      if (status >= 200 && status < 300) return null;
+      if (StatusClass.of(status) == .success) return null;
       return Issue(UpstreamFailed('otlp', upstreamStatus: status));
     } on TimeoutException {
       return Issue(const UpstreamTimedOut('otlp'));

@@ -11,7 +11,7 @@
 /// - [answerGuarded] and [writeHttpResponse]: the guarded path of each request through an app, and the write of a
 ///   response to `dart:io`.
 /// - [buildForRuntime], [relayWorkerOf], [startRelayWorker], [writeRelayBatch] and [stopSignals]: the start and the
-///   stop of a server, with [exitConfig] and [defaultShutdownTimeout].
+///   stop of a server, with [exitConfig], [defaultPort] and [defaultShutdownTimeout].
 /// - [OpenRequests], [StopDeadline], [RunningServer], [stopOnSignal] and [serveUntilStopped]: the graceful stop of a
 ///   server.
 /// - [jobWorkersOf] and [startJobWorkers]: the job workers of a server. [writeIssues] writes the issues for an

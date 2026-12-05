@@ -113,7 +113,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
     'pk': textValue(key),
     'version': numberValue(version),
     'expiresAt': numberValue(counter.expiresAt.microsecondsSinceEpoch),
-    'ttl': numberValue(counter.expiresAt.millisecondsSinceEpoch ~/ 1000 + 1),
+    'ttl': numberValue(counter.expiresAt.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond + 1),
     ...switch (counter) {
       WindowCounter(:final start, :final current, :final previous) => {
         'start': numberValue(start.microsecondsSinceEpoch),

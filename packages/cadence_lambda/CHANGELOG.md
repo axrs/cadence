@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the magic numbers of the other packages
 - feature: wrap the id of a request in a value type
 - feature: model the states of the other packages with sealed types
 - feature: wrap the id of a job in a value type

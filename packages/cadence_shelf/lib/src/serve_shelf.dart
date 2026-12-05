@@ -160,7 +160,7 @@ final class CadenceShelfServer implements RunningServer {
 Future<Checked<CadenceShelfServer>> startShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
-  int port = 8080,
+  int port = defaultPort,
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
   RelayOptions? relay,
@@ -198,7 +198,7 @@ Future<Checked<CadenceShelfServer>> startShelf<R, D>(
 Future<void> serveShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
-  int port = 8080,
+  int port = defaultPort,
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
   RelayOptions? relay,

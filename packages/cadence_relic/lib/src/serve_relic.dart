@@ -139,7 +139,7 @@ final class CadenceRelicServer implements RunningServer {
 Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
-  int port = 8080,
+  int port = defaultPort,
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
   RelayOptions? relay,
@@ -180,7 +180,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
 Future<void> serveRelic<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
-  int port = 8080,
+  int port = defaultPort,
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
   RelayOptions? relay,

@@ -364,7 +364,7 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
     required _SendResult sent,
   }) {
     final (status, error) = switch (sent) {
-      _Answered(:final status) when status >= 200 && status < 300 => (status, null),
+      _Answered(:final status) when StatusClass.of(status) == .success => (status, null),
       _Answered(:final status) => (status, 'the status $status is not 2xx'),
       _NotSent(:final reason) => (null, reason),
     };

@@ -12,6 +12,9 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// A server exits with this code when the app does not build.
 const exitConfig = 78;
 
+/// The default port of each server of cadence.
+const defaultPort = 8080;
+
 /// The default limit of the time to stop a server. The `stop` method of each server waits this long at most.
 const defaultShutdownTimeout = Duration(seconds: 10);
 

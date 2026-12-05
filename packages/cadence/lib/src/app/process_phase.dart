@@ -186,7 +186,7 @@ final class _KeyClaim {
 bool _repliesWithoutCodec(Endpoint<Object?> endpoint) {
   final success = [
     for (final MapEntry(key: status, :value) in endpoint.responses.entries)
-      if (status >= 200 && status < 300) (status, value),
+      if (StatusClass.of(status) == .success) (status, value),
   ];
   final contracted = success.any((entry) => entry.$2.contract != null || entry.$2.versions.isNotEmpty);
   return !contracted && success.any((entry) => entry.$1 != 204);

@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cadence/cadence.dart' show StatusClass;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
 
@@ -182,7 +183,7 @@ int _sent(StringSink out, StringSink err, Checked<(int, String)> result, {requir
     case Pass(value: (final status, final text)):
       out.writeln('$line: $status');
       if (text.isNotEmpty) out.writeln(text);
-      return status >= 200 && status < 300 ? exitOk : exitProblem;
+      return StatusClass.of(status) == .success ? exitOk : exitProblem;
   }
 }
 

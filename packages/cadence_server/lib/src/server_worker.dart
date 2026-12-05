@@ -108,7 +108,7 @@ final class ServerWorker implements RunningServer {
   static Future<Checked<ServerWorker>> start(
     App<Object?, Object?> app, {
     Object host = 'localhost',
-    int port = 8080,
+    int port = defaultPort,
     bool shared = false,
     ClientIp clientIp = const ClientIp.socket(),
     int unreadLimit = GuardedBody.defaultUnreadLimit,

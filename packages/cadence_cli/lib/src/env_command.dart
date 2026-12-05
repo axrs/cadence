@@ -16,6 +16,9 @@ import 'exit_codes.dart';
 import 'explorer_assets.dart';
 import 'trace_command.dart';
 
+/// The default port of the server of the dev tools, as `cadence_io` gives it to each server.
+const _defaultPort = 8080;
+
 /// Gives the trace store of the environment [name] in the [config].
 ///
 /// The environment has a `traces` setting: an S3 location, for example `s3://shop-traces/prod`, and a `region`. The
@@ -86,7 +89,7 @@ Future<int> explorerFromEnvironment(
   required String name,
   required StringSink out,
   required StringSink err,
-  int port = 8080,
+  int port = _defaultPort,
   Future<void>? stop,
   void Function(Uri explorer)? listening,
   String namespace = 'cadence',
@@ -201,7 +204,7 @@ void _writeReasons(StringSink err, Issues issues) {
 /// The options of `cadence trace --env` and `cadence explorer --env`.
 final class EnvOptions {
   /// Makes the options.
-  const EnvOptions({required this.environment, this.requestId, this.json = false, this.port = 8080});
+  const EnvOptions({required this.environment, this.requestId, this.json = false, this.port = _defaultPort});
 
   /// Reads the options of [command] from [arguments], or gives `null` if they are not correct.
   ///
@@ -236,7 +239,7 @@ final class EnvOptions {
   /// Gives the options of the [command] from the option [values] and the [positional] arguments, or `null`.
   static EnvOptions? _optionsOf(String command, Map<String, String?> values, List<String> positional) {
     final environment = values['--env'];
-    final port = values.containsKey('--port') ? int.tryParse(values['--port'] ?? '') : 8080;
+    final port = values.containsKey('--port') ? int.tryParse(values['--port'] ?? '') : _defaultPort;
     if (environment == null || environment.isEmpty || port == null || port < 0 || port > 65535) return null;
     return switch ((command, positional)) {
       ('trace', [final requestId]) => EnvOptions(

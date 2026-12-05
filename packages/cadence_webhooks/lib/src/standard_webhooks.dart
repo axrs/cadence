@@ -78,7 +78,7 @@ final class StandardWebhookSigner {
   ///
   /// The `webhook-signature` header has one value for each secret, in the sequence of the secrets.
   Map<String, String> headers({required String id, required DateTime at, required List<int> body}) {
-    final timestamp = at.millisecondsSinceEpoch ~/ 1000;
+    final timestamp = at.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond;
     final content = [...utf8.encode('$id.$timestamp.'), ...body];
     return {
       'webhook-id': id,
@@ -127,13 +127,13 @@ final class StandardWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
     final timestamp = int.tryParse(request.header('webhook-timestamp') ?? '');
     // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. A larger time is not a time.
     if (id == null || id.isEmpty || id.contains('.') || timestamp == null || timestamp < 0) return null;
-    if (timestamp > 8640000000000) return null;
+    if (timestamp > _maxEpochSeconds) return null;
     final signatures = _signaturesOf(request.header(scheme)!);
     if (signatures.isEmpty) return null;
     return WebhookSignature(
       payload: [...utf8.encode('$id.$timestamp.'), ...body],
       signatures: signatures,
-      signedAt: DateTime.fromMillisecondsSinceEpoch(timestamp * 1000, isUtc: true),
+      signedAt: DateTime.fromMillisecondsSinceEpoch(timestamp * Duration.millisecondsPerSecond, isUtc: true),
       deliveryId: id,
     );
   }
@@ -154,3 +154,6 @@ final class StandardWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
     }
   }
 }
+
+/// The largest number of seconds from the epoch that a `DateTime` can hold.
+const _maxEpochSeconds = 8640000000000;

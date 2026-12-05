@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../support/clock.dart';
 import 'http_date.dart';
+import 'status_class.dart';
 
 /// Checks the status of an answer of another system.
 ///
@@ -49,7 +50,7 @@ IssueKind? upstreamIssueOf(
   Set<int> accept = const {},
   Clock clock = const Clock.system(),
 }) {
-  if (accept.contains(status) || (status >= 200 && status < 300)) return null;
+  if (accept.contains(status) || StatusClass.of(status) == .success) return null;
   if (status == 429 || status == 503) {
     return UpstreamUnavailable(service, retryAfter: retryAfterOf(retryAfter, clock: clock));
   }

@@ -212,7 +212,7 @@ final class DynamoSessionStore implements SessionStore {
       'idle_ms': numberValue(session.idle.inMilliseconds),
       'expires_at': millisValue(session.expiresAt),
       'idle_expires_at': millisValue(session.idleExpiresAt),
-      'ttl': numberValue(session.expiresAt.millisecondsSinceEpoch ~/ 1000 + 1),
+      'ttl': numberValue(session.expiresAt.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond + 1),
     }),
   };
 

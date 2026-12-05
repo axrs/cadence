@@ -29,7 +29,7 @@ final class SupervisorProxy {
     Supervisor supervisor, {
     required String secret,
     Object host = 'localhost',
-    int port = 8080,
+    int port = defaultPort,
   }) async {
     return switch (await bindServer(host, port)) {
       Fail(:final issues) => Fail(issues),

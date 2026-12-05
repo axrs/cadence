@@ -240,7 +240,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
   /// The end of the record in milliseconds, and the `ttl` of DynamoDB in seconds.
   static Map<String, Object?> _times(DateTime until) => {
     'until': {'N': '${until.millisecondsSinceEpoch}'},
-    'ttl': {'N': '${until.millisecondsSinceEpoch ~/ 1000 + 1}'},
+    'ttl': {'N': '${until.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond + 1}'},
   };
 
   /// Gives the claim on a key from its live [item].
