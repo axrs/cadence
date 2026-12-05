@@ -52,14 +52,16 @@
     }
   },
   "packages/cadence/lib/src/openapi/openapi.dart": {
-    "_response": {
-      "function-length": 22
-    },
     "_versioned": {
       "function-length": 25
     },
     "openApiVersioning": {
       "function-length": 25
+    }
+  },
+  "packages/cadence/lib/src/openapi/openapi_responses.dart": {
+    "_response": {
+      "function-length": 22
     }
   },
   "packages/cadence/lib/src/rate_limit/concurrency_limits.dart": {
