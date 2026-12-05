@@ -44,7 +44,7 @@ Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest reque
     ];
     for (final request in requests) {
       requestIds.add('redacted_${requestIds.length + 1}');
-      final sinks = await _sinksOf(app, request, requestId: requestIds.last);
+      final sinks = await _sinksOf(app, request, redaction: redaction, requestId: requestIds.last);
       leaks.addAll(_leaksIn(endpoint.name, sinks));
     }
   }
@@ -56,7 +56,12 @@ Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest reque
 }
 
 /// Sends the [request] to the [app], and gives the text of each sink: the new log lines and the trace.
-Future<Map<String, String>> _sinksOf<D>(MkApp<D> app, MkRequest request, {required String requestId}) async {
+Future<Map<String, String>> _sinksOf<D>(
+  MkApp<D> app,
+  MkRequest request, {
+  required Redaction redaction,
+  required String requestId,
+}) async {
   final logs = app.logs.length;
   final raw = switch (request.toRaw(codecs: app.app.codecs, versions: app.app.versions, requestId: requestId)) {
     Pass(:final value) => value,
@@ -67,7 +72,7 @@ Future<Map<String, String>> _sinksOf<D>(MkApp<D> app, MkRequest request, {requir
   if (handled.response.body.stream case final stream?) await stream.drain<void>();
   return {
     'the log': app.logs.skip(logs).join('\n'),
-    'the trace': '${handled.trace.toData(redaction: app.app.observability.redaction)}',
+    'the trace': '${handled.trace.toData(redaction: redaction)}',
   };
 }
 

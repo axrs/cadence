@@ -132,7 +132,7 @@ Future<ConventionReport> expectConventions<D>(MkApp<D> app, {ConventionSeeds see
   for (final route in app.app.routes) {
     await run.pagination(route.endpoint);
   }
-  if (app.app.jobRegistry.jobs.isNotEmpty) await run.run('expectJobContracts', () => expectJobContracts(app.app));
+  if (app.app.hasJobs) await run.run('expectJobContracts', () => expectJobContracts(app.app));
   final report = ConventionReport(List.unmodifiable(run.ran), List.unmodifiable(run.skipped));
   print(report);
   return report;

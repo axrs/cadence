@@ -111,6 +111,9 @@ final class _SecureRun<D> {
   /// The app under test.
   final App<D, D> core;
 
+  /// The limits of the requests of the app under test.
+  RequestLimits get _limits => core.security.limits;
+
   /// Adds the credentials of a caller to a request, or `null` if the test gives no credentials.
   final MkRequest Function(MkRequest request)? authenticate;
 
@@ -226,7 +229,7 @@ final class _SecureRun<D> {
         passed: status == 400 && node == .hasDotSegments && codes.contains(Malformed.info.code),
         message:
             'the path ${request.uri.path} gave $status at ${node.wireName}, not 400 at has_dot_segments'
-            '${core.security.limits.allowDotSegments ? '. RequestLimits.allowDotSegments is true' : ''}',
+            '${_limits.allowDotSegments ? '. RequestLimits.allowDotSegments is true' : ''}',
       );
     }
   }
@@ -280,7 +283,7 @@ final class _SecureRun<D> {
   /// Checks the limits of the size and of the depth of a body, if the route takes a body.
   Future<void> _checkBodyLimits(Endpoint<Object?> endpoint, MkRequest base) async {
     if (endpoint.incoming.body == .none || (endpoint.authentication == .required && authenticate == null)) return;
-    final limit = endpoint.maxBodyBytes ?? core.security.limits.bodyBytes;
+    final limit = endpoint.maxBodyBytes ?? _limits.bodyBytes;
     final large = await _send(_caller(base.raw(List.filled(limit + 1, 0x20)).contentType('application/json')));
     _expect(
       .limits,
@@ -288,7 +291,7 @@ final class _SecureRun<D> {
       passed: large.status == 413,
       message: 'a body of ${limit + 1} bytes gave ${large.status}',
     );
-    final depth = core.security.limits.depth;
+    final depth = _limits.depth;
     if (depth >= limit ~/ 2) return;
     // Put a value in the last list. An empty list has no value at the depth of the limit.
     final nested = utf8.encode('${'[' * (depth + 1)}0${']' * (depth + 1)}');
@@ -306,15 +309,14 @@ final class _SecureRun<D> {
     if (core.routes.isEmpty) return;
     final first = core.routes.first.endpoint;
     final base = _requestFor(first, core.versions);
-    final limits = core.security.limits;
-    final longUri = await _send(base.query('q', 'a' * limits.uriLength));
+    final longUri = await _send(base.query('q', 'a' * _limits.uriLength));
     _expect(
       .limits,
       first.name,
       passed: longUri.status == 414,
       message: 'a URI that is too long gave ${longUri.status}',
     );
-    final largeHeaders = await _send(base.header('x-large', 'a' * limits.headerBytes));
+    final largeHeaders = await _send(base.header('x-large', 'a' * _limits.headerBytes));
     _expect(
       .limits,
       first.name,

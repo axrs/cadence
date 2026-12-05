@@ -144,7 +144,7 @@ final class MkJobReport {
   /// The results of the attempts of [job].
   List<JobResult> ran(Job<Object?, Object?> job) => [
     for (final result in results)
-      if (result.attempt.job.name == job.name) result,
+      if (result.jobName == job.name) result,
   ];
 
   /// The results with the decision [next].
@@ -152,5 +152,5 @@ final class MkJobReport {
 
   @override
   String toString() =>
-      'MkJobReport(${[for (final result in results) '${result.attempt.job.name} ${result.decision.next.name}'].join(', ')})';
+      'MkJobReport(${[for (final result in results) '${result.jobName} ${result.decision.next.name}'].join(', ')})';
 }

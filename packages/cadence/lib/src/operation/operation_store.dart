@@ -82,7 +82,7 @@ final class InMemoryOperationStore implements OperationStore {
   Future<Checked<void>> update(OperationStatus status) async {
     final stored = _operations[status.id];
     if (stored == null) return Fail(Issues.single(const NotFound('operation')));
-    if (stored.status.state.finished) return Fail(Issues.single(OperationStore.operationFinished));
+    if (stored.status.isFinished) return Fail(Issues.single(OperationStore.operationFinished));
     _operations[status.id] = StoredOperation(
       status,
       subject: stored.subject,
@@ -96,7 +96,7 @@ final class InMemoryOperationStore implements OperationStore {
   Future<Checked<int>> purge({required DateTime before}) async {
     final old = [
       for (final MapEntry(:key, :value) in _operations.entries)
-        if (value.status.state.finished && value.status.updatedAt.isBefore(before)) key,
+        if (value.status.isFinished && value.status.updatedAt.isBefore(before)) key,
     ];
     old.forEach(_operations.remove);
     return Pass(old.length);

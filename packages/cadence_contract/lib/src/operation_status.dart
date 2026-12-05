@@ -52,6 +52,9 @@ final class OperationStatus {
   /// The state of the operation.
   final OperationState state;
 
+  /// Whether the operation is at an end: it succeeded, failed or was cancelled.
+  bool get isFinished => state.finished;
+
   /// The time when the handler started the operation.
   final DateTime createdAt;
 

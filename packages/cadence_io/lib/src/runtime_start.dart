@@ -168,7 +168,7 @@ void writeIssues(StringSink sink, String title, Issues issues) => sink
 /// The result is `null` if [jobs] is `false`, or if the app has no job. The workers write the issues of each failure
 /// to [err]. Give the result to [startJobWorkers]. This function does not throw.
 JobWorkers<R, D>? jobWorkersOf<R, D>(App<R, D> app, {required bool jobs, required StringSink err}) {
-  if (!jobs || app.jobRegistry.jobs.isEmpty) return null;
+  if (!jobs || !app.hasJobs) return null;
   return JobWorkers(
     JobRunner.of(app),
     onFail: (where, issues) => writeIssues(err, 'A job $where failed.', issues),

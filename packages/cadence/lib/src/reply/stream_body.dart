@@ -147,7 +147,7 @@ Stream<List<int>> streamBody<T>(
   if (issues == null) return;
   failed?.call(issues);
   // The client sees only the public form of an internal issue.
-  final code = issues.public.first.kind.descriptor.code;
+  final code = issues.publicCode;
   if (writer.problem(problem(issues), code: code, requestId: requestId) case Pass(:final value)) yield value;
 }
 

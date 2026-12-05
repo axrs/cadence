@@ -294,7 +294,7 @@ final class JobRunner<R, D> {
     if (make == null) return _noStore(claimed);
     final operation = await _startOperation(claimed.job.jobId);
     // If the caller cancelled the operation before the job ran, the job does not run.
-    if (operation != null && operation.status.state.finished) return _skipCancelled(claimed);
+    if (operation != null && operation.status.isFinished) return _skipCancelled(claimed);
     final record = _recordWith(make, claimed, operation);
     final attempt = await _attempt(claimed.job, claimed.attempt, record, operation: operation);
     // Wait for the last write of the progress, so the result is final when the method ends.
@@ -410,7 +410,7 @@ final class JobRunner<R, D> {
         case Pass(value: null):
           return const Pass<OperationStatus?>(null);
         case Pass(value: final stored?):
-          if (stored.status.state.finished) return Pass<OperationStatus?>(stored.status);
+          if (stored.status.isFinished) return Pass<OperationStatus?>(stored.status);
           final running = stored.status.to(.running, clock.now());
           return (await operationStore.update(running)).map((_) => running);
       }
@@ -570,7 +570,7 @@ final class JobRunner<R, D> {
   /// outcome is `cancelled`.
   Future<JobAttempt> attempt(QueuedJob job, {int attempt = 1}) async {
     final operation = await _startOperation(job.jobId);
-    if (operation != null && operation.status.state.finished) {
+    if (operation != null && operation.status.isFinished) {
       return JobAttempt(
         job: job,
         attempt: attempt,
@@ -729,6 +729,9 @@ final class JobResult {
   /// The attempt.
   final JobAttempt attempt;
 
+  /// The name of the job of the [attempt].
+  String get jobName => attempt.job.name;
+
   /// The decision after the attempt.
   final JobDecision decision;
 
@@ -738,7 +741,7 @@ final class JobResult {
   final Checked<void> recorded;
 
   @override
-  String toString() => 'JobResult(${attempt.job.name}, ${decision.next.name})';
+  String toString() => 'JobResult($jobName, ${decision.next.name})';
 }
 
 /// The report of one [JobRunner.runOnce]: the `JobResult` of each claimed job.

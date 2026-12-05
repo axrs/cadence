@@ -765,7 +765,7 @@ void _recordNamespace(String namespace) {
 /// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.
 JobWorkers<R, D>? _work<R, D>(App<R, D> app) {
   final runner = _activity.observe(JobRunner.of(app, clock: _clock));
-  if (app.jobRegistry.jobs.isEmpty) return null;
+  if (!app.hasJobs) return null;
   final workers = JobWorkers<R, D>(
     runner,{{maxSleepLine}}
     onFail: (where, issues) {

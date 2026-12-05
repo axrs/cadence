@@ -445,6 +445,9 @@ final class App<R, D> {
   /// The background jobs and the options of their queues: the registry of the `Jobs` of `App.build`.
   JobRegistry<D> get jobRegistry => _parts.jobRegistry;
 
+  /// Whether the app has a background job. The relay job of the outbox counts.
+  bool get hasJobs => jobRegistry.jobs.isNotEmpty;
+
   JobStore Function(D deps)? get _jobStore => _parts.jobStore;
 
   /// Gives the job store from the dependencies of a work, or `null` if the app has no job store.

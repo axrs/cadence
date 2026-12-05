@@ -96,7 +96,7 @@ final class _AllJobsDone extends Matcher {
     final other = [
       for (final result in item.results)
         if (result.decision.next != .done)
-          '${result.attempt.job.name} is ${result.decision.next.name}'
+          '${result.jobName} is ${result.decision.next.name}'
               '${result.attempt.issues == null ? '' : ' with ${[for (final issue in result.attempt.issues!) issue.code]}'}',
     ];
     return mismatch.add(other.join(', '));

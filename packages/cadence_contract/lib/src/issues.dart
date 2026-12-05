@@ -116,6 +116,9 @@ final class Issues extends Iterable<Issue> {
   /// these issues.
   Issues get public => _items.any((issue) => issue.visibility == .internal) ? .single(const Internal()) : this;
 
+  /// The code of the first issue that the client can see. See [public].
+  String get publicCode => public.first.kind.descriptor.code;
+
   /// The stage of the decision diagram that gives [kind]. An earlier stage wins.
   ///
   /// The order has these steps:

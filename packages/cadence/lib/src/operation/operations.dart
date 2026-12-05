@@ -110,7 +110,7 @@ final class _CancelHandler<D> extends ActionHandler<String> {
       case Pass(:final value):
         found = value;
     }
-    if (found.status.state.finished) return Reply.fail(OperationStore.operationFinished);
+    if (found.status.isFinished) return Reply.fail(OperationStore.operationFinished);
     final cancelled = found.status.to(.cancelled, operations.clock.now(), note: 'cancelled by the caller');
     return switch (await store.update(cancelled)) {
       Pass() => Reply.ok(OperationStatus.contract.of(cancelled)),
