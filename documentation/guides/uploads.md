@@ -57,7 +57,7 @@ final class SetAvatarHandler extends ActionHandler<IncomingSetAvatar> {
   Future<Reply> handle(IncomingSetAvatar incoming, RequestContext ctx) async {
     final subject = ctx.identity!.subject;
     final claimed = await uploads.claim(
-      incoming.uploadId,
+      UploadId(incoming.uploadId),
       deps,
       purpose: 'avatar',
       subject: subject,
@@ -166,7 +166,7 @@ void main() {
     final id = await ticket('avatar');
     expect(await app.send(avatar(id)), hasIssue(code: 'cadence.upload_not_ready', pointer: '/body/uploadId'));
 
-    store.complete(id); // The client sent the bytes to the URL of the ticket.
+    store.complete(UploadId(id)); // The client sent the bytes to the URL of the ticket.
     expect(await app.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
     expect(await app.send(avatar(id)), hasStatus(204));
     expect(await app.send(avatar(id)), hasIssue(code: 'cadence.upload_already_claimed'));
@@ -178,7 +178,7 @@ void main() {
     );
     expect(large, hasProblem(status: 422));
     final id = await ticket('evidence');
-    store.markReady(id);
+    store.markReady(UploadId(id));
     expect(await app.send(avatar(id)), hasIssue(code: 'cadence.upload_purpose_mismatch'));
   });
 

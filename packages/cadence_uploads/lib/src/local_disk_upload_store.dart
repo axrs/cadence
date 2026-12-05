@@ -140,7 +140,7 @@ final class LocalDiskUploadStore implements UploadStore {
   }
 
   @override
-  Future<Checked<Upload?>> find(String uploadId) async {
+  Future<Checked<Upload?>> find(UploadId uploadId) async {
     if (!isUploadId(uploadId)) return const Pass(null);
     try {
       final file = _record(uploadId);
@@ -155,7 +155,7 @@ final class LocalDiskUploadStore implements UploadStore {
   }
 
   @override
-  Future<Checked<bool>> received(String uploadId) async {
+  Future<Checked<bool>> received(UploadId uploadId) async {
     if (!isUploadId(uploadId)) return const Pass(false);
     try {
       return Pass(await _object(uploadId).exists());
@@ -184,7 +184,7 @@ final class LocalDiskUploadStore implements UploadStore {
   /// Runs [action] after each earlier action of the [uploadId] in this store.
   ///
   /// Thus the actions of one id do not run at the same time.
-  Future<T> _locked<T>(String uploadId, Future<T> Function() action) async {
+  Future<T> _locked<T>(UploadId uploadId, Future<T> Function() action) async {
     final previous = _locks[uploadId];
     final done = Completer<void>();
     final turn = done.future;
@@ -203,7 +203,7 @@ final class LocalDiskUploadStore implements UploadStore {
   ///
   /// If the signature is not correct or the URL expired, gives a `Fail` with `AuthenticationInvalid`. If the
   /// upload is not pending, or the store has its bytes, gives a `Fail` with `UploadNotFound`.
-  Future<Checked<Upload>> ticketOf(String uploadId, Uri url) async {
+  Future<Checked<Upload>> ticketOf(UploadId uploadId, Uri url) async {
     // A query that does not decode has no signature, so the check below refuses it.
     final query = decodeQuery(url).valueOrNull ?? const <String, List<String>>{};
     if (_refusal(uploadId, query) case final reason?) return Fail(Issues.single(AuthenticationInvalid(reason)));
@@ -224,7 +224,7 @@ final class LocalDiskUploadStore implements UploadStore {
   /// Gives the reason to refuse the URL of the [uploadId] with the [query], or `null` if the URL is good.
   ///
   /// The signature must agree with the id and the time, and the time must not be in the past.
-  String? _refusal(String uploadId, Map<String, List<String>> query) {
+  String? _refusal(UploadId uploadId, Map<String, List<String>> query) {
     final expires = query['expires']?.lastOrNull ?? '';
     final signature = query['signature']?.lastOrNull ?? '';
     final until = int.tryParse(expires);
@@ -283,7 +283,7 @@ final class LocalDiskUploadStore implements UploadStore {
     }
   }
 
-  String _sign(String uploadId, String expires) =>
+  String _sign(UploadId uploadId, String expires) =>
       '${Hmac(sha256, _secret).convert(utf8.encode('$uploadId\n$expires'))}';
 }
 
@@ -309,7 +309,7 @@ final class _PutInterceptor<R> implements Interceptor<R> {
     final request = exchange.request;
     final id = exchange.pathParameters['uploadId'] ?? '';
     final Upload upload;
-    switch (await _store.ticketOf(id, request.uri)) {
+    switch (await _store.ticketOf(UploadId(id), request.uri)) {
       case Pass(:final value):
         upload = value;
       case Fail(:final issues):

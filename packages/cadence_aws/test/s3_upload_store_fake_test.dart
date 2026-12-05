@@ -13,7 +13,7 @@ const keys = AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'localsec
 final bytes = List.generate(30, (i) => i);
 
 Upload upload(String id) => Upload(
-  id: id,
+  id: UploadId(id),
   purpose: 'avatar',
   subject: 'ann',
   contentType: 'image/png',
@@ -152,10 +152,10 @@ void main() {
       ..putObject('/b/records/upl_1.json', utf8.encode(jsonEncode(upload('upl_1').toRecord())))
       ..putObject('/b/pending/upl_1', bytes)
       ..brokenCopy = true;
-    expect(await store.received('upl_1'), isFail(hasIssue(code: 'cadence.upstream_failed')));
+    expect(await store.received(const UploadId('upl_1')), isFail(hasIssue(code: 'cadence.upstream_failed')));
     expect(s3.objects['/b/pending/upl_1'], bytes);
     s3.brokenCopy = false;
-    expect(await store.received('upl_1'), isPass(true));
+    expect(await store.received(const UploadId('upl_1')), isPass(true));
     expect(s3.objects['/b/objects/upl_1'], bytes);
     final headers = s3.copyHeaders!;
     expect(
@@ -168,7 +168,7 @@ void main() {
     s3
       ..putObject('/b/records/upl_2.json', utf8.encode('not json'))
       ..putObject('/b/records/upl_3.json', utf8.encode('[1]'));
-    expect(await store.find('upl_2'), isFail(hasIssue(code: 'cadence.unexpected')));
-    expect(await store.find('upl_3'), isFail(hasIssue(code: 'cadence.unexpected')));
+    expect(await store.find(const UploadId('upl_2')), isFail(hasIssue(code: 'cadence.unexpected')));
+    expect(await store.find(const UploadId('upl_3')), isFail(hasIssue(code: 'cadence.unexpected')));
   });
 }

@@ -166,7 +166,7 @@ final class AttachReceiptHandler extends ActionHandler<IncomingAttachReceipt> {
     final (expense, subject) = (_own(deps, incoming.expenseId, ctx), ctx.identity?.subject);
     if (expense == null || subject == null) return Reply.fail(NotFound('expense', id: incoming.expenseId));
     final claimed = await receiptUploads.claim(
-      incoming.uploadId,
+      UploadId(incoming.uploadId),
       deps,
       purpose: 'receipt',
       subject: subject,

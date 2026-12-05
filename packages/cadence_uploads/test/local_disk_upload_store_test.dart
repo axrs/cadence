@@ -123,7 +123,7 @@ void main() {
 
   test('a record that cannot be read gives an internal issue, with no path for the client', () async {
     File('${temporary.path}/operator/uploads/records/upl_bad.json').writeAsStringSync('{not json');
-    final found = await store.find('upl_bad');
+    final found = await store.find(const UploadId('upl_bad'));
     expect(found, isFail(hasIssue(code: 'cadence.unexpected')));
     expect(found.issuesOrNull!.single.hint, isNull);
     expect(found.issuesOrNull!.single.kind.visibility, Visibility.internal);
@@ -159,7 +159,7 @@ void main() {
     final id = url.pathSegments.last;
     expect(await put(url), hasStatus(200));
     expect(await app.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
-    expect(await uploads.claim(id, store, purpose: 'image', subject: 'ann'), isPass());
+    expect(await uploads.claim(UploadId(id), store, purpose: 'image', subject: 'ann'), isPass());
 
     final object = File('${store.directory.path}/objects/$id');
     final record = File('${store.directory.path}/records/$id.json');
@@ -209,7 +209,10 @@ void main() {
     final url = await ticket();
     final id = url.pathSegments.lastOrNull ?? '';
     final broken = Uri.parse('${url.path}?expires=1&signature=%FF');
-    expect(await store.ticketOf(id, broken), isFail(contains(hasIssue(code: 'cadence.authentication_invalid'))));
+    expect(
+      await store.ticketOf(UploadId(id), broken),
+      isFail(contains(hasIssue(code: 'cadence.authentication_invalid'))),
+    );
     // The ticket check is the authentication of the route, so it comes before the parse of the query.
     expect(await put(broken), hasStatus(401));
   });
@@ -230,7 +233,7 @@ void main() {
       MkRequest.post('/uploads', data: {'purpose': 'table', 'contentType': 'text/csv', 'size': 3}),
     );
     final id = Uri.parse((second.data! as Map<String, Object?>)['url']! as String).pathSegments.last;
-    final record = (await store.find(id)).valueOrNull!;
+    final record = (await store.find(UploadId(id))).valueOrNull!;
     final withParameters = Upload(
       id: record.id,
       purpose: record.purpose,
@@ -256,7 +259,7 @@ void main() {
       ),
     );
     expect(File('${store.directory.path}/objects/$id').existsSync(), isFalse);
-    expect(await store.received(id), isPass(false));
+    expect(await store.received(UploadId(id)), isPass(false));
   });
 
   test('the route is for development only', () {

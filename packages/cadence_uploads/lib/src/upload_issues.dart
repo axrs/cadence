@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'upload_id.dart';
+
 /// No upload has the id, or the upload belongs to a different subject. Thus a client cannot probe the ids.
 final class UploadNotFound extends DomainIssue {
   /// Makes the kind for the [uploadId].
@@ -12,7 +14,7 @@ final class UploadNotFound extends DomainIssue {
   static const info = IssueInfo<UploadNotFound>('cadence.upload_not_found', status: 400);
 
   /// The id that the request gave.
-  final String uploadId;
+  final UploadId uploadId;
 
   @override
   IssueInfo<UploadNotFound> get descriptor => info;
@@ -30,7 +32,7 @@ final class UploadNotReady extends DomainIssue {
   static const info = IssueInfo<UploadNotReady>('cadence.upload_not_ready', status: 409);
 
   /// The id of the upload.
-  final String uploadId;
+  final UploadId uploadId;
 
   /// The name of the state, for example `pending`.
   final String state;
@@ -51,7 +53,7 @@ final class UploadAlreadyClaimed extends DomainIssue {
   static const info = IssueInfo<UploadAlreadyClaimed>('cadence.upload_already_claimed', status: 409);
 
   /// The id of the upload.
-  final String uploadId;
+  final UploadId uploadId;
 
   @override
   IssueInfo<UploadAlreadyClaimed> get descriptor => info;

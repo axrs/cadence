@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'upload.dart';
+import 'upload_id.dart';
 
 /// Keeps the uploads and their bytes, and makes the tickets.
 ///
@@ -14,10 +15,10 @@ abstract interface class UploadStore {
   Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt});
 
   /// Gives the upload with the [uploadId], or `null` if there is none.
-  Future<Checked<Upload?>> find(String uploadId);
+  Future<Checked<Upload?>> find(UploadId uploadId);
 
   /// Gives whether all bytes of the upload [uploadId] are in the store, and agree with the ticket.
-  Future<Checked<bool>> received(String uploadId);
+  Future<Checked<bool>> received(UploadId uploadId);
 
   /// Keeps the [upload] in place of the upload with the same id, for example with a new state.
   ///

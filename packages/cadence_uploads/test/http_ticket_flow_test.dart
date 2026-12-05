@@ -114,7 +114,7 @@ void main() {
     expect(read['state'], 'ready');
 
     // 4. The app claims the upload, and the bytes are on the disk.
-    expect(await uploads.claim(id, store, purpose: 'avatar', subject: 'ann'), isPass());
+    expect(await uploads.claim(UploadId(id), store, purpose: 'avatar', subject: 'ann'), isPass());
     expect(File('${store.directory.path}/objects/$id').readAsBytesSync(), bytes);
   });
 }

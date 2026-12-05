@@ -147,7 +147,7 @@ void main() {
       final early = await appFor('ann').send(MkRequest.post('/uploads/$id/complete'));
       expect(early, hasStatus(409));
       expect(early, hasIssue(code: 'cadence.upload_not_ready'));
-      store.complete(id);
+      store.complete(UploadId(id));
       expect(
         await appFor('ann').send(MkRequest.post('/uploads/$id/complete')),
         hasData(containsPair('state', 'ready')),
@@ -156,15 +156,18 @@ void main() {
 
     test('a held upload stays pending until the app accepts or rejects it', () async {
       final held = await ticket(purpose: 'evidence');
-      store.complete(held);
+      store.complete(UploadId(held));
       final res = await appFor('ann').send(MkRequest.post('/uploads/$held/complete'));
       expect(res, hasData(containsPair('state', 'pending')));
-      expect(await uploads.accept(held, store), isPass());
+      expect(await uploads.accept(UploadId(held), store), isPass());
       expect(store.uploads[held]!.state, UploadState.ready);
-      expect(await uploads.reject(held, 'too late', store), isFail(hasIssue(code: 'cadence.upload_not_ready')));
+      expect(
+        await uploads.reject(UploadId(held), 'too late', store),
+        isFail(hasIssue(code: 'cadence.upload_not_ready')),
+      );
 
       final bad = await ticket(purpose: 'evidence');
-      expect(await uploads.reject(bad, 'malware', store), isPass());
+      expect(await uploads.reject(UploadId(bad), 'malware', store), isPass());
       expect(await appFor('ann').send(MkRequest.get('/uploads/$bad')), hasData(containsPair('reason', 'malware')));
     });
 
@@ -173,7 +176,7 @@ void main() {
       final res = await appFor('ann').send(MkRequest.post('/uploads/$held/complete'));
       expect(res, hasStatus(409));
       expect(res, hasIssue(code: 'cadence.upload_not_ready'));
-      expect(await uploads.accept(held, store), isFail(hasIssue(code: 'cadence.upload_not_ready')));
+      expect(await uploads.accept(UploadId(held), store), isFail(hasIssue(code: 'cadence.upload_not_ready')));
       expect(store.uploads[held]!.state, UploadState.pending);
     });
   });
@@ -181,12 +184,12 @@ void main() {
   group('claim', () {
     Future<String> ready({String purpose = 'product-image'}) async {
       final id = await ticket(purpose: purpose);
-      store.markReady(id);
+      store.markReady(UploadId(id));
       return id;
     }
 
     Future<Checked<Upload>> claim(String id, {String purpose = 'product-image', String subject = 'ann'}) =>
-        uploads.claim(id, store, purpose: purpose, subject: subject, at: IssuePath.body / 'uploadId');
+        uploads.claim(UploadId(id), store, purpose: purpose, subject: subject, at: IssuePath.body / 'uploadId');
 
     test('claims a ready upload one time', () async {
       final id = await ready();
@@ -244,7 +247,7 @@ final class _FailingFind implements UploadStore {
   Future<Checked<Upload?>> find(String uploadId) async => Fail(Issues.single(const UpstreamFailed('s3')));
 
   @override
-  Future<Checked<bool>> received(String uploadId) => inner.received(uploadId);
+  Future<Checked<bool>> received(String uploadId) => inner.received(UploadId(uploadId));
 
   @override
   Future<Checked<void>> save(Upload upload, {UploadState? expected}) => inner.save(upload, expected: expected);

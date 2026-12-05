@@ -1,5 +1,6 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:cadence_uploads/testing.dart';
 import 'package:cookbook_upload_with_ticket/app.dart';
 import 'package:cookbook_upload_with_ticket/receipts.dart';
@@ -38,7 +39,7 @@ void main() {
     final id = await ticket(ana);
     expect(await ana.send(attach('exp_1', id)), hasIssue(code: 'cadence.upload_not_ready', pointer: '/body/uploadId'));
 
-    store.complete(id); // The client sent the bytes to the URL of the ticket.
+    store.complete(UploadId(id)); // The client sent the bytes to the URL of the ticket.
     expect(await ana.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
     expect(await ana.send(attach('exp_1', id)), hasData(containsPair('receipt', id)));
     expect(await ana.send(attach('exp_1', id)), hasIssue(code: 'cadence.upload_already_claimed'));
@@ -48,13 +49,13 @@ void main() {
   test('a user cannot attach a receipt to the expense of an other user', () async {
     final ben = appAs('usr_ben');
     final id = await ticket(ben);
-    store.markReady(id);
+    store.markReady(UploadId(id));
     expect(await ben.send(attach('exp_1', id)), hasIssue(code: 'cadence.not_found'));
   });
 
   test('a user cannot claim the upload of an other user, and cannot know that it exists', () async {
     final id = await ticket(appAs('usr_ben'));
-    store.markReady(id);
+    store.markReady(UploadId(id));
     expect(await appAs('usr_ana').send(attach('exp_1', id)), hasIssue(code: 'cadence.upload_not_found'));
   });
 

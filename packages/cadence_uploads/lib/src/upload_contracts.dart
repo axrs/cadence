@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'upload.dart';
+import 'upload_id.dart';
 import 'upload_issues.dart';
 
 /// The body of `POST /uploads`: what the client sends, and for what.
@@ -87,7 +88,7 @@ Checked<UploadTicket> _readTicket(ObjectReader f) {
   final maxBytes = f.required('maxBytes', const Integer(min: 0));
   return f.build(
     () => UploadTicket(
-      uploadId: id.value,
+      uploadId: UploadId(id.value),
       url: Uri.parse(url.value),
       method: method.value,
       headers: headers.value,
@@ -115,7 +116,7 @@ Checked<Upload> _readUpload(ObjectReader f) {
   final reason = f.optional('reason', const TextRule());
   return f.build(
     () => Upload(
-      id: id.value,
+      id: UploadId(id.value),
       purpose: purpose.value,
       subject: '',
       contentType: contentType.value,

@@ -5,7 +5,7 @@ import 'package:cadence_uploads/testing.dart';
 import 'package:test/test.dart';
 
 Upload upload(String id) => Upload(
-  id: id,
+  id: UploadId(id),
   purpose: 'image',
   subject: 'ann',
   contentType: 'image/png',
@@ -41,15 +41,15 @@ void main() {
       ..add(upload('upl_2'))
       ..add(upload('upl_3'), state: .ready, received: true);
     store
-      ..complete('upl_1')
-      ..markReady('upl_2')
-      ..reject('upl_3', 'not an image')
-      ..markReady('upl_none');
-    expect(await store.received('upl_1'), isPass(true));
-    expect(store['upl_1']!.state, UploadState.pending);
-    expect(store['upl_2']!.state, UploadState.ready);
-    expect(store['upl_3']!.state, UploadState.rejected);
-    expect(store['upl_3']!.reason, 'not an image');
+      ..complete(const UploadId('upl_1'))
+      ..markReady(const UploadId('upl_2'))
+      ..reject(const UploadId('upl_3'), 'not an image')
+      ..markReady(const UploadId('upl_none'));
+    expect(await store.received(const UploadId('upl_1')), isPass(true));
+    expect(store[const UploadId('upl_1')]!.state, UploadState.pending);
+    expect(store[const UploadId('upl_2')]!.state, UploadState.ready);
+    expect(store[const UploadId('upl_3')]!.state, UploadState.rejected);
+    expect(store[const UploadId('upl_3')]!.reason, 'not an image');
     expect(store.uploads.keys, ['upl_1', 'upl_2', 'upl_3']);
   });
 }

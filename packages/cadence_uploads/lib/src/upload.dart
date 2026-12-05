@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'upload_id.dart';
+
 /// The state of an upload.
 enum UploadState {
   /// The ticket is open, or the app did not accept the bytes yet. A pending upload cannot be claimed.
@@ -35,7 +37,7 @@ final class Upload {
   });
 
   /// The id, for example `upl_` and 24 hexadecimal digits.
-  final String id;
+  final UploadId id;
 
   /// The name of the purpose, for example `product-image`.
   final String purpose;
@@ -110,7 +112,7 @@ final class Upload {
   }
 
   static Upload _read(Map<String, Object?> data) => .new(
-    id: _field<String>('uploadId', data),
+    id: UploadId(_field<String>('uploadId', data)),
     purpose: _field<String>('purpose', data),
     subject: _field<String>('subject', data),
     contentType: _field<String>('contentType', data),
@@ -144,7 +146,7 @@ final class UploadTicket {
   });
 
   /// The id of the upload.
-  final String uploadId;
+  final UploadId uploadId;
 
   /// The URL that takes the bytes. It fixes the upload and expires at [expiresAt].
   final Uri url;

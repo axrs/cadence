@@ -14,7 +14,7 @@ const keys = AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'localsec
 final bytes = List.generate(300, (i) => i % 256);
 
 Upload upload(String id, {String? sha256, int? size}) => Upload(
-  id: id,
+  id: UploadId(id),
   purpose: 'avatar',
   subject: 'ann',
   contentType: 'image/png',
@@ -132,8 +132,8 @@ void main() {
       expect(ticket.url.path, '/$bucket/shop/pending/upl_1');
       expect(ticket.url.queryParameters['X-Amz-SignedHeaders'], 'content-length;content-type;host');
       expect(await put(ticket, bytes), 200);
-      expect(await store.received('upl_1'), isPass(true));
-      final stored = await client.send(bucket, store.objectKey('upl_1'), method: 'GET');
+      expect(await store.received(const UploadId('upl_1')), isPass(true));
+      final stored = await client.send(bucket, store.objectKey(const UploadId('upl_1')), method: 'GET');
       expect(stored.valueOrNull!.bytes, bytes);
     });
 
@@ -143,11 +143,11 @@ void main() {
         expiresAt: DateTime.now().add(const Duration(minutes: 15)),
       )).valueOrNull!;
       expect(await put(ticket, bytes), 200);
-      expect(await store.received('upl_9'), isPass(true));
+      expect(await store.received(const UploadId('upl_9')), isPass(true));
       final other = List.generate(bytes.length, (i) => 255 - i % 256);
       expect(await put(ticket, other), 200, reason: 'S3 accepts a presigned URL until it expires');
-      expect(await store.received('upl_9'), isPass(true));
-      final stored = await client.send(bucket, store.objectKey('upl_9'), method: 'GET');
+      expect(await store.received(const UploadId('upl_9')), isPass(true));
+      final stored = await client.send(bucket, store.objectKey(const UploadId('upl_9')), method: 'GET');
       expect(stored.valueOrNull!.bytes, bytes);
     });
 
@@ -158,7 +158,7 @@ void main() {
       )).valueOrNull!;
       expect(await put(ticket, bytes, headers: {'content-type': 'image/jpeg'}), 403);
       expect(await put(ticket, [...bytes, 1]), 403);
-      expect(await store.received('upl_2'), isPass(false));
+      expect(await store.received(const UploadId('upl_2')), isPass(false));
     });
 
     test('an expired URL is refused', () async {
@@ -191,9 +191,9 @@ void main() {
       expect(ticket.url.queryParameters['X-Amz-SignedHeaders'], contains('x-amz-checksum-sha256'));
       final wrong = List.filled(bytes.length, 7);
       expect(await put(ticket, wrong), 400, reason: 'S3 checks the bytes against the signed checksum');
-      expect(await store.received('upl_5'), isPass(false));
+      expect(await store.received(const UploadId('upl_5')), isPass(false));
       expect(await put(ticket, bytes), 200);
-      expect(await store.received('upl_5'), isPass(true));
+      expect(await store.received(const UploadId('upl_5')), isPass(true));
     });
   });
 }

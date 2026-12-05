@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_doc_samples/guides/uploads.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:cadence_uploads/testing.dart';
 import 'package:test/test.dart';
 
@@ -35,7 +36,7 @@ void main() {
     final id = await ticket('avatar');
     expect(await app.send(avatar(id)), hasIssue(code: 'cadence.upload_not_ready', pointer: '/body/uploadId'));
 
-    store.complete(id); // The client sent the bytes to the URL of the ticket.
+    store.complete(UploadId(id)); // The client sent the bytes to the URL of the ticket.
     expect(await app.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
     expect(await app.send(avatar(id)), hasStatus(204));
     expect(await app.send(avatar(id)), hasIssue(code: 'cadence.upload_already_claimed'));
@@ -47,7 +48,7 @@ void main() {
     );
     expect(large, hasProblem(status: 422));
     final id = await ticket('evidence');
-    store.markReady(id);
+    store.markReady(UploadId(id));
     expect(await app.send(avatar(id)), hasIssue(code: 'cadence.upload_purpose_mismatch'));
   });
 

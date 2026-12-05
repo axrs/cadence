@@ -38,12 +38,12 @@ final class S3UploadStore implements UploadStore {
   final DateTime Function()? _clock;
 
   /// The key of the bytes of the upload [uploadId] after [received] gives `true`. Read the bytes from this key.
-  String objectKey(String uploadId) => '${prefix}objects/$uploadId';
+  String objectKey(UploadId uploadId) => '${prefix}objects/$uploadId';
 
   /// The key that the presigned URL of the upload [uploadId] writes.
-  String _pendingKey(String uploadId) => '${prefix}pending/$uploadId';
+  String _pendingKey(UploadId uploadId) => '${prefix}pending/$uploadId';
 
-  String _recordKey(String uploadId) => '${prefix}records/$uploadId.json';
+  String _recordKey(UploadId uploadId) => '${prefix}records/$uploadId.json';
 
   @override
   Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt}) async {
@@ -74,7 +74,7 @@ final class S3UploadStore implements UploadStore {
   }
 
   @override
-  Future<Checked<Upload?>> find(String uploadId) async {
+  Future<Checked<Upload?>> find(UploadId uploadId) async {
     if (!isUploadId(uploadId)) return const Pass(null);
     switch (await client.send(bucket, _recordKey(uploadId), method: 'GET')) {
       case Fail(:final issues):
@@ -88,7 +88,7 @@ final class S3UploadStore implements UploadStore {
 
   /// Reads the record [bytes] of the upload [uploadId]. If the record is not a JSON object, gives a `Fail` with
   /// `Unexpected`. This method does not throw.
-  static Checked<Upload?> _uploadOf(String uploadId, List<int> bytes) {
+  static Checked<Upload?> _uploadOf(UploadId uploadId, List<int> bytes) {
     final Object? record;
     try {
       record = jsonDecode(utf8.decode(bytes));
@@ -105,7 +105,7 @@ final class S3UploadStore implements UploadStore {
   }
 
   @override
-  Future<Checked<bool>> received(String uploadId) async {
+  Future<Checked<bool>> received(UploadId uploadId) async {
     final found = await find(uploadId);
     if (found case Fail(:final issues)) return Fail(issues);
     final upload = found.valueOrNull;

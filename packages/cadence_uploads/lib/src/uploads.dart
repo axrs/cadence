@@ -8,6 +8,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'upload.dart';
 import 'upload_contracts.dart';
+import 'upload_id.dart';
 import 'upload_issues.dart';
 import 'upload_purpose.dart';
 import 'upload_store.dart';
@@ -62,7 +63,7 @@ final class Uploads<D> {
   ];
 
   /// Makes the state of a held upload `ready`. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> accept(String uploadId, D deps) async {
+  Future<Checked<Upload>> accept(UploadId uploadId, D deps) async {
     final uploads = store(deps);
     // Accept only an upload whose bytes came. `received` also moves the bytes to a key that the ticket cannot write.
     switch (await uploads.received(uploadId)) {
@@ -76,7 +77,7 @@ final class Uploads<D> {
   }
 
   /// Makes the state of a held upload `rejected`, with the [reason]. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> reject(String uploadId, String reason, D deps) =>
+  Future<Checked<Upload>> reject(UploadId uploadId, String reason, D deps) =>
       _move(store(deps), uploadId, .rejected, reason: reason);
 
   /// Claims the upload [uploadId] for the [purpose] and the [subject], and gives it.
@@ -88,7 +89,7 @@ final class Uploads<D> {
   /// - `upload_not_ready` if the upload is pending or rejected.
   /// - `upload_already_claimed` if a request claimed it before.
   Future<Checked<Upload>> claim(
-    String uploadId,
+    UploadId uploadId,
     D deps, {
     required String purpose,
     required String subject,
@@ -121,14 +122,18 @@ final class Uploads<D> {
   /// Gives the upload [uploadId] of the [subject] that did not expire.
   ///
   /// If the store fails, gives its issues. Then the reply is not `404`: see `_rejectOwned`.
-  Future<Checked<Upload>> _owned(UploadStore uploads, IssuePath at, String uploadId, {required String subject}) async =>
-      switch (await uploads.find(uploadId)) {
-        Pass(value: final upload?) when upload.subject == subject && clock().isBefore(upload.expiresAt) => Pass(upload),
-        Pass() => Fail(Issues.single(UploadNotFound(uploadId), at: at)),
-        Fail(:final issues) => Fail(issues),
-      };
+  Future<Checked<Upload>> _owned(
+    UploadStore uploads,
+    IssuePath at,
+    UploadId uploadId, {
+    required String subject,
+  }) async => switch (await uploads.find(uploadId)) {
+    Pass(value: final upload?) when upload.subject == subject && clock().isBefore(upload.expiresAt) => Pass(upload),
+    Pass() => Fail(Issues.single(UploadNotFound(uploadId), at: at)),
+    Fail(:final issues) => Fail(issues),
+  };
 
-  Future<Checked<Upload>> _move(UploadStore uploads, String uploadId, UploadState state, {String? reason}) async {
+  Future<Checked<Upload>> _move(UploadStore uploads, UploadId uploadId, UploadState state, {String? reason}) async {
     switch (await uploads.find(uploadId)) {
       case Pass(value: final upload?) when upload.state == .pending:
         final moved = upload.withState(state, reason: reason);
@@ -205,7 +210,7 @@ final class _TicketHandler<D> extends ActionHandler<IncomingUploadRequest> {
     required String contentType,
     required DateTime now,
   }) => Upload(
-    id: _uploads._newId(),
+    id: UploadId(_uploads._newId()),
     purpose: incoming.purpose,
     subject: ctx.identity!.subject,
     contentType: contentType,
@@ -224,11 +229,15 @@ final class _GetHandler<D> extends ActionHandler<String> {
   final UploadStore _store;
 
   @override
-  Future<Reply> handle(String uploadId, RequestContext ctx) async =>
-      switch (await _uploads._owned(_store, IssuePath.path / 'uploadId', uploadId, subject: ctx.identity!.subject)) {
-        Pass(value: final upload) => Reply.ok(outgoingUpload.of(upload)),
-        Fail(:final issues) => _rejectOwned(issues),
-      };
+  Future<Reply> handle(String uploadId, RequestContext ctx) async => switch (await _uploads._owned(
+    _store,
+    IssuePath.path / 'uploadId',
+    UploadId(uploadId),
+    subject: ctx.identity!.subject,
+  )) {
+    Pass(value: final upload) => Reply.ok(outgoingUpload.of(upload)),
+    Fail(:final issues) => _rejectOwned(issues),
+  };
 }
 
 /// Tells that the bytes are in the store: `POST /uploads/{uploadId}/complete`.
@@ -244,7 +253,8 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
   final UploadStore _store;
 
   @override
-  Future<Reply> handle(String uploadId, RequestContext ctx) async {
+  Future<Reply> handle(String id, RequestContext ctx) async {
+    final uploadId = UploadId(id);
     final at = IssuePath.path / 'uploadId';
     final owned = await _uploads._owned(_store, at, uploadId, subject: ctx.identity!.subject);
     if (owned case Fail(:final issues)) return _rejectOwned(issues);

@@ -58,7 +58,7 @@ final List<int> _bytes = List.generate(30, (i) => i);
 
 /// The upload with the [id] that the suite keeps, in the pending state.
 Upload _upload(String id) => .new(
-  id: id,
+  id: UploadId(id),
   purpose: 'image',
   subject: 'ann',
   contentType: 'image/png',
@@ -89,8 +89,8 @@ void _openTests(_Current current) {
     final ticket = await _open(store, 'upl_1');
 
     expect((ticket.uploadId, ticket.maxBytes), ('upl_1', _bytes.length));
-    expect(_describe((await store.find('upl_1')).valueOrNull), _describe(_upload('upl_1')));
-    expect(await store.received('upl_1'), isPass(false));
+    expect(_describe((await store.find(const UploadId('upl_1'))).valueOrNull), _describe(_upload('upl_1')));
+    expect(await store.received(const UploadId('upl_1')), isPass(false));
   });
 
   test('the bytes that a client sends to the URL of the ticket are received', () async {
@@ -98,7 +98,7 @@ void _openTests(_Current current) {
 
     await current().send(ticket, _bytes);
 
-    expect(await current().store.received('upl_2'), isPass(true));
+    expect(await current().store.received(const UploadId('upl_2')), isPass(true));
   });
 }
 
@@ -107,15 +107,15 @@ void _findTests(_Current current) {
   test('an unknown id finds nothing, and has no bytes', () async {
     final store = current().store;
 
-    expect(await store.find('upl_none'), isPass(isNull));
-    expect(await store.received('upl_none'), isPass(false));
+    expect(await store.find(const UploadId('upl_none')), isPass(isNull));
+    expect(await store.received(const UploadId('upl_none')), isPass(false));
   });
 
   test('an unsafe id finds nothing, and has no bytes', () async {
     final store = current().store;
 
-    expect(await store.find('../records/x'), isPass(isNull));
-    expect(await store.received('../records/x'), isPass(false));
+    expect(await store.find(const UploadId('../records/x')), isPass(isNull));
+    expect(await store.received(const UploadId('../records/x')), isPass(false));
   });
 }
 
@@ -127,7 +127,7 @@ void _saveTests(_Current current) {
 
     expect(await store.save(_upload('upl_3').withState(.ready)), isPass());
 
-    expect((await store.find('upl_3')).valueOrNull?.state, UploadState.ready);
+    expect((await store.find(const UploadId('upl_3'))).valueOrNull?.state, UploadState.ready);
   });
 
   test('save with an expected state keeps the upload only if the stored state is that state', () async {
@@ -138,6 +138,6 @@ void _saveTests(_Current current) {
     expect(await store.save(pending.withState(.claimed), expected: .ready), isFail(hasIssue(code: 'cadence.conflict')));
     expect(await store.save(pending.withState(.ready), expected: .pending), isPass());
 
-    expect((await store.find('upl_4')).valueOrNull?.state, UploadState.ready);
+    expect((await store.find(const UploadId('upl_4'))).valueOrNull?.state, UploadState.ready);
   });
 }

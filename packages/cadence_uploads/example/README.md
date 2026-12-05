@@ -16,7 +16,7 @@ final class SetAvatarHandler extends ActionHandler<IncomingSetAvatar> {
   Future<Reply> handle(IncomingSetAvatar incoming, RequestContext ctx) async {
     final subject = ctx.identity!.subject;
     final claimed = await uploads.claim(
-      incoming.uploadId,
+      UploadId(incoming.uploadId),
       deps,
       purpose: 'avatar',
       subject: subject,

@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../upload.dart';
+import '../upload_id.dart';
 import '../upload_store.dart';
 
 /// An `UploadStore` in memory. A test drives the state of each upload.
@@ -38,7 +39,7 @@ final class FakeUploadStore implements UploadStore {
   Map<String, Upload> get uploads => .unmodifiable(_uploads);
 
   /// The upload with the [uploadId], or `null`.
-  Upload? operator [](String uploadId) => _uploads[uploadId];
+  Upload? operator [](UploadId uploadId) => _uploads[uploadId];
 
   /// Adds the [upload] with the [state]. If [received] is `true`, the store has its bytes.
   void add(Upload upload, {UploadState? state, bool received = false}) {
@@ -47,15 +48,15 @@ final class FakeUploadStore implements UploadStore {
   }
 
   /// Tells that the bytes of the upload [uploadId] came.
-  void complete(String uploadId) => _received.add(uploadId);
+  void complete(UploadId uploadId) => _received.add(uploadId);
 
   /// Makes the upload [uploadId] ready, with its bytes. If there is no such upload, does nothing.
-  void markReady(String uploadId) => _set(uploadId, .ready);
+  void markReady(UploadId uploadId) => _set(uploadId, .ready);
 
   /// Makes the upload [uploadId] rejected with the [reason]. If there is no such upload, does nothing.
-  void reject(String uploadId, String reason) => _set(uploadId, .rejected, reason: reason);
+  void reject(UploadId uploadId, String reason) => _set(uploadId, .rejected, reason: reason);
 
-  void _set(String uploadId, UploadState state, {String? reason}) {
+  void _set(UploadId uploadId, UploadState state, {String? reason}) {
     final upload = _uploads[uploadId];
     if (upload == null) return;
     _uploads[uploadId] = upload.withState(state, reason: reason);
@@ -77,10 +78,10 @@ final class FakeUploadStore implements UploadStore {
   }
 
   @override
-  Future<Checked<Upload?>> find(String uploadId) async => Pass(_uploads[uploadId]);
+  Future<Checked<Upload?>> find(UploadId uploadId) async => Pass(_uploads[uploadId]);
 
   @override
-  Future<Checked<bool>> received(String uploadId) async => Pass(_received.contains(uploadId));
+  Future<Checked<bool>> received(UploadId uploadId) async => Pass(_received.contains(uploadId));
 
   @override
   Future<Checked<void>> save(Upload upload, {UploadState? expected}) async {

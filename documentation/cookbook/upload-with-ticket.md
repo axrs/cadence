@@ -51,7 +51,7 @@ final class AttachReceiptHandler extends ActionHandler<IncomingAttachReceipt> {
     final (expense, subject) = (_own(deps, incoming.expenseId, ctx), ctx.identity?.subject);
     if (expense == null || subject == null) return Reply.fail(NotFound('expense', id: incoming.expenseId));
     final claimed = await receiptUploads.claim(
-      incoming.uploadId,
+      UploadId(incoming.uploadId),
       deps,
       purpose: 'receipt',
       subject: subject,
@@ -142,7 +142,7 @@ test('a receipt is ready only after its bytes, and an upload is claimed one time
   final id = await ticket(ana);
   expect(await ana.send(attach('exp_1', id)), hasIssue(code: 'cadence.upload_not_ready', pointer: '/body/uploadId'));
 
-  store.complete(id); // The client sent the bytes to the URL of the ticket.
+  store.complete(UploadId(id)); // The client sent the bytes to the URL of the ticket.
   expect(await ana.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
   expect(await ana.send(attach('exp_1', id)), hasData(containsPair('receipt', id)));
   expect(await ana.send(attach('exp_1', id)), hasIssue(code: 'cadence.upload_already_claimed'));
