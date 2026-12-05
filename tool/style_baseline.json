@@ -493,14 +493,16 @@
     }
   },
   "packages/cadence_test/lib/src/mk_app.dart": {
-    "MkApp._make": {
-      "function-length": 49
-    },
     "MkApp.new": {
       "function-length": 27
     },
     "MkApp.of": {
       "function-length": 34
+    }
+  },
+  "packages/cadence_test/lib/src/mk_app_of.dart": {
+    "_make": {
+      "function-length": 49
     }
   },
   "packages/cadence_test/lib/src/mk_clock.dart": {
@@ -550,7 +552,7 @@
       "positional-parameters": 4
     }
   },
-  "packages/cadence_test/lib/src/mk_queue.dart": {
+  "packages/cadence_test/lib/src/mk_queue_records.dart": {
     "_AllAnswersUsed.describeMismatch": {
       "positional-parameters": 4
     },
