@@ -40,7 +40,7 @@ CREATE TABLE cadence_sessions (
 final kCreated = DateTime.utc(2026, 12, 13, 9, 0, 0, 1, 2);
 
 Session session() => Session(
-  hash: 'h1',
+  hash: const SessionHash('h1'),
   subject: 'usr_1',
   createdAt: kCreated,
   touchedAt: kCreated,
@@ -70,7 +70,7 @@ void main() {
       expect(await SqliteSessionStore(db).create(session()), isPass());
       final row = (await db.read('SELECT created_at, idle_us FROM cadence_sessions')).valueOrNull!.rows.single;
       expect(row, {'created_at': kCreated.microsecondsSinceEpoch, 'idle_us': 30 * 60 * 1000000});
-      final found = (await SqliteSessionStore(db).find('h1', now: kCreated)).valueOrNull!;
+      final found = (await SqliteSessionStore(db).find(const SessionHash('h1'), now: kCreated)).valueOrNull!;
       expect((found.createdAt, found.idle), (kCreated, const Duration(minutes: 30)));
     });
 
@@ -83,12 +83,12 @@ void main() {
       await db.writer.execute('INSERT INTO cadence_sessions VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)', parameters: row);
       await db.writer.script(File('lib/sql/sqlite/cadence_sessions_microseconds.sql').readAsStringSync());
       final now = DateTime.utc(2026, 12, 13, 9, 10);
-      final found = (await SqliteSessionStore(db).find('h1', now: now)).valueOrNull!;
+      final found = (await SqliteSessionStore(db).find(const SessionHash('h1'), now: now)).valueOrNull!;
       expect(found.createdAt, DateTime.utc(2026, 12, 13, 9));
       expect(found.expiresAt, DateTime.utc(2026, 12, 14, 9));
       expect(found.idle, const Duration(minutes: 30));
       expect(found.data, {'cart': 1});
-      expect((await SqliteSessionStore(db).touch('h1', now: now)).valueOrNull, isTrue);
+      expect((await SqliteSessionStore(db).touch(const SessionHash('h1'), now: now)).valueOrNull, isTrue);
     });
   });
 }

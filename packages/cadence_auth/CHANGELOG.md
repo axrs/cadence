@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wrap the hash of a session in a value type
 - feature: wrap the id of a request in a value type
 
 ## 0.4.0

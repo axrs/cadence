@@ -65,11 +65,11 @@ final class DynamoSessionStore implements SessionStore {
   }
 
   @override
-  Future<Checked<Session?>> find(String hash, {required DateTime now}) async =>
+  Future<Checked<Session?>> find(SessionHash hash, {required DateTime now}) async =>
       (await _read(hash)).map((session) => session != null && session.isLiveAt(now) ? session : null);
 
   @override
-  Future<Checked<bool>> touch(String hash, {required DateTime now}) async {
+  Future<Checked<bool>> touch(SessionHash hash, {required DateTime now}) async {
     final found = await find(hash, now: now);
     if (found case Fail(:final issues)) return Fail(issues);
     final session = found.valueOrNull;
@@ -90,8 +90,8 @@ final class DynamoSessionStore implements SessionStore {
 
   @override
   Future<Checked<Session?>> rotate(
-    String hash,
-    String newHash, {
+    SessionHash hash,
+    SessionHash newHash, {
     required DateTime now,
     Map<String, Object?>? data,
   }) async {
@@ -136,7 +136,7 @@ final class DynamoSessionStore implements SessionStore {
   };
 
   @override
-  Future<Checked<void>> delete(String hash) async =>
+  Future<Checked<void>> delete(SessionHash hash) async =>
       (await client('DeleteItem', {'TableName': table, 'Key': _key(hash)})).map((_) {});
 
   @override
@@ -219,7 +219,7 @@ final class DynamoSessionStore implements SessionStore {
   static Session _sessionOf(Map<String, Object?> item) {
     DateTime time(String name) => .fromMillisecondsSinceEpoch(intOf(name, item), isUtc: true);
     return Session(
-      hash: textOf('pk', item)!,
+      hash: SessionHash(textOf('pk', item)!),
       subject: textOf('subject', item)!,
       data: (jsonDecode(textOf('data', item)!) as Map).cast(),
       createdAt: time('created_at'),

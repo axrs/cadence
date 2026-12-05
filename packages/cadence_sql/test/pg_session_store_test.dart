@@ -1,6 +1,7 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -41,7 +42,7 @@ void main() {
     test('a statement that fails gives UpstreamFailed, and does not throw', () async {
       await pool.pool.execute('ALTER TABLE cadence_sessions RENAME TO cadence_sessions_moved');
       addTearDown(() => pool.pool.execute('ALTER TABLE cadence_sessions_moved RENAME TO cadence_sessions'));
-      final result = await PgSessionStore(pool).find('h', now: DateTime.utc(2026, 12, 13));
+      final result = await PgSessionStore(pool).find(const SessionHash('h'), now: DateTime.utc(2026, 12, 13));
       expect(result.issuesOrNull?.first.code, 'cadence.upstream_failed');
     });
   });

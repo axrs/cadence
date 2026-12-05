@@ -280,8 +280,8 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
 /// The session of an identity that `SessionAuthenticator` made.
 extension SessionIdentity on Identity {
   /// The hash of the id of the session, or `null` if the identity does not come from a session.
-  String? get sessionHash => switch (claims['sessionHash']) {
-    final String hash => hash,
+  SessionHash? get sessionHash => switch (claims['sessionHash']) {
+    final String hash => SessionHash(hash),
     _ => null,
   };
 

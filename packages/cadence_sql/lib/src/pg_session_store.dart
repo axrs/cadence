@@ -75,17 +75,17 @@ RETURNING $_columns''');
   }
 
   @override
-  Future<Checked<Session?>> find(String hash, {required DateTime now}) async =>
+  Future<Checked<Session?>> find(SessionHash hash, {required DateTime now}) async =>
       (await _run(_find, {'hash': hash, 'now': now.toUtc()})).map(_sessionOf);
 
   @override
-  Future<Checked<bool>> touch(String hash, {required DateTime now}) async =>
+  Future<Checked<bool>> touch(SessionHash hash, {required DateTime now}) async =>
       (await _run(_touch, {'hash': hash, 'now': now.toUtc()})).map((rows) => rows.isNotEmpty);
 
   @override
   Future<Checked<Session?>> rotate(
-    String hash,
-    String newHash, {
+    SessionHash hash,
+    SessionHash newHash, {
     required DateTime now,
     Map<String, Object?>? data,
   }) async {
@@ -107,7 +107,7 @@ RETURNING $_columns''');
   }
 
   @override
-  Future<Checked<void>> delete(String hash) async => (await _run(_delete, {'hash': hash})).map((_) {});
+  Future<Checked<void>> delete(SessionHash hash) async => (await _run(_delete, {'hash': hash})).map((_) {});
 
   @override
   Future<Checked<int>> purge({required DateTime now}) async =>
@@ -132,7 +132,7 @@ RETURNING $_columns''');
   static Session _rowOf(ResultRow row) {
     final [hash, subject, data, createdAt, touchedAt, idle, expiresAt] = row;
     return .new(
-      hash: hash! as String,
+      hash: SessionHash(hash! as String),
       subject: subject! as String,
       data: (data! as Map).cast(),
       createdAt: (createdAt! as DateTime).toUtc(),

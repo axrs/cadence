@@ -82,17 +82,17 @@ RETURNING $_columns''';
   }
 
   @override
-  Future<Checked<Session?>> find(String hash, {required DateTime now}) async =>
+  Future<Checked<Session?>> find(SessionHash hash, {required DateTime now}) async =>
       (await database.read(_find, parameters: [hash, _us(now)])).map(_sessionOf);
 
   @override
-  Future<Checked<bool>> touch(String hash, {required DateTime now}) async =>
+  Future<Checked<bool>> touch(SessionHash hash, {required DateTime now}) async =>
       (await _write(_touch, [hash, _us(now)])).map((result) => result.rows.isNotEmpty);
 
   @override
   Future<Checked<Session?>> rotate(
-    String hash,
-    String newHash, {
+    SessionHash hash,
+    SessionHash newHash, {
     required DateTime now,
     Map<String, Object?>? data,
   }) async {
@@ -109,7 +109,7 @@ RETURNING $_columns''';
   }
 
   @override
-  Future<Checked<void>> delete(String hash) async => (await _write(_delete, [hash])).map((_) {});
+  Future<Checked<void>> delete(SessionHash hash) async => (await _write(_delete, [hash])).map((_) {});
 
   @override
   Future<Checked<int>> purge({required DateTime now}) async =>
@@ -138,7 +138,7 @@ RETURNING $_columns''';
   static Session? _sessionOf(SqliteResult result) => switch (result.rows.firstOrNull) {
     null => null,
     final row => .new(
-      hash: row['hash']! as String,
+      hash: SessionHash(row['hash']! as String),
       subject: row['subject']! as String,
       data: (StoredData.fromText(row['data'])! as Map).cast(),
       createdAt: _time(row['created_at']),

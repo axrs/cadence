@@ -28,10 +28,10 @@ final class InMemorySessionStore implements SessionStore {
   }
 
   @override
-  Future<Checked<Session?>> find(String hash, {required DateTime now}) async => Pass(_live(hash, now));
+  Future<Checked<Session?>> find(SessionHash hash, {required DateTime now}) async => Pass(_live(hash, now));
 
   @override
-  Future<Checked<bool>> touch(String hash, {required DateTime now}) async {
+  Future<Checked<bool>> touch(SessionHash hash, {required DateTime now}) async {
     final session = _live(hash, now);
     if (session == null) return const Pass(false);
     _sessions[hash] = session.copyWith(touchedAt: now);
@@ -40,8 +40,8 @@ final class InMemorySessionStore implements SessionStore {
 
   @override
   Future<Checked<Session?>> rotate(
-    String hash,
-    String newHash, {
+    SessionHash hash,
+    SessionHash newHash, {
     required DateTime now,
     Map<String, Object?>? data,
   }) async {
@@ -57,7 +57,7 @@ final class InMemorySessionStore implements SessionStore {
   }
 
   @override
-  Future<Checked<void>> delete(String hash) async {
+  Future<Checked<void>> delete(SessionHash hash) async {
     _sessions.remove(hash);
     return .ok;
   }

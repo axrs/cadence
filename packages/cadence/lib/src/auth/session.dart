@@ -7,6 +7,12 @@ import 'dart:math';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
 
+/// The SHA-256 hash of the id of a session, in lower-case hexadecimal. A store keeps this hash, not the id.
+///
+/// The type is a view of the text, so each read of a `String` also works. A `SessionHash` and the id of the session
+/// are different types, so a call cannot mix them. Make one with `Session.hashOf`.
+extension type const SessionHash(String value) implements String {}
+
 /// A session of a browser caller, as a store keeps it.
 ///
 /// The store keeps only the [hash] of the id of the session. The browser keeps the id in a cookie. Thus a copy of
@@ -29,7 +35,7 @@ final class Session {
   });
 
   /// The SHA-256 hash of the id, in lower-case hexadecimal. See [hashOf].
-  final String hash;
+  final SessionHash hash;
 
   /// The caller of the session, for example the id of a user.
   final String subject;
@@ -62,7 +68,7 @@ final class Session {
   /// Returns a copy with the [hash], the [touchedAt] time and the [data] that you give.
   // A store changes only these fields. The subject and the times of the end stay the same for the life of the session.
   // ignore: avoid-incomplete-copy-with
-  Session copyWith({String? hash, DateTime? touchedAt, Map<String, Object?>? data}) => .new(
+  Session copyWith({SessionHash? hash, DateTime? touchedAt, Map<String, Object?>? data}) => .new(
     hash: hash ?? this.hash,
     subject: subject,
     createdAt: createdAt,
@@ -84,7 +90,7 @@ final class Session {
   static bool isId(String id) => _idShape.hasMatch(id);
 
   /// Gives the SHA-256 hash of the [id], in lower-case hexadecimal. A store keeps this hash, not the id.
-  static String hashOf(String id) => sha256.convert(utf8.encode(id)).toString();
+  static SessionHash hashOf(String id) => SessionHash(sha256.convert(utf8.encode(id)).toString());
 
   static final _secure = Random.secure();
   static final _idShape = RegExp(r'^[A-Za-z0-9_-]{43}$');
@@ -109,23 +115,28 @@ abstract interface class SessionStore {
   Future<Checked<void>> create(Session session);
 
   /// Gives the session with the [hash], or `Pass(null)` if there is no live session at [now].
-  Future<Checked<Session?>> find(String hash, {required DateTime now});
+  Future<Checked<Session?>> find(SessionHash hash, {required DateTime now});
 
   /// Sets the time of the last use of the session [hash] to [now]. The idle end moves, but the absolute end does
   /// not move.
   ///
   /// Gives `Pass(false)` if there is no live session at [now].
-  Future<Checked<bool>> touch(String hash, {required DateTime now});
+  Future<Checked<bool>> touch(SessionHash hash, {required DateTime now});
 
   /// Moves the live session [hash] to [newHash] as one atomic operation, and sets the time of the last use to [now].
   ///
   /// If you give [data], it replaces the data of the session. The subject, the login time and the absolute end do
   /// not change. After the call, [hash] finds no session. If two calls rotate the same session at the same time,
   /// only one gets the session. Gives `Pass(null)` if there is no live session at [now].
-  Future<Checked<Session?>> rotate(String hash, String newHash, {required DateTime now, Map<String, Object?>? data});
+  Future<Checked<Session?>> rotate(
+    SessionHash hash,
+    SessionHash newHash, {
+    required DateTime now,
+    Map<String, Object?>? data,
+  });
 
   /// Removes the session [hash]. If there is no such session, the result is also a `Pass`.
-  Future<Checked<void>> delete(String hash);
+  Future<Checked<void>> delete(SessionHash hash);
 
   /// Removes each session that is not live at [now], and gives the count of removed sessions.
   Future<Checked<int>> purge({required DateTime now});

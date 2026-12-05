@@ -120,7 +120,11 @@ void main() {
       '__Host-session=$id; Path=/; Max-Age=7200; Secure; HttpOnly; SameSite=Lax',
     );
     expect(store.size, 1);
-    expect((await store.find(id, now: clock.now())).valueOrNull, isNull, reason: 'the store keeps only the hash');
+    expect(
+      (await store.find(SessionHash(id), now: clock.now())).valueOrNull,
+      isNull,
+      reason: 'the store keeps only the hash',
+    );
 
     expect(await me(id), hasData('usr_1 upstream-1 user:usr_1'));
   });
