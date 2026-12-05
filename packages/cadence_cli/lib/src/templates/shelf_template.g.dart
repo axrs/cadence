@@ -540,9 +540,9 @@ void main() {
   );
 
   test('200 with the note', () async {
-    final res = await app.send(MkRequest.get('/notes/nte_1'));
-    expect(res, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
-    expect(res.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
+    final response = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(response, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
+    expect(response.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
   });
 
   test('404 if there is no note with the id', () async {
@@ -1305,9 +1305,9 @@ void main() {
   );
 
   test('200 with the note', () async {
-    final res = await app.send(MkRequest.get('/notes/nte_1'));
-    expect(res, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
-    expect(res.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
+    final response = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(response, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
+    expect(response.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
   });
 
   test('404 if there is no note with the id', () async {
@@ -2114,9 +2114,9 @@ void main() {
   );
 
   test('200 with the note', () async {
-    final res = await app.send(MkRequest.get('/notes/nte_1'));
-    expect(res, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
-    expect(res.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
+    final response = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(response, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
+    expect(response.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
   });
 
   test('404 if there is no note with the id', () async {
@@ -2840,9 +2840,9 @@ void main() {
   );
 
   test('200 with the note', () async {
-    final res = await app.send(MkRequest.get('/notes/nte_1'));
-    expect(res, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
-    expect(res.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
+    final response = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(response, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
+    expect(response.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
   });
 
   test('404 if there is no note with the id', () async {
@@ -3533,9 +3533,9 @@ void main() {
   );
 
   test('200 with the note', () async {
-    final res = await app.send(MkRequest.get('/notes/nte_1'));
-    expect(res, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
-    expect(res.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
+    final response = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(response, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
+    expect(response.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
   });
 
   test('404 if there is no note with the id', () async {
@@ -4189,9 +4189,9 @@ void main() {
   );
 
   test('200 with the note', () async {
-    final res = await app.send(MkRequest.get('/notes/nte_1'));
-    expect(res, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
-    expect(res.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
+    final response = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(response, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
+    expect(response.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
   });
 
   test('404 if there is no note with the id', () async {
@@ -4814,9 +4814,9 @@ void main() {
   );
 
   test('200 with the note', () async {
-    final res = await app.send(MkRequest.get('/notes/nte_1'));
-    expect(res, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
-    expect(res.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
+    final response = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(response, allOf(hasStatus(200), hasContract(OutgoingNote.contract)));
+    expect(response.data, {'id': 'nte_1', 'title': 'Milk', 'text': 'Buy milk.'});
   });
 
   test('404 if there is no note with the id', () async {

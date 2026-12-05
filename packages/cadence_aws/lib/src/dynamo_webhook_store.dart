@@ -237,23 +237,23 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     _ => const [],
   };
 
-  static Map<String, Object?> _itemOf(WebhookSubscription s) => {
-    'pk': {'S': s.id},
-    'url': {'S': '${s.url}'},
+  static Map<String, Object?> _itemOf(WebhookSubscription subscription) => {
+    'pk': {'S': subscription.id},
+    'url': {'S': '${subscription.url}'},
     'secrets': {
       'L': [
-        for (final secret in s.secrets) {'S': secret},
+        for (final secret in subscription.secrets) {'S': secret},
       ],
     },
     'event_types': {
       'L': [
-        for (final type in s.eventTypes) {'S': type},
+        for (final type in subscription.eventTypes) {'S': type},
       ],
     },
-    'state': {'S': s.state.name},
-    if (s.failingSince case final at?) 'failing_since': millisValue(at),
-    if (s.disabledAt case final at?) 'disabled_at': millisValue(at),
-    if (s.disabledReason case final reason?) 'disabled_reason': {'S': reason},
+    'state': {'S': subscription.state.name},
+    if (subscription.failingSince case final at?) 'failing_since': millisValue(at),
+    if (subscription.disabledAt case final at?) 'disabled_at': millisValue(at),
+    if (subscription.disabledReason case final reason?) 'disabled_reason': {'S': reason},
   };
 
   static WebhookSubscription _subscriptionOf(Map<String, Object?> item) => .new(

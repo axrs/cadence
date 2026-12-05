@@ -50,96 +50,98 @@ final class CddlWriter {
   /// Gives the CDDL type of [description]. If the description has a name, the type is the name of its rule.
   String type(SchemaDescription description) => description.name == null ? _type(description) : rule(description);
 
-  String _type(SchemaDescription d) {
-    final c = d.constraints;
-    final base = switch (d.type) {
-      'string' => _text(c),
-      'integer' => _range('int', c),
-      'number' => _range('float', c),
+  String _type(SchemaDescription description) {
+    final constraints = description.constraints;
+    final base = switch (description.type) {
+      'string' => _text(constraints),
+      'integer' => _range('int', constraints),
+      'number' => _range('float', constraints),
       'decimal' => 'decfrac',
       'boolean' => 'bool',
-      'bytes' || 'file' => _sized('bstr', c),
-      'list' => _list(d),
-      'map' => _map(d),
-      'object' || 'request' => _object(d),
-      'union' => _union(d),
-      'ref' => _reference('${c['name'] ?? ''}', d.children['shape']),
+      'bytes' || 'file' => _sized('bstr', constraints),
+      'list' => _list(description),
+      'map' => _map(description),
+      'object' || 'request' => _object(description),
+      'union' => _union(description),
+      'ref' => _reference('${constraints['name'] ?? ''}', description.children['shape']),
       _ => 'any',
     };
-    return _withDefault(c, base);
+    return _withDefault(constraints, base);
   }
 
-  /// Gives the CDDL type of the map [d]: the number of its keys, the type of a key and the type of a value.
-  String _map(SchemaDescription d) {
-    final c = d.constraints;
-    final count = c['maxKeys'] == null ? '*' : '0*${c['maxKeys'] ?? ''}';
-    final key = d.children['key'] == null ? 'tstr' : type(d.children['key']!);
-    return '{ $count $key => ${_child(d, 'value')} }';
+  /// Gives the CDDL type of the map [description]: the number of its keys, the type of a key and the type of a value.
+  String _map(SchemaDescription description) {
+    final constraints = description.constraints;
+    final count = constraints['maxKeys'] == null ? '*' : '0*${constraints['maxKeys'] ?? ''}';
+    final key = description.children['key'] == null ? 'tstr' : type(description.children['key']!);
+    return '{ $count $key => ${_child(description, 'value')} }';
   }
 
-  /// Gives the type [base] with the default and the `null` of the constraints [c].
-  String _withDefault(Map<String, Object?> c, String base) {
+  /// Gives the type [base] with the default and the `null` of the constraints [constraints].
+  String _withDefault(Map<String, Object?> constraints, String base) {
     // The operator `.default` takes a value. A list or a map is not a value of CDDL, so it has no default here.
     // A type of CDDL takes one operator only (RFC 8610). Thus put a range or a control operator in parentheses.
     final operand = base.contains(' ') || base.contains('..') ? '($base)' : base;
-    final withDefault = switch (c['default']) {
-      String _ || num _ || bool _ => '$operand .default ${_literal(c['default'])}',
+    final withDefault = switch (constraints['default']) {
+      String _ || num _ || bool _ => '$operand .default ${_literal(constraints['default'])}',
       _ => base,
     };
-    return c['nullable'] == true ? '$withDefault / null' : withDefault;
+    return constraints['nullable'] == true ? '$withDefault / null' : withDefault;
   }
 
-  String _child(SchemaDescription d, String key) => switch (d.children[key]) {
+  String _child(SchemaDescription description, String key) => switch (description.children[key]) {
     final child? => type(child),
     null => 'any',
   };
 
-  String _text(Map<String, Object?> c) {
-    if (c['enum'] case final List<Object?> values) return '(${values.map(_literal).join(' / ')})';
-    if (c['format'] == 'timestamp') return 'tdate';
-    if (c['pattern'] case final String pattern) return 'tstr .regexp ${_literal(_anchorless(pattern))}';
-    return _sized('tstr', c);
+  String _text(Map<String, Object?> constraints) {
+    if (constraints['enum'] case final List<Object?> values) return '(${values.map(_literal).join(' / ')})';
+    if (constraints['format'] == 'timestamp') return 'tdate';
+    if (constraints['pattern'] case final String pattern) return 'tstr .regexp ${_literal(_anchorless(pattern))}';
+    return _sized('tstr', constraints);
   }
 
   /// The largest size of CDDL. A range of `.size` needs both ends, so a minimum with no maximum uses it.
   static const _maxSize = '18446744073709551615';
 
-  static String _sized(String base, Map<String, Object?> c) => switch ((c['minLength'], c['maxLength'])) {
-    (null, null) => base,
-    (final min, final max) => '$base .size (${min ?? 0}..${max ?? _maxSize})',
-  };
+  static String _sized(String base, Map<String, Object?> constraints) =>
+      switch ((constraints['minLength'], constraints['maxLength'])) {
+        (null, null) => base,
+        (final min, final max) => '$base .size (${min ?? 0}..${max ?? _maxSize})',
+      };
 
-  static String _range(String base, Map<String, Object?> c) => switch ((c['minimum'], c['maximum'])) {
-    (null, null) => base,
-    (final min?, final max?) => '$min..$max',
-    (final min?, null) => '$base .ge $min',
-    (null, final max?) => '$base .le $max',
-  };
+  static String _range(String base, Map<String, Object?> constraints) =>
+      switch ((constraints['minimum'], constraints['maximum'])) {
+        (null, null) => base,
+        (final min?, final max?) => '$min..$max',
+        (final min?, null) => '$base .ge $min',
+        (null, final max?) => '$base .le $max',
+      };
 
-  String _list(SchemaDescription d) {
-    final c = d.constraints;
-    final occurrence = switch ((c['minItems'], c['maxItems'])) {
+  String _list(SchemaDescription description) {
+    final constraints = description.constraints;
+    final occurrence = switch ((constraints['minItems'], constraints['maxItems'])) {
       (null, null) => '*',
       (final min, final max) => '${min ?? ''}*${max ?? ''}',
     };
-    return '[$occurrence ${_child(d, 'item')}]';
+    return '[$occurrence ${_child(description, 'item')}]';
   }
 
-  String _object(SchemaDescription d, {Map<String, String> first = const {}}) {
-    final required = {...d.rules.required};
+  String _object(SchemaDescription description, {Map<String, String> first = const {}}) {
+    final required = {...description.rules.required};
     final members = [
       for (final MapEntry(:key, :value) in first.entries) '${_key(key)}: $value',
-      for (final MapEntry(:key, :value) in d.children.entries)
-        '${required.contains(key) || d.type == 'request' ? '' : '? '}${_key(key)}: ${type(value)}',
-      if (d.rules.strict == false) '* tstr => any',
+      for (final MapEntry(:key, :value) in description.children.entries)
+        '${required.contains(key) || description.type == 'request' ? '' : '? '}${_key(key)}: ${type(value)}',
+      if (description.rules.strict == false) '* tstr => any',
     ];
     return members.isEmpty ? '{}' : '{ ${members.join(', ')} }';
   }
 
-  String _union(SchemaDescription d) {
-    final discriminator = d.rules.discriminator;
+  String _union(SchemaDescription description) {
+    final discriminator = description.rules.discriminator;
     return [
-      for (final MapEntry(:key, :value) in d.children.entries)
+      for (final MapEntry(:key, :value) in description.children.entries)
         discriminator == null ? type(value) : _object(value, first: {discriminator: _literal(key)}),
     ].join(' / ');
   }

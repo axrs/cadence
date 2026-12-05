@@ -122,19 +122,19 @@ sealed class IncomingStripeEvent {
 
   /// Reads `id`, `created` and the object of `data`, and builds the event with [make].
   static Checked<T> _event<T>(
-    ObjectReader f,
+    ObjectReader reader,
     Schema<Object?> object,
     T Function(String id, DateTime created, Object? object) make,
   ) {
-    final id = f.required('id', _id);
-    final created = f.required('created', const Integer(min: 0));
-    final data = f.required('data', ObjectRule((d) => _object(d, object), strict: false));
-    return f.build(() => make(id.value, _time(created.value), data.value));
+    final id = reader.required('id', _id);
+    final created = reader.required('created', const Integer(min: 0));
+    final data = reader.required('data', ObjectRule((nested) => _object(nested, object), strict: false));
+    return reader.build(() => make(id.value, _time(created.value), data.value));
   }
 
-  static Checked<Object?> _object(ObjectReader d, Schema<Object?> object) {
-    final value = d.required('object', object);
-    return d.build(() => value.value);
+  static Checked<Object?> _object(ObjectReader reader, Schema<Object?> object) {
+    final value = reader.required('object', object);
+    return reader.build(() => value.value);
   }
 
   static DateTime _time(int seconds) => .fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
@@ -170,12 +170,12 @@ final class StripePaymentIntent {
   /// The rule of a payment intent. It is not strict.
   static const schema = ObjectRule<StripePaymentIntent>(_read, strict: false);
 
-  static Checked<StripePaymentIntent> _read(ObjectReader f) {
-    final id = f.required('id', const TextRule(minLength: 1));
-    final amount = f.required('amount', const Integer(min: 0));
-    final currency = f.required('currency', const TextRule(minLength: 3, maxLength: 3));
-    final metadata = f.withDefault<Map<String, String>>('metadata', const MapOf(TextRule()), const {});
-    return f.build(
+  static Checked<StripePaymentIntent> _read(ObjectReader reader) {
+    final id = reader.required('id', const TextRule(minLength: 1));
+    final amount = reader.required('amount', const Integer(min: 0));
+    final currency = reader.required('currency', const TextRule(minLength: 3, maxLength: 3));
+    final metadata = reader.withDefault<Map<String, String>>('metadata', const MapOf(TextRule()), const {});
+    return reader.build(
       () => StripePaymentIntent(id: id.value, amount: amount.value, currency: currency.value, metadata: metadata.value),
     );
   }
@@ -207,21 +207,23 @@ final class StripeCharge {
   /// The rule of a charge. It is not strict.
   static const schema = ObjectRule<StripeCharge>(_read, strict: false);
 
-  static Checked<StripeCharge> _read(ObjectReader f) {
-    final id = f.required('id', const TextRule(minLength: 1));
-    final amountRefunded = f.required('amount_refunded', const Integer(min: 0));
-    final refunds = f.withDefault<List<String>>('refunds', const ObjectRule(_refundIds, strict: false), const []);
-    return f.build(() => StripeCharge(id: id.value, amountRefunded: amountRefunded.value, refundIds: refunds.value));
+  static Checked<StripeCharge> _read(ObjectReader reader) {
+    final id = reader.required('id', const TextRule(minLength: 1));
+    final amountRefunded = reader.required('amount_refunded', const Integer(min: 0));
+    final refunds = reader.withDefault<List<String>>('refunds', const ObjectRule(_refundIds, strict: false), const []);
+    return reader.build(
+      () => StripeCharge(id: id.value, amountRefunded: amountRefunded.value, refundIds: refunds.value),
+    );
   }
 
-  static Checked<List<String>> _refundIds(ObjectReader f) {
-    final data = f.withDefault<List<String>>('data', const Many(ObjectRule(_refundId, strict: false)), const []);
-    return f.build(() => data.value);
+  static Checked<List<String>> _refundIds(ObjectReader reader) {
+    final data = reader.withDefault<List<String>>('data', const Many(ObjectRule(_refundId, strict: false)), const []);
+    return reader.build(() => data.value);
   }
 
-  static Checked<String> _refundId(ObjectReader f) {
-    final id = f.required('id', const TextRule(minLength: 1));
-    return f.build(() => id.value);
+  static Checked<String> _refundId(ObjectReader reader) {
+    final id = reader.required('id', const TextRule(minLength: 1));
+    return reader.build(() => id.value);
   }
 
   /// The charge as Data.
@@ -252,8 +254,8 @@ final class PaymentIntentSucceeded extends IncomingStripeEvent {
   @override
   String get type => eventType;
 
-  static Checked<IncomingStripeEvent> _read(ObjectReader f) => IncomingStripeEvent._event(
-    f,
+  static Checked<IncomingStripeEvent> _read(ObjectReader reader) => IncomingStripeEvent._event(
+    reader,
     StripePaymentIntent.schema,
     (id, created, object) =>
         PaymentIntentSucceeded(id: id, created: created, paymentIntent: object! as StripePaymentIntent),
@@ -277,8 +279,8 @@ final class ChargeRefunded extends IncomingStripeEvent {
   @override
   String get type => eventType;
 
-  static Checked<IncomingStripeEvent> _read(ObjectReader f) => IncomingStripeEvent._event(
-    f,
+  static Checked<IncomingStripeEvent> _read(ObjectReader reader) => IncomingStripeEvent._event(
+    reader,
     StripeCharge.schema,
     (id, created, object) => ChargeRefunded(id: id, created: created, charge: object! as StripeCharge),
   );

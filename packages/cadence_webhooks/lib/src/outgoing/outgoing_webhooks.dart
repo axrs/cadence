@@ -83,10 +83,10 @@ final class WebhookMessage {
     toData: _toData,
   );
 
-  static Checked<WebhookMessage> _read(ObjectReader f) {
-    final type = f.required('type', const TextRule(minLength: 1, maxLength: 200));
-    final data = f.required('data', const TextRule());
-    return f.build(() => WebhookMessage(type: type.value, data: data.value));
+  static Checked<WebhookMessage> _read(ObjectReader reader) {
+    final type = reader.required('type', const TextRule(minLength: 1, maxLength: 200));
+    final data = reader.required('data', const TextRule());
+    return reader.build(() => WebhookMessage(type: type.value, data: data.value));
   }
 
   static Object? _toData(WebhookMessage message) => {'type': message.type, 'data': message.data};
@@ -121,12 +121,12 @@ final class WebhookDelivery {
     toData: _toData,
   );
 
-  static Checked<WebhookDelivery> _read(ObjectReader f) {
-    final subscription = f.required('subscriptionId', const TextRule(minLength: 1));
-    final message = f.required('messageId', const TextRule(minLength: 1));
-    final type = f.required('type', const TextRule(minLength: 1));
-    final body = f.required('body', const TextRule());
-    return f.build(
+  static Checked<WebhookDelivery> _read(ObjectReader reader) {
+    final subscription = reader.required('subscriptionId', const TextRule(minLength: 1));
+    final message = reader.required('messageId', const TextRule(minLength: 1));
+    final type = reader.required('type', const TextRule(minLength: 1));
+    final body = reader.required('body', const TextRule());
+    return reader.build(
       () => WebhookDelivery(
         subscriptionId: SubscriptionId(subscription.value),
         messageId: MessageId(message.value),
@@ -136,11 +136,11 @@ final class WebhookDelivery {
     );
   }
 
-  static Object? _toData(WebhookDelivery d) => {
-    'subscriptionId': d.subscriptionId,
-    'messageId': d.messageId,
-    'type': d.type,
-    'body': d.body,
+  static Object? _toData(WebhookDelivery data) => {
+    'subscriptionId': data.subscriptionId,
+    'messageId': data.messageId,
+    'type': data.type,
+    'body': data.body,
   };
 }
 

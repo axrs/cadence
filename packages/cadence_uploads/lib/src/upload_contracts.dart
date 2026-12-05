@@ -33,16 +33,16 @@ final class IncomingUploadRequest {
 
   static const _body = ObjectRule<IncomingUploadRequest>(_readBody);
 
-  static Checked<IncomingUploadRequest> _read(RequestReader r) {
-    final body = r.body(_body);
-    return r.build(() => body.value);
+  static Checked<IncomingUploadRequest> _read(RequestReader reader) {
+    final body = reader.body(_body);
+    return reader.build(() => body.value);
   }
 
-  static Checked<IncomingUploadRequest> _readBody(ObjectReader f) {
-    final purpose = f.required('purpose', const TextRule(minLength: 1, maxLength: 100));
-    final contentType = f.required('contentType', const TextRule(minLength: 3, maxLength: 255));
-    final size = f.required('size', const Integer(min: 1));
-    final sha256 = f.optional(
+  static Checked<IncomingUploadRequest> _readBody(ObjectReader reader) {
+    final purpose = reader.required('purpose', const TextRule(minLength: 1, maxLength: 100));
+    final contentType = reader.required('contentType', const TextRule(minLength: 3, maxLength: 255));
+    final size = reader.required('size', const Integer(min: 1));
+    final sha256 = reader.optional(
       'sha256',
       const TextRule(
         maxLength: 64,
@@ -51,7 +51,7 @@ final class IncomingUploadRequest {
         examples: ['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
       ),
     );
-    return f.build(
+    return reader.build(
       () => IncomingUploadRequest(
         purpose: purpose.value,
         contentType: contentType.value,
@@ -65,9 +65,9 @@ final class IncomingUploadRequest {
 /// The contract of the path `/uploads/{uploadId}`: the id of the upload.
 const uploadIdContract = RequestContract<String>(name: 'IncomingUploadId', read: _readUploadId);
 
-Checked<String> _readUploadId(RequestReader r) {
-  final id = r.path('uploadId', const TextRule(minLength: 1, maxLength: 100));
-  return r.build(() => id.value);
+Checked<String> _readUploadId(RequestReader reader) {
+  final id = reader.path('uploadId', const TextRule(minLength: 1, maxLength: 100));
+  return reader.build(() => id.value);
 }
 
 /// The outgoing contract of a ticket.
@@ -79,14 +79,14 @@ const outgoingUploadTicket = Contract<UploadTicket>(
 
 Object? _ticketData(UploadTicket ticket) => ticket.toData();
 
-Checked<UploadTicket> _readTicket(ObjectReader f) {
-  final id = f.required('uploadId', const TextRule());
-  final url = f.required('url', const TextRule.uri());
-  final method = f.required('method', const TextRule());
-  final headers = f.required('headers', const MapOf(TextRule()));
-  final expiresAt = f.required('expiresAt', const Timestamp());
-  final maxBytes = f.required('maxBytes', const Integer(min: 0));
-  return f.build(
+Checked<UploadTicket> _readTicket(ObjectReader reader) {
+  final id = reader.required('uploadId', const TextRule());
+  final url = reader.required('url', const TextRule.uri());
+  final method = reader.required('method', const TextRule());
+  final headers = reader.required('headers', const MapOf(TextRule()));
+  final expiresAt = reader.required('expiresAt', const Timestamp());
+  final maxBytes = reader.required('maxBytes', const Integer(min: 0));
+  return reader.build(
     () => UploadTicket(
       uploadId: UploadId(id.value),
       url: Uri.parse(url.value),
@@ -106,15 +106,15 @@ Object? _uploadData(Upload upload) => upload.toData();
 /// Reads the wire form of an upload.
 ///
 /// The wire form has no subject and no time of the ticket. A client does not need them.
-Checked<Upload> _readUpload(ObjectReader f) {
-  final id = f.required('uploadId', const TextRule());
-  final purpose = f.required('purpose', const TextRule());
-  final state = f.required('state', const Choice(UploadState.values));
-  final contentType = f.required('contentType', const TextRule());
-  final size = f.required('size', const Integer(min: 0));
-  final expiresAt = f.required('expiresAt', const Timestamp());
-  final reason = f.optional('reason', const TextRule());
-  return f.build(
+Checked<Upload> _readUpload(ObjectReader reader) {
+  final id = reader.required('uploadId', const TextRule());
+  final purpose = reader.required('purpose', const TextRule());
+  final state = reader.required('state', const Choice(UploadState.values));
+  final contentType = reader.required('contentType', const TextRule());
+  final size = reader.required('size', const Integer(min: 0));
+  final expiresAt = reader.required('expiresAt', const Timestamp());
+  final reason = reader.optional('reason', const TextRule());
+  return reader.build(
     () => Upload(
       id: UploadId(id.value),
       purpose: purpose.value,

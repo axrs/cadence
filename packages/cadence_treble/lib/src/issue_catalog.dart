@@ -87,17 +87,17 @@ final class IssueCatalog {
 
   static DateTime? _time(Object? value) => value is String ? DateTime.tryParse(value) : null;
 
-  static Bound? _bound(Map<String, Object?> p) {
+  static Bound? _bound(Map<String, Object?> params) {
     // The map of the names gives `null` for an unknown name. `byName` throws.
     // ignore: avoid-enum-values-by-index
-    final measure = Measure.values.asNameMap()[p['measure']];
-    final limit = p['limit'];
-    final inclusive = p['inclusive'];
+    final measure = Measure.values.asNameMap()[params['measure']];
+    final limit = params['limit'];
+    final inclusive = params['inclusive'];
     if (measure == null || limit is! num || inclusive is! bool) return null;
     return Bound(measure: measure, limit: limit, inclusive: inclusive);
   }
 
-  static Format? _format(Map<String, Object?> p) => switch (p) {
+  static Format? _format(Map<String, Object?> params) => switch (params) {
     {'format': 'pattern', 'name': final String name} => .pattern(name),
     {'format': final String name} => _formats[name],
     _ => null,
