@@ -40,7 +40,7 @@
       "function-length": 29
     }
   },
-  "packages/cadence/lib/src/job/job_runner.dart": {
+  "packages/cadence/lib/src/job/operation_progress.dart": {
     "_Operation.status": {
       "mutable-field": 1
     },
