@@ -230,11 +230,14 @@ final class Email extends Schema<String> {
   final List<String> examples;
 
   // A control character is not in an address. A NUL character also makes some databases fail.
+  /// The maximum length of an email address (RFC 5321).
+  static const _maxEmailLength = 254;
+
   static final _pattern = RegExp(r'^[^\s@\x00-\x1f\x7f]+@[^\s@.\x00-\x1f\x7f]+(\.[^\s@.\x00-\x1f\x7f]+)+$');
 
   @override
   Checked<String> check(ParseContext context, Object? data) => switch (data) {
-    final String text when text.length <= 254 && _pattern.hasMatch(text) => Pass(text),
+    final String text when text.length <= _maxEmailLength && _pattern.hasMatch(text) => Pass(text),
     final String text => _invalid(.email, text),
     _ => mismatch(.string, data),
   };

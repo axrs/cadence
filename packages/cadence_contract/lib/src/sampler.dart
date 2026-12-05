@@ -35,6 +35,9 @@ final class Sampler {
   /// The maximum number of items in a list or of keys in a map, if the rule has no maximum.
   static const maxItems = 8;
 
+  /// The default limit of the length of lists, maps and texts.
+  static const _defaultSize = 10;
+
   /// The source of the choices of this sampler.
   final Random random;
 
@@ -48,7 +51,7 @@ final class Sampler {
     Schema<T> schema,
     SchemaDescription description, {
     ParseContext context = const ParseContext(),
-    int size = 10,
+    int size = _defaultSize,
   }) {
     for (var i = 0; i < tries; i++) {
       switch (data(description, size: size)) {
@@ -70,7 +73,7 @@ final class Sampler {
   ///
   /// If the sampler does not know a rule, the result is a `Fail` with one `NoSample` at the path of each such rule.
   /// This method does not throw.
-  Checked<Object?> data(SchemaDescription description, {int size = 10}) {
+  Checked<Object?> data(SchemaDescription description, {int size = _defaultSize}) {
     final run = _Run(this, size, named: _shapes, problems: []);
     final sample = run.data(0, .root, description);
     return switch (run.problems) {
@@ -79,6 +82,9 @@ final class Sampler {
     };
   }
 }
+
+/// The default number of values that `samples` gives.
+const _defaultCount = 10;
 
 /// Gives `schema.samples`, a list of values that the schema accepts.
 extension SampleSchema<T> on Schema<T> {
@@ -90,7 +96,7 @@ extension SampleSchema<T> on Schema<T> {
   /// If the sampler does not know a rule, the result is a `Fail` with `NoSample` at the path of the rule. The
   /// sampler never gives a value that the schema refuses. This method does not throw.
   Checked<List<T>> samples({
-    int count = 10,
+    int count = _defaultCount,
     int seed = 0,
     ParseContext context = const ParseContext(),
     Map<String, Schema<Object?>> shapes = const {},
@@ -108,7 +114,7 @@ extension SampleContract<T> on Contract<T> {
   /// Gives [count] values that the schema of this contract accepts. See `SampleSchema.samples`.
   ///
   /// The description has the name of the contract, so a `Lazy` reference to that name needs no `shapes`.
-  Checked<List<T>> samples({int count = 10, int seed = 0, ParseContext context = const ParseContext()}) =>
+  Checked<List<T>> samples({int count = _defaultCount, int seed = 0, ParseContext context = const ParseContext()}) =>
       _samples(Sampler(Random(seed)), context, schema, count: count, description: describe());
 }
 
@@ -147,7 +153,7 @@ final class _Run {
   Random get random => sampler.random;
 
   Object? data(int depth, IssuePath at, SchemaDescription description) {
-    if (description.rules.nullable && random.nextInt(10) == 0) return null;
+    if (description.rules.nullable && random.nextInt(_nullOneIn) == 0) return null;
     final examples = description.examples;
     if (examples.isNotEmpty && random.nextInt(4) == 0) return examples[random.nextInt(examples.length)];
     return switch (description.type) {
@@ -216,7 +222,7 @@ final class _Run {
     // The index of the item for each key. Thus a check for a duplicate does not search the list. The keys do not
     // come from a client, so the map does not need a seeded hash.
     final keys = LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
-    for (var tries = 0; items.length < length && tries < length * 10; tries++) {
+    for (var tries = 0; items.length < length && tries < length * _triesForEachEntry; tries++) {
       final next = data(depth + 1, at / items.length, item);
       if (unique && keys.putIfAbsent(keyOf(next), () => items.length) != items.length) continue;
       items.add(next);
@@ -229,7 +235,7 @@ final class _Run {
     final value = description.children['value']!;
     final length = _length(0, description.rules.maxKeys, depth);
     final entries = <String, Object?>{};
-    for (var tries = 0; entries.length < length && tries < length * 10; tries++) {
+    for (var tries = 0; entries.length < length && tries < length * _triesForEachEntry; tries++) {
       final name = key == null ? _letters(1, 12, _alphabet) : data(depth + 1, at, key);
       if (name is String && !entries.containsKey(name)) {
         entries[name] = data(depth + 1, at / name, value);
@@ -277,7 +283,7 @@ final class _Run {
       'uuid' => '${_hex(8)}-${_hex(4)}-4${_hex(3)}-${'89ab'[random.nextInt(4)]}${_hex(3)}-${_hex(12)}',
       'email' => '${_letters(1, 12, _lower)}@${_letters(1, 12, _lower)}.example',
       'timestamp' => _time().toIso8601String(),
-      'date' => _time().toIso8601String().substring(0, 10),
+      'date' => _time().toIso8601String().substring(0, _dateLength),
       'uri' => _uri(constraints, maxLength),
       _ => _letters(minLength, _upTo(minLength, maxLength), constraints.lowerCase ? _lower : _alphabet),
     };
@@ -303,16 +309,16 @@ final class _Run {
 
   /// An integer from [low] to [high]. A missing limit is 1000 from the other limit, or from 0.
   int _between(int? low, int? high) {
-    final from = low ?? (high == null ? -1000 : high - 1000);
-    final to = high ?? (from + 2000);
-    return from + random.nextInt(min(to - from, 1 << 31) + 1);
+    final from = low ?? (high == null ? -_spread : high - _spread);
+    final to = high ?? (from + 2 * _spread);
+    return from + random.nextInt(min(to - from, _maxRandom) + 1);
   }
 
   double _number(SchemaConstraints constraints) {
     final minimum = constraints.minimum?.toDouble();
     final maximum = constraints.maximum?.toDouble();
-    final from = minimum ?? (maximum == null ? -1000.0 : maximum - 1000);
-    final to = maximum ?? (from + 2000);
+    final from = minimum ?? (maximum == null ? -_spread.toDouble() : maximum - _spread);
+    final to = maximum ?? (from + 2 * _spread);
     return from + random.nextDouble() * (to - from);
   }
 
@@ -338,8 +344,29 @@ final class _Run {
   List<int> _bytes(SchemaConstraints constraints) {
     final minLength = constraints.minLength ?? 0;
     final length = minLength + random.nextInt(_upTo(minLength, constraints.maxLength) - minLength + 1);
-    return [for (var i = 0; i < length; i++) random.nextInt(256)];
+    return [for (var i = 0; i < length; i++) random.nextInt(_byteValues)];
   }
+
+  /// A nullable value is `null` one time in this number of values.
+  static const _nullOneIn = 10;
+
+  /// The tries for each entry of a list or a map. A duplicate key or item needs a new try.
+  static const _triesForEachEntry = 10;
+
+  /// The length of a date in the form `yyyy-mm-dd`.
+  static const _dateLength = 10;
+
+  /// A missing limit of a number is this distance from the other limit, or from 0.
+  static const _spread = 1000;
+
+  /// The largest range of `Random.nextInt`, which is 2^31.
+  static const _maxRandom = 1 << 31;
+
+  /// The number of values of a byte.
+  static const _byteValues = 256;
+
+  /// The number of hexadecimal digits, and the radix of the hexadecimal form.
+  static const _hexDigits = 16;
 
   static const _alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   static const _lower = 'abcdefghijklmnopqrstuvwxyz';
@@ -349,7 +376,8 @@ final class _Run {
     return [for (var i = 0; i < length; i++) chars[random.nextInt(chars.length)]].join();
   }
 
-  String _hex(int length) => [for (var i = 0; i < length; i++) random.nextInt(16).toRadixString(16)].join();
+  String _hex(int length) =>
+      [for (var i = 0; i < length; i++) random.nextInt(_hexDigits).toRadixString(_hexDigits)].join();
 
   /// A time between the years 1970 and 2100, in UTC, with milliseconds.
   DateTime _time() => .fromMillisecondsSinceEpoch(random.nextInt(1 << 32) * 1000 + random.nextInt(1000), isUtc: true);

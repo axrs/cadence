@@ -34,13 +34,19 @@ DateTime? parseHttpDate(String text, {DateTime? now}) {
   if (_rfc850.firstMatch(value) case final m?) {
     final year = int.parse(m[3]!);
     final thisYear = (now ?? DateTime.now()).toUtc().year;
-    var full = thisYear - thisYear % 100 + year;
-    if (full > thisYear + 50) full -= 100;
+    var full = thisYear - thisYear % _century + year;
+    if (full > thisYear + _maxYearsAhead) full -= _century;
     return _date(year: '$full', month: m[2]!, day: m[1]!, time: _time(m, 4));
   }
   if (_asctime.firstMatch(value) case final m?) return _date(year: m[6]!, month: m[1]!, day: m[2]!, time: _time(m, 3));
   return null;
 }
+
+/// The number of years in a century.
+const _century = 100;
+
+/// A two-digit year of RFC 850 is at most this number of years in the future (RFC 9110, section 5.6.7).
+const _maxYearsAhead = 50;
 
 final _imf = RegExp(r'^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$');
 final _rfc850 = RegExp(r'^[A-Z][a-z]+, (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$');

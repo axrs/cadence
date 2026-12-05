@@ -339,6 +339,18 @@ final class _Cron {
 
   static final _cache = <String, _Cron>{};
 
+  /// The number of fields of a cron expression.
+  static const _fieldCount = 5;
+
+  /// The index of the field of the day of the month.
+  static const _dayOfMonth = 2;
+
+  /// The index of the field of the month. A month starts at 1, not 0.
+  static const _month = 3;
+
+  /// The index of the field of the day of the week.
+  static const _dayOfWeek = 4;
+
   static const _macros = {
     '@yearly': '0 0 1 1 *',
     '@annually': '0 0 1 1 *',
@@ -368,7 +380,7 @@ final class _Cron {
   static _Cron _parse(String expression) {
     final text = _macros[expression.trim().toLowerCase()] ?? expression.trim();
     final parts = text.split(RegExp(r'\s+'));
-    if (parts.length != 5) {
+    if (parts.length != _fieldCount) {
       return _Cron._([
         'the cron expression "$expression" has ${parts.length} fields. Give five fields: the minute, the hour, the '
             'day of the month, the month and the day of the week.',
@@ -387,7 +399,7 @@ final class _Cron {
       // The check above keeps the index in the range of the list.
       // ignore: avoid-unsafe-collection-methods
       final text = parts[i];
-      switch (_Field.parse(text, spec, offset: i == 3 ? 1 : 0)) {
+      switch (_Field.parse(text, spec, offset: i == _month ? 1 : 0)) {
         case final field?:
           fields.add(field);
         case null:
@@ -410,7 +422,7 @@ final class _Cron {
   static List<String> _neverProblems(String expression, List<_Field> fields) {
     // A cron expression always has five fields, so the index is always in the range.
     // ignore: avoid-unsafe-collection-methods
-    final (dom, month, dow) = (fields[2], fields[3], fields[4]);
+    final (dom, month, dow) = (fields[_dayOfMonth], fields[_month], fields[_dayOfWeek]);
     if (dom.star || !dow.star) return const [];
     // A month is 1 to 12, so the index is always in the range.
     // ignore: avoid-unsafe-collection-methods
@@ -431,7 +443,7 @@ final class _Cron {
   bool matches(DateTime day) {
     // A cron expression always has five fields, so the index is always in the range.
     // ignore: avoid-unsafe-collection-methods
-    final (dom, month, dow) = (_fields[2], _fields[3], _fields[4]);
+    final (dom, month, dow) = (_fields[_dayOfMonth], _fields[_month], _fields[_dayOfWeek]);
     if (!month.values.contains(day.month)) return false;
     final weekday = day.weekday % 7;
     final inDom = dom.values.contains(day.day);
