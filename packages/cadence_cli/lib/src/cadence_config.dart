@@ -247,11 +247,9 @@ final class CadenceConfig {
     }
     final found = _objectAt(issues, at / 'functions', section['functions']);
     if (found == null) return const {};
-    final functions = <String, List<String>>{};
-    for (final entry in found.entries) {
-      final endpoints = _function(issues, at / 'functions', entry);
-      if (endpoints != null) functions['${entry.key}'] = endpoints;
-    }
+    final functions = {
+      for (final entry in found.entries) '${entry.key}': ?_function(issues, at / 'functions', entry),
+    };
     _checkOneRest(issues, at / 'functions', functions);
     return functions;
   }
@@ -503,9 +501,10 @@ final class _Reader {
 
   /// Reads the table and the columns of the index of one endpoint, or gives `null` if the table is not a text.
   IndexTable? _indexOf(IssuePath at, Map<Object?, Object?> endpoint) {
-    for (final extra in endpoint.keys.where((field) => field != 'table' && field != 'columns')) {
-      issues.add(Issue(UnknownField('$extra'), at: at / '$extra', atKey: true));
-    }
+    issues.addAll([
+      for (final extra in endpoint.keys.where((field) => field != 'table' && field != 'columns'))
+        Issue(UnknownField('$extra'), at: at / '$extra', atKey: true),
+    ]);
     final table = endpoint['table'];
     if (table is! String || !_sqlName.hasMatch(table)) {
       issues.add(

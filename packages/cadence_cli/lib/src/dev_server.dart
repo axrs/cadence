@@ -100,9 +100,10 @@ final class DevServer {
     final watches = <StreamSubscription<FileSystemEvent>>[];
     try {
       await _start();
-      for (final folder in watched) {
-        watches.add(folder.watch(recursive: true).where((event) => isSource(event.path)).listen((_) => _changed()));
-      }
+      watches.addAll([
+        for (final folder in watched)
+          folder.watch(recursive: true).where((event) => isSource(event.path)).listen((_) => _changed()),
+      ]);
     } on Object catch (error) {
       _err.writeln('cadence dev did not start: $error');
       for (final watch in watches) {
