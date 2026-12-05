@@ -51,7 +51,7 @@ void main() {
     uri: Uri.parse('http://localhost/products/p1'),
     headers: const Headers.empty(),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   );
 
   test('the app of only some routes serves them, and gives 405 with Allow for the others', () async {

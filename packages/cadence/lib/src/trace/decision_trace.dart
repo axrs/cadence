@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/request_id.dart';
 import '../telemetry/redaction.dart';
 import 'node.dart';
 import 'span_context.dart';
@@ -259,7 +260,7 @@ final class DecisionTrace {
        span = span ?? SpanContext.of(traceId);
 
   /// The id of the request.
-  final String requestId;
+  final RequestId requestId;
 
   /// The W3C or X-Ray trace id, or `null`.
   final String? traceId;
@@ -349,7 +350,7 @@ final class TraceRecorder {
        _clock = clock ?? (Stopwatch()..start()).elapsedFunction;
 
   /// The id of the request.
-  final String requestId;
+  final RequestId requestId;
 
   /// The trace id, or `null`.
   final String? traceId;

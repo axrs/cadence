@@ -288,7 +288,7 @@ void main() {
         uri: Uri.parse('/purge/ok'),
         headers: const Headers.empty(),
         body: RequestBody.empty(),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
       );
       final app = App.build<Shop, Shop>(
         routes: [

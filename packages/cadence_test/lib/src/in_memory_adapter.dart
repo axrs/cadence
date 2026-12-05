@@ -48,7 +48,7 @@ final class InMemoryAdapter implements AdapterUnderTest {
       headers: request.headers,
       body: RequestBody.stream(body.read(), contentLength: body.contentLength),
       meta: RequestMeta(
-        requestId: 'mem_${++_count}',
+        requestId: RequestId('mem_${++_count}'),
         source: 'memory',
         deadline: request.meta.deadline,
         traceId: request.meta.traceId,

@@ -64,7 +64,7 @@ Future<RawResponse> _get(App<String, String> app, String target, {Map<String, St
         uri: Uri.parse(target),
         headers: Headers.of(headers),
         body: RequestBody.empty(),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
       ),
     )).response;
 

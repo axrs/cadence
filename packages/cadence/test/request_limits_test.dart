@@ -46,7 +46,7 @@ RawRequest request(HttpMethod method, String uri, {Object? json}) => RawRequest(
   uri: Uri.parse(uri),
   headers: json == null ? const Headers.empty() : Headers.of({'content-type': 'application/json'}),
   body: json == null ? RequestBody.empty() : RequestBody.bytes(utf8.encode(jsonEncode(json))),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Map<Object?, Object?> issueOf(RawResponse response) =>
@@ -84,7 +84,7 @@ void main() {
         uri: Uri.parse('/notes'),
         headers: Headers.of({'content-type': 'application/json'}),
         body: RequestBody.bytes(utf8.encode(deep)),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
       );
       final handled = await app(const RequestLimits.standard(bodyBytes: 1 << 20)).handle(raw);
       expect(handled.response.status, 400);

@@ -53,7 +53,7 @@ QueuedJob job(String input, {String name = 'Reindex'}) => QueuedJob(
   input: input,
   enqueuedAt: DateTime.utc(2026, 12, 9),
   dueAt: DateTime.utc(2026, 12, 9),
-  requestId: 'req_1',
+  requestId: const RequestId('req_1'),
   scheduledFor: DateTime.utc(2026, 12, 9, 3),
 );
 

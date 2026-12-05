@@ -10,7 +10,7 @@ RawRequest put(String id, String text) => RawRequest(
   uri: Uri.parse('/notes/$id'),
   headers: Headers.of({'content-type': 'application/json', 'if-match': '*'}),
   body: RequestBody.bytes(utf8.encode(jsonEncode({'text': text}))),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 void main() {

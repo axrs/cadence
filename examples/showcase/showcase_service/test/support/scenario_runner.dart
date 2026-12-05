@@ -88,7 +88,7 @@ Future<Map<String, Object?>> _snapshot(AdapterUnderTest adapter, ScenarioStep st
       uri: Uri.parse(step.path),
       headers: Headers.of({'accept': 'application/json', ...step.headers}),
       body: step.body == null ? RequestBody.empty() : RequestBody.bytes(utf8.encode(step.body!)),
-      meta: const RequestMeta(requestId: 'scenario', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('scenario'), source: 'test'),
     ),
   );
   final headers = <String, List<String>>{};

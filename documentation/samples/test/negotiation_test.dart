@@ -12,7 +12,7 @@ RawRequest get(String id, Map<String, String> headers) => RawRequest(
   uri: Uri.parse('/notes/$id'),
   headers: Headers.of(headers),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 void main() {

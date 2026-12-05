@@ -15,6 +15,7 @@ import '../http/encoded_body.dart';
 import '../http/headers.dart';
 import '../http/raw_request.dart';
 import '../http/request_body.dart';
+import '../http/request_id.dart';
 import '../openapi/contract_snapshot.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
@@ -379,7 +380,7 @@ final class _ExplainHandler extends ActionHandler<Object?> {
         uri: Uri.parse('http://localhost$target'),
         headers: headers,
         body: body == null ? RequestBody.empty() : RequestBody.bytes(utf8.encode(body)),
-        meta: RequestMeta(requestId: 'explain_${ctx.requestId}', source: 'explain'),
+        meta: RequestMeta(requestId: RequestId('explain_${ctx.requestId}'), source: 'explain'),
       ),
     );
     return switch (StoredTrace.of(handled.trace, redaction: redaction)) {

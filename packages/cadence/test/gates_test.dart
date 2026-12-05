@@ -89,7 +89,7 @@ RawRequest post(String path, {String? user}) => RawRequest(
   uri: Uri.parse(path),
   headers: user == null ? const Headers.empty() : Headers.of({'x-user': user}),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 List<Object?> codesOf(RawResponse response) => [

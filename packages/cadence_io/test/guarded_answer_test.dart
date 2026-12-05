@@ -14,7 +14,7 @@ RawRequest _request(Stream<List<int>> body) => RawRequest(
   uri: Uri.parse('http://localhost/missing'),
   headers: const Headers.empty(),
   body: RequestBody.stream(body),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Future<GuardedAnswer> _answer(

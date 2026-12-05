@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/request_id.dart';
+
 /// Gives the snapshots of the flags. The app gives the source to `App.build(flags:)`.
 ///
 /// cadence has no integration with a remote service. Implement [read] to read the flags of your service. The engine
@@ -38,7 +40,7 @@ final class FlagContext {
   final String? endpoint;
 
   /// The id of the request, or `null` outside a request.
-  final String? requestId;
+  final RequestId? requestId;
 
   /// More values that the app gives, for example the country of the caller.
   final Map<String, Object?> attributes;

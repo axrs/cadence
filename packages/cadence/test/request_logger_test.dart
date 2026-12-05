@@ -47,7 +47,7 @@ RawRequest _get(String path) => RawRequest(
   uri: Uri.parse(path),
   headers: const Headers.empty(),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_7', source: 'test', traceId: 'trace_7'),
+  meta: const RequestMeta(requestId: RequestId('req_7'), source: 'test', traceId: 'trace_7'),
 );
 
 void main() {
@@ -102,6 +102,6 @@ void main() {
   });
 
   test('a context with no logger drops each line', () {
-    RequestContext(requestId: 'req_1', endpoint: _getProduct).logger.info('product.read');
+    RequestContext(requestId: const RequestId('req_1'), endpoint: _getProduct).logger.info('product.read');
   });
 }

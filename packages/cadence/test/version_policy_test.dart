@@ -7,7 +7,7 @@ RawRequest request(String target, {Map<String, Object> headers = const {}}) => R
   uri: Uri.parse(target),
   headers: Headers.of(headers),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 void main() {

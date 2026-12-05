@@ -57,7 +57,7 @@ Future<RawResponse> _get(
       uri: Uri.parse(target),
       headers: headers,
       body: RequestBody.empty(),
-      meta: RequestMeta(requestId: requestId, source: 'test', clientIp: clientIp),
+      meta: RequestMeta(requestId: RequestId(requestId), source: 'test', clientIp: clientIp),
     ),
   );
   await handled.afterResponse?.call();

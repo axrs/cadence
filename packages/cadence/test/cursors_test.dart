@@ -106,7 +106,7 @@ Future<RawResponse> send(App<String, String> app, String cursor, {String? subjec
       uri: Uri(path: '/products', queryParameters: {'cursor': cursor}),
       headers: Headers.of({'x-subject': ?subject}),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     ),
   );
   return handled.response;

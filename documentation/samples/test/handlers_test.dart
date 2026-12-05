@@ -10,7 +10,7 @@ RawRequest put(String id, {String? ifMatch}) => RawRequest(
   uri: Uri.parse('/notes/$id'),
   headers: Headers.of({'accept': 'application/json', 'content-type': 'application/json', 'if-match': ?ifMatch}),
   body: RequestBody.bytes(utf8.encode(jsonEncode({'text': 'Buy bread'}))),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 void main() {
@@ -57,7 +57,7 @@ void main() {
       uri: Uri.parse('/notes/$id'),
       headers: Headers.of({'accept': 'application/json'}),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     );
     expect((await send(delete('nte_1'))).$1, 204);
     expect(notes.keys, ['nte_2']);

@@ -142,7 +142,7 @@ RawRequest post(String text) => RawRequest(
   uri: Uri.parse('/notes'),
   headers: Headers.of({'content-type': 'application/json'}),
   body: RequestBody.stream(Stream.value(utf8.encode('{"text":"$text"}'))),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Future<Handled> send(App<Root, Deps> app, String text) async {

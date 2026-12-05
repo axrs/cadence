@@ -64,7 +64,7 @@ Future<RawResponse> get(App<String, String> app, String uri, {String? subject}) 
     uri: Uri.parse(uri),
     headers: subject == null ? const Headers.empty() : Headers.of({'x-subject': subject}),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 )).response;
 

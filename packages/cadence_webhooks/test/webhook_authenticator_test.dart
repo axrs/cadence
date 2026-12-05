@@ -60,7 +60,7 @@ RawRequest request(String body, {String? signature, Map<String, String> headers 
       for (final MapEntry(:key, :value) in headers.entries) key: value,
     }),
     body: stream ? RequestBody.stream(Stream.value(bytes)) : RequestBody.bytes(bytes),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   );
 }
 

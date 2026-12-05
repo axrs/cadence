@@ -42,7 +42,7 @@ EffectEnvelope _envelope(
   type: type,
   data: data ?? {'productId': 'prd_$id'},
   eager: eager,
-  requestId: 'req_$id',
+  requestId: RequestId('req_$id'),
   traceId: 'trace_$id',
   endpoint: 'CreateProduct',
   orderingKey: key,

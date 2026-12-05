@@ -35,7 +35,7 @@ void main() {
     EffectContext(
       effectId: const EffectId('eff_1'),
       type: 'ProductCreated',
-      requestId: 'job_1',
+      requestId: const RequestId('job_1'),
       traceId: 'trace_7',
       attempt: 3,
       recordedAt: DateTime.utc(2026, 12, 8),
@@ -52,7 +52,7 @@ void main() {
     final ctx = EffectContext(
       effectId: const EffectId('eff_1'),
       type: 'T',
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       recordedAt: DateTime.utc(2026),
     );
     expect(ctx.logger.context, containsPair('requestId', 'req_1'));

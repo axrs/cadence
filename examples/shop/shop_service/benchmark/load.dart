@@ -329,7 +329,7 @@ Future<_TraceCost> _traceCost() async {
     uri: Uri.parse('http://localhost/products/prd_1'),
     headers: const Headers.empty(),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_benchmark', source: 'benchmark'),
+    meta: const RequestMeta(requestId: RequestId('req_benchmark'), source: 'benchmark'),
   );
   final handles = <int>[];
   late DecisionTrace trace;

@@ -56,7 +56,7 @@ void main() {
       type: 'Pinged',
       data: {'id': id},
       eager: false,
-      requestId: 'req_$id',
+      requestId: RequestId('req_$id'),
       endpoint: 'Ping',
       recordedAt: clock.now(),
     ),

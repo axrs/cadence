@@ -216,7 +216,7 @@ void main() {
       uri: Uri.parse('/tags'),
       headers: Headers.of({'content-type': 'multipart/form-data; boundary="$boundary"'}),
       body: RequestBody.bytes(body(parts)),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     );
     final ok = await app.handle(
       post([

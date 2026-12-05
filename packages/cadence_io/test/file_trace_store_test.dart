@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 StoredTrace _stored(String requestId, {int status = 200}) => StoredTrace.of(
   DecisionTrace(
-    requestId: requestId,
+    requestId: RequestId(requestId),
     startedAt: DateTime.utc(2026, 12, 8, 12),
     duration: const Duration(milliseconds: 3),
     status: status,

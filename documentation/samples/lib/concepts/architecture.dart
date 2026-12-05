@@ -88,7 +88,7 @@ Future<RawResponse> getNoteOf(SimpleApp<NotesDeps> app, String id) => app(
     uri: Uri.parse('/notes/$id'),
     headers: Headers.of({'accept': 'application/json'}),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 );
 // #enddocregion call

@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'headers.dart';
 import 'request_body.dart';
+import 'request_id.dart';
 
 /// Facts about a request that do not come from the HTTP message.
 final class RequestMeta {
@@ -20,7 +21,7 @@ final class RequestMeta {
   });
 
   /// The id of the request: the Lambda request id, or an id that the adapter made.
-  final String requestId;
+  final RequestId requestId;
 
   /// The time when the runtime stops the request, or `null` if there is no deadline.
   final DateTime? deadline;
@@ -60,7 +61,7 @@ final class RequestMeta {
 
   /// Gives these facts with each given value. A value that is `null` keeps the value of these facts.
   RequestMeta _copy({String? requestId, DateTime? deadline, String? traceId}) => .new(
-    requestId: requestId ?? this.requestId,
+    requestId: RequestId(requestId ?? this.requestId),
     source: source,
     deadline: deadline ?? this.deadline,
     traceId: traceId ?? this.traceId,

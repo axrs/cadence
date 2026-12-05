@@ -26,7 +26,7 @@ RawRequest _get(String id, {String? debug, String header = 'cadence-debug'}) => 
   uri: Uri.parse('/products/prd_1'),
   headers: debug == null ? const Headers.empty() : Headers.of({header: debug}),
   body: RequestBody.empty(),
-  meta: RequestMeta(requestId: id, source: 'test'),
+  meta: RequestMeta(requestId: RequestId(id), source: 'test'),
 );
 
 void main() {

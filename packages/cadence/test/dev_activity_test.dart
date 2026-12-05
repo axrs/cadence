@@ -73,7 +73,7 @@ void main() {
       type: 'Created',
       data: {'id': id},
       eager: false,
-      requestId: 'req_$id',
+      requestId: RequestId('req_$id'),
       traceId: 'trace_$id',
       endpoint: 'CreateThing',
       recordedAt: clock.now(),
@@ -149,7 +149,7 @@ void main() {
           uri: Uri.parse(target),
           headers: const Headers.empty(),
           body: RequestBody.empty(),
-          meta: const RequestMeta(requestId: 'req_dev', source: 'test'),
+          meta: const RequestMeta(requestId: RequestId('req_dev'), source: 'test'),
         ),
       );
       final bytes = response.body.bytes;

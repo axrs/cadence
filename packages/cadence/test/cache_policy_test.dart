@@ -64,7 +64,7 @@ Future<String?> cacheControl(String uri, {String? subject}) async => (await app.
     uri: Uri.parse(uri),
     headers: Headers.of({'x-subject': ?subject}),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 )).response.headers.first('cache-control');
 

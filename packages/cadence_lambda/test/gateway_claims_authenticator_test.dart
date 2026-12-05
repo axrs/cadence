@@ -179,7 +179,7 @@ void main() {
       ),
     );
     final shelf = request.copyWith(
-      meta: const RequestMeta(requestId: 'req_1', source: 'shelf'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'shelf'),
     );
     expect(await auth.authenticate(shelf, null), isA<Anonymous>());
   });

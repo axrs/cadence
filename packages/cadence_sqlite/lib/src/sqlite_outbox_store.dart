@@ -177,7 +177,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
       type: row['type'] as String? ?? '',
       data: StoredData.fromText(row['data']),
       eager: row['eager'] == 1,
-      requestId: row['request_id'] as String? ?? '',
+      requestId: RequestId(row['request_id'] as String? ?? ''),
       endpoint: row['endpoint'] as String? ?? '',
       recordedAt: _time(row['recorded_at']),
       orderingKey: row['ordering_key'] as String?,

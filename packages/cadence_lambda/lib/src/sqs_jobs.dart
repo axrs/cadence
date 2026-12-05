@@ -73,7 +73,7 @@ abstract final class SqsJobMessage {
         dueAt: dueAt.toUtc(),
         queue: textAt('queue', data) ?? 'standard',
         dedupeKey: textAt('dedupeKey', data),
-        requestId: textAt('requestId', data),
+        requestId: _requestIdOf(textAt('requestId', data)),
         traceId: textAt('traceId', data),
         traceparent: textAt('traceparent', data),
         scheduledFor: _timeOf(textAt('scheduledFor', data)),
@@ -262,3 +262,6 @@ void _logDead(Logger logger, JobAttempt attempt, Issues issues) => logger.error(
     'issues': [for (final issue in issues) issue.code],
   },
 );
+
+/// Gives the request id of the stored [value], or `null` if the value is not a text.
+RequestId? _requestIdOf(Object? value) => value is String ? RequestId(value) : null;

@@ -50,7 +50,7 @@ RawRequest post(String path, RequestBody body, {String? contentType}) => RawRequ
   uri: Uri.parse(path),
   headers: contentType == null ? const Headers.empty() : Headers.of({'content-type': contentType}),
   body: body,
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 /// A JSON text with [count] bytes, for example `"aaa"`.

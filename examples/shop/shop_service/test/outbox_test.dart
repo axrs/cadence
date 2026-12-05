@@ -124,7 +124,7 @@ void main() {
       data: {'productId': id},
       eager: false,
       orderingKey: key,
-      requestId: 'req_$id',
+      requestId: RequestId('req_$id'),
       endpoint: 'CreateProduct',
       recordedAt: DateTime.utc(2026).add(Duration(seconds: second)),
     );

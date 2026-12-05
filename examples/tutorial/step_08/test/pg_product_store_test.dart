@@ -90,7 +90,7 @@ void main() {
           'idempotency-key': 'key-of-${name.replaceAll(' ', '-')}',
         }),
         body: RequestBody.bytes(utf8.encode(jsonEncode({'name': name, 'priceCents': 100}))),
-        meta: RequestMeta(requestId: requestId, source: 'test'),
+        meta: RequestMeta(requestId: RequestId(requestId), source: 'test'),
       );
       // A runtime sends the response, and then runs the work after the response, such as the effects.
       Future<RawResponse> send(RawRequest request) async {

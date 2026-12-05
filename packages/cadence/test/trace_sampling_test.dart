@@ -48,11 +48,11 @@ RawRequest _get(String path, {String id = 'req_1'}) => RawRequest(
   uri: Uri.parse(path),
   headers: const Headers.empty(),
   body: RequestBody.empty(),
-  meta: RequestMeta(requestId: id, source: 'test'),
+  meta: RequestMeta(requestId: RequestId(id), source: 'test'),
 );
 
 DecisionTrace _trace({int status = 200, Node node = .isServiceAvailable, Duration took = .zero}) => DecisionTrace(
-  requestId: 'req_1',
+  requestId: const RequestId('req_1'),
   startedAt: DateTime.utc(2026),
   duration: took,
   status: status,

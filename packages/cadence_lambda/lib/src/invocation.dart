@@ -41,7 +41,7 @@ final class Invocation {
   /// the request uses the X-Ray trace id of [traceId]. The [source] names the event format, for example
   /// `lambda:apigw-v2`.
   RequestMeta meta({required String source, String? clientIp, Object? raw, String mountPath = ''}) => .new(
-    requestId: requestId,
+    requestId: RequestId(requestId),
     source: source,
     deadline: deadline,
     traceId: traceId,

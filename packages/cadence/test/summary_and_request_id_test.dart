@@ -52,7 +52,7 @@ RawRequest request(String path, {HttpMethod method = HttpMethod.get, String? req
   uri: Uri.parse(path),
   headers: requestIdHeader == null ? const Headers.empty() : Headers.of({'x-request-id': requestIdHeader}),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_adapter', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_adapter'), source: 'test'),
 );
 
 Map<String, Object?> decode(String line) => jsonDecode(line) as Map<String, Object?>;

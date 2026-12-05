@@ -140,7 +140,7 @@ void main() {
     final ctx = EffectContext(
       effectId: const EffectId('eff_1'),
       type: 'ProductViewed',
-      requestId: 'req_9',
+      requestId: const RequestId('req_9'),
       recordedAt: DateTime.utc(2026),
     );
     expect(await route.handle(parsed, ctx, sent), Checked.ok);
@@ -158,7 +158,7 @@ void main() {
       name: 'ProductViewed',
       data: const {},
       effectId: const EffectId('eff_1'),
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       recordedAt: DateTime.utc(2026),
     );
     expect((await AnalyticsSink.stdout(write: (_) => throw StateError('closed')).send(event)).isFail, isTrue);
@@ -167,7 +167,7 @@ void main() {
       name: 'ProductViewed',
       data: {'at': DataTimestamp(DateTime.utc(2026, 12, 8)), 'price': DataDecimal(BigInt.from(1250), 2)},
       effectId: const EffectId('eff_1'),
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       recordedAt: DateTime.utc(2026),
     );
     expect(await AnalyticsSink.stdout(write: lines.add).send(timed), Checked.ok);
@@ -235,7 +235,7 @@ Future<AnalyticsEvent> _deliver(AnalyticsPolicy policy) async {
   final ctx = EffectContext(
     effectId: const EffectId('eff_1'),
     type: 'Shared',
-    requestId: 'req_1',
+    requestId: const RequestId('req_1'),
     recordedAt: DateTime.utc(2026),
   );
   await route.handle(const Analytics(Shared('usr_1', ['a@example.com', 'b@example.com'])), ctx, null);

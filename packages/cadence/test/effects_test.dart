@@ -22,7 +22,7 @@ final class Deps {
 final context = EffectContext(
   effectId: const EffectId('eff_1'),
   type: 'CachePurged',
-  requestId: 'req_1',
+  requestId: const RequestId('req_1'),
   recordedAt: _epoch,
 );
 final _epoch = DateTime.utc(2026);
@@ -78,7 +78,7 @@ void main() {
 
     test('is in each RequestContext, empty at the start', () {
       final ctx = RequestContext(
-        requestId: 'req_1',
+        requestId: const RequestId('req_1'),
         endpoint: const Endpoint<Object?>(
           name: 'Example',
           method: HttpMethod.get,

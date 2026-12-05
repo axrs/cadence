@@ -37,7 +37,7 @@ RawRequest _get(String path, {String? traceId, String? traceparent}) => RawReque
   uri: Uri.parse(path),
   headers: traceparent == null ? const Headers.empty() : Headers.of({'traceparent': traceparent}),
   body: RequestBody.empty(),
-  meta: RequestMeta(requestId: 'req_1', source: 'test', traceId: traceId),
+  meta: RequestMeta(requestId: const RequestId('req_1'), source: 'test', traceId: traceId),
 );
 
 App<String, String> _app(SpanExport spans) => App.build<String, String>(
@@ -83,7 +83,7 @@ void main() {
         uri: Uri.parse('/products/prd_1'),
         headers: const Headers.empty(),
         body: RequestBody.empty(),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
       ),
     );
     final server = keep.spans.first;
@@ -168,7 +168,7 @@ void main() {
 
   test('a 5xx status marks the server span as an error', () {
     final trace = DecisionTrace(
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       startedAt: DateTime.utc(2026),
       duration: const Duration(milliseconds: 1),
       status: 503,

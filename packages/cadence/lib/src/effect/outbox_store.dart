@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/request_id.dart';
 import '../job/job_store.dart';
 import 'effect_id.dart';
 
@@ -40,7 +41,7 @@ final class EffectEnvelope {
   final bool eager;
 
   /// The id of the request that recorded the effect.
-  final String requestId;
+  final RequestId requestId;
 
   /// The name of the endpoint that recorded the effect, for example `CreateProduct`.
   final String endpoint;

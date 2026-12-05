@@ -109,7 +109,7 @@ RawRequest post(String text) => RawRequest(
   uri: Uri.parse('/names'),
   headers: Headers.of({'content-type': 'application/json'}),
   body: RequestBody.stream(Stream.value(utf8.encode('{"text":"$text"}'))),
-  meta: RequestMeta(requestId: 'req_$text', source: 'test'),
+  meta: RequestMeta(requestId: RequestId('req_$text'), source: 'test'),
 );
 
 void main() {

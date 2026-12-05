@@ -32,7 +32,7 @@ Future<int> _status(App<Object?, Object?> app, String path) async {
       uri: Uri.parse(path),
       headers: const Headers.empty(),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     ),
   );
   await handled.afterResponse?.call();

@@ -22,7 +22,8 @@ const _endpoint = Endpoint<String>.get(
   responses: {204: ResponseSpec.empty()},
 );
 
-RequestContext _ctx(DateTime? deadline) => RequestContext(requestId: 'req_1', endpoint: _endpoint, deadline: deadline);
+RequestContext _ctx(DateTime? deadline) =>
+    RequestContext(requestId: const RequestId('req_1'), endpoint: _endpoint, deadline: deadline);
 
 void main() {
   final now = DateTime.utc(2026, 12, 8, 12);

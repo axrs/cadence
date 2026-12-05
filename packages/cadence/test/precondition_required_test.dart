@@ -56,7 +56,7 @@ RawRequest delete(String path, [Map<String, Object> headers = const {}]) => RawR
   uri: Uri.parse(path),
   headers: Headers.of(headers),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Map<Object?, Object?> issueOf(RawResponse response) =>

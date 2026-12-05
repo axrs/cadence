@@ -113,7 +113,7 @@ void main() {
         uri: Uri.parse('/_cadence/api/explain'),
         headers: Headers.of({'content-type': 'application/json'}),
         body: RequestBody.bytes(utf8.encode(jsonEncode(body))),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
       ),
     );
     expect(response.status, 200);

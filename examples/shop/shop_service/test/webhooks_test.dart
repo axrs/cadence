@@ -87,7 +87,7 @@ void main() {
         uri: request.url,
         headers: Headers.of(request.headers),
         body: RequestBody.bytes(utf8.encode(request.body)),
-        meta: const RequestMeta(requestId: 'req_9', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_9'), source: 'test'),
       ),
       const [_secret],
     );

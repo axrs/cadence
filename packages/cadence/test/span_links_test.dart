@@ -91,7 +91,7 @@ void main() {
     });
 
     test('the trace of a request has its span context from the start', () {
-      final recorder = TraceRecorder(requestId: 'req_1', traceId: _request.traceId);
+      final recorder = TraceRecorder(requestId: const RequestId('req_1'), traceId: _request.traceId);
       final trace = recorder.finish(status: 200, terminalNode: .isServiceAvailable);
       expect(trace.span, recorder.span);
       expect(trace.span.traceId, _request.traceId);
@@ -134,7 +134,7 @@ void main() {
       type: 'Indexed',
       data: {'key': 'a'},
       eager: false,
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       endpoint: 'CreateProduct',
       recordedAt: _start,
       traceparent: traceparent,
@@ -201,7 +201,7 @@ void main() {
       input: input,
       enqueuedAt: _start,
       dueAt: _start,
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       traceparent: traceparent,
     );
 

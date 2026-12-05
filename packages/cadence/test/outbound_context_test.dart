@@ -46,7 +46,7 @@ RawRequest _get({Map<String, String> headers = const {}, DateTime? deadline}) =>
   uri: Uri.parse('/calls/c1'),
   headers: Headers.of(headers),
   body: RequestBody.empty(),
-  meta: RequestMeta(requestId: 'req_1', source: 'test', deadline: deadline),
+  meta: RequestMeta(requestId: const RequestId('req_1'), source: 'test', deadline: deadline),
 );
 
 Object? _same(String value) => value;
@@ -176,12 +176,12 @@ void main() {
       expect(ctx.timeLeft(margin: .zero, clock: clock), const Duration(seconds: 3));
       clock.advance(const Duration(seconds: 4));
       expect(ctx.timeLeft(clock: clock), Duration.zero);
-      final none = RequestContext(requestId: 'req_2', endpoint: _endpoint);
+      final none = RequestContext(requestId: const RequestId('req_2'), endpoint: _endpoint);
       expect(none.timeLeft(clock: clock), isNull);
     });
 
     test('a context with no trace recorder has a span in a new trace', () {
-      final ctx = RequestContext(requestId: 'req_2', endpoint: _endpoint);
+      final ctx = RequestContext(requestId: const RequestId('req_2'), endpoint: _endpoint);
       expect(ctx.trace.traceId, hasLength(32));
       expect(ctx.outboundHeaders(requestId: true)['x-request-id'], 'req_2');
     });
@@ -193,7 +193,7 @@ void main() {
       final ctx = EffectContext(
         effectId: const EffectId('eff_1'),
         type: 'Called',
-        requestId: 'req_1',
+        requestId: const RequestId('req_1'),
         recordedAt: _start,
         traceparent: _caller.traceparent,
         tracestate: 'vendor=abc',
@@ -210,7 +210,7 @@ void main() {
       final ctx = EffectContext(
         effectId: const EffectId('eff_1'),
         type: 'Called',
-        requestId: 'req_1',
+        requestId: const RequestId('req_1'),
         recordedAt: _start,
       );
       expect(ctx.trace, isNull);

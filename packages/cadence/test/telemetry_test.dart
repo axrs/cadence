@@ -15,8 +15,12 @@ final _time = DateTime.utc(2026, 12, 7, 9, 30);
 Map<String, Object?> decode(String line) => jsonDecode(line) as Map<String, Object?>;
 
 DecisionTrace trace(int status, Node node, {Duration took = const Duration(microseconds: 12345)}) {
-  final rec = TraceRecorder(requestId: 'req_1', traceId: 'trace_1', startedAt: _time, clock: () => took)
-    ..visit(node, .fail);
+  final rec = TraceRecorder(
+    requestId: const RequestId('req_1'),
+    traceId: 'trace_1',
+    startedAt: _time,
+    clock: () => took,
+  )..visit(node, .fail);
   return rec.finish(status: status, terminalNode: node, endpoint: 'GetProduct', routeTemplate: '/products/{id}');
 }
 

@@ -92,7 +92,7 @@ void main() {
       uri: Uri.parse('/convert/$id'),
       headers: Headers.of({'traceparent': '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'}),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     ),
   );
 
@@ -206,7 +206,7 @@ void main() {
   });
 
   test('a context with no trace recorder runs the call and records nothing', () async {
-    final ctx = RequestContext(requestId: 'req_2', endpoint: _endpoint);
+    final ctx = RequestContext(requestId: const RequestId('req_2'), endpoint: _endpoint);
     final sent = <Map<String, String>>[];
     final result = await ctx.outbound('rates', method: HttpMethod.get, route: '/rates', (headers) async {
       sent.add(headers);

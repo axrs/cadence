@@ -379,7 +379,7 @@ final class DynamoOutboxStore implements OutboxStore {
       type: stored['type']! as String,
       data: stored['data'],
       eager: _bool('eager', item),
-      requestId: stored['requestId']! as String,
+      requestId: RequestId(stored['requestId']! as String),
       endpoint: stored['endpoint']! as String,
       recordedAt: DateTime.fromMillisecondsSinceEpoch(intOf('recordedAt', item), isUtc: true),
       orderingKey: textOf('orderingKey', item),

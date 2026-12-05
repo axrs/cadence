@@ -55,7 +55,7 @@ RawRequest request(HttpMethod method, String path) => RawRequest(
   uri: Uri.parse(path),
   headers: const Headers.empty(),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_7', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_7'), source: 'test'),
 );
 
 void main() {

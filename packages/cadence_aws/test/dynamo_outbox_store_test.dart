@@ -17,7 +17,7 @@ EffectEnvelope envelope(String id) => EffectEnvelope(
   type: 'ProductCreated',
   data: {'id': 'prd_$id'},
   eager: false,
-  requestId: 'req_$id',
+  requestId: RequestId('req_$id'),
   endpoint: 'CreateProduct',
   recordedAt: start,
 );
@@ -106,7 +106,7 @@ void main() {
           type: 'ProductCreated',
           data: {'at': Object()},
           eager: false,
-          requestId: 'req_x',
+          requestId: const RequestId('req_x'),
           endpoint: 'CreateProduct',
           recordedAt: start,
         );

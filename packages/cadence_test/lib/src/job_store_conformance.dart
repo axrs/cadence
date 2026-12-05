@@ -179,7 +179,7 @@ final class _JobSuite {
     enqueuedAt: underTest.now,
     dueAt: underTest.now,
     dedupeKey: 'ada',
-    requestId: 'req_1',
+    requestId: const RequestId('req_1'),
     traceId: 'trace_1',
     traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
     scheduledFor: DateTime.utc(2026, 12, 8, 10),

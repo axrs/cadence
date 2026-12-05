@@ -129,7 +129,7 @@ void main() {
           uri: Uri.parse('http://localhost/bytes'),
           headers: Headers.of({'x-api-handler-name': name}),
           body: RequestBody.empty(),
-          meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+          meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
         ),
       );
       for (var i = 0; i < 10000; i++) {

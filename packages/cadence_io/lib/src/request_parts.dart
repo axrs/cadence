@@ -4,13 +4,15 @@ library;
 import 'dart:io';
 import 'dart:math';
 
+import 'package:cadence/cadence.dart' show RequestId;
+
 final _random = Random.secure();
 
 /// Makes a new request id: `req_` and 24 hexadecimal digits, from 12 random bytes.
 ///
 /// Each server of cadence makes its request ids with this function. Thus the logs show one form of request id.
-String newRequestId() =>
-    'req_${[for (var i = 0; i < 12; i++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join()}';
+RequestId newRequestId() =>
+    RequestId('req_${[for (var i = 0; i < 12; i++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join()}');
 
 /// Gives each value of each header of the `dart:io` [request], with the lowercase name.
 ///

@@ -14,7 +14,7 @@ RawRequest request(List<String> authorization) => RawRequest(
   uri: Uri.parse('/admin'),
   headers: Headers.of({'authorization': authorization}),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 String basic(String text) => 'Basic ${base64.encode(utf8.encode(text))}';

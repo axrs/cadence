@@ -87,7 +87,7 @@ void main() {
         type: 'ProductCreated',
         data: {'productId': id},
         eager: false,
-        requestId: 'req_$id',
+        requestId: RequestId('req_$id'),
         traceId: 'trace_$id',
         endpoint: 'CreateProduct',
         recordedAt: clock.now(),

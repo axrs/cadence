@@ -48,7 +48,7 @@ RawRequest post(String path, Stream<List<int>> body) => .new(
   uri: Uri.parse(path),
   headers: Headers.of({'content-type': 'application/json'}),
   body: RequestBody.stream(body),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Map<Object?, Object?> issueOf(RawResponse response) =>

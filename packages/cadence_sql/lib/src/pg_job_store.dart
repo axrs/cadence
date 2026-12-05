@@ -208,7 +208,7 @@ LIMIT 1''');
       dueAt: (dueAt! as DateTime).toUtc(),
       queue: queue! as String,
       dedupeKey: dedupeKey as String?,
-      requestId: requestId as String?,
+      requestId: _requestIdOf(requestId),
       traceId: traceId as String?,
       traceparent: traceparent as String?,
       scheduledFor: (scheduledFor as DateTime?)?.toUtc(),
@@ -221,3 +221,6 @@ LIMIT 1''');
     return order != 0 ? order : a.$1.job.jobId.compareTo(b.$1.job.jobId);
   }
 }
+
+/// Gives the request id of the stored [value], or `null` if the value is not a text.
+RequestId? _requestIdOf(Object? value) => value is String ? RequestId(value) : null;

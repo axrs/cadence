@@ -211,7 +211,7 @@ LIMIT 1''';
       dueAt: _time(row['due_at']),
       queue: row['queue'] as String? ?? '',
       dedupeKey: row['dedupe_key'] as String?,
-      requestId: row['request_id'] as String?,
+      requestId: _requestIdOf(row['request_id']),
       traceId: row['trace_id'] as String?,
       traceparent: row['traceparent'] as String?,
       scheduledFor: switch (row['scheduled_for']) {
@@ -231,3 +231,6 @@ LIMIT 1''';
   @override
   String toString() => 'SqliteJobStore($tx)';
 }
+
+/// Gives the request id of the stored [value], or `null` if the value is not a text.
+RequestId? _requestIdOf(Object? value) => value is String ? RequestId(value) : null;

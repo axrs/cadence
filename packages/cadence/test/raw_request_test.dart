@@ -4,7 +4,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-const meta = RequestMeta(requestId: 'req_1', source: 'test');
+const meta = RequestMeta(requestId: RequestId('req_1'), source: 'test');
 
 RawRequest request({Headers headers = const Headers.empty(), RequestBody? body}) => RawRequest(
   method: HttpMethod.get,
@@ -169,10 +169,10 @@ void main() {
   });
 
   test('withRequestId and withDeadline keep the client IP', () {
-    const meta = RequestMeta(requestId: 'req_1', source: 'test', clientIp: '203.0.113.7');
+    const meta = RequestMeta(requestId: RequestId('req_1'), source: 'test', clientIp: '203.0.113.7');
     final deadline = DateTime.utc(2026, 12, 7);
     expect(meta.withRequestId('req_2').clientIp, '203.0.113.7');
     expect(meta.withDeadline(deadline).clientIp, '203.0.113.7');
-    expect(const RequestMeta(requestId: 'req_1', source: 'test').clientIp, isNull);
+    expect(const RequestMeta(requestId: RequestId('req_1'), source: 'test').clientIp, isNull);
   });
 }

@@ -145,7 +145,7 @@ RawRequest get(String path, [String requestId = 'req_1', DateTime? deadline]) =>
   uri: Uri.parse(path),
   headers: const Headers.empty(),
   body: RequestBody.empty(),
-  meta: RequestMeta(requestId: requestId, source: 'test', deadline: deadline),
+  meta: RequestMeta(requestId: RequestId(requestId), source: 'test', deadline: deadline),
 );
 
 List<String> workSteps(DecisionTrace trace) => [

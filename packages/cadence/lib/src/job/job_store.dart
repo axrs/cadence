@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/request_id.dart';
 import 'job_id.dart';
 
 /// A job in the queue, as the job store keeps it.
@@ -44,7 +45,7 @@ final class QueuedJob {
   final String? dedupeKey;
 
   /// The id of the request that enqueued the job, or `null`.
-  final String? requestId;
+  final RequestId? requestId;
 
   /// The id of the trace of the request that enqueued the job, or `null`.
   final String? traceId;

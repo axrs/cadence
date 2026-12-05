@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/request_id.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
@@ -38,7 +39,7 @@ final class EffectContext {
   final int attempt;
 
   /// The id of the request that recorded the effect.
-  final String requestId;
+  final RequestId requestId;
 
   /// The trace id of the request, or `null`.
   final String? traceId;

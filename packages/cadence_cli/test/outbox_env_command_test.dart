@@ -20,7 +20,7 @@ EffectEnvelope envelope(String id, DateTime at) => EffectEnvelope(
   type: 'ProductCreated',
   data: {'id': 'prd_$id'},
   eager: false,
-  requestId: 'req_$id',
+  requestId: RequestId('req_$id'),
   endpoint: 'CreateProduct',
   recordedAt: at,
 );

@@ -69,7 +69,7 @@ RawRequest get(String path, {String? accept}) => RawRequest(
   uri: Uri.parse(path),
   headers: accept == null ? const Headers.empty() : Headers.of({'accept': accept}),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Map<String, Object?> bodyOf(RawResponse response) =>

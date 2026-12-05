@@ -107,7 +107,7 @@ void main() {
           uri: Uri.parse('/purge/none'),
           headers: const Headers.empty(),
           body: RequestBody.empty(),
-          meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+          meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
         ),
       );
       expect(response.response.status, 501);
@@ -152,7 +152,7 @@ void main() {
 
   test('the notes of the trace give the retries, the idempotency, the limits, the deprecations and the contracts', () {
     final trace = DecisionTrace(
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       startedAt: DateTime.utc(2026, 12, 8),
       duration: const Duration(milliseconds: 3),
       status: 429,

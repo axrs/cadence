@@ -46,7 +46,7 @@ void main() {
     uri: Uri.parse('http://localhost$path'),
     headers: const Headers.empty(),
     body: RequestBody.empty(),
-    meta: RequestMeta(requestId: 'req_1', source: 'test', mountPath: mount),
+    meta: RequestMeta(requestId: const RequestId('req_1'), source: 'test', mountPath: mount),
   );
 
   test('routePath is the path without the mount path', () {

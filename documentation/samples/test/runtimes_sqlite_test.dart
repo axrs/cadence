@@ -39,7 +39,7 @@ void main() {
         type: 'ProductCreated',
         data: const <String, Object?>{'id': 'prd_1'},
         eager: false,
-        requestId: 'req_1',
+        requestId: const RequestId('req_1'),
         endpoint: 'CreateProduct',
         recordedAt: DateTime.utc(2026, 12, 11),
       ),

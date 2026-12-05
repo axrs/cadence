@@ -236,7 +236,7 @@ final class MkRequest {
         headers: encoded.headers,
         body: encoded.body,
         principal: principal,
-        meta: RequestMeta(requestId: requestId, source: 'mk', clientIp: clientIp),
+        meta: RequestMeta(requestId: RequestId(requestId), source: 'mk', clientIp: clientIp),
       ),
     );
   }

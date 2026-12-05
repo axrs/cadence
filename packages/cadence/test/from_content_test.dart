@@ -67,7 +67,7 @@ RawRequest post(
   uri: Uri.parse(uri),
   headers: Headers.of({'content-type': contentType, ...headers}),
   body: RequestBody.bytes(utf8.encode(body)),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 /// The issues of the problem as `pointer code` texts.

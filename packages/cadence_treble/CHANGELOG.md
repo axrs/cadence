@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wrap the id of a request in a value type
 - feature: make the fields of the test kit read only
 
 ## 0.6.0

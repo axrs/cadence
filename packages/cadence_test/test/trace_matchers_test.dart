@@ -24,7 +24,7 @@ void main() {
   });
 
   DecisionTrace noted(void Function(TraceRecorder recorder) notes) {
-    final recorder = TraceRecorder(requestId: 'req_1', clock: () => Duration.zero);
+    final recorder = TraceRecorder(requestId: const RequestId('req_1'), clock: () => Duration.zero);
     notes(recorder);
     return recorder.finish(status: 200, terminalNode: .toContent);
   }

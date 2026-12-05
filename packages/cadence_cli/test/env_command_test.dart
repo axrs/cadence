@@ -26,7 +26,7 @@ const keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b'};
 
 StoredTrace stored(String requestId, {int status = 200}) => StoredTrace.of(
   DecisionTrace(
-    requestId: requestId,
+    requestId: RequestId(requestId),
     startedAt: DateTime.utc(2026, 12, 9, 12),
     duration: const Duration(milliseconds: 3),
     status: status,

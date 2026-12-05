@@ -89,6 +89,7 @@ export 'src/http/raw_request.dart';
 export 'src/http/raw_response.dart';
 export 'src/http/reason_phrase.dart';
 export 'src/http/request_body.dart';
+export 'src/http/request_id.dart';
 export 'src/http/set_cookie.dart';
 export 'src/http/status_class.dart';
 export 'src/http/upstream_answer.dart';

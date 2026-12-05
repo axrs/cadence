@@ -21,7 +21,7 @@ EffectEnvelope envelope(String id) => EffectEnvelope(
   type: 'ProductCreated',
   data: {'id': id},
   eager: false,
-  requestId: 'req_$id',
+  requestId: RequestId('req_$id'),
   endpoint: 'CreateProduct',
   recordedAt: DateTime.utc(2026, 12, 13),
 );

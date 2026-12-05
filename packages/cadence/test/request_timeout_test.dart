@@ -75,7 +75,7 @@ RawRequest get(String path, {DateTime? deadline}) => RawRequest(
   uri: Uri.parse(path),
   headers: const Headers.empty(),
   body: RequestBody.empty(),
-  meta: RequestMeta(requestId: 'req_1', source: 'test', deadline: deadline),
+  meta: RequestMeta(requestId: const RequestId('req_1'), source: 'test', deadline: deadline),
 );
 
 Map<Object?, Object?> issueOf(RawResponse response) =>

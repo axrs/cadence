@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
 
+import '../http/request_id.dart';
 import '../support/json_value.dart';
 import '../telemetry/logger.dart';
 import 'effect_id.dart';
@@ -59,7 +60,7 @@ final class AnalyticsEvent {
   final EffectId effectId;
 
   /// The id of the request that recorded the event.
-  final String requestId;
+  final RequestId requestId;
 
   /// The trace id of the request, or `null`.
   final String? traceId;

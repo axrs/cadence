@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wrap the id of a request in a value type
 - feature: wrap the id of an effect in a value type
 - feature: read the sealed kinds of a rate limit
 - feature: wrap the ids of webhooks and SQS messages in value types

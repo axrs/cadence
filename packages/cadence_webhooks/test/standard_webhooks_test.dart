@@ -20,7 +20,7 @@ RawRequest _request(Map<String, String> headers, {String body = _body}) => RawRe
   uri: Uri.parse('/webhooks/acme'),
   headers: Headers.of(headers),
   body: RequestBody.bytes(utf8.encode(body)),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 StandardWebhookAuthenticator<List<String>> _authenticator({DateTime? now}) =>

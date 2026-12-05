@@ -57,7 +57,8 @@ void main() {
   });
 }
 
-RequestContext _ctx(DateTime deadline) => RequestContext(requestId: 'req_1', endpoint: getNote, deadline: deadline);
+RequestContext _ctx(DateTime deadline) =>
+    RequestContext(requestId: const RequestId('req_1'), endpoint: getNote, deadline: deadline);
 
 int _indexOfNulls(List<int> bytes) {
   for (var i = 0; i + 8 <= bytes.length; i++) {

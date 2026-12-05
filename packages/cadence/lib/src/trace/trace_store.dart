@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../codec/json_codec.dart';
+import '../http/request_id.dart';
 import '../telemetry/redaction.dart';
 import 'decision_trace.dart';
 
@@ -34,7 +35,7 @@ final class StoredTrace {
       .map(
         (fields) => StoredTrace._(
           data: Map.unmodifiable(data! as Map<String, Object?>),
-          requestId: fields.requestId,
+          requestId: RequestId(fields.requestId),
           status: fields.status,
           startedAt: fields.startedAt.toUtc(),
         ),
@@ -53,7 +54,7 @@ final class StoredTrace {
   final Map<String, Object?> data;
 
   /// The id of the request.
-  final String requestId;
+  final RequestId requestId;
 
   /// The status of the response.
   final int status;

@@ -13,7 +13,7 @@ Future<(int, Object?, Object?)> getNote(SimpleApp<NotesDeps> app, String id, Str
       uri: Uri.parse('/notes/$id'),
       headers: Headers.of({'accept-language': language}),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     ),
   )).response;
   final problem = jsonDecode(utf8.decode(response.body.bytes!)) as Map<String, Object?>;

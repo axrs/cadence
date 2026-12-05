@@ -114,7 +114,7 @@ void main() {
         uri: first.url,
         headers: Headers.of(first.headers),
         body: RequestBody.bytes(utf8.encode(first.body)),
-        meta: const RequestMeta(requestId: 'req_9', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_9'), source: 'test'),
       ),
       const [_secret],
     );

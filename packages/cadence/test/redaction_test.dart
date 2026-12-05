@@ -212,7 +212,7 @@ void main() {
         ],
       );
       final trace =
-          (TraceRecorder(requestId: 'req_1', startedAt: DateTime.utc(2026), clock: () => Duration.zero)
+          (TraceRecorder(requestId: const RequestId('req_1'), startedAt: DateTime.utc(2026), clock: () => Duration.zero)
                 ..visit(.fromContent, .fail, issues: issues)
                 ..note('blob', 'z' * 1000))
               .finish(status: 500, terminalNode: .safetyNet);
@@ -231,7 +231,7 @@ void main() {
 
     test('a trace gives redacted Data by default', () {
       final trace =
-          (TraceRecorder(requestId: 'r', clock: () => Duration.zero)..visit(
+          (TraceRecorder(requestId: const RequestId('r'), clock: () => Duration.zero)..visit(
                 .fromContent,
                 .fail,
                 issues: Issues.of(recorded(IssuePath.cookie / 'session', 'abc')),

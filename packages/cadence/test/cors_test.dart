@@ -58,7 +58,7 @@ Future<Handled> send(
     uri: Uri.parse(path),
     headers: Headers.of({'origin': ?origin, 'access-control-request-method': ?requestMethod}),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 );
 

@@ -179,7 +179,7 @@ EffectEnvelope _envelope(String id) => .new(
   type: 'Note',
   data: id,
   eager: false,
-  requestId: 'req_$id',
+  requestId: RequestId('req_$id'),
   traceId: 'trace_$id',
   endpoint: 'Write',
   recordedAt: DateTime.now().toUtc(),

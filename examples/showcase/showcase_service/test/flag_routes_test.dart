@@ -34,7 +34,7 @@ final class FlagRoutesTest {
         uri: Uri.parse(path),
         headers: Headers.of({'accept': 'application/json'}),
         body: RequestBody.empty(),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test', clientIp: '203.0.113.9'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test', clientIp: '203.0.113.9'),
       ),
     );
     final body = jsonDecode(utf8.decode(response.body.bytes!));

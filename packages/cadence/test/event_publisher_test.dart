@@ -41,7 +41,7 @@ void main() {
     final ctx = EffectContext(
       effectId: const EffectId('eff_1'),
       type: 'ProductCreated',
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       recordedAt: _at,
       traceparent: _traceparent,
     );
@@ -78,7 +78,7 @@ void main() {
     final ctx = EffectContext(
       effectId: const EffectId('eff_2'),
       type: 'ProductCreated',
-      requestId: 'req_2',
+      requestId: const RequestId('req_2'),
       recordedAt: _at,
     );
     await _route().handle(const ProductCreated('prd_2'), ctx, publisher);
@@ -106,7 +106,7 @@ void main() {
         type: 'ProductCreated',
         data: const {'productId': 'prd_3'},
         eager: false,
-        requestId: 'req_3',
+        requestId: const RequestId('req_3'),
         endpoint: 'CreateProduct',
         recordedAt: _at,
       ),

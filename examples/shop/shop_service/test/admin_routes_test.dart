@@ -18,7 +18,7 @@ Future<RawResponse> _get(App<ShopRoot, ShopDeps> app, String target) async => (a
     uri: Uri.parse(target),
     headers: Headers.of({'authorization': 'Bearer local-admin'}),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 )).response;
 

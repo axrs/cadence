@@ -32,7 +32,7 @@ Future<AuthOutcome> verify(Map<String, String> headers, List<int> body, String s
         uri: Uri.parse('/webhooks/stripe'),
         headers: Headers.of(headers),
         body: RequestBody.bytes(body),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
       ),
       'deps',
     );
@@ -178,7 +178,7 @@ void main() {
         uri: url,
         headers: Headers.of(headers),
         body: RequestBody.bytes(body),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
       ),
       const [secret],
     );
@@ -247,7 +247,7 @@ void main() {
           uri: request.uri,
           headers: Headers.of(headers),
           body: RequestBody.bytes(body),
-          meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+          meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
         ),
         'deps',
       );

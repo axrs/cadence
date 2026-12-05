@@ -232,6 +232,6 @@ Future<RawResponse> _rejected(App<String, String> app, String accept) async => (
     uri: Uri.parse('/reports/rpt_1'),
     headers: const Headers.empty().add('accept', accept),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 )).response;

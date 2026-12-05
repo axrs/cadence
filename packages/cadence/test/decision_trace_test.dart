@@ -9,7 +9,7 @@ Duration Function() ticking() {
 }
 
 TraceRecorder recorder({int maxSteps = 500}) => TraceRecorder(
-  requestId: 'req_1',
+  requestId: const RequestId('req_1'),
   traceId: 'trace_1',
   startedAt: DateTime.utc(2026, 12, 7, 9),
   clock: ticking(),
@@ -78,7 +78,7 @@ void main() {
     });
 
     test('the default clock measures real time', () {
-      final rec = TraceRecorder(requestId: 'r');
+      final rec = TraceRecorder(requestId: const RequestId('r'));
       expect(rec.elapsed, greaterThanOrEqualTo(Duration.zero));
       expect(rec.startedAt.isUtc, isTrue);
     });

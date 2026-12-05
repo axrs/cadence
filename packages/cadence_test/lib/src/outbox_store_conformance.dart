@@ -151,7 +151,7 @@ final class _OutboxSuite {
       'lines': [1, 2.5, true, null, 'text'],
     },
     eager: eager,
-    requestId: 'req_$id',
+    requestId: RequestId('req_$id'),
     endpoint: 'CreateProduct',
     recordedAt: start.add(after),
     orderingKey: orderingKey,

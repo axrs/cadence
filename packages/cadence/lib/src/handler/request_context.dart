@@ -7,6 +7,7 @@ import '../auth/identity.dart';
 import '../effect/effects.dart';
 import '../flags/flag_source.dart';
 import '../http/headers.dart';
+import '../http/request_id.dart';
 import '../support/circuit_breaker.dart';
 import '../support/clock.dart';
 import '../telemetry/logger.dart';
@@ -40,7 +41,7 @@ final class RequestContext {
        logger = logger ?? Logger.none();
 
   /// The id of the request.
-  final String requestId;
+  final RequestId requestId;
 
   /// The endpoint that matched the request.
   final Endpoint<Object?> endpoint;

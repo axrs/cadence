@@ -25,7 +25,7 @@ RawRequest request(String body, String? signature) => RawRequest(
   uri: Uri.parse('/webhooks/stripe'),
   headers: Headers.of({'stripe-signature': ?signature}),
   body: RequestBody.bytes(utf8.encode(body)),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Map<String, Object?> event(String type, Map<String, Object?> object, {Map<String, Object?> extra = const {}}) => {

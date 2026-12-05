@@ -36,7 +36,7 @@ EffectEnvelope _envelope() {
     type: 'Pinged',
     data: {'id': id},
     eager: false,
-    requestId: 'req_$id',
+    requestId: RequestId('req_$id'),
     endpoint: 'Ping',
     recordedAt: DateTime.now().toUtc().subtract(const Duration(seconds: 1)),
   );

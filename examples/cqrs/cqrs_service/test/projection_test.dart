@@ -114,7 +114,7 @@ void main() {
     EffectContext context(String effectId) => EffectContext(
       effectId: EffectId(effectId),
       type: 'TaskChanged',
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       recordedAt: DateTime.utc(2026),
     );
 

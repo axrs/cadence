@@ -92,7 +92,7 @@ RawRequest get(String path, {String? tenant}) => RawRequest(
   uri: Uri.parse(path),
   headers: tenant == null ? const Headers.empty() : Headers.of({'x-tenant': tenant}),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 void main() {

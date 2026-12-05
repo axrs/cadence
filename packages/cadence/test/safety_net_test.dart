@@ -73,7 +73,7 @@ RawRequest get(String path) => RawRequest(
   uri: Uri.parse(path),
   headers: const Headers.empty(),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 Map<String, Object?> decode(String text) => jsonDecode(text) as Map<String, Object?>;

@@ -139,11 +139,14 @@ void main() {
 
   test('RequestContext.lastEventId reads the header Last-Event-ID', () {
     final ctx = RequestContext(
-      requestId: 'req_1',
+      requestId: const RequestId('req_1'),
       endpoint: SseWriterTest.prices,
       headers: const Headers.empty().add('last-event-id', 'evt_7'),
     );
-    expect((ctx.lastEventId, RequestContext(requestId: 'req_2', endpoint: ctx.endpoint).lastEventId), ('evt_7', null));
+    expect(
+      (ctx.lastEventId, RequestContext(requestId: const RequestId('req_2'), endpoint: ctx.endpoint).lastEventId),
+      ('evt_7', null),
+    );
   });
 
   test('NDJSON stays the default, with no fields of the event', () async {

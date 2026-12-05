@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/request_id.dart';
 import '../telemetry/logger.dart';
 import 'effect_registry.dart';
 import 'effects.dart';
@@ -154,7 +155,7 @@ final class EffectSettler<D> {
       data: data,
       eager: route.eager,
       orderingKey: route.orderingKeyOf(record.effect),
-      requestId: origin.id,
+      requestId: RequestId(origin.id),
       traceId: origin.traceId,
       traceparent: origin.traceparent,
       subject: origin.subject,
@@ -233,7 +234,7 @@ final class EffectSettler<D> {
   static EffectContext _contextOf(EffectOrigin origin, String type, RecordedEffect record) => EffectContext(
     effectId: record.effectId,
     type: type,
-    requestId: origin.id,
+    requestId: RequestId(origin.id),
     traceId: origin.traceId,
     traceparent: origin.traceparent,
     tracestate: origin.tracestate,

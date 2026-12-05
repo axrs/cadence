@@ -170,7 +170,7 @@ final class InMemoryOutboxStore implements OutboxStore {
     data: row['data'],
     eager: row['eager']! as bool,
     orderingKey: row['orderingKey'] as String?,
-    requestId: row['requestId']! as String,
+    requestId: RequestId(row['requestId']! as String),
     traceId: row['traceId'] as String?,
     subject: row['subject'] as String?,
     endpoint: row['endpoint']! as String,

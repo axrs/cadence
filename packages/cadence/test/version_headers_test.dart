@@ -56,7 +56,7 @@ Future<RawResponse> send(VersionPolicy versions, String target, {Map<String, Obj
       uri: Uri.parse(target),
       headers: Headers.of(headers),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     ),
   );
   return handled.response;

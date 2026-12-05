@@ -77,7 +77,7 @@ Future<Handled> send(String target, {Object body = const {}}) => app.handle(
     uri: Uri.parse(target),
     headers: Headers.of({'content-type': 'application/json'}),
     body: RequestBody.bytes(utf8.encode(jsonEncode(body))),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 );
 

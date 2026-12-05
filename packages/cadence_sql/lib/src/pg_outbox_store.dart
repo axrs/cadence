@@ -176,7 +176,7 @@ RETURNING 1''');
       type: type! as String,
       data: data,
       eager: eager! as bool,
-      requestId: requestId! as String,
+      requestId: RequestId(requestId! as String),
       endpoint: endpoint! as String,
       recordedAt: (recordedAt! as DateTime).toUtc(),
       orderingKey: orderingKey as String?,

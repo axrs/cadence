@@ -59,7 +59,7 @@ Future<RawResponse> send(String target) async => (await app.handle(
     uri: Uri.parse(target),
     headers: const Headers.empty(),
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 )).response;
 

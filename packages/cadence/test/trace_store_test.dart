@@ -2,7 +2,7 @@ import 'package:cadence/cadence.dart';
 import 'package:test/test.dart';
 
 DecisionTrace _trace(String requestId, {int status = 200, List<TraceStep> steps = const []}) => DecisionTrace(
-  requestId: requestId,
+  requestId: RequestId(requestId),
   startedAt: DateTime.utc(2026, 12, 8, 12),
   duration: const Duration(milliseconds: 3),
   status: status,

@@ -22,7 +22,7 @@ Future<RawResponse> send(
     uri: Uri.parse(path),
     headers: Headers.of({'accept': 'application/json', ...headers}),
     body: body == null ? RequestBody.empty() : RequestBody.bytes(utf8.encode(body)),
-    meta: RequestMeta(requestId: 'req_1', source: 'test', clientIp: ip),
+    meta: RequestMeta(requestId: const RequestId('req_1'), source: 'test', clientIp: ip),
   ),
 );
 

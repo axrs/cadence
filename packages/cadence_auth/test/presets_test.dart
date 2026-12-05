@@ -23,7 +23,7 @@ RawRequest request(String token) => RawRequest(
   uri: Uri.parse('/me'),
   headers: Headers.of({'authorization': 'Bearer $token'}),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 /// A fetch that gives the key set of [key] at [location], and `404` for the other locations.

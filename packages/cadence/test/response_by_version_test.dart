@@ -98,7 +98,7 @@ Future<Handled> send(App<String, String> app, String path, {Headers headers = co
     uri: Uri.parse(path),
     headers: headers,
     body: RequestBody.empty(),
-    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   ),
 );
 

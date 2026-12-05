@@ -125,7 +125,7 @@ Future<String> countOf(App<NotesRoot, NotesDeps> app) async {
       uri: Uri.parse('/notes:count'),
       headers: Headers.of({'accept': 'application/json'}),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'example'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'example'),
     ),
   );
   return '${response.status} ${utf8.decode(response.body.bytes ?? const [])}';

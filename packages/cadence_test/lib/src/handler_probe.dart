@@ -71,7 +71,7 @@ final class HandlerProbe<I> {
   Future<Reply> run(I incoming, {Identity? identity, Headers headers = const Headers.empty()}) {
     final requestId = 'run_${++_runs}';
     final ctx = RequestContext(
-      requestId: requestId,
+      requestId: RequestId(requestId),
       endpoint: endpoint,
       identity: identity,
       headers: headers,

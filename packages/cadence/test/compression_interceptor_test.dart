@@ -63,7 +63,7 @@ Future<Handled> send(String id, {String? acceptEncoding, String? ifNoneMatch}) a
       uri: Uri.parse('/texts/$id'),
       headers: Headers.of({'accept-encoding': ?acceptEncoding, 'if-none-match': ?ifNoneMatch}),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     ),
   );
 }

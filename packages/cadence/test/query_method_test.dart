@@ -59,7 +59,7 @@ Future<RawResponse> send(HttpMethod method, {Object? body}) async {
       uri: Uri.parse('/notes/search'),
       headers: Headers.of({if (body != null) 'content-type': 'application/json'}),
       body: body == null ? RequestBody.empty() : RequestBody.bytes(utf8.encode(jsonEncode(body))),
-      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
     ),
   );
   return handled.response;

@@ -133,7 +133,7 @@ void main() {
     test('with no source, and in a context that a test makes, each flag has its fallback', () async {
       final app = MkApp(routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())], deps: 'deps');
       expect(await app.send(MkRequest.get('/greet')), hasData('Hello, plain'));
-      final ctx = RequestContext(requestId: 'req_1', endpoint: FeatureFlagsTest.greet);
+      final ctx = RequestContext(requestId: const RequestId('req_1'), endpoint: FeatureFlagsTest.greet);
       expect(ctx.flags.isOn(FeatureFlagsTest.newGreeting), isFalse);
     });
   });

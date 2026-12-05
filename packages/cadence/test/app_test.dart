@@ -39,7 +39,7 @@ RawRequest request(HttpMethod method, Uri uri, {String? accept}) => RawRequest(
   uri: uri,
   headers: accept == null ? const Headers.empty() : Headers.of({'accept': accept}),
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
 RawRequest get(String path, {String? accept}) => request(HttpMethod.get, Uri.parse(path), accept: accept);

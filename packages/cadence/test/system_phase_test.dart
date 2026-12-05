@@ -39,7 +39,7 @@ RawRequest get(String uri, {Headers headers = const Headers.empty(), HttpMethod 
   uri: Uri.parse(uri),
   headers: headers,
   body: RequestBody.empty(),
-  meta: const RequestMeta(requestId: 'req_1', source: 'test', traceId: 'trace_1'),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test', traceId: 'trace_1'),
 );
 
 /// The visited nodes of [trace], each with its answer, for example `is_uri_too_long:no`.
