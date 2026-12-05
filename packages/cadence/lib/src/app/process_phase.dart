@@ -160,14 +160,17 @@ Map<String, List<String>> _headersOf(RawRequest request) {
 /// The settle step completes the key with the [response] if the work commits. If the work commits with no
 /// [response], or rolls back, the engine releases the key.
 final class _KeyClaim {
-  _KeyClaim(this.store, this.key, this.retention);
+  const _KeyClaim(this.store, this.key, this.retention, {this.response});
 
   final IdempotencyStore store;
   final IdempotencyScopedKey key;
   final Duration retention;
 
   /// The `2xx` response to keep, or `null`.
-  StoredResponse? response;
+  final StoredResponse? response;
+
+  /// Gives this claim with the [response] to keep.
+  _KeyClaim withResponse(StoredResponse response) => _KeyClaim(store, key, retention, response: response);
 
   /// Completes the key with the [response], or releases the key if there is no [response].
   Future<Checked<void>> settle() => switch (response) {
@@ -1124,11 +1127,18 @@ final class _Process<R, D> {
     return Pass(response);
   }
 
+  /// Gives the [claim] with the response to keep to `claimed`, if the [response] can be kept.
+  void _keep(_KeyClaim claim, EncodedReply encoded, RawResponse response) {
+    if (_storable(endpoint, sent, encoded: encoded, sent: response) case final kept?) {
+      claimed?.call(claim.withResponse(kept));
+    }
+  }
+
   /// Logs a sent violation, stores the response of the idempotency key, and gives the `Handled` of the [response].
   Handled _sent(EncodedReply encoded, RawResponse response, {required Node terminal}) {
     if (encoded.logged case final logged?) app._logSent(request, trace, logged, endpoint: endpoint);
-    final (claim, ok) = (this.claim, encoded.issues == null);
-    if (claim != null && ok) claim.response = _storable(endpoint, sent, encoded: encoded, sent: response);
+    final ok = encoded.issues == null;
+    if (claim case final claim? when ok) _keep(claim, encoded, response);
     trace.visit(.toContent, ok ? .pass : .fail, issues: encoded.issues);
     return Handled(
       response,

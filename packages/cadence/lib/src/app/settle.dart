@@ -326,7 +326,8 @@ final class _Attempt<R, D> {
   /// The context that the request opened, if it got so far.
   final List<RequestContext> _opened = [];
 
-  /// The claim of the idempotency key, if the request made one.
+  /// The claims of the idempotency key, if the request made one. The last claim is current: it has the response
+  /// to keep, after the engine sends the response.
   final List<_KeyClaim> _claims = [];
 
   /// Has [begun] when the work commits or the engine holds it for a stream. Then the work does not roll back.

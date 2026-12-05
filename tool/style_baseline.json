@@ -12,11 +12,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/app/process_phase.dart": {
-    "_KeyClaim.response": {
-      "mutable-field": 1
-    }
-  },
   "packages/cadence/lib/src/app/settle.dart": {
     "_Held.phase": {
       "mutable-field": 1
@@ -46,13 +41,10 @@
     }
   },
   "packages/cadence/lib/src/job/job_runner.dart": {
-    "_Operation.cancelled": {
-      "mutable-field": 1
-    },
-    "_Operation.next": {
-      "mutable-field": 1
-    },
     "_Operation.status": {
+      "mutable-field": 1
+    },
+    "_Operation.writer": {
       "mutable-field": 1
     },
     "_Operation.writing": {

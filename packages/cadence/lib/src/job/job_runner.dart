@@ -366,7 +366,7 @@ final class JobRunner<R, D> {
           if (operation.cancelled) return;
           final status = operation.status.to(.running, clock.now(), fraction: fraction, note: message);
           operation.status = status;
-          operation.next = status;
+          operation.writer = _Pending(status);
           operation.writing ??= _writeProgress(jobId, operation);
         };
 
@@ -375,14 +375,13 @@ final class JobRunner<R, D> {
   /// The store can keep a finished state, for example a cancel of the caller. Then the operation is `cancelled` for
   /// the handler, and the runner writes no more progress. A failure of the store does not stop the job.
   Future<void> _writeProgress(String jobId, _Operation operation) async {
-    for (var next = operation.next; next != null; next = operation.next) {
-      operation.next = null;
-      final status = next;
-      final written = await _inWorkWith(jobId, (deps) => operationsBuilder!(deps).update(status));
+    for (var writer = operation.writer; writer is _Pending; writer = operation.writer) {
+      operation.writer = const _Idle();
+      final next = writer.next;
+      final written = await _inWorkWith(jobId, (deps) => operationsBuilder!(deps).update(next));
       if (written case Fail(:final issues)) {
         if (_finishedIn(issues)) {
-          operation.cancelled = true;
-          operation.next = null;
+          operation.writer = const _Cancelled();
         } else {
           logger.warn(
             'The runner did not write the progress of an operation.',
@@ -824,17 +823,39 @@ final class _Operation {
 
   OperationStatus status;
 
-  /// The progress that waits for its write, or `null`.
-  OperationStatus? next;
+  /// The state of the writes of the progress: no progress waits, a progress waits, or the caller cancelled.
+  _Writer writer = const _Idle();
 
   /// The write of the progress that runs, or `null`.
   Future<void>? writing;
 
   /// Whether the runner found that the caller cancelled the operation.
-  bool cancelled = false;
+  bool get cancelled => writer is _Cancelled;
 
   @override
   String toString() => '_Operation($status)';
+}
+
+/// The state of the writes of the progress of an [_Operation].
+sealed class _Writer {
+  const _Writer();
+}
+
+/// No progress waits for its write.
+final class _Idle extends _Writer {
+  const _Idle();
+}
+
+/// The progress [next] waits for its write.
+final class _Pending extends _Writer {
+  const _Pending(this.next);
+
+  final OperationStatus next;
+}
+
+/// The caller cancelled the operation. The runner writes no more progress.
+final class _Cancelled extends _Writer {
+  const _Cancelled();
 }
 
 /// The values of one attempt that the steps of the attempt read.
