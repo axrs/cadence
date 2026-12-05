@@ -321,7 +321,7 @@ typedef CommandRow = ({List<String> forms, String description, List<(String, Str
 const cliPagePath = 'documentation/reference/cli.md';
 
 /// The path of the usage text of the command line, relative to the root of the repository.
-const _usageSource = 'packages/cadence_cli/lib/src/run_cli.dart';
+const _usageSource = 'packages/cadence_cli/lib/src/cli_help.dart';
 
 /// Gives each command of the usage text of `cadence` in [root], in the order of the text.
 ///
