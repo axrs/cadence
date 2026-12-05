@@ -2,7 +2,7 @@
 library;
 
 import 'issue_path.dart';
-import 'request/request_contract.dart';
+import 'request/request_parts.dart';
 import 'rules/text_rule.dart';
 
 /// The rules of an idempotency key.

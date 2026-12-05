@@ -4,7 +4,7 @@
 library;
 
 import 'checked.dart';
-import 'request/request_contract.dart';
+import 'request/request_parts.dart';
 import 'rules/union.dart';
 import 'schema.dart';
 

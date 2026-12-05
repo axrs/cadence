@@ -233,7 +233,7 @@
       "function-length": 102
     }
   },
-  "packages/cadence_contract/lib/src/request/request_contract.dart": {
+  "packages/cadence_contract/lib/src/request/request_describer.dart": {
     "_Describer.bodyDescription": {
       "mutable-field": 1
     }

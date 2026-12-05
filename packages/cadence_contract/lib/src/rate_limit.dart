@@ -1,7 +1,7 @@
 /// The rate limits and the quotas that an endpoint or an app declares.
 library;
 
-import 'request/request_contract.dart';
+import 'request/request_parts.dart';
 
 /// What a limit counts: the caller, the tenant or a value of the request.
 enum RateLimitKey {

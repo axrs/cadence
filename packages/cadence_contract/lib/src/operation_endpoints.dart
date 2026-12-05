@@ -6,6 +6,7 @@ import 'endpoint.dart';
 import 'issue_kind.dart';
 import 'operation_status.dart';
 import 'request/request_contract.dart';
+import 'request/request_parts.dart';
 import 'rules/text_rule.dart';
 
 /// The endpoints of the status resource of the operations. The routes of `Operations` in `cadence` serve them.
