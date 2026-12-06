@@ -12,6 +12,15 @@ String encoded(Object? data) => utf8.decode(codec.encode(data).valueOrNull!.byte
 
 Uint8List bytesOf(String text) => utf8.encode(text);
 
+/// Gives a value with an `Object` at the depth of 30 maps, under keys that need escapes in a pointer.
+Object? deepObject() {
+  Object? data = [1, Object()];
+  for (var level = 0; level < 30; level++) {
+    data = {level.isEven ? 'a/b' : 'c~d': data};
+  }
+  return data;
+}
+
 void main() {
   runCodecConformance(
     'JsonCodec',
@@ -30,11 +39,11 @@ void main() {
       expect(type.toString(), 'application/json; charset=UTF-8');
     });
 
-    test('a text that is not a media type gives null', () {
-      for (final text in ['', 'json', 'a/b/c', 'a /b', '/json', 'text/']) {
-        expect(MediaType.parse(text), isNull, reason: text);
-      }
-    });
+    for (final text in ['', 'json', 'a/b/c', 'a /b', '/json', 'text/']) {
+      test('"$text" is not a media type, so it gives null', () {
+        expect(MediaType.parse(text), isNull);
+      });
+    }
 
     test('equality uses the essence and the parameters', () {
       expect(MediaType.parse('application/json'), MediaType.json);
@@ -106,11 +115,7 @@ void main() {
     });
 
     test('the pointer of a deep value that JSON cannot write is exact', () {
-      Object? data = [1, Object()];
-      for (var level = 0; level < 30; level++) {
-        data = {level.isEven ? 'a/b' : 'c~d': data};
-      }
-      final kind = codec.encode(data).issuesOrNull!.single.kind as Unexpected;
+      final kind = codec.encode(deepObject()).issuesOrNull!.single.kind as Unexpected;
       final pointer = '${List.generate(15, (_) => '/c~0d/a~1b').join()}/1';
 
       expect((kind.error as ArgumentError).message, 'The value at "$pointer" is a Object. JSON cannot write it.');

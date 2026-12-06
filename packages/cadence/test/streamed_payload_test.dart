@@ -41,6 +41,17 @@ Future<(String, String)> encode(Stream<Checked<Row>> items, {String accept = '*/
 
 Stream<Checked<Row>> rows(List<Checked<Row>> items) => Stream.fromIterable(items);
 
+/// An endpoint that gives a stream of rows at `/rows`, with the [method].
+Endpoint<String> stream({HttpMethod method = HttpMethod.get}) => Endpoint<String>(
+  name: 'StreamRows',
+  method: method,
+  path: '/rows',
+  incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
+  authentication: .none,
+  idempotency: const Idempotency.notApplicable(reason: 'a read'),
+  responses: const {200: ResponseSpec.stream(Row.contract)},
+);
+
 void main() {
   group('the encoder', () {
     test('NDJSON is the default: one JSON value on each line', () async {
@@ -135,44 +146,44 @@ void main() {
   });
 
   group('the engine', () {
-    Endpoint<String> stream({HttpMethod method = HttpMethod.get}) => Endpoint<String>(
-      name: 'StreamRows',
-      method: method,
-      path: '/rows',
-      incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-      authentication: .none,
-      idempotency: const Idempotency.notApplicable(reason: 'a read'),
-      responses: const {200: ResponseSpec.stream(Row.contract)},
-    );
-
-    test('keeps the work open while the client reads the stream, and commits it at the end', () async {
-      final unit = FakeUnitOfWork<String>();
-      Stream<Checked<Row>> items() async* {
-        for (final id in ['r1', 'r2']) {
-          unit.log.add('read $id in ${unit.works.single.state.name}');
-          yield Pass(Row(id, 'x'));
+    group('a stream that the client reads', () {
+      Future<(MkResponse, FakeUnitOfWork<String>)> read() async {
+        final unit = FakeUnitOfWork<String>();
+        Stream<Checked<Row>> items() async* {
+          for (final id in ['r1', 'r2']) {
+            unit.log.add('read $id in ${unit.works.single.state.name}');
+            yield Pass(Row(id, 'x'));
+          }
         }
+
+        final app = MkApp<String>(routes: [Route.of(stream(), (_) => _Handler(items))], deps: 'deps', work: unit);
+        return (await app.send(MkRequest.get('/rows')), unit);
       }
 
-      final app = MkApp<String>(
-        routes: [Route.of(stream(), (_) => _Handler(items))],
-        deps: 'deps',
-        work: unit,
-      );
-      final res = await app.send(MkRequest.get('/rows'));
-      expect(res, hasStatus(200));
-      expect(const LineSplitter().convert(utf8.decode(res.bytes)), hasLength(2));
-      expect(unit.log.first, startsWith('begin'));
-      expect(unit.log.sublist(1, 3), ['read r1 in open', 'read r2 in open']);
-      expect(unit.log.last, startsWith('commit'));
-      expect(unit.verify(), isPass());
+      test('gives each item', () async {
+        final (res, _) = await read();
+        expect(res, hasStatus(200));
+        expect(const LineSplitter().convert(utf8.decode(res.bytes)), hasLength(2));
+      });
+
+      test('keeps the work open while the client reads the stream', () async {
+        final (_, unit) = await read();
+        expect(unit.log.first, startsWith('begin'));
+        expect(unit.log.sublist(1, 3), ['read r1 in open', 'read r2 in open']);
+      });
+
+      test('commits the work at the end of the stream', () async {
+        final (_, unit) = await read();
+        expect(unit.log.last, startsWith('commit'));
+        expect(unit.verify(), isPass());
+      });
     });
 
-    test('rolls back the work if no client reads the stream', () async {
-      for (final (label, interceptor) in [
-        ('replaced body', _ReplaceBody()),
-        ('unsafe header', _UnsafeHeader()),
-      ]) {
+    for (final (label, interceptor) in [
+      ('a replaced body', _ReplaceBody()),
+      ('an unsafe header', _UnsafeHeader()),
+    ]) {
+      test('rolls back the work if no client reads the stream, because of $label', () async {
         final unit = FakeUnitOfWork<String>();
         final app = MkApp<String>(
           routes: [Route.of(stream(), (_) => _Handler(() => Stream.value(const Pass(Row('r1', 'x')))))],
@@ -181,51 +192,38 @@ void main() {
           interceptors: [interceptor],
           strict: false,
         );
-        await app.send(MkRequest.get('/rows'));
-        expect(unit.log.last, startsWith('rollback'), reason: label);
-        expect(unit.works.single.state.name, isNot('open'), reason: label);
-      }
-    });
 
-    test('with strictAccept, a stream form passes accept_matches, and another type gives 406', () async {
-      Stream<Checked<Row>> items() => Stream.value(const Pass(Row('r1', 'x')));
-      final app = MkApp<String>(
-        routes: [Route.of(stream(), (_) => _Handler(items))],
+        await app.send(MkRequest.get('/rows'));
+
+        expect(unit.log.last, startsWith('rollback'));
+        expect(unit.works.single.state.name, isNot('open'));
+      });
+    }
+
+    group('with strictAccept', () {
+      MkApp<String> strict() => MkApp<String>(
+        routes: [Route.of(stream(), (_) => _Handler(() => Stream.value(const Pass(Row('r1', 'x')))))],
         deps: 'deps',
         system: const SystemPolicy(strictAccept: true),
       );
+
       for (final type in ['application/x-ndjson', 'text/csv']) {
-        final res = await app.send(MkRequest.get('/rows').accept(type));
-        expect(res, hasStatus(200), reason: type);
-        expect(res.contentType?.essence, type);
+        test('the stream form $type passes accept_matches', () async {
+          final res = await strict().send(MkRequest.get('/rows').accept(type));
+          expect(res, hasStatus(200));
+          expect(res.contentType?.essence, type);
+        });
       }
-      final refused = await app.send(MkRequest.get('/rows').accept('image/png'));
-      expect(refused, hasStatus(406));
-      expect(refused.trace, haltedAt(.acceptMatches));
+
+      test('another type gives 406', () async {
+        final refused = await strict().send(MkRequest.get('/rows').accept('image/png'));
+        expect(refused, hasStatus(406));
+        expect(refused.trace, haltedAt(.acceptMatches));
+      });
     });
 
     test('App.build fails for a stream on a route that is not a GET, or with work that writes', () {
-      final built = App.build<String, String>(
-        routes: [
-          Route.of(stream(method: HttpMethod.post), (_) => const _Handler(Stream.empty)),
-          Route.of(
-            const Endpoint<String>(
-              name: 'StreamWrites',
-              method: HttpMethod.get,
-              path: '/writes',
-              incoming: RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-              authentication: .none,
-              responses: {200: ResponseSpec.stream(Row.contract)},
-            ),
-            (_) => const _Handler(Stream.empty),
-            work: const WorkOptions(readOnly: false),
-            writesBecause: 'a test',
-          ),
-        ],
-        root: 'root',
-        work: FakeUnitOfWork<String>(),
-        observability: Observability(logs: LogPolicy.json(write: (_) {})),
-      );
+      final built = buildStreams();
       expect(
         built.issuesOrNull!.map((issue) => issue.kind),
         containsAll([
@@ -236,6 +234,29 @@ void main() {
     });
   });
 }
+
+/// Builds an app with a stream on a POST, and a stream on a GET with work that writes.
+Checked<App<String, String>> buildStreams() => App.build<String, String>(
+  routes: [
+    Route.of(stream(method: HttpMethod.post), (_) => const _Handler(Stream.empty)),
+    Route.of(
+      const Endpoint<String>(
+        name: 'StreamWrites',
+        method: HttpMethod.get,
+        path: '/writes',
+        incoming: RequestContract<String>(name: 'IncomingNothing', read: _nothing),
+        authentication: .none,
+        responses: {200: ResponseSpec.stream(Row.contract)},
+      ),
+      (_) => const _Handler(Stream.empty),
+      work: const WorkOptions(readOnly: false),
+      writesBecause: 'a test',
+    ),
+  ],
+  root: 'root',
+  work: FakeUnitOfWork<String>(),
+  observability: Observability(logs: LogPolicy.json(write: (_) {})),
+);
 
 Checked<String> _nothing(RequestReader r) => r.build(() => '');
 

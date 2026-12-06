@@ -106,11 +106,16 @@ void main() {
       expect((issue?.code, issue?.params['limit']), (tooLarge, 2));
     });
 
-    test('the default of maxKeysPerObject is Codec.defaultMaxKeysPerObject', () {
+    group('the default of maxKeysPerObject is Codec.defaultMaxKeysPerObject', () {
       String names(int count) => [for (var i = 0; i < count; i++) 'k$i=1'].join('&');
 
-      expect(decode(names(256)).valueOrNull, hasLength(256));
-      expect(decode(names(257)).issuesOrNull?.single.code, tooLarge);
+      test('so 256 keys pass', () {
+        expect(decode(names(256)).valueOrNull, hasLength(256));
+      });
+
+      test('so 257 keys are too large', () {
+        expect(decode(names(257)).issuesOrNull?.single.code, tooLarge);
+      });
     });
   });
 }

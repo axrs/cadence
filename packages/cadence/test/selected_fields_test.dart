@@ -169,50 +169,59 @@ void main() {
       expect(SelectedFields.all.keep(SelectedFieldsTest.noteData), same(SelectedFieldsTest.noteData));
     });
 
-    test('in a page, the paths apply to each item, and the other keys of the page stay', () {
-      expect(
-        const SelectedFields(['title'], inItems: true).keep({
+    for (final (name, selection) in const [
+      ('an included path', SelectedFields(['title'], inItems: true)),
+      ('excluded paths', SelectedFields([], excluded: ['tags', 'price', 'id'], inItems: true)),
+    ]) {
+      test('in a page, $name apply to each item, and the other keys of the page stay', () {
+        final page = {
           'items': [SelectedFieldsTest.noteData],
           'page': {'next': 'c1'},
-        }),
-        {
+        };
+        expect(selection.keep(page), {
           'items': [
             {'title': 'Milk'},
           ],
           'page': {'next': 'c1'},
-        },
-      );
-      expect(
-        const SelectedFields([], excluded: ['tags', 'price', 'id'], inItems: true).keep({
-          'items': [SelectedFieldsTest.noteData],
-          'page': {'next': 'c1'},
-        }),
-        {
-          'items': [
-            {'title': 'Milk'},
-          ],
-          'page': {'next': 'c1'},
-        },
-      );
+        });
+      });
+    }
+  });
+
+  group('the tag of a selection', () {
+    const title = SelectedFields(['title']);
+    const withoutPrice = SelectedFields([], excluded: ['price']);
+
+    test('is the same for the same paths', () {
+      expect(title.etag('"n1.1"'), title.etag('"n1.1"'));
+    });
+
+    test('is other for other paths, and other than the tag of the resource', () {
+      expect(title.etag('"n1.1"'), isNot(const SelectedFields(['price']).etag('"n1.1"')));
+      expect(title.etag('"n1.1"'), isNot('"n1.1"'));
+    });
+
+    test('stays weak for a weak tag', () {
+      expect(title.etag('W/"n1.1"'), startsWith('W/"'));
+    });
+
+    test('is the tag of the resource for SelectedFields.all', () {
+      expect(SelectedFields.all.etag('"n1.1"'), '"n1.1"');
+    });
+
+    test('of an excluded path is other than the tag of the resource and of the included path', () {
+      expect(withoutPrice.etag('"n1.1"'), isNot('"n1.1"'));
+      expect(withoutPrice.etag('"n1.1"'), isNot(const SelectedFields(['price']).etag('"n1.1"')));
+    });
+
+    test('of included and excluded paths is other than the tag of the included paths only', () {
+      expect(const SelectedFields(['title'], excluded: ['price']).etag('"n1.1"'), isNot(title.etag('"n1.1"')));
     });
   });
 
-  test(
-    'the tag of a selection is the same for the same paths, other for other paths, and stays weak',
-    () {
-      const title = SelectedFields(['title']);
-      expect(title.etag('"n1.1"'), title.etag('"n1.1"'));
-      expect(title.etag('"n1.1"'), isNot(const SelectedFields(['price']).etag('"n1.1"')));
-      expect(title.etag('"n1.1"'), isNot('"n1.1"'));
-      expect(title.etag('W/"n1.1"'), startsWith('W/"'));
-      expect(SelectedFields.all.etag('"n1.1"'), '"n1.1"');
-      const withoutPrice = SelectedFields([], excluded: ['price']);
-      expect(withoutPrice.etag('"n1.1"'), isNot('"n1.1"'));
-      expect(withoutPrice.etag('"n1.1"'), isNot(const SelectedFields(['price']).etag('"n1.1"')));
-      expect(const SelectedFields(['title'], excluded: ['price']).etag('"n1.1"'), isNot(title.etag('"n1.1"')));
-      expect(withoutPrice.toString(), 'SelectedFields(-price)');
-    },
-  );
+  test('toString shows an excluded path with a -', () {
+    expect(const SelectedFields([], excluded: ['price']).toString(), 'SelectedFields(-price)');
+  });
 
   group('the engine', () {
     test('keeps only the selected fields, and gives the tag of the selection', () async {
@@ -262,12 +271,9 @@ void main() {
     test('a path that the endpoint does not allow gives 400 with an issue at /query/fields', () async {
       final response = await app.send(MkRequest.get('/notes/n1?fields=title,cost'));
       expect(response.status, 400);
-      expect(
-        [for (final issue in response.issues!) (issue.code, issue.at.pointer)],
-        [
-          ('cadence.field_not_selectable', '/query/fields'),
-        ],
-      );
+      expect(response.issues!.map((issue) => (issue.code, issue.at.pointer)), [
+        ('cadence.field_not_selectable', '/query/fields'),
+      ]);
     });
 
     test('in a page, each item keeps the selected fields, and the page keeps its cursors', () async {

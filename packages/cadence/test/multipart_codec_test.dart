@@ -21,6 +21,95 @@ Checked<Object?> decode(Uint8List bytes, {String? boundaryValue = boundary, Mult
 
 String? codeOf(Checked<Object?> checked) => checked.issuesOrNull?.single.code;
 
+/// Each body that is not correct, with its name.
+List<(String, Checked<Object?> Function())> malformedBodies() {
+  final good = part(['Content-Disposition: form-data; name="a"'], 'x');
+  return [
+    ('no boundary parameter', () => decode(body([good]), boundaryValue: null)),
+    ('a boundary that is too long', () => decode(body([good]), boundaryValue: 'b' * 71)),
+    ('no delimiter', () => decode(Uint8List.fromList(utf8.encode('just text')))),
+    ('no close delimiter', () => decode(body([good], end: ''))),
+    (
+      'no Content-Disposition',
+      () => decode(
+        body([
+          part(['Content-Type: text/plain'], 'x'),
+        ]),
+      ),
+    ),
+    (
+      'no name',
+      () => decode(
+        body([
+          part(['Content-Disposition: form-data; filename="a"'], 'x'),
+        ]),
+      ),
+    ),
+    (
+      'an attachment',
+      () => decode(
+        body([
+          part(['Content-Disposition: attachment; name="a"'], 'x'),
+        ]),
+      ),
+    ),
+    (
+      'text that is not UTF-8',
+      () => decode(
+        Uint8List.fromList([
+          ...utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="a"\r\n\r\n'),
+          0xff,
+          ...utf8.encode('\r\n--$boundary--'),
+        ]),
+      ),
+    ),
+  ];
+}
+
+/// Reads a body of a count and a name.
+Checked<({int count, String name})> readBody(ObjectReader f) {
+  final count = f.required('count', const Integer(min: 1));
+  final name = f.required('name', const TextRule());
+  return f.build(() => (count: count.value, name: name.value));
+}
+
+/// Builds an app with one route that reads a multipart body of a count and a name.
+App<String, String> tagApp() => App.build<String, String>(
+  routes: [
+    Route.of(
+      Endpoint<String>(
+        name: 'CreateTag',
+        method: HttpMethod.post,
+        path: '/tags',
+        incoming: RequestContract<String>(
+          name: 'IncomingCreateTag',
+          body: .required,
+          read: (r) {
+            final body = r.body(const ObjectRule(readBody));
+            return r.build(() => '${body.value.name}:${body.value.count}');
+          },
+        ),
+        authentication: .none,
+        idempotency: const Idempotency.notApplicable(reason: 'test'),
+        consumes: const {'multipart/form-data'},
+        responses: const {},
+      ),
+      (deps) => FakeHandler(deps),
+    ),
+  ],
+  root: 'root',
+  codecs: CodecRegistry(const [JsonCodec(), MultipartCodec()], fallback: const JsonCodec()),
+).valueOrNull!;
+
+/// Makes a multipart POST to `/tags` with the [parts].
+RawRequest tagPost(List<String> parts) => RawRequest(
+  method: HttpMethod.post,
+  uri: Uri.parse('/tags'),
+  headers: Headers.of({'content-type': 'multipart/form-data; boundary="$boundary"'}),
+  body: RequestBody.bytes(body(parts)),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
+);
+
 void main() {
   test('the avatar example gives a file and a text', () {
     final decoded =
@@ -122,39 +211,13 @@ void main() {
     expect((decode(bytes).valueOrNull! as Map)['note'], 'line 1\r\nline 2');
   });
 
-  test('a body that is not correct is malformed', () {
-    final good = part(['Content-Disposition: form-data; name="a"'], 'x');
-    final cases = {
-      'no boundary parameter': decode(body([good]), boundaryValue: null),
-      'a boundary that is too long': decode(body([good]), boundaryValue: 'b' * 71),
-      'no delimiter': decode(Uint8List.fromList(utf8.encode('just text'))),
-      'no close delimiter': decode(body([good], end: '')),
-      'no Content-Disposition': decode(
-        body([
-          part(['Content-Type: text/plain'], 'x'),
-        ]),
-      ),
-      'no name': decode(
-        body([
-          part(['Content-Disposition: form-data; filename="a"'], 'x'),
-        ]),
-      ),
-      'an attachment': decode(
-        body([
-          part(['Content-Disposition: attachment; name="a"'], 'x'),
-        ]),
-      ),
-      'text that is not UTF-8': decode(
-        Uint8List.fromList([
-          ...utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="a"\r\n\r\n'),
-          0xff,
-          ...utf8.encode('\r\n--$boundary--'),
-        ]),
-      ),
-    };
-    for (final MapEntry(key: name, value: decoded) in cases.entries) {
-      expect(codeOf(decoded), 'cadence.malformed', reason: name);
-    }
+  for (final (name, decoded) in malformedBodies()) {
+    test('a body with $name is malformed', () {
+      expect(codeOf(decoded()), 'cadence.malformed');
+    });
+  }
+
+  test('a JSON part that is not correct is malformed with the format json', () {
     final json = decode(
       body([
         part(['Content-Disposition: form-data; name="json"', 'Content-Type: application/json'], '{'),
@@ -163,11 +226,18 @@ void main() {
     expect(json.issuesOrNull!.single.kind, isA<Malformed>().having((kind) => kind.format, 'format', 'json'));
   });
 
-  test('the limits give 413 for the body, 400 for the parts and malformed for large headers', () {
+  test('a body larger than the limit gives 413', () {
     final one = part(['Content-Disposition: form-data; name="a"'], 'x');
     const small = MultipartCodec(maxBytes: 64, maxParts: 2, maxHeaderBytes: 60);
     expect(codeOf(decode(body([one, one, one, one]), with_: small)), 'cadence.payload_too_large');
+  });
+
+  test('more parts than the limit give 400', () {
+    final one = part(['Content-Disposition: form-data; name="a"'], 'x');
     expect(codeOf(decode(body([one, one, one]), with_: const MultipartCodec(maxParts: 2))), 'cadence.too_large');
+  });
+
+  test('headers of a part larger than the limit are malformed', () {
     final long = part(['Content-Disposition: form-data; name="a"', 'X-Long: ${'y' * 80}'], 'x');
     expect(codeOf(decode(body([long]), with_: const MultipartCodec(maxHeaderBytes: 60))), 'cadence.malformed');
   });
@@ -178,58 +248,24 @@ void main() {
     expect(codec.mediaType, MediaType.multipart);
   });
 
-  test('in an app, the engine gives the boundary to the codec, and a text part can be a number', () async {
-    Checked<({int count, String name})> readBody(ObjectReader f) {
-      final count = f.required('count', const Integer(min: 1));
-      final name = f.required('name', const TextRule());
-      return f.build(() => (count: count.value, name: name.value));
-    }
+  group('in an app', () {
+    test('the engine gives the boundary to the codec, and a text part can be a number', () async {
+      final ok = await tagApp().handle(
+        tagPost([
+          part(['Content-Disposition: form-data; name="name"'], 'sale'),
+          part(['Content-Disposition: form-data; name="count"'], '3'),
+        ]),
+      );
+      expect(ok.response.status, 204);
+    });
 
-    final app = App.build<String, String>(
-      routes: [
-        Route.of(
-          Endpoint<String>(
-            name: 'CreateTag',
-            method: HttpMethod.post,
-            path: '/tags',
-            incoming: RequestContract<String>(
-              name: 'IncomingCreateTag',
-              body: .required,
-              read: (r) {
-                final body = r.body(ObjectRule(readBody));
-                return r.build(() => '${body.value.name}:${body.value.count}');
-              },
-            ),
-            authentication: .none,
-            idempotency: const Idempotency.notApplicable(reason: 'test'),
-            consumes: const {'multipart/form-data'},
-            responses: const {},
-          ),
-          (deps) => FakeHandler(deps),
-        ),
-      ],
-      root: 'root',
-      codecs: CodecRegistry(const [JsonCodec(), MultipartCodec()], fallback: const JsonCodec()),
-    ).valueOrNull!;
-    RawRequest post(List<String> parts) => RawRequest(
-      method: HttpMethod.post,
-      uri: Uri.parse('/tags'),
-      headers: Headers.of({'content-type': 'multipart/form-data; boundary="$boundary"'}),
-      body: RequestBody.bytes(body(parts)),
-      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
-    );
-    final ok = await app.handle(
-      post([
-        part(['Content-Disposition: form-data; name="name"'], 'sale'),
-        part(['Content-Disposition: form-data; name="count"'], '3'),
-      ]),
-    );
-    expect(ok.response.status, 204);
-    final bad = await app.handle(
-      post([
-        part(['Content-Disposition: form-data; name="count"'], 'zero'),
-      ]),
-    );
-    expect(bad.response.status, 422);
+    test('a text part that is not a number gives 422', () async {
+      final bad = await tagApp().handle(
+        tagPost([
+          part(['Content-Disposition: form-data; name="count"'], 'zero'),
+        ]),
+      );
+      expect(bad.response.status, 422);
+    });
   });
 }
