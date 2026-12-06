@@ -94,40 +94,48 @@ void main() {
     expect((await _get(app, '/_cadence/api/traces/req_9', 'req_3')).status, 404);
   });
 
-  test('the routes and the contracts are those of the API, not of the dev routes', () async {
+  test('the routes are those of the API, not of the dev routes', () async {
     final routes = (_json(await _get(app, '/_cadence/api/routes', 'req_1'))! as Map<String, Object?>)['routes']!;
-    expect([for (final route in routes as List<Object?>) (route! as Map<String, Object?>)['endpoint']], ['GetNote']);
+    expect((routes as List<Object?>).map((route) => (route! as Map<String, Object?>)['endpoint']), ['GetNote']);
+  });
+
+  test('the contracts are those of the API, not of the dev routes', () async {
     final contracts = _json(await _get(app, '/_cadence/api/contracts', 'req_2'))! as Map<String, Object?>;
     expect(contracts.keys, contains('GetNote'));
     expect(contracts.keys.where((name) => name.startsWith('GetDev')), isEmpty);
   });
 
-  test('a dev route accepts only a request from this computer, and not from a page of another site', () async {
-    Future<int> status(Map<String, String> values) async {
-      final headers = Headers.of({for (final MapEntry(:key, :value) in values.entries) key: value});
-      return (await _get(app, '/_cadence/api/routes', 'req_${values.hashCode}', headers: headers)).status;
+  group('a dev route', () {
+    Future<int> status(Map<String, String> values) async =>
+        (await _get(app, '/_cadence/api/routes', 'req_${values.hashCode}', headers: Headers.of(values))).status;
+
+    for (final (name, headers) in [
+      for (final host in ['localhost', 'localhost:8080', '127.0.0.1:8080', '[::1]:8080', 'LOCALHOST'])
+        ('Host: $host', {'host': host}),
+      ('no Host, from a client that is not a browser', <String, String>{}),
+      ('an Origin of this computer', {'host': 'localhost:8080', 'origin': 'http://localhost:8080'}),
+      ('Sec-Fetch-Site: same-origin', {'host': 'localhost:8080', 'sec-fetch-site': 'same-origin'}),
+    ]) {
+      test('accepts a request with $name', () async {
+        expect(await status(headers), 200);
+      });
     }
 
-    for (final local in ['localhost', 'localhost:8080', '127.0.0.1:8080', '[::1]:8080', 'LOCALHOST']) {
-      expect(await status({'host': local}), 200, reason: local);
-    }
-    expect(await status({}), 200, reason: 'a client that is not a browser can send no Host');
-    expect(await status({'host': 'localhost:8080', 'origin': 'http://localhost:8080'}), 200);
-    expect(await status({'host': 'localhost:8080', 'sec-fetch-site': 'same-origin'}), 200);
-    final refused = [
+    for (final headers in [
       {'host': 'attacker.example:8080'},
       {'host': 'localhost.attacker.example'},
       {'host': 'localhost:8080', 'origin': 'https://attacker.example'},
       {'host': 'localhost:8080', 'origin': 'null'},
       {'host': 'localhost:8080', 'origin': 'http://localhost:9999'},
       {'host': 'localhost:8080', 'sec-fetch-site': 'cross-site'},
-    ];
-    for (final headers in refused) {
-      expect(await status(headers), 403, reason: '$headers');
+    ]) {
+      test('refuses a request from another site, with $headers', () async {
+        expect(await status(headers), 403);
+      });
     }
   });
 
-  test('a dev route refuses a client on the network that sends Host: localhost', () async {
+  group('a dev route with Host: localhost', () {
     Future<int> status(String ip) async => (await _get(
       app,
       '/_cadence/api/routes',
@@ -137,34 +145,37 @@ void main() {
     )).status;
 
     for (final ip in ['127.0.0.1', '127.1.2.3', '::1', '::ffff:127.0.0.1']) {
-      expect(await status(ip), 200, reason: ip);
+      test('accepts the client $ip on this computer', () async {
+        expect(await status(ip), 200);
+      });
     }
+
     for (final ip in ['192.168.1.20', '172.17.0.1', '10.0.0.1', '::ffff:10.0.0.1', '2001:db8::1']) {
-      expect(await status(ip), 403, reason: ip);
+      test('refuses the client $ip on the network', () async {
+        expect(await status(ip), 403);
+      });
     }
   });
 
-  test('the dev routes are hidden and dev-only', () {
-    final dev = devToolRoutes(_api, traces: store);
-    expect(
-      [for (final route in dev) route.endpoint.name],
-      [
-        devRequestsEndpoint,
-        devTraceEndpoint,
-        devRoutesEndpoint,
-        devContractsEndpoint,
-      ],
-    );
-    expect(dev.every((route) => route.hidden && route.devOnly), isTrue);
+  test('the dev routes are the requests, a trace, the routes and the contracts', () {
+    expect(devToolRoutes(_api, traces: store).map((route) => route.endpoint.name), [
+      devRequestsEndpoint,
+      devTraceEndpoint,
+      devRoutesEndpoint,
+      devContractsEndpoint,
+    ]);
+  });
+
+  test('the dev routes are hidden and dev-only, and the routes of the API are not dev-only', () {
+    expect(devToolRoutes(_api, traces: store).every((route) => route.hidden && route.devOnly), isTrue);
     expect(_api.single.devOnly, isFalse);
   });
 
-  test('App.build fails for each dev-only route when the environment is production', () {
-    for (final environment in [Environment.production, Environment.fromRuntime]) {
+  for (final environment in [Environment.production, Environment.fromRuntime]) {
+    test('App.build fails for each dev-only route in the environment $environment', () {
       final issues = _build(store, environment).issuesOrNull!;
-      final codes = {for (final issue in issues) (issue.code, issue.at.pointer)};
-      expect(codes, hasLength(4), reason: '$environment');
+      expect(issues.map((issue) => (issue.code, issue.at.pointer)).toSet(), hasLength(4));
       expect(issues.map((issue) => issue.kind), everyElement(isA<Inconsistent>()));
-    }
-  });
+    });
+  }
 }

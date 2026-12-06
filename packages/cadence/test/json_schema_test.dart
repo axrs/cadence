@@ -50,6 +50,99 @@ final class Item {
 
 Map<String, Object?> jsonSchema(SchemaDescription description) => JsonSchemaWriter().schema(description);
 
+/// The schema of the price of an item.
+const priceSchema = {
+  'type': 'object',
+  'properties': {
+    'amount': {
+      'type': 'string',
+      'format': 'decimal',
+      'x-cadence': {'maxScale': 2},
+    },
+    'currency': {
+      'type': 'string',
+      'pattern': r'^[A-Z]{3}$',
+      'x-cadence': {'patternName': 'currency'},
+    },
+  },
+  'required': ['amount', 'currency'],
+  'additionalProperties': false,
+};
+
+/// The schema of each field of an item. An optional field also accepts null, and `parts` refers to the root.
+final itemProperties = <(String, Map<String, Object?>)>[
+  ('price', priceSchema),
+  (
+    'discount',
+    {
+      ...priceSchema,
+      'type': ['object', 'null'],
+    },
+  ),
+  (
+    'note',
+    {
+      'type': ['string', 'null'],
+    },
+  ),
+  (
+    'name',
+    {
+      'type': 'string',
+      'minLength': 1,
+      'maxLength': 80,
+      'x-cadence': {'trim': true},
+    },
+  ),
+  (
+    'parts',
+    {
+      'type': 'array',
+      'items': {
+        r'$ref': '#',
+        'x-cadence': {'maxDepth': 32},
+      },
+      'maxItems': 5,
+      'default': <Object?>[],
+    },
+  ),
+];
+
+/// The schema of the union of `full` and `amount`.
+const unionSchema = {
+  'oneOf': [
+    {
+      'type': 'object',
+      'additionalProperties': false,
+      'title': 'full',
+      'properties': {
+        'type': {'const': 'full'},
+      },
+      'required': ['type'],
+    },
+    {
+      'type': 'object',
+      'properties': {
+        'type': {'const': 'amount'},
+        'value': {'type': 'integer'},
+      },
+      'required': ['type', 'value'],
+      'additionalProperties': false,
+      'title': 'amount',
+    },
+  ],
+  'x-cadence': {'discriminator': 'type'},
+};
+
+/// The schema of a tree: a list of trees, to a depth of 4.
+const treeSchema = {
+  'type': 'array',
+  'items': {
+    r'$ref': '#/components/schemas/Tree',
+    'x-cadence': {'maxDepth': 4},
+  },
+};
+
 void main() {
   group('a scalar', () {
     for (final (name, description, expected) in <(String, SchemaDescription, Map<String, Object?>)>[
@@ -160,56 +253,22 @@ void main() {
     });
   });
 
-  test('a contract is the root of its document, and a Lazy rule of its name is a \$ref to the root', () {
+  group('the document of a contract', () {
     final document = JsonSchemaWriter().document(Item.contract.describe());
-    expect(document[r'$schema'], jsonSchemaDialect);
-    expect(document['title'], 'Item');
-    expect(document['type'], 'object');
-    expect(document['required'], ['name', 'price', 'colour', 'note']);
-    expect(document['additionalProperties'], false);
-    expect(document.containsKey(r'$defs'), isFalse);
     final properties = document['properties']! as Map<String, Object?>;
-    final price = {
-      'type': 'object',
-      'properties': {
-        'amount': {
-          'type': 'string',
-          'format': 'decimal',
-          'x-cadence': {'maxScale': 2},
-        },
-        'currency': {
-          'type': 'string',
-          'pattern': r'^[A-Z]{3}$',
-          'x-cadence': {'patternName': 'currency'},
-        },
-      },
-      'required': ['amount', 'currency'],
-      'additionalProperties': false,
-    };
-    expect(properties['price'], price);
-    // An optional field also accepts null.
-    expect(properties['discount'], {
-      ...price,
-      'type': ['object', 'null'],
+
+    test('has the contract as its root, with no definitions', () {
+      expect((document[r'$schema'], document['title'], document['type']), (jsonSchemaDialect, 'Item', 'object'));
+      expect(document['required'], ['name', 'price', 'colour', 'note']);
+      expect(document['additionalProperties'], false);
+      expect(document.containsKey(r'$defs'), isFalse);
     });
-    expect(properties['note'], {
-      'type': ['string', 'null'],
-    });
-    expect(properties['name'], {
-      'type': 'string',
-      'minLength': 1,
-      'maxLength': 80,
-      'x-cadence': {'trim': true},
-    });
-    expect(properties['parts'], {
-      'type': 'array',
-      'items': {
-        r'$ref': '#',
-        'x-cadence': {'maxDepth': 32},
-      },
-      'maxItems': 5,
-      'default': <Object?>[],
-    });
+
+    for (final (name, schema) in itemProperties) {
+      test('gives the field $name its schema', () {
+        expect(properties[name], schema);
+      });
+    }
   });
 
   test('a description with a name in another document is a definition, and each use is a \$ref', () {
@@ -226,54 +285,13 @@ void main() {
 
   test('a union is a oneOf, and each variant has the discriminator as a const', () {
     const union = Union<Object>('type', {'full': ObjectRule(_empty), 'amount': ObjectRule(_amount)});
-    expect(jsonSchema(union.describe()), {
-      'oneOf': [
-        {
-          'type': 'object',
-          'additionalProperties': false,
-          'title': 'full',
-          'properties': {
-            'type': {'const': 'full'},
-          },
-          'required': ['type'],
-        },
-        {
-          'type': 'object',
-          'properties': {
-            'type': {'const': 'amount'},
-            'value': {'type': 'integer'},
-          },
-          'required': ['type', 'value'],
-          'additionalProperties': false,
-          'title': 'amount',
-        },
-      ],
-      'x-cadence': {'discriminator': 'type'},
-    });
+    expect(jsonSchema(union.describe()), unionSchema);
   });
 
   test('a Lazy rule with no contract of its name gives a definition of its shape, so each \$ref resolves', () {
     final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/');
-    final page = MapOf<Object?>(_tree());
-    expect(writer.schema(page.describe()), {
-      'type': 'object',
-      'additionalProperties': {
-        'type': 'array',
-        'items': {
-          r'$ref': '#/components/schemas/Tree',
-          'x-cadence': {'maxDepth': 4},
-        },
-      },
-    });
-    expect(writer.definitions, {
-      'Tree': {
-        'type': 'array',
-        'items': {
-          r'$ref': '#/components/schemas/Tree',
-          'x-cadence': {'maxDepth': 4},
-        },
-      },
-    });
+    expect(writer.schema(MapOf<Object?>(_tree()).describe()), {'type': 'object', 'additionalProperties': treeSchema});
+    expect(writer.definitions, {'Tree': treeSchema});
   });
 
   test('OpenAPI can give its own prefix for each \$ref', () {

@@ -77,21 +77,28 @@ Map<String, Object?> _json(RawResponse response) =>
 
 void main() {
   group('HealthCheck', () {
-    test('a check that throws, or that is late, is unhealthy', () async {
-      final results = await HealthCheck.runAll([
+    late List<HealthResult> results;
+    setUp(() async {
+      results = await HealthCheck.runAll([
         HealthCheck('fine', () async => const Health.healthy(message: 'ok')),
         HealthCheck('throws', () async => throw StateError('down')),
         HealthCheck('late', () => Completer<Health>().future, timeout: const Duration(milliseconds: 10)),
       ]);
-      expect([for (final result in results) result.name], ['fine', 'throws', 'late']);
-      expect(
-        [for (final result in results) '${result.health}'],
-        [
-          'healthy: ok',
-          'unhealthy: the check threw StateError',
-          'unhealthy: the check did not finish in 10 ms',
-        ],
-      );
+    });
+
+    test('runAll gives a result for each check, in sequence', () {
+      expect(results.map((result) => result.name), ['fine', 'throws', 'late']);
+    });
+
+    test('a check that throws, or that is late, is unhealthy', () {
+      expect(results.map((result) => '${result.health}'), [
+        'healthy: ok',
+        'unhealthy: the check threw StateError',
+        'unhealthy: the check did not finish in 10 ms',
+      ]);
+    });
+
+    test('a result gives its health, its message and its duration as Data', () {
       expect(results.first.toData().keys, ['healthy', 'message', 'duration']);
     });
 
@@ -121,14 +128,17 @@ void main() {
     ];
     const info = AppInfo(name: 'shop', version: '1.4.0', apiVersions: ['1']);
 
-    test('nothing is served unless the app adds the routes, and each part can be left out', () async {
+    test('nothing is served unless the app adds the routes', () async {
       expect((await _get(_app(const []), '/_admin/ping')).status, 404);
-      final app = _app(adminRoutes<String>(open: AdminRoute.values.toSet()));
-      expect((await _get(app, '/_admin/ping')).status, 200);
-      for (final path in ['/_admin/health', '/_admin/metrics', '/_admin/info']) {
-        expect((await _get(app, path)).status, 404, reason: path);
-      }
     });
+
+    for (final path in ['/_admin/health', '/_admin/metrics', '/_admin/info']) {
+      test('$path is not served if the app leaves out its part', () async {
+        final app = _app(adminRoutes<String>(open: AdminRoute.values.toSet()));
+        expect((await _get(app, '/_admin/ping')).status, 200);
+        expect((await _get(app, path)).status, 404);
+      });
+    }
 
     test('the routes require authentication, unless they are open', () async {
       final routes = adminRoutes<String>(checks: checks, info: info, open: {.ping, .health});
@@ -166,24 +176,33 @@ void main() {
       });
     });
 
-    test('health gives 200 with each result, and 503 with an issue for each failed check', () async {
-      final app = _app(adminRoutes<String>(checks: checks, open: {.health}));
-      databaseUp = true;
-      final healthy = await _get(app, '/_admin/health');
-      expect(healthy.status, 200);
-      final body = _json(healthy);
-      expect(body['healthy'], isTrue);
-      expect((body['checks']! as Map).keys, ['database', 'cache']);
+    group('health', () {
+      late App<String, String> app;
+      setUp(() => app = _app(adminRoutes<String>(checks: checks, open: {.health})));
 
-      databaseUp = false;
-      final unhealthy = await _get(app, '/_admin/health');
-      expect(unhealthy.status, 503);
-      final issues = _json(unhealthy)['issues']! as List<Object?>;
-      final [issue] = issues.cast<Map<String, Object?>>();
-      expect(issue['code'], 'cadence.health_check_failed');
-      expect(issue['params'], {'check': 'database', 'message': 'no reply'});
-      expect((await _get(app, '/_admin/health?only=cache')).status, 200);
-      expect((await _get(app, '/_admin/health?only=queue')).status, 404);
+      test('gives 200 with each result', () async {
+        databaseUp = true;
+        final healthy = await _get(app, '/_admin/health');
+        expect(healthy.status, 200);
+        expect(_json(healthy)['healthy'], isTrue);
+        expect((_json(healthy)['checks']! as Map).keys, ['database', 'cache']);
+      });
+
+      test('gives 503 with an issue for each failed check', () async {
+        databaseUp = false;
+        final unhealthy = await _get(app, '/_admin/health');
+        expect(unhealthy.status, 503);
+        final [issue] = (_json(unhealthy)['issues']! as List<Object?>).cast<Map<String, Object?>>();
+        expect(issue['code'], 'cadence.health_check_failed');
+        expect(issue['params'], {'check': 'database', 'message': 'no reply'});
+      });
+
+      for (final (only, status) in [('cache', 200), ('queue', 404)]) {
+        test('with only=$only gives $status', () async {
+          databaseUp = false;
+          expect((await _get(app, '/_admin/health?only=$only')).status, status);
+        });
+      }
     });
 
     test('metrics gives the registry, with a filter, and leaves out the admin routes', () async {

@@ -32,6 +32,30 @@ JobHandler<DateTime> _tick(String _) => const _Tick();
 
 const _tickJob = ScheduledJob<String>(name: 'Tick', schedule: Schedule.every(Duration(hours: 1)), create: _tick);
 
+/// Builds an app with only the dev routes, which show the [activity].
+App<Object?, Object?> devApp(DevActivity activity) => App.build<Object?, Object?>(
+  routes: devToolRoutes<Object?>(const [], traces: RingBufferTraceStore(), activity: activity),
+  root: null,
+  work: const UnitOfWork.none(reason: 'no store'),
+  security: const SecurityPolicy.strict(environment: .local),
+  observability: Observability(logs: LogPolicy.json(write: (_) {})),
+).valueOrNull!;
+
+/// Sends a request with the [method] to the [target] of the [tools], and gives the status and the JSON body.
+Future<(int, Object?)> sendDev(App<Object?, Object?> tools, HttpMethod method, String target) async {
+  final response = await tools(
+    RawRequest(
+      method: method,
+      uri: Uri.parse(target),
+      headers: const Headers.empty(),
+      body: RequestBody.empty(),
+      meta: const RequestMeta(requestId: RequestId('req_dev'), source: 'test'),
+    ),
+  );
+  final bytes = response.body.bytes;
+  return (response.status, bytes == null || bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes)));
+}
+
 void main() {
   late MkClock clock;
   late FakeOutboxStore outbox;
@@ -80,26 +104,37 @@ void main() {
     ),
   ]);
 
-  test('the observed runner records the jobs and the outbox entries that it changes', () async {
-    final runner = activity.observe(JobRunner.of(app, clock: clock));
-    await append('e1');
-    expect((await runner.schedule()).valueOrNull!.enqueued, hasLength(2));
-    await runner.runOnce(queue: RelayJobOptions.queue);
-    await runner.runOnce();
-    expect(delivered, ['e1']);
+  group('the observed runner', () {
+    setUp(() async {
+      final runner = activity.observe(JobRunner.of(app, clock: clock));
+      await append('e1');
+      await runner.schedule();
+      await runner.runOnce(queue: RelayJobOptions.queue);
+      await runner.runOnce();
+    });
 
-    final entry = activity.outbox.single;
-    expect((entry['effectId'], entry['type'], entry['state']), ('e1', 'Created', 'delivered'));
-    expect((entry['requestId'], entry['attempt']), ('req_e1', 1));
-    expect(
-      {for (final job in activity.jobs) job['name']: job['state']},
-      {
-        'Tick': 'done',
-        RelayJobOptions.name: 'done',
-      },
-    );
-    expect(activity.jobs.first['name'], 'Tick');
-    expect(activity.jobs.first['note'], 'ticked');
+    test('runs the jobs and delivers the outbox entry', () {
+      expect(delivered, ['e1']);
+    });
+
+    test('records the outbox entry that it changes', () {
+      final entry = activity.outbox.single;
+      expect((entry['effectId'], entry['type'], entry['state']), ('e1', 'Created', 'delivered'));
+      expect((entry['requestId'], entry['attempt']), ('req_e1', 1));
+    });
+
+    test('records the jobs that it changes, with their notes', () {
+      expect(
+        {for (final job in activity.jobs) job['name']: job['state']},
+        {'Tick': 'done', RelayJobOptions.name: 'done'},
+      );
+      expect((activity.jobs.first['name'], activity.jobs.first['note']), ('Tick', 'ticked'));
+    });
+  });
+
+  test('the observed runner schedules the scheduled jobs', () async {
+    final runner = activity.observe(JobRunner.of(app, clock: clock));
+    expect((await runner.schedule()).valueOrNull!.enqueued, hasLength(2));
   });
 
   test('the observed runner keeps the operations store, so an operation does not stay pending', () {
@@ -133,35 +168,31 @@ void main() {
     expect((await activity.runNow('Other')).issuesOrNull!.single.kind, isA<NotFound>());
   });
 
-  test('the dev routes give the jobs and the outbox, and run a job', () async {
-    activity.observe(JobRunner.of(app, clock: clock));
-    final tools = App.build<Object?, Object?>(
-      routes: devToolRoutes<Object?>(const [], traces: RingBufferTraceStore(), activity: activity),
-      root: null,
-      work: const UnitOfWork.none(reason: 'no store'),
-      security: const SecurityPolicy.strict(environment: .local),
-      observability: Observability(logs: LogPolicy.json(write: (_) {})),
-    ).valueOrNull!;
-    Future<(int, Object?)> send(HttpMethod method, String target) async {
-      final response = await tools(
-        RawRequest(
-          method: method,
-          uri: Uri.parse(target),
-          headers: const Headers.empty(),
-          body: RequestBody.empty(),
-          meta: const RequestMeta(requestId: RequestId('req_dev'), source: 'test'),
-        ),
-      );
-      final bytes = response.body.bytes;
-      return (response.status, bytes == null || bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes)));
-    }
+  group('the dev routes', () {
+    late App<Object?, Object?> tools;
+    setUp(() {
+      activity.observe(JobRunner.of(app, clock: clock));
+      tools = devApp(activity);
+    });
 
-    final (ran, run) = await send(HttpMethod.post, '/_cadence/api/jobs/Tick/run');
-    expect((ran, (run! as Map<String, Object?>)['state']), (200, 'done'));
-    expect((await send(HttpMethod.post, '/_cadence/api/jobs/Nope/run')).$1, 404);
-    final (_, jobs) = await send(HttpMethod.get, '/_cadence/api/jobs');
-    expect((jobs! as Map<String, Object?>)['runs'], hasLength(1));
-    final (_, entries) = await send(HttpMethod.get, '/_cadence/api/outbox');
-    expect(entries, {'entries': <Object?>[]});
+    test('run a job', () async {
+      final (ran, run) = await sendDev(tools, HttpMethod.post, '/_cadence/api/jobs/Tick/run');
+      expect((ran, (run! as Map<String, Object?>)['state']), (200, 'done'));
+    });
+
+    test('give 404 for an unknown job', () async {
+      expect((await sendDev(tools, HttpMethod.post, '/_cadence/api/jobs/Nope/run')).$1, 404);
+    });
+
+    test('give the runs of the jobs', () async {
+      await sendDev(tools, HttpMethod.post, '/_cadence/api/jobs/Tick/run');
+      final (_, jobs) = await sendDev(tools, HttpMethod.get, '/_cadence/api/jobs');
+      expect((jobs! as Map<String, Object?>)['runs'], hasLength(1));
+    });
+
+    test('give the outbox', () async {
+      final (_, entries) = await sendDev(tools, HttpMethod.get, '/_cadence/api/outbox');
+      expect(entries, {'entries': <Object?>[]});
+    });
   });
 }

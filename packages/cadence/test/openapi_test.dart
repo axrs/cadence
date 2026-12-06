@@ -24,6 +24,66 @@ Iterable<String> refsIn(Object? value) sync* {
   }
 }
 
+/// The content of a problem in each problem type.
+const problemContent = {
+  'application/problem+json': {
+    'schema': {r'$ref': '#/components/schemas/Problem'},
+  },
+  'application/problem+cbor': {
+    'schema': {r'$ref': '#/components/schemas/Problem'},
+  },
+};
+
+/// The schema of the parameter `fields` of the catalog.
+const fieldsSchema = {
+  'type': 'array',
+  'items': {
+    'type': 'string',
+    'enum': [
+      'description',
+      'id',
+      'name',
+      'price',
+      'price.amount',
+      'price.currency',
+      'sku',
+      '-description',
+      '-id',
+      '-name',
+      '-price',
+      '-price.amount',
+      '-price.currency',
+      '-sku',
+    ],
+  },
+};
+
+/// The header parameter of the version 2, which the policy requires.
+final versionHeader = allOf(
+  containsPair('name', 'Api-Version'),
+  containsPair('in', 'header'),
+  containsPair('required', true),
+  containsPair('schema', {
+    'type': 'string',
+    'enum': ['2'],
+  }),
+);
+
+/// For each operation of the [paths], the names of the parameters of its template and of its path parameters.
+List<({String operation, List<String?> template, List<Object> declared})> pathParameters(Map<String, Object?> paths) =>
+    [
+      for (final MapEntry(key: path, value: operations) in paths.entries)
+        for (final operation in (operations! as Map).values.cast<Map<Object?, Object?>>())
+          (
+            operation: '$path ${operation['operationId']}',
+            template: RegExp(r'\{(\w+)\}').allMatches(path).map((m) => m[1]).toList(),
+            declared: [
+              for (final parameter in operation['parameters'] as List<Object?>? ?? const [])
+                if (parameter case {'in': 'path', 'name': final Object name}) name,
+            ],
+          ),
+    ];
+
 void main() {
   final document = openApiDocument(
     shopSnapshot(),
@@ -83,17 +143,16 @@ void main() {
     expect(create.keys, containsAll(['400', '401', '403', '415', 'default']));
     // A documented response keeps its issue codes.
     expect((create['400']! as Map)['x-cadence-issues'], ['shop.sku_taken', 'shop.supplier_inactive']);
-    expect((create['401']! as Map)['content'], {
-      'application/problem+json': {
-        'schema': {r'$ref': '#/components/schemas/Problem'},
-      },
-      'application/problem+cbor': {
-        'schema': {r'$ref': '#/components/schemas/Problem'},
-      },
-    });
+  });
+
+  test('a problem of the engine refers to Problem in each problem type', () {
+    final create = operation('/products', 'post')['responses']! as Map<String, Object?>;
+    expect((create['401']! as Map)['content'], problemContent);
+  });
+
+  test('an operation with no authentication and no body has no 401 and no 415', () {
     final get = operation('/products/{productId}', 'get')['responses']! as Map<String, Object?>;
-    expect(get.keys, isNot(contains('401')));
-    expect(get.keys, isNot(contains('415')));
+    expect(get.keys, isNot(anyOf(contains('401'), contains('415'))));
     expect(get.keys, containsAll(['400', 'default']));
   });
 
@@ -157,39 +216,28 @@ void main() {
     expect(((create['requestBody']! as Map)['content'] as Map).keys, ['application/json', 'application/cbor']);
   });
 
-  test('an endpoint that allows fields has the query parameter fields, with its paths, and a 400', () {
-    final list = operation('/catalog', 'get');
-    final parameters = (list['parameters']! as List<Object?>).cast<Map<String, Object?>>();
-    final fields = parameters.where((parameter) => parameter['name'] == 'fields').singleOrNull;
-    expect(fields, containsPair('in', 'query'));
-    expect(fields, containsPair('style', 'form'));
-    expect(fields, containsPair('explode', false));
-    expect(fields?['schema'], {
-      'type': 'array',
-      'items': {
-        'type': 'string',
-        'enum': [
-          'description',
-          'id',
-          'name',
-          'price',
-          'price.amount',
-          'price.currency',
-          'sku',
-          '-description',
-          '-id',
-          '-name',
-          '-price',
-          '-price.amount',
-          '-price.currency',
-          '-sku',
-        ],
-      },
+  group('an endpoint that allows fields', () {
+    Map<String, Object?>? fieldsOf(Map<String, Object?> operation) => (operation['parameters']! as List<Object?>)
+        .cast<Map<String, Object?>>()
+        .where((parameter) => parameter['name'] == 'fields')
+        .singleOrNull;
+
+    test('has the query parameter fields, as a list in one value', () {
+      final fields = fieldsOf(operation('/catalog', 'get'));
+      expect(fields, allOf(containsPair('in', 'query'), containsPair('style', 'form'), containsPair('explode', false)));
     });
-    expect((list['responses']! as Map).keys, contains('400'));
-    final get = (operation('/products/{productId}', 'get')['parameters']! as List<Object?>)
-        .cast<Map<String, Object?>>();
-    expect([for (final parameter in get) parameter['name']], isNot(contains('fields')));
+
+    test('lists each path and each excluded path in the schema of fields', () {
+      expect(fieldsOf(operation('/catalog', 'get'))?['schema'], fieldsSchema);
+    });
+
+    test('has a 400', () {
+      expect((operation('/catalog', 'get')['responses']! as Map).keys, contains('400'));
+    });
+
+    test('is the only endpoint with the parameter fields', () {
+      expect(fieldsOf(operation('/products/{productId}', 'get')), isNull);
+    });
   });
 
   test('the body of a PATCH is in the media types of its endpoint, and each field of the patch is optional', () {
@@ -212,23 +260,17 @@ void main() {
   test('each \$ref has its target in the components', () {
     final refs = refsIn(document).toSet();
     expect(refs, isNotEmpty);
-    for (final ref in refs) {
-      expect(ref, startsWith('#/components/schemas/'));
-      expect(schemas, contains(ref.substring('#/components/schemas/'.length)), reason: ref);
-    }
+    expect(refs, everyElement(startsWith('#/components/schemas/')));
+    expect(refs.map((ref) => ref.substring('#/components/schemas/'.length)), everyElement(isIn(schemas.keys)));
   });
 
   test('each path parameter of a template is a parameter of its operations', () {
-    for (final MapEntry(key: path, value: operations) in paths.entries) {
-      final names = [for (final m in RegExp(r'\{(\w+)\}').allMatches(path)) m[1]];
-      for (final operation in (operations! as Map).values) {
-        final declared = [
-          for (final parameter in (operation as Map)['parameters'] as List<Object?>? ?? const [])
-            if (parameter case {'in': 'path', 'name': final Object name}) name,
-        ];
-        expect(declared, unorderedEquals(names), reason: '$path ${operation['operationId']}');
-      }
-    }
+    final operations = pathParameters(paths);
+    expect(operations, isNotEmpty);
+    expect(
+      {for (final op in operations) op.operation: op.declared.toSet()},
+      {for (final op in operations) op.operation: op.template.toSet()},
+    );
   });
 
   test('descriptionOf reads the Data of SchemaDescription.toData', () {
@@ -254,9 +296,8 @@ void main() {
       expect(openApiVersioning(const VersionPolicy.single(), const .major(1)), isEmpty);
     });
 
-    test('a path source adds the prefix of the version to each server', () {
+    group('a path source', () {
       final v2 = openApiVersioning(policy, const .major(2));
-      expect(v2, {'pathPrefix': '/v2', 'header': 'api-version', 'required': false, 'value': '2'});
       final doc = openApiDocument(
         shopSnapshot(),
         title: 'Shop',
@@ -264,41 +305,50 @@ void main() {
         servers: const ['/', 'https://api.example.com/', 'https://example.com/api'],
         versioning: v2,
       );
-      expect(doc['servers'], [
-        {'url': '/v2'},
-        {'url': 'https://api.example.com/v2'},
-        {'url': 'https://example.com/api/v2'},
-      ]);
-      final get = ((doc['paths']! as Map)['/products/{productId}']! as Map)['get']! as Map<String, Object?>;
-      expect(get['parameters'], contains(containsPair('name', 'api-version')));
-      expect(get, isNot(contains('deprecated')));
+
+      test('gives the prefix and the header of the version', () {
+        expect(v2, {'pathPrefix': '/v2', 'header': 'api-version', 'required': false, 'value': '2'});
+      });
+
+      test('adds the prefix of the version to each server', () {
+        expect(doc['servers'], [
+          {'url': '/v2'},
+          {'url': 'https://api.example.com/v2'},
+          {'url': 'https://example.com/api/v2'},
+        ]);
+      });
+
+      test('adds the header parameter, and a version that is not deprecated does not mark the operation', () {
+        final get = ((doc['paths']! as Map)['/products/{productId}']! as Map)['get']! as Map<String, Object?>;
+        expect(get['parameters'], contains(containsPair('name', 'api-version')));
+        expect(get, isNot(contains('deprecated')));
+      });
     });
 
-    test('a header source gives a parameter with the version, required if the policy requires a version', () {
+    group('a header source that the policy requires', () {
       final headerOnly = VersionPolicy(
         scheme: .major,
         versions: policy.versions,
         sources: const [VersionSource.header('Api-Version')],
         whenMissing: const MissingVersion.required(),
       );
-      final versioning = openApiVersioning(headerOnly, const .major(2));
-      final doc = openApiDocument(shopSnapshot(), title: 'Shop', version: '2', versioning: versioning);
-      expect(doc['servers'], [
-        {'url': '/'},
-      ]);
-      final get = ((doc['paths']! as Map)['/products/{productId}']! as Map)['get']! as Map<String, Object?>;
-      expect(
-        (get['parameters']! as List<Object?>).last,
-        allOf(
-          containsPair('name', 'Api-Version'),
-          containsPair('in', 'header'),
-          containsPair('required', true),
-          containsPair('schema', {
-            'type': 'string',
-            'enum': ['2'],
-          }),
-        ),
+      final doc = openApiDocument(
+        shopSnapshot(),
+        title: 'Shop',
+        version: '2',
+        versioning: openApiVersioning(headerOnly, const .major(2)),
       );
+
+      test('does not change the servers', () {
+        expect(doc['servers'], [
+          {'url': '/'},
+        ]);
+      });
+
+      test('gives a required header parameter with the version', () {
+        final get = ((doc['paths']! as Map)['/products/{productId}']! as Map)['get']! as Map<String, Object?>;
+        expect((get['parameters']! as List<Object?>).last, versionHeader);
+      });
     });
 
     test('a deprecated version marks each operation deprecated, with its sunset date', () {
@@ -308,9 +358,9 @@ void main() {
         version: '1',
         versioning: openApiVersioning(policy, const .major(1)),
       );
-      final operations = [
-        for (final item in (doc['paths']! as Map<String, Object?>).values) ...(item! as Map<String, Object?>).values,
-      ];
+      final operations = (doc['paths']! as Map<String, Object?>).values.expand(
+        (item) => (item! as Map<String, Object?>).values,
+      );
       expect(operations, isNotEmpty);
       expect(
         operations,

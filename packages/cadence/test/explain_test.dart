@@ -40,6 +40,36 @@ final class _Counting extends ActionHandler<int> {
   }
 }
 
+/// Builds an app with only the dev routes, which explain a request to the [app].
+App<Object?, Object?> explainApp(App<Object?, Object?> app) => App.build<Object?, Object?>(
+  routes: devToolRoutes<Object?>(const [], traces: RingBufferTraceStore(), explain: app.explain),
+  root: null,
+  work: const UnitOfWork.none(reason: 'no store'),
+  security: const SecurityPolicy.strict(environment: .local),
+  observability: Observability(logs: LogPolicy.json(write: (_) {})),
+).valueOrNull!;
+
+/// A request to the explain route for a refund of 5 with the key of the test.
+final explainRequest = RawRequest(
+  method: HttpMethod.post,
+  uri: Uri.parse('/_cadence/api/explain'),
+  headers: Headers.of({'content-type': 'application/json'}),
+  body: RequestBody.bytes(
+    utf8.encode(
+      jsonEncode({
+        'method': 'post',
+        'target': '/refunds',
+        'headers': [
+          {'name': 'content-type', 'value': 'application/json'},
+          {'name': 'idempotency-key', 'value': _key},
+        ],
+        'body': '{"amount": 5}',
+      }),
+    ),
+  ),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
+);
+
 void main() {
   late FakeIdempotencyStore store;
   late FakeUnitOfWork<String> work;
@@ -63,13 +93,16 @@ void main() {
   RawRequest request({int amount = 5}) =>
       MkRequest.post('/refunds', data: {'amount': amount}).idempotencyKey(_key).toRaw(codecs: app.codecs).valueOrNull!;
 
-  test('a dry run stops before the handler, claims no key, and rolls the work back', () async {
+  test('a dry run stops at handle, before the handler, with the note explain', () async {
     final handled = await app.explain(request());
     expect(handled.response.status, 204);
-    final trace = handled.trace;
-    expect((trace.terminalNode, trace.status), (Node.handle, 204));
-    expect(trace, hasNote('explain', true));
-    expect(trace, visited([.isAuthorized, .fromContent, .checkIdempotency, .handle]));
+    expect((handled.trace.terminalNode, handled.trace.status), (Node.handle, 204));
+    expect(handled.trace, hasNote('explain', true));
+    expect(handled.trace, visited([.isAuthorized, .fromContent, .checkIdempotency, .handle]));
+  });
+
+  test('a dry run calls nothing, claims no key, rolls the work back and has no work after the response', () async {
+    final handled = await app.explain(request());
     expect(calls, isEmpty);
     expect(store.log, isEmpty);
     expect(work.log, ['begin#1', 'rollback#1']);
@@ -91,31 +124,7 @@ void main() {
   });
 
   test('the explain route gives the status and the trace of a dry run', () async {
-    final tools = App.build<Object?, Object?>(
-      routes: devToolRoutes<Object?>(const [], traces: RingBufferTraceStore(), explain: app.explain),
-      root: null,
-      work: const UnitOfWork.none(reason: 'no store'),
-      security: const SecurityPolicy.strict(environment: .local),
-      observability: Observability(logs: LogPolicy.json(write: (_) {})),
-    ).valueOrNull!;
-    final body = {
-      'method': 'post',
-      'target': '/refunds',
-      'headers': [
-        {'name': 'content-type', 'value': 'application/json'},
-        {'name': 'idempotency-key', 'value': _key},
-      ],
-      'body': '{"amount": 5}',
-    };
-    final response = await tools(
-      RawRequest(
-        method: HttpMethod.post,
-        uri: Uri.parse('/_cadence/api/explain'),
-        headers: Headers.of({'content-type': 'application/json'}),
-        body: RequestBody.bytes(utf8.encode(jsonEncode(body))),
-        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
-      ),
-    );
+    final response = await explainApp(app).call(explainRequest);
     expect(response.status, 200);
     final data = jsonDecode(utf8.decode(response.body.bytes!)) as Map<String, Object?>;
     final trace = data['trace']! as Map<String, Object?>;

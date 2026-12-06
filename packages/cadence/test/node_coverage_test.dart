@@ -78,10 +78,7 @@ const coverage = <Node, Coverage>{
 
 void main() {
   test('the table has one row for each Node, in the sequence of the enum', () {
-    final missing = [
-      for (final node in Node.values)
-        if (!coverage.containsKey(node)) node.wireName,
-    ];
+    final missing = Node.values.where((node) => !coverage.containsKey(node)).map((node) => node.wireName);
     expect(missing, isEmpty, reason: 'Add a row to the coverage table for each new Node.');
     expect(coverage.keys, Node.values);
   });

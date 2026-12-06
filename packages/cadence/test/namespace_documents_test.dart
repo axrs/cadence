@@ -69,13 +69,14 @@ void main() {
     );
   });
 
-  test('the dev tool routes have the path and the codes of the namespace', () {
-    final store = RingBufferTraceStore();
-    final standard = devToolRoutes(_api, traces: store);
-    final named = devToolRoutes(_api, traces: store, namespace: 'shop');
-    expect([for (final route in standard) route.endpoint.path], everyElement(startsWith('/_cadence/')));
-    expect([for (final route in named) route.endpoint.path], everyElement(startsWith('/_shop/')));
-    final given = devToolRoutes(_api, traces: store, namespace: 'shop', path: '/dev');
-    expect([for (final route in given) route.endpoint.path], everyElement(startsWith('/dev/')));
-  });
+  for (final (name, namespace, path, prefix) in [
+    ('the standard namespace', Problem.defaultNamespace, null, '/_cadence/'),
+    ('the namespace shop', 'shop', null, '/_shop/'),
+    ('a path that the app gives', 'shop', '/dev', '/dev/'),
+  ]) {
+    test('the dev tool routes of $name start with $prefix', () {
+      final routes = devToolRoutes(_api, traces: RingBufferTraceStore(), namespace: namespace, path: path);
+      expect(routes.map((route) => route.endpoint.path), everyElement(startsWith(prefix)));
+    });
+  }
 }

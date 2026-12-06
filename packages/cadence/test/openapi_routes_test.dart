@@ -83,27 +83,52 @@ Map<String, Object?> _cli(App<String, String> app, ApiVersion version) => openAp
   versioning: openApiVersioning(app.versions, version),
 );
 
-void main() {
-  test('GET /openapi.json gives the document of the version of the request, the same as cadence openapi', () async {
-    final first = await _get(_served, '/openapi.json');
-    expect(first.status, 200);
-    expect(first.body.contentType, 'application/json');
-    final document = _json(first);
-    expect(document, _cli(_served, v1));
-    expect((document['info']! as Map)['version'], '1');
-    final paths = document['paths']! as Map<String, Object?>;
-    expect(paths.keys, ['/orders', '/search']);
-    expect(((paths['/orders']! as Map)['get']! as Map)['security'], [
-      {'bearer': <Object?>[]},
-    ]);
+/// The parts of the page of the built-in viewer.
+final viewerPage = [
+  contains('<title>Shop &lt;API&gt;</title>'),
+  contains('<body data-document="openapi.json">'),
+  contains('<script src="openapi/viewer.js"></script>'),
+  contains('<link rel="stylesheet" href="openapi/viewer.css">'),
+];
 
-    final second = _json(await _get(_served, '/v2/openapi.json'));
-    expect(second, _cli(_served, v2));
-    expect((second['info']! as Map)['version'], '2');
-    expect(second['servers'], [
-      {'url': '/v2'},
-    ]);
-    expect((((second['paths']! as Map)['/search']! as Map)['get']! as Map)['operationId'], 'Search');
+/// The parts of the page of Redoc.
+final redocPage = [
+  contains('<title>Shop &lt;API&gt;</title>'),
+  contains('<redoc spec-url="openapi.json"></redoc>'),
+  contains('<script src="$_redoc"></script>'),
+];
+
+void main() {
+  group('GET /openapi.json', () {
+    test('gives JSON', () async {
+      final first = await _get(_served, '/openapi.json');
+      expect((first.status, first.body.contentType), (200, 'application/json'));
+    });
+
+    for (final (target, version) in [('/openapi.json', v1), ('/v2/openapi.json', v2)]) {
+      test('at $target gives the document of the version, the same as cadence openapi', () async {
+        expect(_json(await _get(_served, target)), _cli(_served, version));
+      });
+    }
+
+    test('of the version 1 has its paths, with their security', () async {
+      final document = _json(await _get(_served, '/openapi.json'));
+      expect((document['info']! as Map)['version'], '1');
+      final paths = document['paths']! as Map<String, Object?>;
+      expect(paths.keys, ['/orders', '/search']);
+      expect(((paths['/orders']! as Map)['get']! as Map)['security'], [
+        {'bearer': <Object?>[]},
+      ]);
+    });
+
+    test('of the version 2 has the server of the version, and its operations', () async {
+      final second = _json(await _get(_served, '/v2/openapi.json'));
+      expect((second['info']! as Map)['version'], '2');
+      expect(second['servers'], [
+        {'url': '/v2'},
+      ]);
+      expect((((second['paths']! as Map)['/search']! as Map)['get']! as Map)['operationId'], 'Search');
+    });
   });
 
   test('the document has no hidden route, and the routes of the document are hidden', () {
@@ -188,60 +213,76 @@ void viewerTests() {
     );
   });
 
-  test('by default, GET /openapi gives the built-in viewer, and the app serves its files', () async {
+  group('by default', () {
     final routes = openApiRoutes(_api, title: 'Shop <API>');
-    expect(routes.map((route) => (route.endpoint.name, route.endpoint.path, route.hidden)), [
-      ('GetOpenApiDocument', '/openapi.json', true),
-      ('GetOpenApiViewer', '/openapi', true),
-      ('GetOpenApiViewerScript', '/openapi/viewer.js', true),
-      ('GetOpenApiViewerStyles', '/openapi/viewer.css', true),
-    ]);
     final app = _app([..._api, ...routes]);
-    final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
-    expect(page.status, 200);
-    final html = _text(page);
-    expect(html, contains('<title>Shop &lt;API&gt;</title>'));
-    expect(html, contains('<body data-document="openapi.json">'));
-    expect(html, contains('<script src="openapi/viewer.js"></script>'));
-    expect(html, contains('<link rel="stylesheet" href="openapi/viewer.css">'));
-    expect(html, isNot(contains('<script>')), reason: 'the page has no inline script');
-    // The page adds no source to the policy: each file comes from the app.
-    expect(page.headers.first('content-security-policy'), SecureHeaders.htmlPolicy);
-    final script = await _get(app, '/openapi/viewer.js', headers: {'accept': '*/*'});
-    expect((script.status, script.body.contentType), (200, 'text/javascript; charset=utf-8'));
-    expect(_text(script), allOf(contains('textContent'), isNot(contains('innerHTML'))));
-    final styles = await _get(app, '/openapi/viewer.css', headers: {'accept': 'text/css,*/*;q=0.1'});
-    expect((styles.status, styles.body.contentType), (200, 'text/css; charset=utf-8'));
-    final etag = styles.headers.first('etag')!;
-    final cached = await _get(app, '/openapi/viewer.css', headers: {'if-none-match': etag});
-    expect(cached.status, 304);
+
+    test('the routes are the document, the viewer and its files, and each is hidden', () {
+      expect(routes.map((route) => (route.endpoint.name, route.endpoint.path, route.hidden)), [
+        ('GetOpenApiDocument', '/openapi.json', true),
+        ('GetOpenApiViewer', '/openapi', true),
+        ('GetOpenApiViewerScript', '/openapi/viewer.js', true),
+        ('GetOpenApiViewerStyles', '/openapi/viewer.css', true),
+      ]);
+    });
+
+    test('GET /openapi gives the built-in viewer, with the files of the app', () async {
+      final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
+      expect(page.status, 200);
+      expect(_text(page), allOf(viewerPage));
+    });
+
+    test('the viewer has no inline script, so it adds no source to the policy', () async {
+      final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
+      expect(_text(page), isNot(contains('<script>')));
+      expect(page.headers.first('content-security-policy'), SecureHeaders.htmlPolicy);
+    });
+
+    test('the app serves the script of the viewer, which does not write HTML', () async {
+      final script = await _get(app, '/openapi/viewer.js', headers: {'accept': '*/*'});
+      expect((script.status, script.body.contentType), (200, 'text/javascript; charset=utf-8'));
+      expect(_text(script), allOf(contains('textContent'), isNot(contains('innerHTML'))));
+    });
+
+    test('the app serves the styles of the viewer, with a tag', () async {
+      final styles = await _get(app, '/openapi/viewer.css', headers: {'accept': 'text/css,*/*;q=0.1'});
+      expect((styles.status, styles.body.contentType), (200, 'text/css; charset=utf-8'));
+      final cached = await _get(app, '/openapi/viewer.css', headers: {'if-none-match': styles.headers.first('etag')!});
+      expect(cached.status, 304);
+    });
   });
 
   test('OpenApiUi.none serves only the document', () {
     expect(openApiRoutes(_api, title: 'shop', ui: .none).map((route) => route.endpoint.path), ['/openapi.json']);
   });
 
-  test('with OpenApiUi.redoc, GET /openapi gives an HTML page that loads the script and reads openapi.json', () async {
+  group('with OpenApiUi.redoc', () {
     final app = _app([..._api, ...openApiRoutes(_api, title: 'Shop <API>', ui: const OpenApiUi.redoc(_redoc))]);
-    final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
-    expect(page.status, 200);
-    expect(page.body.contentType, 'text/html; charset=utf-8');
-    final html = _text(page);
-    expect(html, contains('<title>Shop &lt;API&gt;</title>'));
-    expect(html, contains('<redoc spec-url="openapi.json"></redoc>'));
-    expect(html, contains('<script src="$_redoc"></script>'));
-    final policy = page.headers.first('content-security-policy')!;
-    expect(policy, startsWith("default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"));
-    expect(policy, contains("script-src 'self' https://cdn.example;"));
-    expect(policy, contains('worker-src'));
-    // The page of a version reads the document of that version.
-    expect(_text(await _get(app, '/v2/openapi')), contains('spec-url="openapi.json"'));
-    expect((await _get(app, '/v2/openapi.json')).status, 200);
-    // A JSON response keeps the API policy.
-    expect(
-      (await _get(app, '/openapi.json')).headers.first('content-security-policy'),
-      SecureHeaders.values['Content-Security-Policy'],
-    );
+
+    test('GET /openapi gives an HTML page that loads the script and reads openapi.json', () async {
+      final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
+      expect((page.status, page.body.contentType), (200, 'text/html; charset=utf-8'));
+      expect(_text(page), allOf(redocPage));
+    });
+
+    test('the page allows the script of the CDN and workers', () async {
+      final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
+      final policy = page.headers.first('content-security-policy')!;
+      expect(policy, startsWith("default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"));
+      expect(policy, allOf(contains("script-src 'self' https://cdn.example;"), contains('worker-src')));
+    });
+
+    test('the page of a version reads the document of that version', () async {
+      expect(_text(await _get(app, '/v2/openapi')), contains('spec-url="openapi.json"'));
+      expect((await _get(app, '/v2/openapi.json')).status, 200);
+    });
+
+    test('a JSON response keeps the API policy', () async {
+      expect(
+        (await _get(app, '/openapi.json')).headers.first('content-security-policy'),
+        SecureHeaders.values['Content-Security-Policy'],
+      );
+    });
   });
 
   test('with OpenApiUi.swagger, the inline script has its hash in the policy', () async {
