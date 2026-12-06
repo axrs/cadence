@@ -12,22 +12,47 @@ import 'effect_settle_test.dart' show Shop, send, workApp;
   return (logger, lines);
 }
 
+/// The line that the logger of a `JobContext` writes for `reindex.page`.
+final jobLine = {
+  'time': isA<String>(),
+  'level': 'info',
+  'message': 'reindex.page',
+  'requestId': 'req_7',
+  'job': 'Reindex',
+  'jobId': 'job_1',
+  'attempt': 2,
+  'page': 4,
+};
+
 void main() {
-  test('a line of an effect handler has the request fields, then effect, effectId and attempt', () async {
-    final lines = <String>[];
-    await send(workApp(Shop(), logs: lines), '/purge/ok');
-    final purged = [
-      for (final line in lines.map((line) => jsonDecode(line) as Map<String, Object?>))
-        if (line['message'] == 'page.purged') line,
-    ];
-    expect(purged, hasLength(2));
-    expect(purged.first, containsPair('requestId', 'req_1'));
-    expect(purged.first, containsPair('method', 'GET'));
-    expect(purged.first, containsPair('path', '/purge/ok'));
-    expect(purged.first, containsPair('effect', 'Purged'));
-    expect(purged.first, containsPair('attempt', 1));
-    expect(purged.first, containsPair('page', '/a'));
-    expect(purged.first['effectId'], isNot(purged.last['effectId']));
+  group('the lines of an effect handler', () {
+    Future<List<Map<String, Object?>>> purged() async {
+      final lines = <String>[];
+      await send(workApp(Shop(), logs: lines), '/purge/ok');
+      return lines
+          .map((line) => jsonDecode(line) as Map<String, Object?>)
+          .where((line) => line['message'] == 'page.purged')
+          .toList();
+    }
+
+    for (final (key, value) in [
+      ('requestId', 'req_1'),
+      ('method', 'GET'),
+      ('path', '/purge/ok'),
+      ('effect', 'Purged'),
+      ('attempt', 1),
+      ('page', '/a'),
+    ]) {
+      test('have $key', () async {
+        expect((await purged()).first, containsPair(key, value));
+      });
+    }
+
+    test('have one line for each effect, each with its own effectId', () async {
+      final lines = await purged();
+      expect(lines, hasLength(2));
+      expect(lines.first['effectId'], isNot(lines.last['effectId']));
+    });
   });
 
   test('an EffectContext adds the fields of the effect, and keeps the request id of the logger of the engine', () {
@@ -41,10 +66,8 @@ void main() {
       recordedAt: DateTime.utc(2026, 12, 8),
       logger: logger,
     ).logger.warn('index.slow');
-    expect(lines.single, containsPair('requestId', 'req_7'));
-    expect(lines.single, containsPair('traceId', 'trace_7'));
-    expect(lines.single, containsPair('effect', 'ProductCreated'));
-    expect(lines.single, containsPair('effectId', 'eff_1'));
+    expect(lines.single, allOf(containsPair('requestId', 'req_7'), containsPair('traceId', 'trace_7')));
+    expect(lines.single, allOf(containsPair('effect', 'ProductCreated'), containsPair('effectId', 'eff_1')));
     expect(lines.single, containsPair('attempt', 3));
   });
 
@@ -71,16 +94,7 @@ void main() {
       effects: Effects(),
       logger: logger,
     ).logger.info('reindex.page', fields: {'page': 4});
-    expect(lines.single, {
-      'time': isA<String>(),
-      'level': 'info',
-      'message': 'reindex.page',
-      'requestId': 'req_7',
-      'job': 'Reindex',
-      'jobId': 'job_1',
-      'attempt': 2,
-      'page': 4,
-    });
+    expect(lines.single, jobLine);
   });
 
   test('JobRunner.of gives the runner the outputs of the app', () {

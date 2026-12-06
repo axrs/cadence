@@ -49,6 +49,21 @@ EffectEnvelope _envelope(
   recordedAt: _start.add(after),
 );
 
+/// Runs the [relay] for the [count] of batches, then stops it, and gives the result of each batch.
+Future<List<Checked<RelayReport>>> batches(OutboxRelay<String, String> relay, int count) async {
+  final stop = Completer<void>();
+  final results = <Checked<RelayReport>>[];
+  await relay.runForever(
+    idle: const Duration(milliseconds: 1),
+    stop: stop.future,
+    onBatch: (result) {
+      results.add(result);
+      if (results.length == count) stop.complete();
+    },
+  );
+  return results;
+}
+
 void main() {
   late MkClock clock;
   late FakeOutboxStore outbox;
@@ -112,9 +127,8 @@ void main() {
     expect(ctx.deadline, _start.add(const Duration(minutes: 2)));
   });
 
-  test('the relay does not start an entry after the end of the lease of its claim', () async {
-    await outbox.append([_envelope('a'), _envelope('b'), _envelope('c')]);
-    final slow = OutboxRelay<String, String>(
+  group('a relay with a handler of 70 seconds', () {
+    OutboxRelay<String, String> slow() => OutboxRelay<String, String>(
       root: 'deps',
       work: work,
       outbox: (_) => outbox,
@@ -131,13 +145,22 @@ void main() {
       ]),
       clock: clock,
     );
-    final report = (await slow.runOnce()).valueOrNull!;
-    expect(handled, ['prd_a', 'prd_b'], reason: 'the lease of 2 minutes ends before c');
-    expect((report.claimed, report.delivered), (3, 2));
-    expect([for (final ctx in contexts) ctx.deadline], everyElement(_start.add(const Duration(minutes: 2))));
-    final again = (await slow.runOnce()).valueOrNull!;
-    expect((again.claimed, again.delivered), (1, 1));
-    expect(handled, ['prd_a', 'prd_b', 'prd_c'], reason: 'each entry goes out one time');
+
+    setUp(() => outbox.append([_envelope('a'), _envelope('b'), _envelope('c')]));
+
+    test('does not start an entry after the end of the lease of its claim', () async {
+      final report = (await slow().runOnce()).valueOrNull!;
+      expect(handled, ['prd_a', 'prd_b'], reason: 'the lease of 2 minutes ends before c');
+      expect((report.claimed, report.delivered), (3, 2));
+      expect(contexts.map((ctx) => ctx.deadline), everyElement(_start.add(const Duration(minutes: 2))));
+    });
+
+    test('delivers the rest in the next run, and each entry one time', () async {
+      await slow().runOnce();
+      final again = (await slow().runOnce()).valueOrNull!;
+      expect((again.claimed, again.delivered), (1, 1));
+      expect(handled, ['prd_a', 'prd_b', 'prd_c']);
+    });
   });
 
   test('runOnce claims a maximum of batch entries', () async {
@@ -147,28 +170,46 @@ void main() {
     expect((await relay(batch: 2).runOnce()).valueOrNull!.claimed, 0);
   });
 
-  test('a failed delivery rolls back its work only, and the entry is due again after the backoff', () async {
-    failing = {'prd_a': const Unavailable()};
-    await outbox.append([_envelope('a'), _envelope('b')]);
-    final report = (await relay().runOnce()).valueOrNull!;
-    expect((report.claimed, report.delivered), (2, 1));
-    expect(report.failures['a'], hasIssue(code: 'cadence.unavailable'));
-    expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2', 'begin#3', 'commit#3', 'begin#4', 'commit#4']);
-    expect(outbox.log.skip(2), ['claim 2', 'retry_later a', 'delivered b']);
-    expect(outbox.pending.single.issues, report.failures['a']);
+  group('a failed delivery', () {
+    Future<RelayReport> failOnce() async {
+      failing = {'prd_a': const Unavailable()};
+      await outbox.append([_envelope('a'), _envelope('b')]);
+      return (await relay().runOnce()).valueOrNull!;
+    }
 
-    clock.advance(const Duration(seconds: 29));
-    expect((await relay().runOnce()).valueOrNull!.claimed, 0, reason: 'the first retry waits 30 seconds');
-    clock.advance(const Duration(seconds: 1));
-    expect((await relay().runOnce()).valueOrNull!.failed, 1);
-    expect(contexts.last.attempt, 2);
+    test('rolls back its work only', () async {
+      final report = await failOnce();
+      expect((report.claimed, report.delivered), (2, 1));
+      expect(report.failures['a'], hasIssue(code: 'cadence.unavailable'));
+      expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2', 'begin#3', 'commit#3', 'begin#4', 'commit#4']);
+    });
 
-    clock.advance(const Duration(seconds: 59));
-    expect((await relay().runOnce()).valueOrNull!.claimed, 0, reason: 'the second retry waits 60 seconds');
-    failing = {};
-    clock.advance(const Duration(seconds: 1));
-    expect((await relay().runOnce()).valueOrNull!.delivered, 1);
-    expect(contexts.last.attempt, 3);
+    test('keeps the entry with its issues, for a retry', () async {
+      final report = await failOnce();
+      expect(outbox.log.skip(2), ['claim 2', 'retry_later a', 'delivered b']);
+      expect(outbox.pending.single.issues, report.failures['a']);
+    });
+
+    test('is due again 30 seconds after the first attempt', () async {
+      await failOnce();
+      clock.advance(const Duration(seconds: 29));
+      expect((await relay().runOnce()).valueOrNull!.claimed, 0);
+      clock.advance(const Duration(seconds: 1));
+      expect((await relay().runOnce()).valueOrNull!.failed, 1);
+      expect(contexts.last.attempt, 2);
+    });
+
+    test('is due again 60 seconds after the second attempt', () async {
+      await failOnce();
+      clock.advance(const Duration(seconds: 30));
+      await relay().runOnce();
+      clock.advance(const Duration(seconds: 59));
+      expect((await relay().runOnce()).valueOrNull!.claimed, 0);
+      failing = {};
+      clock.advance(const Duration(seconds: 1));
+      expect((await relay().runOnce()).valueOrNull!.delivered, 1);
+      expect(contexts.last.attempt, 3);
+    });
   });
 
   test('a handler that throws is a failure with Unexpected, and the work rolls back', () async {
@@ -180,18 +221,28 @@ void main() {
     expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2', 'begin#3', 'commit#3']);
   });
 
-  test('Data that the contract does not parse, and a type with no route, are dead at once', () async {
-    await outbox.append([
-      _envelope('bad', data: {'productId': ''}),
-      _envelope('unknown', type: 'ProductDeleted'),
-    ]);
-    final report = (await relay().runOnce()).valueOrNull!;
-    expect(report.failures['bad'], hasIssue(code: 'cadence.contract_violation'));
-    expect(report.failures['unknown'], hasIssue(code: 'cadence.unexpected'));
-    expect(report.dead, {'bad', 'unknown'});
-    expect(handled, isEmpty);
-    expect(outbox.withStatus(.dead), hasLength(2));
-    expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'commit#2', 'begin#3', 'commit#3'], reason: 'no delivery work');
+  group('Data that the contract does not parse, and a type with no route', () {
+    Future<RelayReport> runBad() async {
+      await outbox.append([
+        _envelope('bad', data: {'productId': ''}),
+        _envelope('unknown', type: 'ProductDeleted'),
+      ]);
+      return (await relay().runOnce()).valueOrNull!;
+    }
+
+    test('are dead at once, with their issues', () async {
+      final report = await runBad();
+      expect(report.failures['bad'], hasIssue(code: 'cadence.contract_violation'));
+      expect(report.failures['unknown'], hasIssue(code: 'cadence.unexpected'));
+      expect(report.dead, {'bad', 'unknown'});
+      expect(outbox.withStatus(.dead), hasLength(2));
+    });
+
+    test('start no delivery work', () async {
+      await runBad();
+      expect(handled, isEmpty);
+      expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'commit#2', 'begin#3', 'commit#3']);
+    });
   });
 
   test('a failure that is not retryable is dead at once, with its issues', () async {
@@ -280,33 +331,15 @@ void main() {
   group('runForever', () {
     test('runs batches until stop completes, and gives each result to onBatch', () async {
       await outbox.append([_envelope('a'), _envelope('b')]);
-      final stop = Completer<void>();
-      final results = <int>[];
-      await relay(batch: 1).runForever(
-        idle: const Duration(milliseconds: 1),
-        stop: stop.future,
-        onBatch: (result) {
-          results.add(result.valueOrNull?.claimed ?? -1);
-          if (results.length == 4) stop.complete();
-        },
-      );
-      expect(results, [1, 1, 0, 0]);
+      final results = await batches(relay(batch: 1), 4);
+      expect(results.map((result) => result.valueOrNull?.claimed), [1, 1, 0, 0]);
       expect(handled, hasLength(2));
     });
 
     test('continues after a failed claim', () async {
       await outbox.append([_envelope('a')]);
       outbox.failNext(Issues.single(const Unavailable()));
-      final stop = Completer<void>();
-      final results = <Checked<RelayReport>>[];
-      await relay().runForever(
-        idle: const Duration(milliseconds: 1),
-        stop: stop.future,
-        onBatch: (result) {
-          results.add(result);
-          if (results.length == 2) stop.complete();
-        },
-      );
+      final results = await batches(relay(), 2);
       expect(results.first, isFail());
       expect(results.last.valueOrNull!.delivered, 1);
     });

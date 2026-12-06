@@ -143,21 +143,51 @@ final class Replace implements Interceptor<Shop> {
   }
 }
 
+/// A HEAD request to `/purge/ok`.
+final headPurge = RawRequest(
+  method: HttpMethod.head,
+  uri: Uri.parse('/purge/ok'),
+  headers: const Headers.empty(),
+  body: RequestBody.empty(),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
+);
+
+/// Builds an app with a HEAD route that purges pages, with no unit of work.
+App<Shop, Shop> headApp(Shop shop) => App.build<Shop, Shop>(
+  routes: [
+    Route.of(
+      const Endpoint<String>(
+        name: 'HeadPurge',
+        method: HttpMethod.head,
+        path: '/purge/:id',
+        incoming: RequestContract<String>(name: 'IncomingHeadPurge', read: readId),
+        authentication: .none,
+        responses: {},
+      ),
+      (Shop shop) => PurgeHandler(shop.log),
+    ),
+  ],
+  root: shop,
+  work: const UnitOfWork.none(reason: 'a test of the effects'),
+  effects: EffectHandling(registry: registry),
+  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+).valueOrNull!;
+
 void main() {
   group('with a unit of work', () {
-    test('a 2xx commits, and gives after-response work that delivers each effect in sequence', () async {
+    test('a 2xx commits before the effects', () async {
       final shop = Shop();
       final handled = await workApp(shop).handle(get('/purge/ok'));
       expect(handled.response.status, 204);
       expect(shop.log, ['handle ok', 'commit']);
       expect(notes(handled.trace, 'effects.delivered'), [2]);
+    });
+
+    test('a 2xx gives after-response work that delivers each effect in sequence', () async {
+      final shop = Shop();
+      final handled = await workApp(shop).handle(get('/purge/ok'));
       await handled.afterResponse!();
-      expect(shop.log, [
-        'handle ok',
-        'commit',
-        'purge /a (Purged, req_1)',
-        'purge /b (Purged, req_1)',
-      ]);
+      expect(shop.log, ['handle ok', 'commit', 'purge /a (Purged, req_1)', 'purge /b (Purged, req_1)']);
       expect(settled(handled.trace), Answer.yes);
       expect(notes(handled.trace, 'effects.discarded'), isEmpty);
     });
@@ -184,10 +214,16 @@ void main() {
       expect((handled.response.status, handled.afterResponse), (500, null));
       expect(shop.log, ['handle unknown', 'rollback']);
       expect(settled(handled.trace), Answer.fail);
-      final issues = [
-        for (final step in handled.trace.steps)
-          if (step case NodeVisited(node: Node.settle, :final issues?)) ...issues,
-      ];
+    });
+
+    test('an effect with no route gives the issue UnregisteredEffect at settle', () async {
+      final handled = await workApp(Shop()).handle(get('/purge/unknown'));
+      final issues = handled.trace.steps.expand(
+        (step) => switch (step) {
+          NodeVisited(node: Node.settle, :final issues?) => issues,
+          _ => const <Issue>[],
+        },
+      );
       expect(issues.map((issue) => issue.kind), [isA<UnregisteredEffect>()]);
       expect(issues.single.code, 'cadence.unregistered_effect');
     });
@@ -282,34 +318,7 @@ void main() {
     });
 
     test('a HEAD keeps the work', () async {
-      final shop = Shop();
-      final head = RawRequest(
-        method: HttpMethod.head,
-        uri: Uri.parse('/purge/ok'),
-        headers: const Headers.empty(),
-        body: RequestBody.empty(),
-        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
-      );
-      final app = App.build<Shop, Shop>(
-        routes: [
-          Route.of(
-            const Endpoint<String>(
-              name: 'HeadPurge',
-              method: HttpMethod.head,
-              path: '/purge/:id',
-              incoming: RequestContract<String>(name: 'IncomingHeadPurge', read: readId),
-              authentication: .none,
-              responses: {},
-            ),
-            (Shop shop) => PurgeHandler(shop.log),
-          ),
-        ],
-        root: shop,
-        work: const UnitOfWork.none(reason: 'a test of the effects'),
-        effects: EffectHandling(registry: registry),
-        observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
-      ).valueOrNull!;
-      final handled = await app.handle(head);
+      final handled = await headApp(Shop()).handle(headPurge);
       expect(handled.afterResponse, isNotNull);
     });
   });

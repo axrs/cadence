@@ -102,6 +102,66 @@ final _effects = EffectRegistry<String>([
   ),
 ]);
 
+/// An afterCommit route that records each purge.
+final _purge = EffectRoute.afterCommit<Purged, String>(
+  handle: (e, ctx, _) async {
+    _handled.add('purged ${e.path}');
+    return Checked.ok;
+  },
+);
+
+/// An afterCommit route that does nothing.
+final _ignorePurge = EffectRoute.afterCommit<Purged, String>(handle: (e, ctx, _) async => Checked.ok);
+
+/// The effects with an outbox route that is not eager.
+final _notEager = EffectRegistry<String>([
+  EffectRoute.outbox<ProductCreated, String>(
+    ProductCreated.contract,
+    handle: (e, ctx, _) async {
+      _handled.add('created ${e.productId}');
+      return Checked.ok;
+    },
+  ),
+  _ignorePurge,
+]);
+
+/// The effects with an eager outbox route that fails.
+final _failing = EffectRegistry<String>([
+  EffectRoute.outbox<ProductCreated, String>(
+    ProductCreated.contract,
+    handle: (e, ctx, _) async => Fail(Issues.single(const Unavailable())),
+    eager: true,
+  ),
+  _ignorePurge,
+]);
+
+/// The effects with an eager outbox route that takes 150 ms for `prd_1`.
+final _slow = EffectRegistry<String>([
+  EffectRoute.outbox<ProductCreated, String>(
+    ProductCreated.contract,
+    handle: (e, ctx, _) async {
+      if (e.productId == 'prd_1') await Future<void>.delayed(const Duration(milliseconds: 150));
+      _handled.add('created ${e.productId}');
+      return Checked.ok;
+    },
+    eager: true,
+  ),
+]);
+
+/// The effects with an eager outbox route after which the [outbox] does not record the delivery.
+EffectRegistry<String> _refusedBy(FakeOutboxStore outbox) => EffectRegistry<String>([
+  EffectRoute.outbox<ProductCreated, String>(
+    ProductCreated.contract,
+    handle: (e, ctx, _) async {
+      // The next call to the store is the call that records the delivery.
+      outbox.failNext(Issues.single(const Unavailable()));
+      return Checked.ok;
+    },
+    eager: true,
+  ),
+  _purge,
+]);
+
 void main() {
   late MkClock clock;
   late FakeOutboxStore outbox;
@@ -120,6 +180,14 @@ void main() {
     work: work,
     effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
+    strict: false,
+  );
+
+  MkApp<String> withRegistry(EffectRegistry<String> registry, {List<Route<Object?, String>>? routes}) => MkApp<String>(
+    routes: routes ?? [Route<String, String>.of(_endpoint(), (_) => _Create())],
+    deps: 'deps',
+    work: work,
+    effects: EffectHandling(registry: registry, outbox: (_) => outbox),
     strict: false,
   );
 
@@ -146,23 +214,7 @@ void main() {
     );
 
     test('the engine does not dispatch an outbox effect that is not eager', () async {
-      final plain = EffectRegistry<String>([
-        EffectRoute.outbox<ProductCreated, String>(
-          ProductCreated.contract,
-          handle: (e, ctx, _) async {
-            _handled.add('created ${e.productId}');
-            return Checked.ok;
-          },
-        ),
-        EffectRoute.afterCommit<Purged, String>(handle: (e, ctx, _) async => Checked.ok),
-      ]);
-      final res = await MkApp<String>(
-        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        deps: 'deps',
-        work: work,
-        effects: EffectHandling(registry: plain, outbox: (_) => outbox),
-        strict: false,
-      ).send(MkRequest.post('/createproduct/prd_1'));
+      final res = await withRegistry(_notEager).send(MkRequest.post('/createproduct/prd_1'));
       expect(res.trace, isNot(hasNote('effects.eager')));
       expect(work.log, ['begin#1', 'commit#1']);
       expect(outbox.pending, hasLength(1));
@@ -186,87 +238,49 @@ void main() {
       expect(_handled, hasLength(2));
     });
 
-    test('if the handler fails, the work rolls back, and the entry stays pending for the relay', () async {
-      final failing = EffectRegistry<String>([
-        EffectRoute.outbox<ProductCreated, String>(
-          ProductCreated.contract,
-          handle: (e, ctx, _) async => Fail(Issues.single(const Unavailable())),
-          eager: true,
-        ),
-        EffectRoute.afterCommit<Purged, String>(handle: (e, ctx, _) async => Checked.ok),
-      ]);
-      final mk = MkApp<String>(
-        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        deps: 'deps',
-        work: work,
-        effects: EffectHandling(registry: failing, outbox: (_) => outbox),
-        strict: false,
-      );
-      expect(await mk.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
-      expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
-      expect(outbox.pending, hasLength(1));
-      expect(
-        mk.logs.where((record) => record.line.contains('eager effect')).single.line,
-        contains('cadence.unavailable'),
-      );
+    group('if the eager handler fails', () {
+      test('the work of the dispatch rolls back, and the entry stays pending for the relay', () async {
+        expect(await withRegistry(_failing).send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
+        expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
+        expect(outbox.pending, hasLength(1));
+      });
+
+      test('the engine logs the issue', () async {
+        final mk = withRegistry(_failing);
+        await mk.send(MkRequest.post('/createproduct/prd_1'));
+        expect(
+          mk.logs.where((record) => record.line.contains('eager effect')).single.line,
+          contains('cadence.unavailable'),
+        );
+      });
     });
 
-    test('after the deadline of the request, the next eager effect does not start and stays pending', () async {
-      final slow = EffectRegistry<String>([
-        EffectRoute.outbox<ProductCreated, String>(
-          ProductCreated.contract,
-          handle: (e, ctx, _) async {
-            if (e.productId == 'prd_1') await Future<void>.delayed(const Duration(milliseconds: 150));
-            _handled.add('created ${e.productId}');
-            return Checked.ok;
-          },
-          eager: true,
-        ),
-      ]);
-      final mk = MkApp<String>(
+    group('after the deadline of the request', () {
+      MkApp<String> slow() => withRegistry(
+        _slow,
         routes: [
           Route<String, String>.of(_endpoint(timeout: const Duration(milliseconds: 100)), (_) => const _CreateTwo()),
         ],
-        deps: 'deps',
-        work: work,
-        effects: EffectHandling(registry: slow, outbox: (_) => outbox),
-        strict: false,
       );
-      final res = await mk.send(MkRequest.post('/createproduct/prd_1'));
-      expect(res, hasStatus(204));
-      expect(_handled, ['created prd_1']);
-      expect(outbox.pending.single.envelope.data, {'productId': 'prd_2'});
-      expect(
-        mk.logs.where((record) => record.line.contains('deadline passed')).single.line,
-        contains(outbox.pending.single.envelope.effectId),
-      );
+
+      test('the next eager effect does not start and stays pending', () async {
+        expect(await slow().send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
+        expect(_handled, ['created prd_1']);
+        expect(outbox.pending.single.envelope.data, {'productId': 'prd_2'});
+      });
+
+      test('the engine logs the effect that stays pending', () async {
+        final mk = slow();
+        await mk.send(MkRequest.post('/createproduct/prd_1'));
+        expect(
+          mk.logs.where((record) => record.line.contains('deadline passed')).single.line,
+          contains(outbox.pending.single.envelope.effectId),
+        );
+      });
     });
 
     test('if the outbox does not record the delivery, the work rolls back, and the entry stays pending', () async {
-      final refused = EffectRegistry<String>([
-        EffectRoute.outbox<ProductCreated, String>(
-          ProductCreated.contract,
-          handle: (e, ctx, _) async {
-            // The next call to the store is the call that records the delivery.
-            outbox.failNext(Issues.single(const Unavailable()));
-            return Checked.ok;
-          },
-          eager: true,
-        ),
-        EffectRoute.afterCommit<Purged, String>(
-          handle: (e, ctx, _) async {
-            _handled.add('purged ${e.path}');
-            return Checked.ok;
-          },
-        ),
-      ]);
-      final mk = MkApp<String>(
-        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        deps: 'deps',
-        work: work,
-        effects: EffectHandling(registry: refused, outbox: (_) => outbox),
-        strict: false,
-      );
+      final mk = withRegistry(_refusedBy(outbox));
       expect(await mk.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
       expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
       expect(outbox.pending, hasLength(1));

@@ -38,11 +38,14 @@ void main() {
       expect(ulid(now: DateTime.fromMillisecondsSinceEpoch(1469918176385, isUtc: true)).substring(0, 10), '01ARYZ6S41');
     });
 
-    test('sorts by time, and is different for each call', () {
+    test('sorts by time', () {
       final early = ulid(now: DateTime.utc(2026));
       final late = ulid(now: DateTime.utc(2026, 1, 1, 0, 0, 1));
       expect(early.compareTo(late), lessThan(0));
-      expect({for (var i = 0; i < 100; i++) ulid()}, hasLength(100));
+    });
+
+    test('is different for each call', () {
+      expect(List.generate(100, (_) => ulid()).toSet(), hasLength(100));
     });
 
     test('uses the random source that you give', () {

@@ -77,32 +77,85 @@ Future<Handled> _send(App<List<String>, List<String>> app, String path) async {
   return handled;
 }
 
+/// The Data of the event that the outbox route of analytics sends.
+const sentEvent = {
+  'event': 'ProductViewed',
+  'effectId': 'eff_1',
+  'requestId': 'req_9',
+  'recordedAt': '2026-01-01T00:00:00.000Z',
+  'data': {'productId': 'prd_2'},
+};
+
+/// A union of a user with a personal email and a bot, with the discriminator `type`.
+const discriminated = SchemaDescription(
+  'union',
+  constraints: {'discriminator': 'type'},
+  children: {
+    'user': SchemaDescription(
+      'object',
+      children: {
+        'email': SchemaDescription('string', constraints: {'personal': true}),
+      },
+    ),
+    'bot': SchemaDescription('object', children: {'email': SchemaDescription('string')}),
+  },
+);
+
+/// A union of a user with a personal email and a team, with no discriminator.
+const loose = SchemaDescription(
+  'union',
+  children: {
+    'user': SchemaDescription(
+      'object',
+      children: {
+        'email': SchemaDescription('string', constraints: {'personal': true}),
+      },
+    ),
+    'team': SchemaDescription('object', children: {'name': SchemaDescription('string')}),
+  },
+);
+
+/// An event `ProductViewed` with the [data].
+AnalyticsEvent anEvent({Map<String, Object?> data = const {}}) => AnalyticsEvent(
+  name: 'ProductViewed',
+  data: data,
+  effectId: const EffectId('eff_1'),
+  requestId: const RequestId('req_1'),
+  recordedAt: DateTime.utc(2026),
+);
+
 void main() {
   // The function `personalTests` declares the tests of the group.
   // ignore: avoid-empty-test-groups
   group('personal fields', personalTests);
 
-  test('a request that commits sends its event to the sink after the response', () async {
-    final lines = <String>[];
-    final handled = await _send(_app(lines), '/products/prd_1');
-    expect(handled.response.status, 204);
-    final line = jsonDecode(lines.single) as Map<String, Object?>;
-    expect(line['event'], 'ProductViewed');
-    expect(line['data'], {'productId': 'prd_1'});
-    expect(line['requestId'], 'req_1');
-    expect(line['effectId'], handled.effects.single.record.effectId);
-    expect(DateTime.parse(line['recordedAt']! as String).isUtc, isTrue);
-    expect(handled.effects.single.status, EffectStatus.delivered);
+  group('a request that commits', () {
+    test('sends its event to the sink after the response', () async {
+      final lines = <String>[];
+      final handled = await _send(_app(lines), '/products/prd_1');
+
+      expect(handled.response.status, 204);
+      final line = jsonDecode(lines.single) as Map<String, Object?>;
+      expect((line['event'], line['requestId']), ('ProductViewed', 'req_1'));
+      expect(line['data'], {'productId': 'prd_1'});
+    });
+
+    test('gives the event the id of the effect and a UTC time', () async {
+      final lines = <String>[];
+      final handled = await _send(_app(lines), '/products/prd_1');
+
+      final line = jsonDecode(lines.single) as Map<String, Object?>;
+      expect(line['effectId'], handled.effects.single.record.effectId);
+      expect(DateTime.parse(line['recordedAt']! as String).isUtc, isTrue);
+      expect(handled.effects.single.status, EffectStatus.delivered);
+    });
   });
 
   test('the effect metric names the type of the event', () async {
     final metrics = _KeepMetrics();
     final app = _app(<String>[], metrics: metrics);
     await _send(app, '/products/prd_1');
-    final effects = [
-      for (final m in metrics.metrics)
-        if (m.name == StandardMetrics.effects) m.dimensions['type'],
-    ];
+    final effects = metrics.metrics.where((m) => m.name == StandardMetrics.effects).map((m) => m.dimensions['type']);
     expect(effects, ['ProductViewed', 'ProductViewed']);
   });
 
@@ -120,7 +173,7 @@ void main() {
     expect(handled.effects.single.status, EffectStatus.failed);
   });
 
-  test('an outbox route keeps the Data of the event, and parses it again as an Analytics effect', () async {
+  group('an outbox route of analytics', () {
     final sent = <AnalyticsEvent>[];
     final route = EffectRoute.analytics<ProductViewed, List<AnalyticsEvent>>(
       ProductViewed.contract,
@@ -128,51 +181,56 @@ void main() {
       delivery: .outbox,
     );
     const effect = Analytics(ProductViewed('prd_2'));
-    expect(route.accepts(effect), isTrue);
-    expect(route.accepts(const Analytics('text')), isFalse);
-    expect(route.accepts(const ProductViewed('prd_2')), isFalse);
-    expect(route.delivery, EffectDelivery.outbox);
-    final data = route.encode(effect).valueOrNull;
-    expect(data, {'productId': 'prd_2'});
-    final parsed = route.decode(data).valueOrNull! as Analytics;
-    expect((parsed.event as ProductViewed).productId, 'prd_2');
-    expect(route.decode({'productId': ''}).isFail, isTrue);
-    final ctx = EffectContext(
-      effectId: const EffectId('eff_1'),
-      type: 'ProductViewed',
-      requestId: const RequestId('req_9'),
-      recordedAt: DateTime.utc(2026),
-    );
-    expect(await route.handle(parsed, ctx, sent), Checked.ok);
-    expect(sent.single.toData(), {
-      'event': 'ProductViewed',
-      'effectId': 'eff_1',
-      'requestId': 'req_9',
-      'recordedAt': '2026-01-01T00:00:00.000Z',
-      'data': {'productId': 'prd_2'},
+    setUp(sent.clear);
+
+    test('accepts only an Analytics effect of its event, with the outbox delivery', () {
+      expect(route.accepts(effect), isTrue);
+      expect(route.accepts(const Analytics('text')), isFalse);
+      expect(route.accepts(const ProductViewed('prd_2')), isFalse);
+      expect(route.delivery, EffectDelivery.outbox);
+    });
+
+    test('keeps the Data of the event, and parses it again as an Analytics effect', () {
+      final data = route.encode(effect).valueOrNull;
+      expect(data, {'productId': 'prd_2'});
+      expect(((route.decode(data).valueOrNull! as Analytics).event as ProductViewed).productId, 'prd_2');
+    });
+
+    test('refuses Data that the contract does not parse', () {
+      expect(route.decode({'productId': ''}).isFail, isTrue);
+    });
+
+    test('sends the event with the fields of the effect context', () async {
+      final ctx = EffectContext(
+        effectId: const EffectId('eff_1'),
+        type: 'ProductViewed',
+        requestId: const RequestId('req_9'),
+        recordedAt: DateTime.utc(2026),
+      );
+      expect(await route.handle(effect, ctx, sent), Checked.ok);
+      expect(sent.single.toData(), sentEvent);
     });
   });
 
-  test('the stdout sink returns a Fail if its writer throws, and the none sink drops the event', () async {
-    final event = AnalyticsEvent(
-      name: 'ProductViewed',
-      data: const {},
-      effectId: const EffectId('eff_1'),
-      requestId: const RequestId('req_1'),
-      recordedAt: DateTime.utc(2026),
-    );
-    expect((await AnalyticsSink.stdout(write: (_) => throw StateError('closed')).send(event)).isFail, isTrue);
+  test('the stdout sink returns a Fail if its writer throws', () async {
+    final sink = AnalyticsSink.stdout(write: (_) => throw StateError('closed'));
+    expect((await sink.send(anEvent())).isFail, isTrue);
+  });
+
+  test('the stdout sink writes timestamps and decimals as text', () async {
     final lines = <String>[];
-    final timed = AnalyticsEvent(
-      name: 'ProductViewed',
+    final timed = anEvent(
       data: {'at': DataTimestamp(DateTime.utc(2026, 12, 8)), 'price': DataDecimal(BigInt.from(1250), 2)},
-      effectId: const EffectId('eff_1'),
-      requestId: const RequestId('req_1'),
-      recordedAt: DateTime.utc(2026),
     );
     expect(await AnalyticsSink.stdout(write: lines.add).send(timed), Checked.ok);
     expect(lines.single, allOf(contains('"at":"2026-12-08T00:00:00.000Z"'), contains('"price":"12.50"')));
-    expect(await const AnalyticsSink.none().send(event), Checked.ok);
+  });
+
+  test('the none sink drops the event', () async {
+    expect(await const AnalyticsSink.none().send(anEvent()), Checked.ok);
+  });
+
+  test('Effects.analytics records an Analytics effect', () {
     final effects = Effects()..analytics(const ProductViewed('prd_3'));
     expect(effects.recorded.single, isA<Analytics>());
   });
@@ -273,34 +331,23 @@ void personalTests() {
     expect(pseudonyms.values.single, 3);
   });
 
-  test('a union with a discriminator applies its variant; with none, each variant', () {
+  group('a union with a discriminator', () {
     const policy = AnalyticsPolicy.drop();
-    const description = SchemaDescription(
-      'union',
-      constraints: {'discriminator': 'type'},
-      children: {
-        'user': SchemaDescription(
-          'object',
-          children: {
-            'email': SchemaDescription('string', constraints: {'personal': true}),
-          },
-        ),
-        'bot': SchemaDescription('object', children: {'email': SchemaDescription('string')}),
-      },
-    );
-    expect(policy.apply(description, {'type': 'user', 'email': 'a@example.com'}), {'type': 'user'});
-    expect(policy.apply(description, {'type': 'bot', 'email': 'bot@example.com'}), {
-      'type': 'bot',
-      'email': 'bot@example.com',
+
+    test('applies the variant of the user', () {
+      expect(policy.apply(discriminated, {'type': 'user', 'email': 'a@example.com'}), {'type': 'user'});
     });
-    const personal = SchemaDescription('string', constraints: {'personal': true});
-    const loose = SchemaDescription(
-      'union',
-      children: {
-        'user': SchemaDescription('object', children: {'email': personal}),
-        'team': SchemaDescription('object', children: {'name': SchemaDescription('string')}),
-      },
-    );
+
+    test('applies the variant of the bot', () {
+      expect(policy.apply(discriminated, {'type': 'bot', 'email': 'bot@example.com'}), {
+        'type': 'bot',
+        'email': 'bot@example.com',
+      });
+    });
+  });
+
+  test('a union with no discriminator applies each variant', () {
+    const policy = AnalyticsPolicy.drop();
     expect(policy.apply(loose, {'email': 'a@example.com', 'name': 'ops'}), {'name': 'ops'});
   });
 

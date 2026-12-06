@@ -113,27 +113,36 @@ void main() {
   setUp(handled.clear);
 
   group('the limit of the effects of a request', () {
-    test('a request with more effects than the limit gets 500, and its work rolls back', () async {
-      final work = FakeUnitOfWork<String>();
-      final app = build(work: work).valueOrNull!;
-      final kept = await app.handle(get('/purge/2'));
+    test('a request within the limit delivers its effects', () async {
+      final kept = await build(work: FakeUnitOfWork<String>()).valueOrNull!.handle(get('/purge/2'));
       await kept.afterResponse?.call();
       expect(kept.response.status, 204);
       expect(handled, ['purged /p0 with deps for req_1', 'purged /p1 with deps for req_1']);
-      handled.clear();
-      final refused = await app.handle(get('/purge/3'));
+    });
+
+    test('a request with more effects than the limit gets 500, with no detail of the effects', () async {
+      final refused = await build(work: FakeUnitOfWork<String>()).valueOrNull!.handle(get('/purge/3'));
       expect(refused.response.status, 500);
       expect(
         utf8.decode(refused.response.body.bytes!),
         allOf(contains('cadence.internal'), isNot(contains('effects'))),
       );
+    });
+
+    test('a request with more effects than the limit rolls back its work, and delivers nothing', () async {
+      final work = FakeUnitOfWork<String>();
+      final refused = await build(work: work).valueOrNull!.handle(get('/purge/3'));
       expect(refused.afterResponse, isNull);
-      expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
+      expect(work.log, ['begin#1', 'rollback#1']);
       expect(refused.effects.map((effect) => effect.status), everyElement(EffectStatus.discarded));
+      expect(handled, isEmpty);
+    });
+
+    test('a request with more effects than the limit gives too_large at /effects', () async {
+      final refused = await build().valueOrNull!.handle(get('/purge/3'));
       final issue = settleIssues(refused.trace).single;
       expect((issue.code, issue.at.pointer), ('cadence.too_large', '/effects'));
       expect(issue.params, const Bound(measure: .items, limit: 2).params);
-      expect(handled, isEmpty);
     });
 
     test('a request with no unit of work has the same limit', () async {
@@ -190,6 +199,15 @@ void main() {
     final at = DateTime.utc(2026, 12, 13);
     RecordedEffect record(Object effect, String id) => RecordedEffect(effect, effectId: EffectId(id), recordedAt: at);
     final full = EffectSettler<String>(registry, maxEffects: 10);
+    final records = [record(const Indexed('k'), 'e1'), record(const Purged('/a'), 'e2')];
+    final requestOrigin = EffectOrigin.request(
+      id: 'req_1',
+      endpoint: 'Purge',
+      logger: Logger.none(),
+      traceId: 'trace_1',
+      traceparent: '00-tp',
+      subject: 'usr_1',
+    );
 
     test('check gives the limit first, then each type with no route', () {
       final records = [record(const Stray(), 'e1'), record(const Stray(), 'e2')];
@@ -202,42 +220,30 @@ void main() {
       expect(full.check(.job, [record(const Purged('/a'), 'e1')]), isNull);
     });
 
-    test('envelopes take the fields of the origin of a request or a job', () {
-      final records = [record(const Indexed('k'), 'e1'), record(const Purged('/a'), 'e2')];
-      final logger = Logger.none();
-      final request = full
-          .envelopes(
-            EffectOrigin.request(
-              id: 'req_1',
-              endpoint: 'Purge',
-              logger: logger,
-              traceId: 'trace_1',
-              traceparent: '00-tp',
-              subject: 'usr_1',
-            ),
-            records,
-          )
-          .valueOrNull!
-          .single;
-      expect(
-        [request.effectId, request.type, request.data, request.requestId, request.endpoint, request.subject],
-        [
-          'e1',
-          'Indexed',
-          {'key': 'k'},
-          'req_1',
-          'Purge',
-          'usr_1',
-        ],
-      );
-      expect((request.traceId, request.traceparent, request.recordedAt), ('trace_1', '00-tp', at));
-      final job = full
-          .envelopes(EffectOrigin.job(id: 'job_1', endpoint: 'PurgeAll', logger: logger, traceId: 'trace_2'), records)
-          .valueOrNull!
-          .single;
+    test('envelopes take the fields of the effect', () {
+      final request = full.envelopes(requestOrigin, records).valueOrNull!.single;
+      expect((request.effectId, request.type), ('e1', 'Indexed'));
+      expect(request.data, {'key': 'k'});
+      expect(request.recordedAt, at);
+    });
+
+    test('envelopes take the fields of the origin of a request', () {
+      final request = full.envelopes(requestOrigin, records).valueOrNull!.single;
+      expect((request.requestId, request.endpoint, request.subject), ('req_1', 'Purge', 'usr_1'));
+      expect((request.traceId, request.traceparent), ('trace_1', '00-tp'));
+    });
+
+    test('envelopes take the fields of the origin of a job', () {
+      final origin = EffectOrigin.job(id: 'job_1', endpoint: 'PurgeAll', logger: Logger.none(), traceId: 'trace_2');
+      final job = full.envelopes(origin, records).valueOrNull!.single;
       expect((job.requestId, job.endpoint, job.traceId, job.subject), ('job_1', 'PurgeAll', 'trace_2', null));
+    });
+
+    test('envelopes refuse an effect that its contract does not encode', () {
       expect(
-        full.envelopes(EffectOrigin.job(id: 'j', endpoint: 'J', logger: logger), [record(const Indexed(''), 'e3')]),
+        full.envelopes(EffectOrigin.job(id: 'j', endpoint: 'J', logger: Logger.none()), [
+          record(const Indexed(''), 'e3'),
+        ]),
         isFail(hasIssue(code: 'cadence.contract_violation')),
       );
     });

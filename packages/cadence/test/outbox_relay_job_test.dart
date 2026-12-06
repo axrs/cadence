@@ -143,14 +143,14 @@ void main() {
     expect(relay.schedule, const Schedule.every(Duration(minutes: 1)));
     expect((relay.catchUp, relay.overlap, relay.retry.attempts), (CatchUp.none, Overlap.skip, 1));
     expect(relay.timeout, const Duration(minutes: 1));
+  });
+
+  test('RelayJobOptions shows its interval and its batch', () {
     expect('${const RelayJobOptions()}', 'RelayJobOptions(every: 0:01:00.000000, batch: 50)');
   });
 
   test('the build adds no relay job if the app turns it off', () {
-    List<String> names(Checked<App<String, String>> app) => [
-      for (final job in app.valueOrNull!.jobRegistry.jobs) job.name,
-    ];
-    expect(names(build(relay: null)), ['Nothing']);
+    expect(build(relay: null).valueOrNull!.jobRegistry.jobs.map((job) => job.name), ['Nothing']);
   });
 
   test('a job of the app with the name of the relay is a startup error', () {
