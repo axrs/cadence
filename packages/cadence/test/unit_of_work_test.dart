@@ -42,6 +42,21 @@ UnitOfWork<Root, Deps> memoryWork({bool withUnbound = true}) => TransactionUnitO
   unbound: withUnbound ? (root) => Deps(null) : null,
 );
 
+/// A unit of work whose bind throws, and whose rollback writes to the log.
+TransactionUnitOfWork<Root, Deps, MemoryTx> _throwingBind() => TransactionUnitOfWork<Root, Deps, MemoryTx>(
+  begin: (root, _) async {
+    final tx = MemoryTx(++root.count, root.log);
+    root.log.add('begin#${tx.number}');
+    return Pass(tx);
+  },
+  bind: (root, tx, work) => throw StateError('bind failed'),
+  commit: (tx) async => Checked.ok,
+  rollback: (tx) async {
+    tx.log.add('rollback#${tx.number}');
+    return Checked.ok;
+  },
+);
+
 void main() {
   late Root root;
   setUp(() => root = Root());
@@ -52,24 +67,16 @@ void main() {
     expect(root.log, ['begin#1']);
   });
 
-  test('a bind that throws rolls back the transaction, and begin gives a Fail', () async {
-    final unit = TransactionUnitOfWork<Root, Deps, MemoryTx>(
-      begin: (root, _) async {
-        final tx = MemoryTx(++root.count, root.log);
-        root.log.add('begin#${tx.number}');
-        return Pass(tx);
-      },
-      bind: (root, tx, work) => throw StateError('bind failed'),
-      commit: (tx) async => Checked.ok,
-      rollback: (tx) async {
-        tx.log.add('rollback#${tx.number}');
-        return Checked.ok;
-      },
-    );
-    for (var i = 0; i < 3; i++) {
-      final begun = await unit.begin(root, requestId: 'req_$i');
-      expect(begun.issuesOrNull!.single.kind, isA<Unexpected>());
-    }
+  test('a bind that throws makes begin give a Fail with Unexpected', () async {
+    final begun = await _throwingBind().begin(root, requestId: 'req_1');
+    expect(begun.issuesOrNull!.single.kind, isA<Unexpected>());
+  });
+
+  test('a bind that throws rolls back the transaction of each begin', () async {
+    final unit = _throwingBind();
+    await unit.begin(root, requestId: 'req_1');
+    await unit.begin(root, requestId: 'req_2');
+    await unit.begin(root, requestId: 'req_3');
     expect(root.log, ['begin#1', 'rollback#1', 'begin#2', 'rollback#2', 'begin#3', 'rollback#3']);
   });
 
@@ -111,14 +118,17 @@ void main() {
     expect(during, WorkState.settling);
   });
 
-  test('a closed work refuses a second commit or rollback with WorkClosed', () async {
-    final work = (await memoryWork().begin(root, requestId: 'req_1')).valueOrNull!;
-    await work.commit();
-    for (final again in [work.commit, work.rollback]) {
-      expect((await again()).issuesOrNull!.single.kind, isA<WorkClosed>());
-    }
-    expect(root.log, ['begin#1', 'commit#1']);
-  });
+  for (final (name, settle) in [
+    ('commit', (Work<Deps> work) => work.commit()),
+    ('rollback', (Work<Deps> work) => work.rollback()),
+  ]) {
+    test('a closed work refuses a second $name with WorkClosed, and does nothing', () async {
+      final work = (await memoryWork().begin(root, requestId: 'req_1')).valueOrNull!;
+      await work.commit();
+      expect((await settle(work)).issuesOrNull!.single.kind, isA<WorkClosed>());
+      expect(root.log, ['begin#1', 'commit#1']);
+    });
+  }
 
   test('a failed begin gives its issues', () async {
     root.down = true;

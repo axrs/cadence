@@ -58,15 +58,27 @@ void main() {
     expect(build(work: const UnitOfWork.none(reason: 'stateless proxy')).valueOrNull!.warnings, isEmpty);
   });
 
-  test('with UnitOfWork.none, a request runs with the root, and the trace has the reason', () async {
-    final app = build(work: const UnitOfWork.none(reason: 'stateless proxy')).valueOrNull!;
-    final handled = await app.handle(get('/notes/n1'));
-    expect(handled.response.status, 204);
-    expect(notes(handled.trace, 'work.none'), ['stateless proxy']);
-    expect(notes(handled.trace, 'config'), ['proxy']);
-    expect(handled.trace.workId, isNull);
-    expect(handled.trace.steps.whereType<WorkEvent>(), isEmpty);
-    expect(handled.trace.steps.whereType<NodeVisited>().map((step) => step.node), isNot(contains(Node.settle)));
+  group('with UnitOfWork.none', () {
+    late Handled handled;
+    setUp(() async {
+      final app = build(work: const UnitOfWork.none(reason: 'stateless proxy')).valueOrNull!;
+      handled = await app.handle(get('/notes/n1'));
+    });
+
+    test('a request runs with the root', () {
+      expect(handled.response.status, 204);
+      expect(notes(handled.trace, 'config'), ['proxy']);
+    });
+
+    test('the trace has the reason', () {
+      expect(notes(handled.trace, 'work.none'), ['stateless proxy']);
+    });
+
+    test('the trace has no work id, no work steps and no settle', () {
+      expect(handled.trace.workId, isNull);
+      expect(handled.trace.steps.whereType<WorkEvent>(), isEmpty);
+      expect(handled.trace.steps.whereType<NodeVisited>().map((step) => step.node), isNot(contains(Node.settle)));
+    });
   });
 
   test('UnitOfWork.none still needs unbound if the root is not a D', () {

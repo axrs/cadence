@@ -38,9 +38,46 @@ Checked<App<String, String>> build(List<Endpoint<String>> endpoints, RateLimits 
   observability: Observability(logs: LogPolicy.json(write: (_) {})),
 );
 
-List<(String?, Object?)> issuesOf(Checked<Object?> built) => [
-  for (final issue in built.issuesOrNull?.errors ?? const <Issue>[]) (issue.pointer, issue.kind),
-];
+List<(String?, Object?)> issuesOf(Checked<Object?> built) =>
+    (built.issuesOrNull?.errors ?? const <Issue>[]).map((issue) => (issue.pointer, issue.kind)).toList();
+
+/// Builds an app with two limits of one name, an exempt default, a wrong value, and an exempt with limits.
+Checked<App<String, String>> buildBadLimits() => build(
+  [
+    endpoint(
+      'Dup',
+      rateLimits: [const RateLimit.perIp(1, per: Duration(seconds: 1), name: 'per-ip')],
+    ),
+    endpoint(
+      'Mixed',
+      rateLimits: [
+        const RateLimit.exempt(reason: 'x'),
+        perIp,
+      ],
+    ),
+  ],
+  const RateLimits(
+    defaults: [
+      perIp,
+      RateLimit.exempt(reason: 'no'),
+      RateLimit.perIp(0, per: Duration(seconds: 1), name: 'zero'),
+    ],
+  ),
+);
+
+/// Builds an app with a hook that has no function, and a hook of the wrong kind.
+Checked<App<String, String>> buildBadHooks() => build(
+  [
+    endpoint(
+      'Teams',
+      rateLimits: [
+        const RateLimit.byContext('per-team', LimitHook('team'), 10, per: Duration(minutes: 1)),
+        const RateLimit.perTenant(100, every: .month, name: 'quota', kind: .quota, sizedBy: LimitHook('plan')),
+      ],
+    ),
+  ],
+  RateLimits(hooks: {'plan': RateLimitHook.key((ctx) => 'x')}),
+);
 
 void main() {
   group('RateLimits.of', () {
@@ -107,65 +144,44 @@ void main() {
       ]);
     });
 
-    test('fails for a hook with no function, and for a hook of the wrong kind', () {
-      final built = build(
-        [
-          endpoint(
-            'Teams',
-            rateLimits: [
-              const RateLimit.byContext('per-team', LimitHook('team'), 10, per: Duration(minutes: 1)),
-              const RateLimit.perTenant(
-                100,
-                every: .month,
-                name: 'quota',
-                kind: .quota,
-                sizedBy: LimitHook('plan'),
-              ),
-            ],
-          ),
-        ],
-        RateLimits(hooks: {'plan': RateLimitHook.key((ctx) => 'x')}),
-      );
-      expect(issuesOf(built), [
-        ('/routes/Teams', const Required()),
-        ('/routes/Teams', const Inconsistent(['rateLimits', 'hooks'], 'wrong_hook_kind')),
-      ]);
+    test('fails for a hook with no function', () {
+      final issues = issuesOf(buildBadHooks());
+      expect(issues, hasLength(2));
+      expect(issues.first, ('/routes/Teams', const Required()));
     });
 
-    test('fails for two limits with one name, an exempt default, wrong values, and exempt with limits', () {
-      final built = build(
-        [
-          endpoint(
-            'Dup',
-            rateLimits: [const RateLimit.perIp(1, per: Duration(seconds: 1), name: 'per-ip')],
-          ),
-          endpoint(
-            'Mixed',
-            rateLimits: [
-              const RateLimit.exempt(reason: 'x'),
-              perIp,
-            ],
-          ),
-        ],
-        const RateLimits(
-          defaults: [
-            perIp,
-            RateLimit.exempt(reason: 'no'),
-            RateLimit.perIp(0, per: Duration(seconds: 1), name: 'zero'),
-          ],
-        ),
+    test('fails for a hook of the wrong kind', () {
+      expect(
+        issuesOf(buildBadHooks()).last,
+        ('/routes/Teams', const Inconsistent(['rateLimits', 'hooks'], 'wrong_hook_kind')),
       );
-      final issues = issuesOf(built);
-      expect(issues.map((issue) => issue.$1), [
-        '/settings/rateLimits',
-        '/settings/rateLimits',
-        '/routes/Dup',
-        '/routes/Mixed',
-      ]);
-      expect(issues[0].$2, const Inconsistent(['defaults'], 'exempt_in_defaults'));
-      expect(issues[1].$2, const Inconsistent(['rateLimits'], 'invalid_rate_limit'));
-      expect((issues[2].$2! as DuplicateItem).params, {'index': 0, 'by': 'name'});
-      expect(issues[3].$2, const Inconsistent(['rateLimits'], 'exempt_with_limits'));
+    });
+
+    group('with bad limits in the defaults and in the routes', () {
+      late List<(String?, Object?)> issues;
+      setUp(() => issues = issuesOf(buildBadLimits()));
+
+      test('fails for each bad limit, at its place', () {
+        expect(issues.map((issue) => issue.$1), [
+          '/settings/rateLimits',
+          '/settings/rateLimits',
+          '/routes/Dup',
+          '/routes/Mixed',
+        ]);
+      });
+
+      test('fails for an exempt default, and for a wrong value', () {
+        expect(issues[0].$2, const Inconsistent(['defaults'], 'exempt_in_defaults'));
+        expect(issues[1].$2, const Inconsistent(['rateLimits'], 'invalid_rate_limit'));
+      });
+
+      test('fails for two limits with one name', () {
+        expect((issues[2].$2! as DuplicateItem).params, {'index': 0, 'by': 'name'});
+      });
+
+      test('fails for an exempt with limits', () {
+        expect(issues[3].$2, const Inconsistent(['rateLimits'], 'exempt_with_limits'));
+      });
     });
 
     test('does no checks if the limits are off', () {

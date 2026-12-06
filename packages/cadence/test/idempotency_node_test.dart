@@ -192,9 +192,19 @@ void main() {
       final running = send(a);
       await Future<void>.delayed(.zero);
       final res = await send(a);
+      gate!.complete();
+      await running;
       expect(res, hasStatus(409));
       expect(res, hasIssue(code: 'cadence.idempotency_in_progress', pointer: '/header/idempotency-key'));
       expect(res, hasHeader('retry-after', ['1']));
+    });
+
+    test('a request that holds the key ends, and the handler runs one time', () async {
+      final a = app();
+      gate = Completer<void>();
+      final running = send(a);
+      await Future<void>.delayed(.zero);
+      await send(a);
       gate!.complete();
       expect(await running, hasStatus(201));
       expect(calls, [5]);
@@ -215,8 +225,8 @@ void main() {
         versions: VersionPolicy(
           scheme: .major,
           versions: [
-            for (final version in [const ApiVersion.major(1), const ApiVersion.major(2)])
-              VersionInfo(version, released: DateTime.utc(2026)),
+            VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026)),
+            VersionInfo(const ApiVersion.major(2), released: DateTime.utc(2026)),
           ],
         ),
       );

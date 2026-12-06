@@ -19,14 +19,21 @@ Object? optionsNote(DecisionTrace trace) =>
 
 void main() {
   group('WorkOptions.resolve', () {
-    test('the defaults are the scope request, and read-only for GET and HEAD only', () {
+    test('the defaults are the scope request, with no isolation and no timeout', () {
       expect(resolve(), const WorkOptions(scope: .request, readOnly: false));
-      expect(resolve(method: HttpMethod.get).readOnly, isTrue);
-      expect(resolve(method: HttpMethod.head).readOnly, isTrue);
-      expect(resolve(method: HttpMethod.query).readOnly, isTrue);
-      expect(resolve(method: HttpMethod.delete).readOnly, isFalse);
       expect((resolve().isolation, resolve().timeout), (null, null));
     });
+
+    for (final (method, readOnly) in [
+      (HttpMethod.get, true),
+      (HttpMethod.head, true),
+      (HttpMethod.query, true),
+      (HttpMethod.delete, false),
+    ]) {
+      test('the default of read-only for ${method.value} is $readOnly', () {
+        expect(resolve(method: method).readOnly, readOnly);
+      });
+    }
 
     test('each option of the route replaces the option of the app, and a null option does not', () {
       final options = resolve(
@@ -77,28 +84,32 @@ void main() {
     late Root root;
     setUp(() => root = Root());
 
-    test('gives the resolved options to begin, and notes them in the trace', () async {
-      final app = appWith(
-        root,
-        workDefaults: const WorkOptions(isolation: .readCommitted),
-        routeWork: const WorkOptions(timeout: Duration(seconds: 3)),
-      );
-      final handled = await app.handle(get('/notes/n1'));
-      expect(handled.response.status, 204);
-      expect(
-        root.options.single,
-        const WorkOptions(
-          scope: .request,
-          isolation: .readCommitted,
-          readOnly: true,
-          timeout: Duration(seconds: 3),
-        ),
-      );
-      expect(optionsNote(handled.trace), {
-        'scope': 'request',
-        'isolation': 'readCommitted',
-        'readOnly': true,
-        'timeoutMs': 3000,
+    group('with options of the app and of the route', () {
+      late Handled handled;
+      setUp(() async {
+        final app = appWith(
+          root,
+          workDefaults: const WorkOptions(isolation: .readCommitted),
+          routeWork: const WorkOptions(timeout: Duration(seconds: 3)),
+        );
+        handled = await app.handle(get('/notes/n1'));
+      });
+
+      test('gives the resolved options to begin', () {
+        expect(handled.response.status, 204);
+        expect(
+          root.options.single,
+          const WorkOptions(scope: .request, isolation: .readCommitted, readOnly: true, timeout: Duration(seconds: 3)),
+        );
+      });
+
+      test('notes the resolved options in the trace', () {
+        expect(optionsNote(handled.trace), {
+          'scope': 'request',
+          'isolation': 'readCommitted',
+          'readOnly': true,
+          'timeoutMs': 3000,
+        });
       });
     });
 

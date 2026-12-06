@@ -368,36 +368,55 @@ void main() {
     expect(await f.statuses(3, () => MkRequest.get('/private'), headers: {'x-user': 'bad'}), [401, 401, 429]);
   });
 
-  test('if the store fails, allow lets the request through, deny gives 503, and local counts in memory', () async {
+  group('if the store fails', () {
     Fixture failing(RateLimitFailure mode) => Fixture([
       get(
         '/a',
         limits: const [RateLimit.perIp(1, per: minute, name: 'per-ip')],
       ),
     ], RateLimits(clock: clock, store: _BrokenStore(), onStoreFailure: mode));
-    final allow = failing(.allow);
-    final allowed = await allow.send(MkRequest.get('/a'));
-    expect(allowed.status, 204);
-    expect(await allow.statuses(2, () => MkRequest.get('/a')), [204, 204]);
-    expect(allow.logs.where((line) => line.contains('The rate limit store failed.')), hasLength(3));
-    expect(await failing(.deny).send(MkRequest.get('/a')), hasStatus(503));
-    expect(await failing(.local).statuses(2, () => MkRequest.get('/a')), [204, 429]);
+
+    test('allow lets each request through, and writes a log line for each', () async {
+      final allow = failing(.allow);
+      expect(await allow.statuses(3, () => MkRequest.get('/a')), [204, 204, 204]);
+      expect(allow.logs.where((line) => line.contains('The rate limit store failed.')), hasLength(3));
+    });
+
+    test('deny gives 503', () async {
+      expect(await failing(.deny).send(MkRequest.get('/a')), hasStatus(503));
+    });
+
+    test('local counts in memory', () async {
+      expect(await failing(.local).statuses(2, () => MkRequest.get('/a')), [204, 429]);
+    });
   });
 
-  test('a limit by address counts an IPv6 client by its /64 network', () async {
-    final f = Fixture([
-      get(
-        '/a',
-        limits: const [RateLimit.perIp(2, per: minute, name: 'per-ip')],
-      ),
-    ], RateLimits(clock: clock));
-    expect((await f.send(MkRequest.get('/a'), ip: '2001:db8:0:1::1')).status, 204);
-    expect((await f.send(MkRequest.get('/a'), ip: '2001:DB8:0:1:ffff::2')).status, 204);
-    expect((await f.send(MkRequest.get('/a'), ip: '[2001:db8:0:1::3]')).status, 429, reason: 'the same /64');
-    expect((await f.send(MkRequest.get('/a'), ip: '2001:db8:0:2::1')).status, 204, reason: 'another /64');
-    expect((await f.send(MkRequest.get('/a'), ip: '::ffff:198.51.100.7')).status, 204);
-    expect((await f.send(MkRequest.get('/a'), ip: '198.51.100.7')).status, 204);
-    expect((await f.send(MkRequest.get('/a'), ip: '198.51.100.7')).status, 429, reason: 'mapped IPv4 is the same');
+  group('a limit by address of 2 requests', () {
+    late Fixture f;
+    setUp(
+      () => f = Fixture([
+        get(
+          '/a',
+          limits: const [RateLimit.perIp(2, per: minute, name: 'per-ip')],
+        ),
+      ], RateLimits(clock: clock)),
+    );
+
+    Future<List<int>> statusesFrom(List<String> ips) async => [
+      for (final ip in ips) (await f.send(MkRequest.get('/a'), ip: ip)).status,
+    ];
+
+    test('counts an IPv6 client by its /64 network', () async {
+      expect(await statusesFrom(['2001:db8:0:1::1', '2001:DB8:0:1:ffff::2', '[2001:db8:0:1::3]']), [204, 204, 429]);
+    });
+
+    test('counts another /64 network apart', () async {
+      expect(await statusesFrom(['2001:db8:0:1::1', '2001:db8:0:1::2', '2001:db8:0:2::1']), [204, 204, 204]);
+    });
+
+    test('counts a mapped IPv4 address as the same IPv4 address', () async {
+      expect(await statusesFrom(['::ffff:198.51.100.7', '198.51.100.7', '198.51.100.7']), [204, 204, 429]);
+    });
   });
 
   test('requests with no client address share one counter, and limits that are off do not count', () async {

@@ -69,7 +69,7 @@ void main() {
   test('the trace Data has the work id and the work steps', () async {
     final data = (await appWith(root).handle(get('/notes/n1'))).trace.toData();
     expect(data['workId'], 'req_1');
-    final steps = [for (final step in data['steps']! as List) step as Map];
+    final steps = (data['steps']! as List).cast<Map<String, Object?>>();
     expect(steps.where((step) => step['type'] == 'work').map((step) => step['kind']), ['begin', 'commit']);
   });
 }

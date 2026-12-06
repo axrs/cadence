@@ -59,7 +59,7 @@ void main() {
         ConfigSource.fixed({'PORT': '0'}),
       ],
     )).issuesOrNull!;
-    expect([for (final issue in issues) issue.pointer], ['/config/PORT', '/config/TOKEN']);
+    expect(issues.map((issue) => issue.pointer), ['/config/PORT', '/config/TOKEN']);
   });
 
   test('a failed source gives the issues of each failed source, and not the missing variables', () async {
@@ -67,7 +67,7 @@ void main() {
       _contract,
       sources: const [ConfigSource.fixed({}), _Broken('secrets'), _Broken('parameters', throws: true)],
     )).issuesOrNull!;
-    expect([for (final issue in issues) issue.code], ['cadence.upstream_failed', 'cadence.unexpected']);
+    expect(issues.map((issue) => issue.code), ['cadence.upstream_failed', 'cadence.unexpected']);
     expect('${issues.last.hint}', contains('parameters'));
   });
 }

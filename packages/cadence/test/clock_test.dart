@@ -20,7 +20,7 @@ void main() {
 
   test('a ULID generator gives a different id for each call', () {
     const ids = IdGenerator.ulid();
-    final made = {for (var i = 0; i < 100; i++) ids.next()};
+    final made = List.generate(100, (_) => ids.next()).toSet();
     expect(made, hasLength(100));
     expect(made, everyElement(matches(RegExp(r'^[0-9A-HJKMNP-TV-Z]{26}$'))));
   });

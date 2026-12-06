@@ -126,21 +126,34 @@ void main() {
     expect(handled.trace.terminalNode, Node.toContent);
   });
 
-  test('the trace has a step for each interceptor, with its time and the swap of the root', () async {
-    final handled = await app([const TenantInterceptor(), NamedInterceptor('named', [])]).handle(
-      get('/orders/1', tenant: 'acme'),
-    );
-    final steps = handled.trace.steps.whereType<InterceptorRan>().toList();
-    expect(
-      [for (final step in steps) (step.name, step.swappedRoot, step.calledNext)],
-      [
+  group('the trace', () {
+    late Handled handled;
+    late List<InterceptorRan> steps;
+    setUp(() async {
+      handled = await app([const TenantInterceptor(), NamedInterceptor('named', [])]).handle(
+        get('/orders/1', tenant: 'acme'),
+      );
+      steps = handled.trace.steps.whereType<InterceptorRan>().toList();
+    });
+
+    test('has a step for each interceptor, with the swap of the root', () {
+      expect(steps.map((step) => (step.name, step.swappedRoot, step.calledNext)), [
         ('NamedInterceptor', false, true),
         ('TenantInterceptor', true, true),
-      ],
-    );
-    expect(steps.last.took, greaterThanOrEqualTo(steps.first.took));
-    expect(steps.first.toData()['type'], 'interceptor');
-    expect(handled.trace.steps.whereType<NoteRecorded>().map((note) => note.key), contains('tenant'));
+      ]);
+    });
+
+    test('gives the time of the outer interceptor, with the time of the inner one', () {
+      expect(steps.last.took, greaterThanOrEqualTo(steps.first.took));
+    });
+
+    test('has the type interceptor in the Data of a step', () {
+      expect(steps.first.toData()['type'], 'interceptor');
+    });
+
+    test('has the notes of an interceptor', () {
+      expect(handled.trace.steps.whereType<NoteRecorded>().map((note) => note.key), contains('tenant'));
+    });
   });
 
   test('interceptors run only for a request with a route', () async {

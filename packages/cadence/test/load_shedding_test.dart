@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
@@ -98,31 +99,47 @@ void main() {
     }
   }
 
-  test('a full process gives 503 with Retry-After at is_overloaded, and the admin routes still answer', () async {
-    final gauges = Gauges();
-    final shop = app(gauges: gauges);
-    final all = shop.sendConcurrently([for (var i = 0; i < 3; i++) MkRequest.get('/run/hold')]);
-    await pumpEventQueue();
-    expect(held, hasLength(2));
+  group('a full process', () {
+    late Gauges gauges;
+    late MkApp<String> shop;
+    late MkResponse ping;
+    late List<MkResponse> responses;
+    setUp(() async {
+      gauges = Gauges();
+      shop = app(gauges: gauges);
+      final all = shop.sendConcurrently(List.generate(3, (_) => MkRequest.get('/run/hold')));
+      await pumpEventQueue();
+      ping = await shop.send(MkRequest.get('/_admin/ping'));
+      releaseAll();
+      responses = await all;
+    });
 
-    final ping = await shop.send(MkRequest.get('/_admin/ping'));
-    expect(ping, hasStatus(200));
-    expect(
-      ping.trace.steps.whereType<NodeVisited>().map((step) => (step.node, step.answer)),
-      contains((Node.isOverloaded, Answer.skipped)),
-    );
+    test('lets the limit of requests reach the handler, and refuses the next one', () {
+      expect(responses.map((response) => response.status), [204, 204, 503]);
+      expect(held, hasLength(2));
+    });
 
-    releaseAll();
-    final responses = await all;
-    expect([for (final response in responses) response.status], [204, 204, 503]);
-    final shed = responses[2];
-    expect(shed, hasHeader('retry-after', ['1']));
-    expect(shed, hasIssue(code: 'cadence.unavailable'));
-    expect(shed.trace.terminalNode, Node.isOverloaded);
-    expect(held, hasLength(2), reason: 'the refused request did not reach the handler');
-    expect(gauges.values.reduce((a, b) => a > b ? a : b), 2);
-    expect(gauges.values.last, 0);
-    expect(await shop.send(MkRequest.get('/run/fast')), hasStatus(204));
+    test('gives 503 with Retry-After at is_overloaded', () {
+      final shed = responses[2];
+      expect(shed, allOf(hasHeader('retry-after', ['1']), hasIssue(code: 'cadence.unavailable')));
+      expect(shed.trace.terminalNode, Node.isOverloaded);
+    });
+
+    test('still answers the admin routes, with is_overloaded skipped', () {
+      expect(ping, hasStatus(200));
+      expect(
+        ping.trace.steps.whereType<NodeVisited>().map((step) => (step.node, step.answer)),
+        contains((Node.isOverloaded, Answer.skipped)),
+      );
+    });
+
+    test('gives the gauge of the requests in flight, to the limit and then back to 0', () {
+      expect((gauges.values.reduce(max), gauges.values.last), (2, 0));
+    });
+
+    test('answers again after the requests end', () async {
+      expect(await shop.send(MkRequest.get('/run/fast')), hasStatus(204));
+    });
   });
 
   test('Retry-After comes from RequestLimits.inFlightRetryAfter', () async {
@@ -146,20 +163,21 @@ void main() {
     expect(await shop.send(MkRequest.get('/run/fast')), hasStatus(204));
   });
 
-  test('a stream keeps its slot until the stream ends, and a cancel frees it', () async {
+  test('a stream keeps its slot until the stream ends', () async {
     final gauges = Gauges();
     final shop = app(inFlight: 1, gauges: gauges);
     final streamed = await handle(shop, '/run/stream');
     expect((await handle(shop, '/run/fast')).response.status, 503);
-
     final read = streamed.response.body.stream!.toList();
     streams.single.add(utf8.encode('data'));
     unawaited(streams.single.close());
     expect(await read, [utf8.encode('data')]);
     expect(gauges.values.last, 0);
+  });
 
-    final again = await handle(shop, '/run/stream');
-    final subscription = again.response.body.stream!.listen((_) {});
+  test('a cancel of a stream frees its slot', () async {
+    final shop = app(inFlight: 1);
+    final subscription = (await handle(shop, '/run/stream')).response.body.stream!.listen((_) {});
     await pumpEventQueue();
     await subscription.cancel();
     expect((await handle(shop, '/run/fast')).response.status, 204);
@@ -184,7 +202,7 @@ void main() {
       ),
     );
     expect(
-      [for (final issue in built.issuesOrNull!) (issue.hint! as Because).reason],
+      built.issuesOrNull!.map((issue) => (issue.hint! as Because).reason),
       [
         'security.limits: RequestLimits.inFlight is 0, but it must be 1 or more. Give null for no limit.',
         'security.limits: RequestLimits.inFlightRetryAfter is 0:00:00.000000, but it must be longer than 0.',

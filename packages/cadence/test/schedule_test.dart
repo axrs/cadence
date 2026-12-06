@@ -27,21 +27,31 @@ void main() {
       expect(schedule.next(utc(4, 4, 15, 30)), utc(4, 5, 16, 30));
     });
 
-    test('ranges, names, steps and lists', () {
-      // 5 December 2026 is a Saturday.
+    // 5 December 2026 is a Saturday.
+    test('a range of names of days gives the weekdays', () {
       expect(const Schedule.cron('0 9 * * MON-FRI').slots(utc(12, 5), utc(12, 8, 23), limit: 10), [
         utc(12, 8, 9),
         utc(12, 7, 9),
       ]);
+    });
+
+    test('a step gives each multiple of the step', () {
       expect(const Schedule.cron('*/15 10 * * *').slots(utc(12, 8, 10), utc(12, 8, 11), limit: 10), [
         utc(12, 8, 10, 45),
         utc(12, 8, 10, 30),
         utc(12, 8, 10, 15),
       ]);
-      expect(const Schedule.cron('0 8,20 * dec 0,7').next(utc(12, 8)), utc(12, 13, 8));
-      expect(const Schedule.cron('@daily').next(utc(12, 8, 10)), utc(12, 9));
-      expect(const Schedule.cron('5-10/5 0 1 1 *').next(utc(12, 8)), DateTime.utc(2027, 1, 1, 0, 5));
     });
+
+    for (final (expression, from, next) in [
+      ('0 8,20 * dec 0,7', utc(12, 8), utc(12, 13, 8)),
+      ('@daily', utc(12, 8, 10), utc(12, 9)),
+      ('5-10/5 0 1 1 *', utc(12, 8), DateTime.utc(2027, 1, 1, 0, 5)),
+    ]) {
+      test('the next slot of $expression after $from is $next', () {
+        expect(Schedule.cron(expression).next(from), next);
+      });
+    }
 
     test('a day of the month and a day of the week: a day that agrees with one is correct', () {
       const schedule = Schedule.cron('0 0 1 * MON');
@@ -55,33 +65,53 @@ void main() {
       ]);
     });
 
-    test('a wrong expression or zone has problems, and no slots', () {
-      List<String> codes(Schedule schedule) => [for (final (kind, _) in schedule.problems()) kind.code];
-      expect(codes(const Schedule.cron('0 3 * *')), ['cadence.invalid_format']);
-      // A step that is too large for an `int`, or larger than the range of the field, is an issue, not an exception.
-      expect(codes(const Schedule.cron('*/99999999999999999999 * * * *')), ['cadence.invalid_format']);
-      expect(codes(const Schedule.cron('59/9223372036854775807 * * * *')), ['cadence.invalid_format']);
-      expect(codes(const Schedule.cron('*/61 * * * *')), ['cadence.invalid_format']);
-      expect(codes(const Schedule.cron('*/59 * * * *')), isEmpty);
-      expect(codes(const Schedule.cron('61 24 0 13 8')), hasLength(5));
-      expect(codes(const Schedule.cron('*/0 5-1 * * *')), hasLength(2));
-      expect(codes(const Schedule.cron('0 3 * * *', zone: 'Mars/Base')), ['cadence.invalid_format']);
+    // A step that is too large for an `int`, or larger than the range of the field, is an issue, not an exception.
+    for (final (expression, zone, problems) in [
+      ('0 3 * *', null, ['cadence.invalid_format']),
+      ('*/99999999999999999999 * * * *', null, ['cadence.invalid_format']),
+      ('59/9223372036854775807 * * * *', null, ['cadence.invalid_format']),
+      ('*/61 * * * *', null, ['cadence.invalid_format']),
+      ('*/59 * * * *', null, <String>[]),
+      ('61 24 0 13 8', null, List.filled(5, 'cadence.invalid_format')),
+      ('*/0 5-1 * * *', null, List.filled(2, 'cadence.invalid_format')),
+      ('0 3 * * *', 'Mars/Base', ['cadence.invalid_format']),
+    ]) {
+      test('the expression $expression in the zone $zone has the problems $problems', () {
+        final schedule = Schedule.cron(expression, zone: zone ?? 'UTC');
+        expect(schedule.problems().map((problem) => problem.$1.code), problems);
+      });
+    }
+
+    test('a wrong expression has no next slot', () {
       expect(const Schedule.cron('0 3 * *').next(utc(12, 8)), isNull);
-      expect(const Schedule.cron('0 3 * * *', zone: 'Mars/Base').slots(utc(1, 1), utc(12, 8), limit: 1), isEmpty);
-      final (_, reason) = const Schedule.cron('0 3 * * *', zone: 'Mars/Base').problems().single;
-      expect(reason, contains('Mars/Base'));
     });
 
-    test('a day of the month that no month of the expression has is a problem, and has no next slot', () {
-      expect(const Schedule.cron('0 0 30 2 *').next(utc(12, 8)), isNull);
+    test('a wrong zone has no slots, and its problem names the zone', () {
+      const schedule = Schedule.cron('0 3 * * *', zone: 'Mars/Base');
+      expect(schedule.slots(utc(1, 1), utc(12, 8), limit: 1), isEmpty);
+      expect(schedule.problems().single.$2, contains('Mars/Base'));
+    });
+
+    test('a day of the month that no month of the expression has is a problem', () {
       final (kind, reason) = const Schedule.cron('0 0 31 2 *').problems().single;
       expect(kind.code, 'cadence.invalid_format');
       expect(reason, contains('never runs'));
-      expect(const Schedule.cron('0 0 31 4,6 *').problems(), hasLength(1));
-      expect(const Schedule.cron('0 0 29 2 *').problems(), isEmpty);
-      expect(const Schedule.cron('0 0 31 2 1').problems(), isEmpty);
-      expect(const Schedule.cron('0 0 30,31 2,3 *').problems(), isEmpty);
     });
+
+    test('a day of the month that no month of the expression has has no next slot', () {
+      expect(const Schedule.cron('0 0 30 2 *').next(utc(12, 8)), isNull);
+    });
+
+    for (final (expression, count) in [
+      ('0 0 31 4,6 *', 1),
+      ('0 0 29 2 *', 0),
+      ('0 0 31 2 1', 0),
+      ('0 0 30,31 2,3 *', 0),
+    ]) {
+      test('the days of the month of $expression have $count problems', () {
+        expect(Schedule.cron(expression).problems(), hasLength(count));
+      });
+    }
   });
 
   group('every', () {

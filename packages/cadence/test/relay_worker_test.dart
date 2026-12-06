@@ -71,24 +71,38 @@ void main() {
     gate = null;
   });
 
-  test('RelayWorker runs the relay until stop', () async {
-    final relay = OutboxRelay.of(build(outbox).valueOrNull!).valueOrNull!;
-    final batches = <RelayReport>[];
-    final worker = RelayWorker(
-      relay,
-      idle: const Duration(milliseconds: 5),
-      onBatch: (result) => batches.add(result.valueOrNull!),
-    );
-    expect(worker.running, isFalse);
-    expect(worker.start(), isTrue);
-    expect(worker.start(), isFalse);
-    expect(worker.running, isTrue);
-    await outbox.append([envelope('a')]);
-    await until(() => delivered.isNotEmpty);
-    expect(delivered, ['a 1']);
-    expect(await worker.stop(), isTrue);
-    expect((worker.running, worker.start()), (false, false));
-    expect(batches.where((report) => report.claimed > 0).single.delivered, 1);
+  group('RelayWorker', () {
+    late List<RelayReport> batches;
+    late RelayWorker<String, String> worker;
+    setUp(() {
+      batches = <RelayReport>[];
+      worker = RelayWorker(
+        OutboxRelay.of(build(outbox).valueOrNull!).valueOrNull!,
+        idle: const Duration(milliseconds: 5),
+        onBatch: (result) => batches.add(result.valueOrNull!),
+      );
+    });
+
+    test('starts one time only', () async {
+      expect(worker.running, isFalse);
+      expect((worker.start(), worker.start(), worker.running), (true, false, true));
+      await worker.stop();
+    });
+
+    test('runs the relay until stop', () async {
+      worker.start();
+      await outbox.append([envelope('a')]);
+      await until(() => delivered.isNotEmpty);
+      expect(await worker.stop(), isTrue);
+      expect(delivered, ['a 1']);
+      expect(batches.where((report) => report.claimed > 0).single.delivered, 1);
+    });
+
+    test('does not start again after stop', () async {
+      worker.start();
+      await worker.stop();
+      expect((worker.running, worker.start()), (false, false));
+    });
   });
 
   test('stop gives false if the batch does not finish in the time', () async {

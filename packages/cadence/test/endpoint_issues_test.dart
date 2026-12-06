@@ -67,16 +67,28 @@ Map<int, Set<String>> codesByStatus(Endpoint<Object?> declared) => {
 };
 
 void main() {
-  test('each endpoint has the validation kinds, 406, 500, 503 and 504', () {
+  test('a missing field is 422, and too many issues is 400', () {
     expect(Required.info.status, 422);
     expect(TooManyIssues.info.status, 400);
-    final implied = endpoint().impliedIssues;
-    expect(implied, containsAll(<IssueInfo>[Required.info, TypeMismatch.info, UnknownField.info, TooManyIssues.info]));
+  });
+
+  test('each endpoint has the validation kinds', () {
     expect(
-      implied,
+      endpoint().impliedIssues,
+      containsAll(<IssueInfo>[Required.info, TypeMismatch.info, UnknownField.info, TooManyIssues.info]),
+    );
+  });
+
+  test('each endpoint has 406, 500, 503 and 504', () {
+    expect(
+      endpoint().impliedIssues,
       containsAll(<IssueInfo>[NotAcceptable.info, Internal.info, Unavailable.info, DeadlineExceeded.info]),
     );
-    expect({for (final info in implied) info.status}, {400, 406, 422, 500, 503, 504});
+  });
+
+  test('the implied kinds of an endpoint with no body have 6 statuses and 18 kinds', () {
+    final implied = endpoint().impliedIssues;
+    expect(implied.map((info) => info.status).toSet(), {400, 406, 422, 500, 503, 504});
     expect(implied, hasLength(18));
   });
 
@@ -154,26 +166,36 @@ void main() {
   });
 
   group('documentedIssues', () {
-    test('CreateProduct documents the status map', () {
-      final codes = codesByStatus(createProduct);
-      expect(codes.keys, [400, 401, 403, 406, 408, 409, 413, 415, 422, 500, 503, 504]);
-      expect(codes[400], containsAll(['shop.unknown_supplier', 'shop.publish_requires_image', 'cadence.malformed']));
-      expect(codes[422], contains('cadence.required'));
-      expect(codes[401], {'cadence.authentication_required', 'cadence.authentication_invalid'});
-      expect(codes[403], {'cadence.forbidden', 'cadence.identity_unresolvable', 'cadence.insufficient_scope'});
-      expect(codes[409], {'shop.sku_taken', 'shop.supplier_inactive', 'cadence.idempotency_in_progress'});
-      expect(codes[422], containsAll(['cadence.idempotency_key_reused', 'cadence.required']));
-      expect(codes[406], {'cadence.not_acceptable'});
-      expect(codes[413], {'cadence.payload_too_large'});
-      expect(codes[415], {'cadence.unsupported_media_type'});
+    test('CreateProduct documents the statuses', () {
+      expect(codesByStatus(createProduct).keys, [400, 401, 403, 406, 408, 409, 413, 415, 422, 500, 503, 504]);
     });
 
-    test('each declared and each implied kind is at its own status', () {
-      final documented = createProduct.documentedIssues;
-      for (final info in {...createProduct.issues, ...createProduct.impliedIssues}) {
-        expect(documented[info.status], contains(info), reason: info.code);
-      }
-      expect(documented.values.expand((infos) => infos), hasLength(createProduct.impliedIssues.length + 5));
+    for (final (status, codes) in [
+      (400, containsAll(['shop.unknown_supplier', 'shop.publish_requires_image', 'cadence.malformed'])),
+      (401, {'cadence.authentication_required', 'cadence.authentication_invalid'}),
+      (403, {'cadence.forbidden', 'cadence.identity_unresolvable', 'cadence.insufficient_scope'}),
+      (406, {'cadence.not_acceptable'}),
+      (409, {'shop.sku_taken', 'shop.supplier_inactive', 'cadence.idempotency_in_progress'}),
+      (413, {'cadence.payload_too_large'}),
+      (415, {'cadence.unsupported_media_type'}),
+      (422, containsAll(['cadence.idempotency_key_reused', 'cadence.required'])),
+    ]) {
+      test('CreateProduct documents the kinds of $status', () {
+        expect(codesByStatus(createProduct)[status], codes);
+      });
+    }
+
+    for (final info in {...createProduct.issues, ...createProduct.impliedIssues}) {
+      test('the kind ${info.code} of CreateProduct is at its own status', () {
+        expect(createProduct.documentedIssues[info.status], contains(info));
+      });
+    }
+
+    test('CreateProduct documents each implied kind and its 5 declared kinds, one time each', () {
+      expect(
+        createProduct.documentedIssues.values.expand((infos) => infos),
+        hasLength(createProduct.impliedIssues.length + 5),
+      );
     });
 
     test('a ResponseSpec.problem adds its kinds at the status of the response', () {
