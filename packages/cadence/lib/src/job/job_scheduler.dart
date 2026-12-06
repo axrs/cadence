@@ -75,6 +75,8 @@ final class _SlotPass<D> {
   final List<DateTime> _open = [];
 
   /// Enqueues each of the [due] slots, the oldest first. Gives the slots with their actions.
+  ///
+  /// If the store cannot enqueue a slot, stops and gives that `Fail`.
   Future<Checked<List<ScheduledSlot>>> run(Iterable<DateTime> due) async {
     for (final slot in due) {
       final action = _actionFor();

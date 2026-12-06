@@ -116,6 +116,8 @@ extension SampleContract<T> on Contract<T> {
   /// Gives [count] values that the schema of this contract accepts. See `SampleSchema.samples`.
   ///
   /// The description has the name of the contract, so a `Lazy` reference to that name needs no `shapes`.
+  ///
+  /// If the sampler does not know a rule, or no sample passes the parse, gives a `Fail` with `NoSample`.
   Checked<List<T>> samples({int count = _defaultCount, int seed = 0, ParseContext context = const ParseContext()}) =>
       _samples(Sampler(Random(seed)), context, schema, count: count, description: describe());
 }

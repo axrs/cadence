@@ -140,5 +140,7 @@ abstract interface class RateLimitStore {
   /// If all policies let the request through, the store adds the cost to each counter and gives [Allowed]. If one
   /// policy refuses the request, the store adds the cost to no counter and gives [Limited]. Thus a request cannot
   /// use one policy and then fail another.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<RateLimitDecision>> consume(List<RateLimitCheck> checks, {required DateTime now});
 }

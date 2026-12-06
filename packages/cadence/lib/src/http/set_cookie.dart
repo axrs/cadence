@@ -147,6 +147,8 @@ final class SetCookie {
   ///
   /// The cookie has an empty value, `Max-Age=0` and an `Expires` date in the past. Give the same [prefix], [path]
   /// and [domain] as the cookie that you remove, else the browser keeps it. The checks are the same as in [of].
+  ///
+  /// If a part is not correct, gives a `Fail`, as [of] does.
   static Checked<SetCookie> expire(
     String name, {
     CookiePrefix prefix = .host,

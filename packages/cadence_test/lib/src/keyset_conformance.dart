@@ -33,6 +33,8 @@ abstract interface class KeysetUnderTest {
   /// Reads the page of the items that [request] asks for.
   ///
   /// A cursor key of a time is its RFC 3339 text in UTC, and the tie-breaker is the id.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<Page<KeysetItem>>> read(PageRequest<KeysetSort> request);
 
   /// Removes the items of the store after the suite.

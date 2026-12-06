@@ -18,6 +18,8 @@ abstract interface class OperationStore {
   Future<Checked<void>> create(StoredOperation operation);
 
   /// Gives the operation [id], or `null` if the store does not have it.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<StoredOperation?>> find(String id);
 
   /// Replaces the status of the operation `status.id`, and keeps its caller. If the store does not have it, gives a
@@ -30,6 +32,8 @@ abstract interface class OperationStore {
 
   /// Removes each finished operation whose last change is before [before], and gives the number of operations that
   /// it removed. Call it in a scheduled job.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<int>> purge({required DateTime before});
 }
 

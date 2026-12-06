@@ -40,11 +40,15 @@ abstract interface class FileSource {
   /// Gives the facts of the file at [path], or `Pass(null)` if there is no file at [path].
   ///
   /// A folder is not a file, so it gives `Pass(null)`.
+  ///
+  /// If the source cannot read the facts of the file, gives a `Fail`.
   Future<Checked<FileInfo?>> stat(String path);
 
   /// Gives the bytes of the file at [path], or only the bytes of the [range].
   ///
   /// The `StaticFiles` routes call this method after [stat], with a [range] inside the size of the file.
+  ///
+  /// If the source cannot read the file, gives a `Fail`.
   Future<Checked<Stream<List<int>>>> read(String path, {ByteRange? range});
 }
 

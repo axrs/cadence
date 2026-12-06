@@ -17,9 +17,13 @@ abstract interface class ItemWriter {
   MediaType get mediaType;
 
   /// Gives the bytes of the item with the Data [data].
+  ///
+  /// If the writer cannot encode [data], gives a `Fail`.
   Checked<List<int>> item(Object? data);
 
   /// Gives the bytes of the problem that ends the stream. The [problem] is the Data of the problem.
+  ///
+  /// If the writer cannot encode the [problem], gives a `Fail`.
   Checked<List<int>> problem(Object? problem, {required String code, String? requestId});
 }
 

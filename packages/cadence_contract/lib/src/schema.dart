@@ -139,6 +139,8 @@ abstract base class Schema<T> {
   ///
   /// Collect every issue. To parse a part of [data], call [parse] on the schema of the part. Then add the key or the
   /// index of the part to the paths of its issues with `Issues.prefixed`.
+  ///
+  /// If [data] does not agree with the schema, give a `Fail` with every issue.
   Checked<T> check(ParseContext context, Object? data);
 
   /// Returns the structural description of this schema.

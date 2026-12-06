@@ -240,6 +240,8 @@ final class EffectRoute<D> {
   String? orderingKeyOf(Object effect) => _orderingKey?.call(effect);
 
   /// Calls the handler with [effect]. Give only an effect that this route [accepts].
+  ///
+  /// If the handler fails, gives its `Fail`.
   Future<Checked<void>> handle(Object effect, EffectContext ctx, D deps) => _handle(effect, ctx, deps);
 
   @override

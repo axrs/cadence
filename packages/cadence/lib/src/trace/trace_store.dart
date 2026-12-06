@@ -75,12 +75,18 @@ final class StoredTrace {
 /// - `FileTraceStore` of `cadence_shelf` keeps each trace in a file on the local disk.
 abstract interface class TraceStore {
   /// Keeps the [trace]. A trace with the same request id replaces the earlier trace.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> save(StoredTrace trace);
 
   /// Gives the trace of the request [requestId], or `null` if the store does not have it.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<StoredTrace?>> find(String requestId);
 
   /// Gives a maximum of [limit] traces, the most recent first.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<List<StoredTrace>>> recent({int limit = 50});
 }
 

@@ -50,7 +50,9 @@ final class Operations<D> {
       ),
   ];
 
-  /// Gives the operation [id] if the caller of [ctx] started it. Else gives `NotFound`.
+  /// Gives the operation [id] if the caller of [ctx] started it. Else gives a `Fail` with `NotFound`.
+  ///
+  /// If the store fails, gives its `Fail`.
   Future<Checked<StoredOperation>> owned(OperationStore operations, RequestContext ctx, String id) async {
     final StoredOperation? found;
     switch (await operations.find(id)) {

@@ -66,5 +66,7 @@ final class CloudEvent {
 /// `UpstreamFailed` or `Unavailable`. Then the relay tries the effect again.
 abstract interface class EventPublisher {
   /// Sends the [event] to its topic.
+  ///
+  /// If the publisher cannot send the event, gives a `Fail`.
   Future<Checked<void>> publish(CloudEvent event);
 }

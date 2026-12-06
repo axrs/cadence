@@ -30,6 +30,8 @@ final class ResolvedVersion {
 ///
 /// A media type source reads the [accept] header that the engine parsed before. Thus the engine parses `Accept` one
 /// time for each request. The package does not export this function.
+///
+/// Gives a `Fail` in the same cases as `VersionPolicy.resolve`.
 Checked<ResolvedVersion> resolveVersionWith(
   VersionPolicy policy,
   AcceptHeader accept,
@@ -56,6 +58,8 @@ extension VersionResolution on VersionPolicy {
   /// The issue of step 4 or 5 has the source and the pointer of the source that gave the version.
   ///
   /// This method does not throw.
+  ///
+  /// If a step gives a status, the result is a `Fail` with the issue of that step.
   Checked<ResolvedVersion> resolve(RawRequest request, {required DateTime now}) => _resolve(request, now, null);
 
   /// Finds the version of the [request] at the time [now], as [resolve] does.

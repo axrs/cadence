@@ -182,6 +182,8 @@ abstract interface class JobStore {
   /// - If the store has a job with the same `jobId`, give `Pass` and do not add a second job.
   /// - The job can have a `dedupeKey`. If a job with the same name and key waits in the queue, give `Pass`. Do not
   ///   add the job.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> enqueue(QueuedJob job);
 
   /// Claims a maximum of [limit] jobs of the [queue] that are due now, in the sequence of their due time.
@@ -189,6 +191,8 @@ abstract interface class JobStore {
   /// A job can be claimed if it is queued and due, or if the lease of its last claim ended. The claim holds each job
   /// for [lease], and adds one to its attempts. If the worker stops, another worker can claim the job after the
   /// lease.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease});
 
   /// Records that the job [jobId] is `JobState.done` or `JobState.cancelled`, with an optional [note].
@@ -235,5 +239,7 @@ abstract interface class JobStore {
   /// The `ScheduledRun.openSlot` is the oldest `scheduledFor` of a job with the name [name] that is queued or
   /// claimed. The scheduler of the `JobRunner` calls this method to find the slots that it must enqueue, and to
   /// apply the overlap rule. If the store gives no `openSlot`, the scheduler sees only the state of the latest slot.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<ScheduledRun?>> lastScheduled(String name);
 }

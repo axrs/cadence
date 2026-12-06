@@ -128,6 +128,8 @@ List<String> _wires(Set<FilterOp> ops) => [
 ];
 
 /// Reads the filters of [set] from [query]. Each issue has a path relative to the query.
+///
+/// If a filter is not correct, gives a `Fail` with every issue.
 Checked<T> readFilters<T>(FilterSet<T> set, ParseContext context, Map<String, List<String>> query) {
   final issues = <Issue>[];
   final groups = <String, List<(String, String)>>{};

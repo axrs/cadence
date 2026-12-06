@@ -115,12 +115,16 @@ abstract interface class SessionStore {
   Future<Checked<void>> create(Session session);
 
   /// Gives the session with the [hash], or `Pass(null)` if there is no live session at [now].
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<Session?>> find(SessionHash hash, {required DateTime now});
 
   /// Sets the time of the last use of the session [hash] to [now]. The idle end moves, but the absolute end does
   /// not move.
   ///
   /// Gives `Pass(false)` if there is no live session at [now].
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<bool>> touch(SessionHash hash, {required DateTime now});
 
   /// Moves the live session [hash] to [newHash] as one atomic operation, and sets the time of the last use to [now].
@@ -128,6 +132,8 @@ abstract interface class SessionStore {
   /// If you give [data], it replaces the data of the session. The subject, the login time and the absolute end do
   /// not change. After the call, [hash] finds no session. If two calls rotate the same session at the same time,
   /// only one gets the session. Gives `Pass(null)` if there is no live session at [now].
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<Session?>> rotate(
     SessionHash hash,
     SessionHash newHash, {
@@ -136,8 +142,12 @@ abstract interface class SessionStore {
   });
 
   /// Removes the session [hash]. If there is no such session, the result is also a `Pass`.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> delete(SessionHash hash);
 
   /// Removes each session that is not live at [now], and gives the count of removed sessions.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<int>> purge({required DateTime now});
 }

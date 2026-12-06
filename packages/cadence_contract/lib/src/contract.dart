@@ -37,6 +37,8 @@ final class Contract<T> {
   Object? dataOf(T value) => toData(value);
 
   /// Parses [data] with the [schema]. This method does not throw.
+  ///
+  /// If [data] does not agree with the [schema], gives a `Fail` with every issue.
   Checked<T> parse(Object? data, {ParseContext context = const ParseContext()}) => schema.parse(data, context: context);
 
   /// Makes the Data of [value], and makes sure that the [schema] can parse it again.

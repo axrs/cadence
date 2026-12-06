@@ -13,6 +13,8 @@ import 'paging.dart';
 /// Reads `limit`, `sort` and `cursor` from [query] with [paging]. Each issue has a path relative to the query.
 ///
 /// The verifier of the policy in [context] verifies the cursor. With no verifier, the cursor is `InvalidCursor`.
+///
+/// If `limit`, `sort` or `cursor` is not correct, gives a `Fail` with every issue.
 Checked<PageRequest<S>> readPage<S extends Enum>(
   Paging<S> paging,
   ParseContext context,

@@ -37,6 +37,8 @@ final class SseWriter implements ItemWriter {
   /// Gives the bytes of the event of the item [value], with the Data [data].
   ///
   /// If [value] implements [SseEvent], the event has its id, its name and its retry time.
+  ///
+  /// If [data] cannot be JSON, gives a `Fail`.
   Checked<List<int>> event(Object? data, Object? value) => _json(data).map((text) {
     final lines = StringBuffer();
     if (value case final SseEvent meta) {

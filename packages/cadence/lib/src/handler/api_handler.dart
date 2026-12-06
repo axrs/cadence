@@ -25,9 +25,13 @@ sealed class ApiHandler<I> {
   const ApiHandler();
 
   /// Checks that the caller can do this request. The default passes. Do not throw.
+  ///
+  /// If the caller cannot do the request, give a `Fail`. The engine then sends `403`, or `404` for a `NotFound` kind.
   FutureOr<Checked<void>> ensureAuthorized(I incoming, RequestContext ctx) => Checked.ok;
 
   /// Checks that the caller paid for this feature. The default passes. Do not throw.
+  ///
+  /// If the caller did not pay, give a `Fail`. The engine then sends `402`.
   FutureOr<Checked<void>> ensurePaid(I incoming, RequestContext ctx) => Checked.ok;
 }
 
@@ -72,6 +76,8 @@ abstract base class ResourceHandler<I, R> extends ApiHandler<I> {
   Future<Lookup<R>> load(I incoming, RequestContext ctx);
 
   /// Checks that the caller can use the [resource]. The default gives `Pass`.
+  ///
+  /// If the caller cannot use the [resource], give a `Fail`. The engine then sends `403`, or `404` for a `NotFound` kind.
   FutureOr<Checked<void>> ensureAuthorizedFor(I incoming, R resource, RequestContext ctx) => Checked.ok;
 
   /// The entity tag of the [resource] for the `ETag` header, or `null` if the resource has no entity tag.

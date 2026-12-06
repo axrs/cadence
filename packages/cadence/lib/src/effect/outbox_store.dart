@@ -114,6 +114,8 @@ abstract interface class OutboxStore {
   ///
   /// Keep the sequence of each `orderingKey`. Do not give an entry if an earlier entry with the same key is pending
   /// or claimed. A delivered entry or a dead entry does not stop the next entry.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<List<OutboxEntry>>> claim({required int limit, required Duration lease, required Duration eagerGrace});
 
   /// Records that the effect [effectId] was delivered. The entry is not claimed again.

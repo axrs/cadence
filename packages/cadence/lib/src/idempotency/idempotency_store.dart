@@ -158,15 +158,21 @@ abstract interface class IdempotencyStore {
   /// Claims the [key] for a request with the [fingerprint]. The claim stays for a maximum of [lease].
   ///
   /// The result is [Fresh], [Replay], [InProgress] or [KeyReused].
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<IdempotencyClaim>> claim(IdempotencyScopedKey key, String fingerprint, {required Duration lease});
 
   /// Keeps the [response] of the claimed [key] for [retention].
   ///
   /// Call this method in the unit of work of the request. The response then commits or rolls back with the data.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> complete(IdempotencyScopedKey key, StoredResponse response, {required Duration retention});
 
   /// Removes the claim on the [key] after a rollback. Then the client can send the same key again.
   ///
   /// If the claim was in the transaction that rolled back, this method does nothing.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> release(IdempotencyScopedKey key);
 }

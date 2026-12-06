@@ -28,6 +28,8 @@ abstract interface class OutboxStoreUnderTest {
   ///
   /// If [commit] is true and the append passes, the work commits. Else the work rolls back.
   /// Returns the result of the append.
+  ///
+  /// If the append fails, gives its `Fail`.
   Future<Checked<void>> appendInWork(List<EffectEnvelope> envelopes, {required bool commit});
 
   /// Makes the store of another relay, which works at the same time as [store].

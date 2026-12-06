@@ -26,6 +26,8 @@ const List<FilterRow> filterRows = [
 /// A store with filters in a conformance test. The store holds [filterRows].
 abstract interface class FilterUnderTest {
   /// Returns the ids of the rows that [filters] select, in the sequence of the id.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<List<String>>> idsOf(Map<String, Filter<Object?>?> filters);
 
   /// Removes the rows of the store after the suite.

@@ -97,6 +97,8 @@ abstract interface class AnalyticsSink {
   const factory AnalyticsSink.none() = _NoSink;
 
   /// Sends the [event]. This method does not throw.
+  ///
+  /// If the sink cannot send the event, gives a `Fail`.
   Future<Checked<void>> send(AnalyticsEvent event);
 }
 

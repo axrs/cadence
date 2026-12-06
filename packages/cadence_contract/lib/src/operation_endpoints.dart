@@ -39,6 +39,8 @@ abstract final class OperationEndpoints {
   static ClientRequestParts toRequest(String id) => .new(path: {'operationId': id});
 
   /// Reads the id of the operation from the path.
+  ///
+  /// If the `operationId` of the path is empty, gives a `Fail` with the issue of the path.
   static Checked<String> readId(RequestReader r) {
     final id = r.path('operationId', const TextRule(minLength: 1));
     return r.build(() => id.value);
