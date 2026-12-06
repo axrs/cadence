@@ -56,25 +56,35 @@ const _metric = Metric(
 );
 
 void main() {
-  test('MetricsInterceptor gives the duration with the route template, never the raw path', () async {
-    final keep = _Keep();
-    final app = App.build<String, String>(
-      routes: [Route<String, String>.of(_getProduct, (_) => const _Empty())],
-      root: 'root',
-      interceptors: [MetricsInterceptor(keep)],
-      observability: Observability(logs: LogPolicy.json(write: (_) {})),
-    ).valueOrNull!;
-    await app.handle(_get('/products/prd_1'));
-    await app.handle(_get('/products/prd_2'));
-    await app.handle(_get('/orders/1'));
-    expect(keep.metrics, hasLength(2), reason: 'a request with no route does not reach the interceptors');
-    final metric = keep.metrics.first;
-    expect(metric.name, 'http.server.request.duration');
-    expect(metric.kind, MetricKind.histogram);
-    expect(metric.unit, 'ms');
-    expect(metric.value, greaterThanOrEqualTo(0));
-    expect(metric.dimensions, {'method': 'GET', 'route': '/products/:productId', 'status': '204', 'version': '1'});
-    expect(keep.metrics.last.dimensions, metric.dimensions);
+  group('MetricsInterceptor', () {
+    late _Keep keep;
+    setUp(() async {
+      keep = _Keep();
+      final app = App.build<String, String>(
+        routes: [Route<String, String>.of(_getProduct, (_) => const _Empty())],
+        root: 'root',
+        interceptors: [MetricsInterceptor(keep)],
+        observability: Observability(logs: LogPolicy.json(write: (_) {})),
+      ).valueOrNull!;
+      await app.handle(_get('/products/prd_1'));
+      await app.handle(_get('/products/prd_2'));
+      await app.handle(_get('/orders/1'));
+    });
+
+    test('gives no metric for a request with no route, because it does not reach the interceptors', () {
+      expect(keep.metrics, hasLength(2));
+    });
+
+    test('gives the duration as a histogram in milliseconds', () {
+      final metric = keep.metrics.first;
+      expect((metric.name, metric.kind, metric.unit), ('http.server.request.duration', MetricKind.histogram, 'ms'));
+      expect(metric.value, greaterThanOrEqualTo(0));
+    });
+
+    test('gives the route template, never the raw path', () {
+      final dimensions = {'method': 'GET', 'route': '/products/:productId', 'status': '204', 'version': '1'};
+      expect(keep.metrics.map((metric) => metric.dimensions), [dimensions, dimensions]);
+    });
   });
 
   test('an export that throws does not change the response', () async {

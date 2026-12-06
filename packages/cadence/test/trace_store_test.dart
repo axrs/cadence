@@ -13,6 +13,10 @@ DecisionTrace _trace(String requestId, {int status = 200, List<TraceStep> steps 
 StoredTrace _stored(String requestId, {int status = 200}) =>
     StoredTrace.of(_trace(requestId, status: status)).valueOrNull!;
 
+/// The request ids of the recent traces of the [store].
+Future<List<String>> _recentIds(TraceStore store) async =>
+    (await store.recent()).valueOrNull!.map((trace) => trace.requestId).toList();
+
 void main() {
   group('StoredTrace', () {
     test('of gives the JSON Data of the trace, after the redaction', () {
@@ -32,43 +36,66 @@ void main() {
           steps: const [NoteRecorded(.zero, 'ratio', double.nan), NoteRecorded(.zero, 'max', double.infinity)],
         ),
       ).valueOrNull;
-      expect([for (final step in stored!.data['steps']! as List) (step as Map)['value']], ['NaN', 'Infinity']);
+      expect((stored!.data['steps']! as List).map((step) => (step as Map)['value']), ['NaN', 'Infinity']);
     });
 
-    test('fromData reads the Data again, and reports each problem of bad Data', () {
+    test('fromData reads the Data again', () {
       final stored = _stored('req_1', status: 404);
       final read = StoredTrace.fromData(stored.data).valueOrNull!;
       expect((read.requestId, read.status), ('req_1', 404));
       expect(read.data, stored.data);
+    });
 
+    test('fromData reports each problem of bad Data', () {
       final issues = StoredTrace.fromData({'requestId': 3, 'status': 'ok'}).issuesOrNull!;
-      expect([for (final issue in issues) issue.at.pointer], unorderedEquals(['/requestId', '/status', '/startedAt']));
+      expect(issues.map((issue) => issue.at.pointer), unorderedEquals(['/requestId', '/status', '/startedAt']));
+    });
+
+    test('fromData fails for Data that is not an object', () {
       expect(StoredTrace.fromData('text').issuesOrNull, isNotNull);
     });
   });
 
   group('RingBufferTraceStore', () {
-    test('finds a trace by its request id, and gives the recent traces first', () async {
-      final store = RingBufferTraceStore();
-      for (final id in ['req_1', 'req_2', 'req_3']) {
-        await store.save(_stored(id));
-      }
-      expect((await store.find('req_2')).valueOrNull?.requestId, 'req_2');
-      expect((await store.find('req_9')).valueOrNull, isNull);
-      expect([for (final trace in (await store.recent()).valueOrNull!) trace.requestId], ['req_3', 'req_2', 'req_1']);
-      expect((await store.recent(limit: 1)).valueOrNull!.single.requestId, 'req_3');
+    group('with three traces', () {
+      late RingBufferTraceStore store;
+      setUp(() async {
+        store = RingBufferTraceStore();
+        await store.save(_stored('req_1'));
+        await store.save(_stored('req_2'));
+        await store.save(_stored('req_3'));
+      });
+
+      test('finds a trace by its request id', () async {
+        expect((await store.find('req_2')).valueOrNull?.requestId, 'req_2');
+        expect((await store.find('req_9')).valueOrNull, isNull);
+      });
+
+      test('gives the recent traces first', () async {
+        expect(await _recentIds(store), ['req_3', 'req_2', 'req_1']);
+        expect((await store.recent(limit: 1)).valueOrNull!.single.requestId, 'req_3');
+      });
     });
 
-    test('a full store removes the oldest trace, and a new trace with the same id replaces the old one', () async {
-      final store = RingBufferTraceStore(capacity: 2);
-      await store.save(_stored('req_1'));
-      await store.save(_stored('req_2'));
-      await store.save(_stored('req_1', status: 500));
-      expect([for (final trace in (await store.recent()).valueOrNull!) trace.requestId], ['req_1', 'req_2']);
-      expect((await store.find('req_1')).valueOrNull?.status, 500);
-      await store.save(_stored('req_3'));
-      expect(store.length, 2);
-      expect((await store.find('req_2')).valueOrNull, isNull);
+    group('with a capacity of 2', () {
+      late RingBufferTraceStore store;
+      setUp(() async {
+        store = RingBufferTraceStore(capacity: 2);
+        await store.save(_stored('req_1'));
+        await store.save(_stored('req_2'));
+        await store.save(_stored('req_1', status: 500));
+      });
+
+      test('replaces the old trace with a new trace with the same id', () async {
+        expect(await _recentIds(store), ['req_1', 'req_2']);
+        expect((await store.find('req_1')).valueOrNull?.status, 500);
+      });
+
+      test('removes the oldest trace when it is full', () async {
+        await store.save(_stored('req_3'));
+        expect(store.length, 2);
+        expect((await store.find('req_2')).valueOrNull, isNull);
+      });
     });
   });
 }

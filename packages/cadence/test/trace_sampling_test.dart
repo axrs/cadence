@@ -96,7 +96,7 @@ void main() {
 
     test('a rate keeps that part of the matching requests', () {
       final sampling = TraceSampling.rules([KeepWhen.any(rate: 0.1)], random: Random(1));
-      final kept = [for (var i = 0; i < 2000; i++) sampling.keeps(_trace(), request)].where((keep) => keep).length;
+      final kept = List.generate(2000, (_) => sampling.keeps(_trace(), request)).where((keep) => keep).length;
       expect(kept, inInclusiveRange(150, 250));
     });
 

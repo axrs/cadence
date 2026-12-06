@@ -60,31 +60,50 @@ void main() {
       expect('$_request', _request.traceparent);
     });
 
-    test('parse gives null for a text that is not a traceparent, or has an id of zeros', () {
-      expect(SpanContext.parse(null), isNull);
-      expect(SpanContext.parse(''), isNull);
-      expect(SpanContext.parse('00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7'), isNull);
-      expect(SpanContext.parse('00-${'0' * 32}-00f067aa0ba902b7-01'), isNull);
-      expect(SpanContext.parse('00-4bf92f3577b34da6a3ce929d0e0e4736-${'0' * 16}-01'), isNull);
-      expect(SpanContext.parse('00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01'), isNull);
-    });
+    for (final (name, text) in [
+      ('no text', null),
+      ('an empty text', ''),
+      ('a text with no flags', '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7'),
+      ('a trace id of zeros', '00-${'0' * 32}-00f067aa0ba902b7-01'),
+      ('a span id of zeros', '00-4bf92f3577b34da6a3ce929d0e0e4736-${'0' * 16}-01'),
+      ('an id in uppercase', '00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01'),
+      ('the version ff', 'ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'),
+      ('more fields in the version 00', '${_request.traceparent}-extra'),
+      ('a higher version with bad flags', '01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01x'),
+    ]) {
+      test('parse gives null for $name', () {
+        expect(SpanContext.parse(text), isNull);
+      });
+    }
 
-    test('parse refuses the version ff and more fields in 00, and reads the first fields of a higher version', () {
-      expect(SpanContext.parse('ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'), isNull);
-      expect(SpanContext.parse('${_request.traceparent}-extra'), isNull);
-      expect(SpanContext.parse('01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra'), _request);
-      expect(SpanContext.parse('01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'), _request);
-      expect(SpanContext.parse('01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01x'), isNull);
-    });
+    for (final (name, text) in [
+      ('with no more fields', '01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'),
+      ('with more fields', '01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra'),
+    ]) {
+      test('parse reads the first fields of a higher version $name', () {
+        expect(SpanContext.parse(text), _request);
+      });
+    }
 
-    test('traceIdOf keeps a W3C id, converts an X-Ray id, and makes a new id for another text', () {
-      expect(SpanContext.traceIdOf(_request.traceId), _request.traceId);
-      expect(
-        SpanContext.traceIdOf('Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1'),
+    for (final (name, text, traceId) in [
+      ('keeps a W3C id', _request.traceId, _request.traceId),
+      (
+        'converts an X-Ray header',
+        'Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1',
         '5759e988bd862e3fe1be46a994272793',
-      );
-      expect(SpanContext.traceIdOf('1-5759e988-bd862e3fe1be46a994272793'), '5759e988bd862e3fe1be46a994272793');
+      ),
+      ('converts an X-Ray id', '1-5759e988-bd862e3fe1be46a994272793', '5759e988bd862e3fe1be46a994272793'),
+    ]) {
+      test('traceIdOf $name', () {
+        expect(SpanContext.traceIdOf(text), traceId);
+      });
+    }
+
+    test('traceIdOf makes a new id for another text', () {
       expect(SpanContext.traceIdOf('trace_1'), matches(RegExp(r'^[0-9a-f]{32}$')));
+    });
+
+    test('of makes a new context with no trace id, and keeps a W3C trace id', () {
       final made = SpanContext.of(null);
       expect((made.traceId.length, made.spanId.length), (32, 16));
       expect(SpanContext.of(_request.traceId).traceId, _request.traceId);
@@ -144,9 +163,7 @@ void main() {
       await outbox.append([envelope(traceparent: _request.traceparent)]);
       await relay().runOnce();
       final span = keep.spans.single;
-      expect(span.name, 'cadence.effect.deliver Indexed');
-      expect(span.kind, SpanKind.producer);
-      expect(span.error, isFalse);
+      expect((span.name, span.kind, span.error), ('cadence.effect.deliver Indexed', SpanKind.producer, false));
       expect(span.end.difference(span.start), const Duration(milliseconds: 5));
       expect(span.attributes, {
         'cadence.effect': 'Indexed',
@@ -154,7 +171,7 @@ void main() {
         'cadence.attempt': 1,
         'cadence.request_id': 'req_1',
       });
-      expect([for (final link in span.links) (link.traceId, link.spanId)], [(_request.traceId, _request.spanId)]);
+      expect(span.links.map((link) => (link.traceId, link.spanId)), [(_request.traceId, _request.spanId)]);
       expect(span.traceId, isNot(_request.traceId));
       expect(contexts.single.traceparent, '00-${span.traceId}-${span.spanId}-01');
     });
@@ -208,9 +225,7 @@ void main() {
     test('each attempt records a consumer span with a link to the span that enqueued the job', () async {
       await runner.attempt(queued('a', traceparent: _request.traceparent), attempt: 2);
       final span = keep.spans.single;
-      expect(span.name, 'cadence.job Reindex');
-      expect(span.kind, SpanKind.consumer);
-      expect(span.error, isFalse);
+      expect((span.name, span.kind, span.error), ('cadence.job Reindex', SpanKind.consumer, false));
       expect(span.attributes, {
         'cadence.job': 'Reindex',
         'cadence.job_id': 'job_1',
@@ -218,7 +233,7 @@ void main() {
         'cadence.queue': 'standard',
         'cadence.request_id': 'req_1',
       });
-      expect([for (final link in span.links) (link.traceId, link.spanId)], [(_request.traceId, _request.spanId)]);
+      expect(span.links.map((link) => (link.traceId, link.spanId)), [(_request.traceId, _request.spanId)]);
       // The effects of the job link to the span of the job.
       expect(outbox.records.single.envelope.traceparent, '00-${span.traceId}-${span.spanId}-01');
     });

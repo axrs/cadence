@@ -18,12 +18,13 @@ TraceRecorder recorder({int maxSteps = 500}) => TraceRecorder(
 
 void main() {
   group('Node', () {
-    test('wire names are unique and in snake case', () {
+    test('wire names are unique', () {
       final names = Node.values.map((n) => n.wireName).toList();
       expect(names.toSet(), hasLength(names.length));
-      for (final name in names) {
-        expect(name, matches(RegExp(r'^[a-z]+(_[a-z]+)*$')), reason: name);
-      }
+    });
+
+    test('wire names are in snake case', () {
+      expect(Node.values.map((n) => n.wireName), everyElement(matches(RegExp(r'^[a-z]+(_[a-z]+)*$'))));
     });
 
     test('the nodes of each phase follow the order of the diagram', () {
@@ -47,17 +48,25 @@ void main() {
       expect(trace.steps.map((s) => s.at.inMicroseconds), [10, 20, 30]);
       expect(trace.steps[0], isA<NodeVisited>().having((s) => s.node, 'node', Node.isServiceAvailable));
       expect(trace.steps[1], isA<NoteRecorded>().having((s) => s.value, 'value', 't_42'));
-      expect(trace.duration.inMicroseconds, 40);
-      expect(trace.status, 403);
-      expect(trace.terminalNode, Node.isForbidden);
-      expect(trace.endpoint, 'CreateRefund');
+    });
+
+    test('finish gives the duration, the status, the terminal node and the endpoint', () {
+      final trace = (recorder()..visit(.isForbidden, .fail)).finish(
+        status: 403,
+        terminalNode: .isForbidden,
+        endpoint: 'CreateRefund',
+      );
+      expect(trace.duration.inMicroseconds, 20);
+      expect((trace.status, trace.terminalNode, trace.endpoint), (403, Node.isForbidden, 'CreateRefund'));
     });
 
     test('keeps a maximum of maxSteps steps and counts the others', () {
-      final rec = recorder(maxSteps: 2);
-      for (var i = 0; i < 5; i++) {
-        rec.note('n', i);
-      }
+      final rec = recorder(maxSteps: 2)
+        ..note('n', 0)
+        ..note('n', 1)
+        ..note('n', 2)
+        ..note('n', 3)
+        ..note('n', 4);
       final trace = rec.finish(status: 200, terminalNode: .toContent);
       expect(trace.steps, hasLength(2));
       expect(trace.droppedSteps, 3);

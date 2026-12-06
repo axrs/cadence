@@ -41,30 +41,38 @@ void main() {
     );
   });
 
-  test('the registry records the standard metrics of each request, with the status class of the duration', () async {
-    final registry = MetricRegistry(random: Random(1));
-    final app = App.build<String, String>(
-      routes: [Route<String, String>.of(_getProduct, (_) => const _Empty())],
-      root: 'root',
-      work: const UnitOfWork.none(reason: 'test'),
-      observability: Observability(
-        logs: LogPolicy.json(write: (_) {}),
-        metrics: registry,
-      ),
-    ).valueOrNull!;
-    await app.handle(_get('/products/prd_1'));
-    await app.handle(_get('/products/prd_2'));
-    await app.handle(_get('/orders/1'));
+  group('the registry', () {
+    late MetricRegistry registry;
+    setUp(() async {
+      registry = MetricRegistry(random: Random(1));
+      final app = App.build<String, String>(
+        routes: [Route<String, String>.of(_getProduct, (_) => const _Empty())],
+        root: 'root',
+        work: const UnitOfWork.none(reason: 'test'),
+        observability: Observability(
+          logs: LogPolicy.json(write: (_) {}),
+          metrics: registry,
+        ),
+      ).valueOrNull!;
+      await app.handle(_get('/products/prd_1'));
+      await app.handle(_get('/products/prd_2'));
+      await app.handle(_get('/orders/1'));
+    });
 
-    final timers = registry.toData()['timers']! as Map<String, Object?>;
-    expect(timers.keys, [
-      'http.server.request.duration{method=GET,route=/products/:productId,status=2xx,version=1}',
-      'http.server.request.duration{method=GET,route=unmatched,status=4xx,version=1}',
-    ]);
-    expect((timers.values.first! as Map)['count'], 2);
-    final meters = registry.toData(filter: 'cadence.issues')['meters']! as Map<String, Object?>;
-    expect(meters.keys, ['cadence.issues{code=cadence.not_found,source=resource,status=404}']);
-    expect((meters.values.single! as Map)['count'], 1);
+    test('records the duration of each request, with the status class', () {
+      final timers = registry.toData()['timers']! as Map<String, Object?>;
+      expect(timers.keys, [
+        'http.server.request.duration{method=GET,route=/products/:productId,status=2xx,version=1}',
+        'http.server.request.duration{method=GET,route=unmatched,status=4xx,version=1}',
+      ]);
+      expect((timers.values.first! as Map)['count'], 2);
+    });
+
+    test('records each issue as a meter', () {
+      final meters = registry.toData(filter: 'cadence.issues')['meters']! as Map<String, Object?>;
+      expect(meters.keys, ['cadence.issues{code=cadence.not_found,source=resource,status=404}']);
+      expect((meters.values.single! as Map)['count'], 1);
+    });
   });
 
   test('a gauge keeps the last value, and a histogram with no unit is not a timer', () {
