@@ -114,32 +114,48 @@ void main() {
     );
   });
 
-  test('a commit stores the jobs in the outbox, and gives them to the job store after the response', () async {
+  test('a commit stores the jobs in the outbox, and not yet in the job store', () async {
     final handled = await post('1', afterResponse: false);
     expect(handled.response.status, 204);
     expect(outbox.log.where((line) => line.startsWith('append')), hasLength(2));
     expect(store.queued, isEmpty);
+  });
 
-    await handled.afterResponse!();
-    final [first, second] = store.queued;
-    final ids = [for (final effect in handled.effects) effect.record.effectId];
-    expect(
-      (first.jobId, first.name, first.input, first.dueAt),
-      (
-        ids[0],
-        'GenerateThumbnails',
-        'files/1',
-        first.enqueuedAt,
-      ),
-    );
-    expect((second.jobId, second.dedupeKey), (ids[1], 'thumbs:1'));
-    expect(second.dueAt.difference(second.enqueuedAt), const Duration(minutes: 5));
-    expect(first.requestId, 'req_test');
-    // Each job links to the server span of the request.
-    expect(first.traceparent, handled.trace.span.traceparent);
-    expect(outbox.records.first.envelope.traceparent, handled.trace.span.traceparent);
-    // The engine gives each effect the time of the clock of the app.
-    expect(outbox.records.first.envelope.recordedAt, DateTime.utc(2026, 12, 8, 10));
+  group('after the response', () {
+    Future<Handled> delivered() async {
+      final handled = await post('1', afterResponse: false);
+      await handled.afterResponse!();
+      return handled;
+    }
+
+    test('the job store has each job, with the id of its effect', () async {
+      final handled = await delivered();
+      final [first, second] = store.queued;
+      final ids = handled.effects.map((effect) => effect.record.effectId).toList();
+      expect(
+        (first.jobId, first.name, first.input, first.dueAt),
+        (ids[0], 'GenerateThumbnails', 'files/1', first.enqueuedAt),
+      );
+      expect((second.jobId, second.dedupeKey), (ids[1], 'thumbs:1'));
+    });
+
+    test('a job with a delay is due after the delay', () async {
+      await delivered();
+      final second = store.queued.last;
+      expect(second.dueAt.difference(second.enqueuedAt), const Duration(minutes: 5));
+    });
+
+    test('each job links to the request and to the server span of the request', () async {
+      final handled = await delivered();
+      expect(store.queued.first.requestId, 'req_test');
+      expect(store.queued.first.traceparent, handled.trace.span.traceparent);
+      expect(outbox.records.first.envelope.traceparent, handled.trace.span.traceparent);
+    });
+
+    test('the engine gives each effect the time of the clock of the app', () async {
+      await delivered();
+      expect(outbox.records.first.envelope.recordedAt, DateTime.utc(2026, 12, 8, 10));
+    });
   });
 
   test('the relay gives each job that the engine did not give', () async {
@@ -170,23 +186,32 @@ void main() {
     expect(store.queued, isEmpty);
   });
 
-  test('the route decodes only correct Data', () {
-    final route = app.effectRegistry.routeNamed(EnqueueJob.routeName)!;
-    final data = route.encode(EnqueueJob.of(thumbnails, 'files/1', dedupeKey: 'k')).valueOrNull;
-    expect(data, {'job': 'GenerateThumbnails', 'input': 'files/1', 'delayMs': 0, 'dedupeKey': 'k'});
-    expect(route.decode(data).valueOrNull, EnqueueJob.of(thumbnails, 'files/1', dedupeKey: 'k'));
+  group('the route', () {
+    EffectRoute<Deps> route() => app.effectRegistry.routeNamed(EnqueueJob.routeName)!;
+
+    test('encodes an EnqueueJob, and decodes the same effect', () {
+      final data = route().encode(EnqueueJob.of(thumbnails, 'files/1', dedupeKey: 'k')).valueOrNull;
+      expect(data, {'job': 'GenerateThumbnails', 'input': 'files/1', 'delayMs': 0, 'dedupeKey': 'k'});
+      expect(route().decode(data).valueOrNull, EnqueueJob.of(thumbnails, 'files/1', dedupeKey: 'k'));
+    });
+
     for (final bad in <Object?>[
       'x',
       {'job': 'GenerateThumbnails', 'delayMs': -1},
       {'job': 'GenerateThumbnails', 'dedupeKey': 1},
       {'job': 'Other'},
     ]) {
-      expect(route.decode(bad).issuesOrNull!.single.code, 'cadence.contract_violation', reason: '$bad');
+      test('refuses the Data $bad', () {
+        expect(route().decode(bad).issuesOrNull!.single.code, 'cadence.contract_violation');
+      });
     }
-    final unknown = route.decode({'job': 'Other'}).issuesOrNull!.single.causes!.single;
-    expect((unknown.code, unknown.at.pointer), ('cadence.not_one_of', '/job'));
-    expect(unknown.params, {
-      'allowed': ['GenerateThumbnails'],
+
+    test('gives the allowed jobs for an unknown job', () {
+      final unknown = route().decode({'job': 'Other'}).issuesOrNull!.single.causes!.single;
+      expect((unknown.code, unknown.at.pointer), ('cadence.not_one_of', '/job'));
+      expect(unknown.params, {
+        'allowed': ['GenerateThumbnails'],
+      });
     });
   });
 

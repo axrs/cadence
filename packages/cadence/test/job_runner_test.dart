@@ -113,6 +113,16 @@ final _effects = EffectRegistry<String>([
   ),
 ]);
 
+/// Builds an app with the job `Reindex`, which writes its log lines to [lines].
+App<String, String> loggedApp(List<String> lines) => App.build<String, String>(
+  routes: const [],
+  root: 'deps',
+  work: FakeUnitOfWork<String>(),
+  effects: EffectHandling(registry: _effects, outbox: (_) => FakeOutboxStore()),
+  jobs: Jobs(registry: JobRegistry([reindex]), store: (_) => MemoryJobStore()),
+  observability: Observability(logs: LogPolicy.json(write: lines.add)),
+).valueOrNull!;
+
 void main() {
   late FakeUnitOfWork<String> work;
   late FakeOutboxStore outbox;
@@ -146,21 +156,33 @@ void main() {
       if (line.startsWith('append')) line.split(' ')[1],
   ];
 
-  test('a passed attempt runs in its own work, adds the outbox effects, and commits', () async {
-    final attempt = await runner.attempt(queued('p1'), attempt: 2);
-    expect(attempt.passed, isTrue);
-    expect(attempt.outcome, const JobOutcome.done(note: 'deps'));
-    expect(attempt.attempt, 2);
-    expect(work.log, ['begin#1', 'commit#1']);
-    expect(work.works.single.id, 'job_1');
-    expect(work.works.single.options.scope, WorkScope.attempt);
-    expect(work.works.single.options.readOnly, isFalse);
-    expect(attempt.notes, {'work': 'job_1'});
-    expect(appended(), ['Indexed']);
-    expect(outbox.records.single.envelope.endpoint, 'Reindex');
-    expect(outbox.records.single.envelope.traceId, 'trace_1');
-    expect(handled, ['purged /search/p1 with deps']);
-    expect(attempt.effects, hasLength(2));
+  group('a passed attempt', () {
+    test('gives the outcome of the handler, with the number of the attempt', () async {
+      final attempt = await runner.attempt(queued('p1'), attempt: 2);
+      expect((attempt.passed, attempt.attempt), (true, 2));
+      expect(attempt.outcome, const JobOutcome.done(note: 'deps'));
+      expect(attempt.notes, {'work': 'job_1'});
+    });
+
+    test('runs in its own work, which writes, and commits', () async {
+      await runner.attempt(queued('p1'), attempt: 2);
+      expect(work.log, ['begin#1', 'commit#1']);
+      expect(work.works.single.id, 'job_1');
+      expect((work.works.single.options.scope, work.works.single.options.readOnly), (WorkScope.attempt, false));
+    });
+
+    test('adds the outbox effects with the job as the origin', () async {
+      await runner.attempt(queued('p1'), attempt: 2);
+      expect(appended(), ['Indexed']);
+      expect(outbox.records.single.envelope.endpoint, 'Reindex');
+      expect(outbox.records.single.envelope.traceId, 'trace_1');
+    });
+
+    test('delivers the afterCommit effects', () async {
+      final attempt = await runner.attempt(queued('p1'), attempt: 2);
+      expect(handled, ['purged /search/p1 with deps']);
+      expect(attempt.effects, hasLength(2));
+    });
   });
 
   test('retryLater commits, so the progress stays', () async {
@@ -258,36 +280,33 @@ void main() {
     });
   });
 
-  test('an afterCommit effect that fails or throws is dropped with an error record', () async {
-    final lines = <String>[];
-    final app = App.build<String, String>(
-      routes: const [],
-      root: 'deps',
-      work: FakeUnitOfWork<String>(),
-      effects: EffectHandling(registry: _effects, outbox: (_) => FakeOutboxStore()),
-      jobs: Jobs(registry: JobRegistry([reindex]), store: (_) => MemoryJobStore()),
-      observability: Observability(logs: LogPolicy.json(write: lines.add)),
-    ).valueOrNull!;
-    final logged = JobRunner.of(app, clock: MkClock(DateTime.utc(2026, 12, 8, 10)));
-    for (final input in ['x/fail', 'x/throw']) {
-      final attempt = await logged.attempt(queued(input));
-      expect(attempt.outcome, const JobOutcome.done(note: 'deps'), reason: input);
+  group('an afterCommit effect', () {
+    Future<List<Map<String, Object?>>> errorsOf(String input) async {
+      final lines = <String>[];
+      final attempt = await JobRunner.of(
+        loggedApp(lines),
+        clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
+      ).attempt(queued(input));
+      expect(attempt.outcome, const JobOutcome.done(note: 'deps'));
+      return lines
+          .map((line) => jsonDecode(line) as Map<String, Object?>)
+          .where((line) => line['level'] == 'error' && '${line['message']}'.contains('effect'))
+          .toList();
     }
-    final errors = [
-      for (final line in lines)
-        if (jsonDecode(line) case {'level': 'error', 'message': final String message} when message.contains('effect'))
-          jsonDecode(line) as Map<String, Object?>,
-    ];
-    expect(errors, hasLength(2));
-    final [failed, thrown] = errors;
-    expect(
-      failed,
-      allOf(
-        containsPair('jobId', 'job_1'),
-        containsPair('job', 'Reindex'),
-        containsPair('failure', ['cadence.upstream_failed']),
-      ),
-    );
-    expect(thrown, containsPair('failure', matches('cdn down')));
+
+    test('that fails is dropped with an error record of the job and the issues', () async {
+      expect(
+        (await errorsOf('x/fail')).single,
+        allOf(
+          containsPair('jobId', 'job_1'),
+          containsPair('job', 'Reindex'),
+          containsPair('failure', ['cadence.upstream_failed']),
+        ),
+      );
+    });
+
+    test('that throws is dropped with an error record of the error', () async {
+      expect((await errorsOf('x/throw')).single, containsPair('failure', matches('cdn down')));
+    });
   });
 }

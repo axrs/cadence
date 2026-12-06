@@ -90,24 +90,30 @@ void main() {
 
   Future<JobReport> runOnce({JobQueue queue = .standard}) async => (await runner.runOnce(queue: queue)).valueOrNull!;
 
-  test('runOnce does not start a job whose timeout ends after the lease of its claim', () async {
-    for (final id in ['j1', 'j2', 'j3']) {
-      await enqueue('tick', id: id);
-    }
-    final ran = <String>[];
-    onTick = () => clock.advance(const Duration(seconds: 50));
-    addTearDown(() => onTick = () {});
-    // The timeout of a job is 2 minutes, and the lease is 3 minutes. After j1, 50 seconds are gone, so j2 can run
-    // to its timeout in the lease. After j2, 100 seconds are gone, so j3 cannot.
-    final leased = JobRunner.of(app, clock: clock, lease: const Duration(minutes: 3));
-    final first = (await leased.runOnce()).valueOrNull!;
-    ran.addAll([for (final result in first.results) result.attempt.job.jobId]);
-    expect(ran, ['j1', 'j2'], reason: 'the timeout of j3 ends after the lease');
-    // The claim of j3 holds it until its lease ends.
-    clock.advance(const Duration(minutes: 2));
-    final second = (await leased.runOnce()).valueOrNull!;
-    ran.addAll([for (final result in second.results) result.attempt.job.jobId]);
-    expect(ran, ['j1', 'j2', 'j3'], reason: 'each job runs one time');
+  group('with a lease of 3 minutes and jobs of 50 seconds', () {
+    // The timeout of a job is 2 minutes, and the lease is 3 minutes. After j1, 50 seconds are gone, so j2 can run to
+    // its timeout in the lease. After j2, 100 seconds are gone, so j3 cannot.
+    late JobRunner<String, String> leased;
+    setUp(() async {
+      await enqueue('tick', id: 'j1');
+      await enqueue('tick', id: 'j2');
+      await enqueue('tick', id: 'j3');
+      onTick = () => clock.advance(const Duration(seconds: 50));
+      addTearDown(() => onTick = () {});
+      leased = JobRunner.of(app, clock: clock, lease: const Duration(minutes: 3));
+    });
+
+    List<String> ran(JobReport report) => report.results.map((result) => result.attempt.job.jobId.value).toList();
+
+    test('runOnce does not start a job whose timeout ends after the lease of its claim', () async {
+      expect(ran((await leased.runOnce()).valueOrNull!), ['j1', 'j2']);
+    });
+
+    test('the claim holds the last job until its lease ends, and then the job runs one time', () async {
+      await leased.runOnce();
+      clock.advance(const Duration(minutes: 2));
+      expect(ran((await leased.runOnce()).valueOrNull!), ['j3']);
+    });
   });
 
   test('a done job is finished in the work of its attempt', () async {
@@ -117,29 +123,48 @@ void main() {
     final result = report.results.single;
     expect((result.decision.next, result.decision.note), (JobNext.done, 'attempt 1'));
     expect(result.recorded.isPass, isTrue);
+  });
+
+  test('a done job is in the state done, with one work for the claim and one for the attempt', () async {
+    await enqueue('ok');
+    await runOnce();
     expect(store.jobs['job_1']!.state, JobState.done);
-    // The claim has a work, and the attempt and its record have one work.
     expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'commit#2']);
     expect(store.log, ['enqueue job_1', 'claim 1', 'finish job_1 done']);
   });
 
-  test('a retryable failure backs off, then becomes a dead letter when the attempts run out', () async {
-    await enqueue('upstream');
-    final first = (await runOnce()).results.single;
-    expect((first.decision.next, first.decision.at), (JobNext.retried, DateTime.utc(2026, 12, 8, 10, 0, 10)));
-    expect(work.log.sublist(2), ['begin#2', 'rollback#2', 'begin#3', 'commit#3']);
+  group('a retryable failure', () {
+    setUp(() => enqueue('upstream'));
 
-    expect((await runOnce()).claimed, 0, reason: 'the job is not due yet');
-    clock.advance(const Duration(seconds: 10));
-    final second = (await runOnce()).results.single;
-    expect((second.attempt.attempt, second.decision.next), (2, JobNext.retried));
-    expect(second.decision.at, clock.now().add(const Duration(seconds: 20)));
+    test('rolls back the attempt, and retries after 10 seconds', () async {
+      final first = (await runOnce()).results.single;
+      expect((first.decision.next, first.decision.at), (JobNext.retried, DateTime.utc(2026, 12, 8, 10, 0, 10)));
+      expect(work.log.sublist(2), ['begin#2', 'rollback#2', 'begin#3', 'commit#3']);
+    });
 
-    clock.advance(const Duration(seconds: 20));
-    final third = (await runOnce()).results.single;
-    expect((third.attempt.attempt, third.decision.next), (3, JobNext.dead));
-    final dead = store.jobs['job_1']!;
-    expect((dead.state, dead.issues!.single.code), (JobState.dead, 'cadence.upstream_timeout'));
+    test('is not due before the backoff ends', () async {
+      await runOnce();
+      expect((await runOnce()).claimed, 0);
+    });
+
+    test('backs off for 20 seconds after the second attempt', () async {
+      await runOnce();
+      clock.advance(const Duration(seconds: 10));
+      final second = (await runOnce()).results.single;
+      expect((second.attempt.attempt, second.decision.next), (2, JobNext.retried));
+      expect(second.decision.at, clock.now().add(const Duration(seconds: 20)));
+    });
+
+    test('becomes a dead letter when the attempts run out', () async {
+      await runOnce();
+      clock.advance(const Duration(seconds: 10));
+      await runOnce();
+      clock.advance(const Duration(seconds: 20));
+      final third = (await runOnce()).results.single;
+      expect((third.attempt.attempt, third.decision.next), (3, JobNext.dead));
+      final dead = store.jobs['job_1']!;
+      expect((dead.state, dead.issues!.single.code), (JobState.dead, 'cadence.upstream_timeout'));
+    });
   });
 
   test('a failure that is not retryable is a dead letter at once', () async {
@@ -194,6 +219,9 @@ void main() {
 
   test('the default lease is the longest timeout and one minute', () {
     expect(runner.lease, const Duration(minutes: 3));
+  });
+
+  test('a lease that the app gives replaces the default', () {
     expect(JobRunner.of(app, lease: const Duration(seconds: 5)).lease, const Duration(seconds: 5));
   });
 
@@ -216,15 +244,21 @@ void main() {
     expect(result.decision.next, JobNext.dead);
   });
 
-  test('the retryable kinds', () {
-    Issues of(IssueKind kind) => Issues.single(kind);
-    expect(JobRunner.isRetryable(of(const UpstreamFailed('x'))), isTrue);
-    expect(JobRunner.isRetryable(of(const Unavailable())), isTrue);
-    expect(JobRunner.isRetryable(of(const DeadlineExceeded())), isTrue);
-    expect(JobRunner.isRetryable(of(const Conflict(reason: 'concurrent_update'))), isTrue);
-    expect(JobRunner.isRetryable(of(Unexpected(StateError('x')))), isTrue);
-    expect(JobRunner.isRetryable(of(const Conflict())), isFalse);
-    expect(JobRunner.isRetryable(of(const NotFound('file', id: 'f'))), isFalse);
+  for (final (name, kind, retryable) in [
+    ('UpstreamFailed', const UpstreamFailed('x'), true),
+    ('Unavailable', const Unavailable(), true),
+    ('DeadlineExceeded', const DeadlineExceeded(), true),
+    ('a concurrent update', const Conflict(reason: 'concurrent_update'), true),
+    ('Unexpected', Unexpected(StateError('x')), true),
+    ('another Conflict', const Conflict(), false),
+    ('NotFound', const NotFound('file', id: 'f'), false),
+  ]) {
+    test('$name is ${retryable ? '' : 'not '}retryable', () {
+      expect(JobRunner.isRetryable(Issues.single(kind)), retryable);
+    });
+  }
+
+  test('a retryable issue with an issue that is not retryable is not retryable', () {
     expect(
       JobRunner.isRetryable(
         Issues.of(Issue(const Unavailable()), rest: [Issue(const ContractViolation('X', direction: .effect))]),

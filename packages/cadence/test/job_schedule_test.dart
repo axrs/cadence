@@ -60,17 +60,35 @@ void main() {
   Future<List<ScheduledSlot>> schedule(JobRunner<String, String> runner) async =>
       (await runner.schedule()).valueOrNull!.slots;
 
-  test('a new job does not run the old slots, then enqueues each slot when it is due', () async {
-    final runner = runnerOf([nightly()]);
-    expect(await schedule(runner), isEmpty);
+  test('a new job does not run the old slots', () async {
+    expect(await schedule(runnerOf([nightly()])), isEmpty);
     expect(work.log, ['begin#1', 'commit#1']);
+  });
 
-    moveTo(utc(9, 3, 0, 30));
-    expect(await schedule(runner), [ScheduledSlot('Nightly', utc(9, 3), .enqueued)]);
-    final queued = store.queued.single;
-    expect(queued.jobId, 'Nightly@2026-12-09T03:00:00.000Z');
-    expect((queued.dueAt, queued.scheduledFor, queued.input), (utc(9, 3), utc(9, 3), '2026-12-09T03:00:00.000Z'));
-    expect(await schedule(runner), isEmpty, reason: 'the slot is in the store');
+  group('a slot that is due', () {
+    Future<(JobRunner<String, String>, List<ScheduledSlot>)> due() async {
+      final runner = runnerOf([nightly()]);
+      await schedule(runner);
+      moveTo(utc(9, 3, 0, 30));
+      return (runner, await schedule(runner));
+    }
+
+    test('is enqueued', () async {
+      final (_, slots) = await due();
+      expect(slots, [ScheduledSlot('Nightly', utc(9, 3), .enqueued)]);
+    });
+
+    test('is a job with the id, the time and the input of the slot', () async {
+      await due();
+      final queued = store.queued.single;
+      expect(queued.jobId, 'Nightly@2026-12-09T03:00:00.000Z');
+      expect((queued.dueAt, queued.scheduledFor, queued.input), (utc(9, 3), utc(9, 3), '2026-12-09T03:00:00.000Z'));
+    });
+
+    test('is not enqueued again, because it is in the store', () async {
+      final (runner, _) = await due();
+      expect(await schedule(runner), isEmpty);
+    });
   });
 
   test('the handler gets the slot as its input and in its context', () async {
@@ -89,7 +107,7 @@ void main() {
       await runner.schedule();
       await runner.runOnce();
       moveTo(until ?? utc(12, 10));
-      return [for (final slot in await schedule(runner)) slot.slot];
+      return (await schedule(runner)).map((slot) => slot.slot).toList();
     }
 
     test('latestOnly runs one time, for the latest missed slot', () async {
@@ -100,26 +118,28 @@ void main() {
       expect(await afterDowntime(.all), [utc(10, 3), utc(11, 3), utc(12, 3)]);
     });
 
-    test('all applies the overlap rule between the missed slots', () async {
-      const cases = <(Overlap, List<ScheduleAction>)>[
-        (.skip, [.enqueued, .skipped, .skipped]),
-        (.queue, [.enqueued, .deferred, .deferred]),
-        (.allow, [.enqueued, .enqueued, .enqueued]),
-      ];
-      for (final (overlap, actions) in cases) {
-        clock = MkClock(utc(8, 10));
-        store = MemoryJobStore(now: clock.now);
-        final runner = runnerOf([nightly(catchUp: .all, overlap: overlap)]);
-        moveTo(utc(9, 3));
-        await runner.schedule();
-        await runner.runOnce();
-        moveTo(utc(12, 10));
-        final slots = await schedule(runner);
-        expect([for (final slot in slots) slot.action], actions, reason: overlap.name);
-        if (overlap == .skip) {
-          expect(store.jobs['Nightly@2026-12-11T03:00:00.000Z']!.note, contains('2026-12-10T03:00:00.000Z'));
-        }
-      }
+    Future<List<ScheduledSlot>> allAfterDowntime(Overlap overlap) async {
+      final runner = runnerOf([nightly(catchUp: .all, overlap: overlap)]);
+      moveTo(utc(9, 3));
+      await runner.schedule();
+      await runner.runOnce();
+      moveTo(utc(12, 10));
+      return schedule(runner);
+    }
+
+    for (final (overlap, actions) in const <(Overlap, List<ScheduleAction>)>[
+      (.skip, [.enqueued, .skipped, .skipped]),
+      (.queue, [.enqueued, .deferred, .deferred]),
+      (.allow, [.enqueued, .enqueued, .enqueued]),
+    ]) {
+      test('all applies the overlap rule ${overlap.name} between the missed slots', () async {
+        expect((await allAfterDowntime(overlap)).map((slot) => slot.action), actions);
+      });
+    }
+
+    test('all with skip names the open run in the note of a skipped slot', () async {
+      await allAfterDowntime(.skip);
+      expect(store.jobs['Nightly@2026-12-11T03:00:00.000Z']!.note, contains('2026-12-10T03:00:00.000Z'));
     });
 
     test('all keeps the latest slots', () async {
@@ -138,7 +158,7 @@ void main() {
       await runner.schedule();
       await runner.runOnce();
       moveTo(utc(9, 3, 0, 50));
-      expect([for (final slot in await schedule(runner)) slot.slot.second], [10, 20, 30, 40, 50]);
+      expect((await schedule(runner)).map((slot) => slot.slot.second), [10, 20, 30, 40, 50]);
     });
 
     test('none runs the slot of now', () async {
@@ -175,15 +195,25 @@ void main() {
       expect(store.jobs['Nightly@2026-12-10T03:00:00.000Z']!.state, JobState.claimed);
     });
 
-    test('skip continues to skip while the old run is open, also after a skipped slot', () async {
-      final runner = runnerOf([nightly()]);
-      moveTo(utc(9, 3));
-      await runner.schedule();
-      for (final day in [10, 11, 12]) {
-        moveTo(utc(day, 3));
-        expect(await schedule(runner), [ScheduledSlot('Nightly', utc(day, 3), .skipped)]);
-      }
-      expect(store.jobs['Nightly@2026-12-12T03:00:00.000Z']!.note, contains('2026-12-09T03:00:00.000Z'));
+    group('skip, while the old run is open', () {
+      late JobRunner<String, String> runner;
+      setUp(() async {
+        runner = runnerOf([nightly()]);
+        moveTo(utc(9, 3));
+        await runner.schedule();
+        moveTo(utc(10, 3));
+        await runner.schedule();
+        moveTo(utc(11, 3));
+      });
+
+      test('continues to skip after a skipped slot', () async {
+        expect(await schedule(runner), [ScheduledSlot('Nightly', utc(11, 3), .skipped)]);
+      });
+
+      test('names the open run in the note of each skipped slot', () async {
+        await runner.schedule();
+        expect(store.jobs['Nightly@2026-12-11T03:00:00.000Z']!.note, contains('2026-12-09T03:00:00.000Z'));
+      });
     });
 
     test('a catch-up of each slot enqueues nothing while the old run is open', () async {
@@ -257,15 +287,12 @@ void main() {
         store: (_) => store,
       ),
     ).issuesOrNull!;
-    expect(
-      [for (final issue in issues) issue.code],
-      [
-        'cadence.invalid_format',
-        'cadence.invalid_format',
-        'cadence.too_small',
-      ],
-    );
-    expect({for (final issue in issues) issue.at.pointer}, {'/settings/jobs'});
+    expect(issues.map((issue) => issue.code), [
+      'cadence.invalid_format',
+      'cadence.invalid_format',
+      'cadence.too_small',
+    ]);
+    expect(issues.map((issue) => issue.at.pointer).toSet(), {'/settings/jobs'});
   });
 
   test('a scheduled job tells its schedule', () {

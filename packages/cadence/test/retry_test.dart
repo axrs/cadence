@@ -151,10 +151,30 @@ Future<Handled> send(App<Root, Deps> app, String text) async {
   return handled;
 }
 
-List<Object?> notes(DecisionTrace trace, String key) => [
-  for (final step in trace.steps.whereType<NoteRecorded>())
-    if (step.key == key) step.value,
-];
+/// The values of the notes with the [key] in the [trace].
+List<Object?> notes(DecisionTrace trace, String key) =>
+    trace.steps.whereType<NoteRecorded>().where((step) => step.key == key).map((step) => step.value).toList();
+
+/// Builds an app with a route that always gives a 409 with the reason `sku_taken`.
+App<Root, Deps> takenApp(Root root) => App.build<Root, Deps>(
+  routes: [
+    Route.of(
+      const Endpoint<String>(
+        name: 'CreateNote',
+        method: HttpMethod.post,
+        path: '/notes',
+        incoming: RequestContract<String>(name: 'IncomingCreateNote', read: readNote, body: .required),
+        authentication: .none,
+        idempotency: Idempotency.notApplicable(reason: 'a test'),
+        responses: {},
+      ),
+      (deps) => _Taken(deps),
+    ),
+  ],
+  root: root,
+  work: memoryWork(),
+  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+).valueOrNull!;
 
 void main() {
   group('Backoff', () {
@@ -164,27 +184,22 @@ void main() {
         max: Duration(milliseconds: 100),
         jitter: false,
       );
-      expect([for (var retry = 1; retry <= 5; retry++) backoff.delay(retry).inMilliseconds], [20, 40, 80, 100, 100]);
+      expect([1, 2, 3, 4, 5].map((retry) => backoff.delay(retry).inMilliseconds), [20, 40, 80, 100, 100]);
     });
 
     test('with jitter, each wait is between half the delay and the delay', () {
       const backoff = Backoff.exponential(first: Duration(milliseconds: 40), max: Duration(seconds: 1));
       final random = Random(7);
-      for (var i = 0; i < 50; i++) {
-        final delay = backoff.delay(2, random: random);
-        expect(delay.inMicroseconds, inInclusiveRange(40000, 80000));
-      }
+      final delays = List.generate(50, (_) => backoff.delay(2, random: random).inMicroseconds);
+      expect(delays, everyElement(inInclusiveRange(40000, 80000)));
     });
 
-    test('with jitter, a delay of more than 2^32 microseconds does not throw', () {
-      const backoff = Backoff.exponential(first: Duration(hours: 1), max: Duration(hours: 6));
-      final random = Random(7);
-      for (var retry = 1; retry <= 5; retry++) {
-        final delay = backoff.delay(retry, random: random);
-        final full = [1, 2, 4, 6, 6][retry - 1];
-        expect(delay.inMinutes, inInclusiveRange(full * 30, full * 60));
-      }
-    });
+    for (final (retry, full) in [(1, 1), (2, 2), (3, 4), (4, 6), (5, 6)]) {
+      test('with jitter, the delay of retry $retry of more than 2^32 microseconds does not throw', () {
+        const backoff = Backoff.exponential(first: Duration(hours: 1), max: Duration(hours: 6));
+        expect(backoff.delay(retry, random: Random(7)).inMinutes, inInclusiveRange(full * 30, full * 60));
+      });
+    }
 
     test('none does not wait', () {
       expect(const Backoff.none().delay(3), Duration.zero);
@@ -247,25 +262,38 @@ void main() {
       expect(handled.trace.attempts, 3);
     });
 
-    test('gives 409 concurrent_update with Retry-After when the attempts run out', () async {
-      root.conflicts = 5;
-      final work = failingWork(
-        root,
-        retry: const RetryPolicy(
-          backoff: Backoff.exponential(first: Duration(milliseconds: 1), max: Duration(milliseconds: 2)),
-        ),
-      );
-      final handled = await send(appWith(root, work), 'x');
-      expect(handled.response.status, 409);
-      expect(handled.response.headers.first('Retry-After'), '1');
-      expect(handled.trace.terminalNode, Node.settle);
-      final issue = handled.trace.steps.whereType<NodeVisited>().last.issues!.single;
-      expect(issue.code, 'cadence.conflict');
-      expect(issue.params, {'reason': 'concurrent_update'});
-      expect(handled.trace.attempts, 3);
-      expect(notes(handled.trace, 'work.retry'), [1, 2]);
-      expect(root.log.where((line) => line.startsWith('deliver')), isEmpty);
-      expect(root.conflicts, 2);
+    group('when the attempts run out', () {
+      Future<Handled> exhaust() {
+        root.conflicts = 5;
+        final work = failingWork(
+          root,
+          retry: const RetryPolicy(
+            backoff: Backoff.exponential(first: Duration(milliseconds: 1), max: Duration(milliseconds: 2)),
+          ),
+        );
+        return send(appWith(root, work), 'x');
+      }
+
+      test('gives 409 with Retry-After at settle', () async {
+        final handled = await exhaust();
+        expect(handled.response.status, 409);
+        expect(handled.response.headers.first('Retry-After'), '1');
+        expect(handled.trace.terminalNode, Node.settle);
+      });
+
+      test('gives the issue concurrent_update', () async {
+        final issue = (await exhaust()).trace.steps.whereType<NodeVisited>().last.issues!.single;
+        expect(issue.code, 'cadence.conflict');
+        expect(issue.params, {'reason': 'concurrent_update'});
+      });
+
+      test('ran three attempts, and delivered nothing', () async {
+        final handled = await exhaust();
+        expect(handled.trace.attempts, 3);
+        expect(notes(handled.trace, 'work.retry'), [1, 2]);
+        expect(root.log.where((line) => line.startsWith('deliver')), isEmpty);
+        expect(root.conflicts, 2);
+      });
     });
 
     test('a retry policy of one attempt does not run the request again', () async {
@@ -285,27 +313,7 @@ void main() {
   });
 
   test('a 409 with another reason does not run the request again', () async {
-    final root = Root();
-    final app = App.build<Root, Deps>(
-      routes: [
-        Route.of(
-          const Endpoint<String>(
-            name: 'CreateNote',
-            method: HttpMethod.post,
-            path: '/notes',
-            incoming: RequestContract<String>(name: 'IncomingCreateNote', read: readNote, body: .required),
-            authentication: .none,
-            idempotency: Idempotency.notApplicable(reason: 'a test'),
-            responses: {},
-          ),
-          (deps) => _Taken(deps),
-        ),
-      ],
-      root: root,
-      work: memoryWork(),
-      observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
-    ).valueOrNull!;
-    final handled = await send(app, 'x');
+    final handled = await send(takenApp(Root()), 'x');
     expect(handled.response.status, 409);
     expect(handled.trace.attempts, 1);
   });

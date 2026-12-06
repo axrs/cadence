@@ -51,7 +51,7 @@ List<String> lines(Issues issues) => [
 
 void main() {
   group('JobOutcome', () {
-    test('has equality and a short toString', () {
+    test('has equality', () {
       expect(const JobOutcome.done(), const JobDone());
       expect(const JobOutcome.done(note: 'x'), isNot(const JobOutcome.done()));
       expect(
@@ -60,21 +60,18 @@ void main() {
       );
       expect(const JobOutcome.cancelled(reason: 'gone'), const JobCancelled(reason: 'gone'));
       expect(const JobOutcome.cancelled(reason: 'gone').hashCode, const JobCancelled(reason: 'gone').hashCode);
-      expect(
-        [
-          '${const JobOutcome.done()}',
-          '${const JobOutcome.done(note: 'file deleted')}',
-          '${const JobOutcome.retryLater(after: Duration(seconds: 1))}',
-          '${const JobOutcome.cancelled(reason: 'gone')}',
-        ],
-        [
-          'JobOutcome.done',
-          'JobOutcome.done(file deleted)',
-          'JobOutcome.retryLater(0:00:01.000000)',
-          'JobOutcome.cancelled(gone)',
-        ],
-      );
     });
+
+    for (final (outcome, text) in const [
+      (JobOutcome.done(), 'JobOutcome.done'),
+      (JobOutcome.done(note: 'file deleted'), 'JobOutcome.done(file deleted)'),
+      (JobOutcome.retryLater(after: Duration(seconds: 1)), 'JobOutcome.retryLater(0:00:01.000000)'),
+      (JobOutcome.cancelled(reason: 'gone'), 'JobOutcome.cancelled(gone)'),
+    ]) {
+      test('shows $text', () {
+        expect('$outcome', text);
+      });
+    }
   });
 
   group('JobContext', () {
@@ -115,27 +112,32 @@ void main() {
   });
 
   group('Job', () {
-    test('has defaults for the retries, the timeout, the queue and the scope', () async {
+    test('has defaults for the retries, the timeout, the queue and the scope', () {
       final thumbnails = job('GenerateThumbnails');
-      expect(thumbnails.retry.attempts, 5);
-      expect(thumbnails.retry.backoff.first, const Duration(seconds: 10));
+      expect((thumbnails.retry.attempts, thumbnails.retry.backoff.first), (5, const Duration(seconds: 10)));
       expect(thumbnails.timeout, const Duration(minutes: 1));
-      expect(thumbnails.queue, JobQueue.standard);
-      expect(thumbnails.scope, WorkScope.attempt);
+      expect((thumbnails.queue, thumbnails.scope), (JobQueue.standard, WorkScope.attempt));
       expect(job('A', work: const WorkOptions()).scope, WorkScope.attempt);
-      expect('$thumbnails', 'Job(GenerateThumbnails)');
+    });
 
+    test('shows its name', () {
+      expect('${job('GenerateThumbnails')}', 'Job(GenerateThumbnails)');
+    });
+
+    test('creates a handler that runs with the dependencies', () async {
       final runs = <String>[];
-      final handler = thumbnails.create(runs);
       final ctx = JobContext(
         jobId: const JobId('j'),
-        name: thumbnails.name,
+        name: 'GenerateThumbnails',
         attempt: 1,
         enqueuedAt: DateTime.utc(2026),
         deadline: DateTime.utc(2026),
         effects: Effects(),
       );
-      expect(await handler.run('files/1', ctx), const Pass<JobOutcome>(JobOutcome.done()));
+      expect(
+        await job('GenerateThumbnails').create(runs).run('files/1', ctx),
+        const Pass<JobOutcome>(JobOutcome.done()),
+      );
       expect(runs, ['files/1#1']);
     });
   });
@@ -149,21 +151,31 @@ void main() {
   });
 
   group('JobRegistry', () {
-    test('finds a job by its name, and gives the options of a queue', () {
-      final registry = JobRegistry<List<String>>(
-        [job('A'), job('B', queue: const JobQueue('emails'))],
-        queues: {const JobQueue('emails'): const QueueOptions(concurrency: 2)},
-      );
+    final registry = JobRegistry<List<String>>(
+      [job('A'), job('B', queue: const JobQueue('emails'))],
+      queues: {const JobQueue('emails'): const QueueOptions(concurrency: 2)},
+    );
+
+    test('finds a job by its name', () {
       expect(registry.named('B')?.queue, const JobQueue('emails'));
       expect(registry.named('C'), isNull);
+    });
+
+    test('gives the options of a queue, or the default options', () {
       expect(registry.optionsOf(const JobQueue('emails')).concurrency, 2);
       expect(registry.optionsOf(.standard).concurrency, 1);
+    });
+
+    test('has no problems for correct jobs, and shows their names', () {
       expect(registry.problems(), isEmpty);
       expect('$registry', 'JobRegistry(A, B)');
+    });
+
+    test('none has no jobs', () {
       expect(const JobRegistry<Object?>.none().jobs, isEmpty);
     });
 
-    test('gives every problem', () {
+    group('with a problem of each kind', () {
       final registry = JobRegistry<List<String>>(
         [
           job('A'),
@@ -175,22 +187,26 @@ void main() {
         ],
         queues: {const JobQueue('slow'): const QueueOptions(concurrency: 0)},
       );
-      expect(
-        [for (final (kind, _) in registry.problems()) kind.code],
-        [
+
+      test('gives every problem', () {
+        expect(registry.problems().map((problem) => problem.$1.code), [
           'cadence.duplicate_item',
           'cadence.required',
           'cadence.not_one_of',
           'cadence.not_one_of',
           'cadence.too_small',
           'cadence.too_small',
-        ],
-      );
-      final (duplicate, _) = registry.problems().first;
-      expect(duplicate.params, {'index': 0, 'by': 'name'});
-      final queue = registry.problems().elementAt(3);
-      expect(queue.$1.params, {
-        'allowed': ['standard', 'slow'],
+        ]);
+      });
+
+      test('gives the index of the first job with a duplicate name', () {
+        expect(registry.problems().first.$1.params, {'index': 0, 'by': 'name'});
+      });
+
+      test('gives the allowed queues for an unknown queue', () {
+        expect(registry.problems().elementAt(3).$1.params, {
+          'allowed': ['standard', 'slow'],
+        });
       });
     });
   });
@@ -200,7 +216,7 @@ void main() {
       final a = job('A');
       final app = build(JobRegistry<List<String>>([a])).valueOrNull!;
       expect(app.jobRegistry.jobs.first, same(a));
-      expect([for (final job in app.jobRegistry.jobs) job.name], ['A', 'cadence.outbox_relay']);
+      expect(app.jobRegistry.jobs.map((job) => job.name), ['A', 'cadence.outbox_relay']);
       expect(app.jobRegistry.queues.keys, [RelayJobOptions.queue]);
     });
 

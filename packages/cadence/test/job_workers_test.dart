@@ -101,22 +101,32 @@ void main() {
     QueuedJob(jobId: JobId(id), name: name, input: id, enqueuedAt: clock.now(), dueAt: clock.now(), queue: queue),
   );
 
-  test('the workers run the jobs of each queue, with the concurrency of the queue', () async {
+  test('the workers have each queue with its concurrency', () {
     final workers = workersOf([standard, email]);
     expect(workers.queues, {JobQueue.standard: 1, const JobQueue('emails'): 2});
     expect(workers.schedules, isFalse);
     expect('$workers', 'JobWorkers(standard (1), emails (2))');
-    await enqueue('a', 'Standard');
-    await enqueue('b', 'Email', queue: 'emails');
-    await enqueue('c', 'Email', queue: 'emails');
+  });
+
+  test('the workers start one time', () async {
+    final workers = workersOf([standard, email]);
     expect(workers.start(), isTrue);
     expect(workers.start(), isFalse);
     expect(workers.running, isTrue);
+    await workers.stop();
+  });
+
+  test('the workers run the jobs of each queue, and stop', () async {
+    final workers = workersOf([standard, email]);
+    await enqueue('a', 'Standard');
+    await enqueue('b', 'Email', queue: 'emails');
+    await enqueue('c', 'Email', queue: 'emails');
+    workers.start();
     await until(() => ran.length == 3);
     expect(ran, unorderedEquals(['a', 'b', 'c']));
     expect(await workers.stop(), isTrue);
     expect((workers.running, workers.ran), (false, 3));
-    expect([for (final job in store.jobs.values) job.state], everyElement(JobState.done));
+    expect(store.jobs.values.map((job) => job.state), everyElement(JobState.done));
   });
 
   test('the scheduler enqueues the due slots, and a worker runs them', () async {
