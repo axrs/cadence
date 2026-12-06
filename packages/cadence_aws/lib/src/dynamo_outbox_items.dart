@@ -25,6 +25,8 @@ final class _ClaimRun {
   final claimed = <OutboxEntry>[];
 
   /// Reads each page of the open entries until the run has [limit] entries, and gives the claimed entries.
+  ///
+  /// If a read or a claim fails, gives a `Fail`.
   Future<Checked<List<OutboxEntry>>> all() async {
     Object? start;
     do {

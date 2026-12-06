@@ -23,6 +23,8 @@ bool isPublicAddress(InternetAddress address) {
 }
 
 /// Gives the addresses of the [host] from the system. This function does not throw.
+///
+/// If the lookup fails, gives a `Fail`.
 Future<Checked<List<InternetAddress>>> lookUpHost(String host) async {
   try {
     return Pass(await InternetAddress.lookup(host));
@@ -32,6 +34,8 @@ Future<Checked<List<InternetAddress>>> lookUpHost(String host) async {
 }
 
 /// Sends a webhook with an `HttpClient` that does not follow a redirect. This function does not throw.
+///
+/// If the request cannot reach the target, gives a `Fail`.
 Future<Checked<int>> httpWebhookPost(
   Uri url,
   Map<String, String> headers,

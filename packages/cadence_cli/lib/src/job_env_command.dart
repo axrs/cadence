@@ -118,6 +118,8 @@ final class JobEnvOptions {
 /// The environment has a `queues` setting: the prefix of the queue names, as `cadence infra export` names them. A
 /// job queue is `<prefix>-<queue>`, and its dead-letter queue is `<prefix>-<queue>-dead`. The credentials come from
 /// the variables of the AWS SDKs in [environment], and the `region` of the environment replaces `AWS_REGION`.
+///
+/// If the environment is not in the [config], has no `queues`, or has no credentials, gives a `Fail`.
 Checked<(SqsClient, String)> environmentQueues(CadenceConfig config, String name, {Map<String, String>? environment}) {
   final settings = config.environments[name];
   final prefix = settings?['queues'];

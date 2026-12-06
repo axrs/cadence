@@ -58,6 +58,8 @@ final class ParameterStoreClient {
   final HttpClient _http;
 
   /// Calls the [operation], for example `GetParametersByPath`, with the [input], and gives the output.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) => awsJsonCall(
     service: 'ssm',
     target: 'AmazonSSM',
@@ -73,6 +75,8 @@ final class ParameterStoreClient {
   ///
   /// The call decrypts each `SecureString`. If [recursive] is `true`, it also gives the parameters of each path
   /// under the [path]. It reads each page of the result.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<Map<String, Secret<String>>>> byPath(String path, {bool recursive = false}) async {
     final values = <String, Secret<String>>{};
     String? next;

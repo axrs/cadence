@@ -46,6 +46,8 @@ final class SessionCookie {
   String? read(RawRequest request) => request.cookies[fullName];
 
   /// Makes the cookie that gives the [id] to the browser for [maxAge]. This method does not throw.
+  ///
+  /// If a part of the cookie is not correct, gives a `Fail`, as `SetCookie.of` does.
   Checked<SetCookie> set(String id, {required Duration maxAge}) => SetCookie.of(
     name,
     id,
@@ -58,6 +60,8 @@ final class SessionCookie {
   );
 
   /// Makes the cookie that removes the id from the browser. This method does not throw.
+  ///
+  /// If a part of the cookie is not correct, gives a `Fail`, as `SetCookie.expire` does.
   Checked<SetCookie> expire() =>
       SetCookie.expire(name, prefix: prefix, path: path, domain: domain, secure: secure, sameSite: sameSite);
 
@@ -105,6 +109,8 @@ final class Sessions {
   /// If the caller had a session ([replacing], the identity of `SessionAuthenticator`), the method removes it. Thus
   /// a login always gives a new id, and an id that an attacker set before the login does not work. Each value of
   /// [data] must be Data. This method does not throw.
+  ///
+  /// If a value of [data] is not Data, or the store fails, gives a `Fail`.
   Future<Checked<StartedSession>> start(
     String subject, {
     Map<String, Object?> data = const {},
@@ -151,6 +157,8 @@ final class Sessions {
   /// Removes the session of [identity], and gives the cookie that removes the id from the browser.
   ///
   /// If the identity has no session, the method only gives the cookie. This method does not throw.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<SetCookie>> end(Identity? identity) async {
     if (identity?.sessionHash case final hash?) {
       if (await store.delete(hash) case Fail(:final issues)) return Fail(issues);
@@ -159,6 +167,8 @@ final class Sessions {
   }
 
   /// Removes each session that ended, and gives the count. Run it from time to time, for example in a scheduled job.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<int>> purge() => store.purge(now: clock.now());
 
   /// Makes an authenticator that reads the cookie of these sessions from the [store].

@@ -61,6 +61,8 @@ final class SecretsManagerClient {
   final HttpClient _http;
 
   /// Calls the [operation], for example `GetSecretValue`, with the [input], and gives the output.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) => awsJsonCall(
     service: 'secretsmanager',
     target: 'secretsmanager',

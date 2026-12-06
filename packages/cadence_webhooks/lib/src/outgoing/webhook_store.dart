@@ -130,18 +130,26 @@ final class WebhookAttempt {
 /// gives a `Fail` with `NotFound`, apart from [find].
 abstract interface class SubscriptionStore {
   /// Adds the [subscription], or replaces the subscription with its id.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> save(WebhookSubscription subscription);
 
   /// Gives the subscription [id], or `null` if there is none.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<WebhookSubscription?>> find(SubscriptionId id);
 
   /// Gives each enabled subscription that gets the events of the [eventType], in the sequence of the ids.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<List<WebhookSubscription>>> enabledFor(String eventType);
 
   /// Records the outcome of an attempt at the time [at], and gives the subscription after the change.
   ///
   /// A delivery clears `failingSince`. A failure sets `failingSince` to [at] if it has no value. Thus `failingSince`
   /// is the start of the failures, also after many failures.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<WebhookSubscription>> recordOutcome(
     SubscriptionId id, {
     required bool delivered,
@@ -149,12 +157,18 @@ abstract interface class SubscriptionStore {
   });
 
   /// Disables the subscription [id] at the time [at], for the [reason].
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> disable(SubscriptionId id, {required DateTime at, required String reason});
 
   /// Enables the subscription [id] again, and clears `failingSince`, `disabledAt` and `disabledReason`.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> enable(SubscriptionId id);
 
   /// Removes the subscription [id].
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> delete(SubscriptionId id);
 }
 
@@ -163,12 +177,18 @@ abstract interface class SubscriptionStore {
 /// Each method gives a `Fail` if the store cannot do the operation, and does not throw.
 abstract interface class DeliveryStore {
   /// Adds the [attempt] to the log.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<void>> record(WebhookAttempt attempt);
 
   /// Gives the last [limit] attempts of the subscription [subscriptionId], newest first.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<List<WebhookAttempt>>> attempts(SubscriptionId subscriptionId, {int limit = 50});
 
   /// Removes each attempt that started before [before], and gives the number of attempts that it removed.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<int>> purge({required DateTime before});
 }
 

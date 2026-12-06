@@ -12,12 +12,18 @@ import 'upload_id.dart';
 /// app. No method throws: a failure is a `Fail`, for example with `Unavailable`.
 abstract interface class UploadStore {
   /// Keeps the new pending [upload], and gives its ticket. The URL of the ticket expires at [expiresAt].
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt});
 
   /// Gives the upload with the [uploadId], or `null` if there is none.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<Upload?>> find(UploadId uploadId);
 
   /// Gives whether all bytes of the upload [uploadId] are in the store, and agree with the ticket.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<bool>> received(UploadId uploadId);
 
   /// Keeps the [upload] in place of the upload with the same id, for example with a new state.

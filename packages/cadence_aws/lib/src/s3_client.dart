@@ -78,6 +78,8 @@ final class S3Client {
   final HttpClient _http;
 
   /// The old name of [objectUri].
+  ///
+  /// Gives a `Fail` in the same cases as [objectUri].
   @Deprecated('Use objectUri. This name goes away in a later version.')
   Checked<Uri> objectUrl(String bucket, String key) => objectUri(bucket, key);
 
@@ -164,6 +166,8 @@ final class S3Client {
   /// Gives the keys in the [bucket] that start with [prefix], in the order of their UTF-8 bytes.
   ///
   /// The result has a maximum of [limit] keys, and at most 1000. This method does not throw.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<List<String>>> list(String bucket, {String prefix = '', int limit = 1000}) async {
     final answer = await send(
       bucket,

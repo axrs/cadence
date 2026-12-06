@@ -245,6 +245,8 @@ final class DynamoOutboxStore implements OutboxStore {
   /// - If [failed] is `true`, gives the dead entries. The table has no index of them, so this reads the full table.
   ///
   /// This method only reads. It is not a part of `OutboxStore`, and a relay does not use it.
+  ///
+  /// If a read fails, gives a `Fail`.
   Future<Checked<List<OutboxRecord>>> inspect({bool failed = false, int limit = 50}) async {
     final records = <OutboxRecord>[];
     Object? start;

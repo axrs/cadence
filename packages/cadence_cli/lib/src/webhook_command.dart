@@ -82,6 +82,8 @@ var _sends = 0;
 typedef WebhookPost = Future<Checked<(int, String)>> Function(Uri url, Map<String, String> headers, List<int> body);
 
 /// A [WebhookPost] with the `HttpClient` of `dart:io`.
+///
+/// If the request cannot reach the server, gives a `Fail`.
 Future<Checked<(int, String)>> httpPost(Uri url, Map<String, String> headers, List<int> body) async {
   final client = HttpClient();
   try {

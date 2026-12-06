@@ -122,6 +122,8 @@ final class PgTx {
 
   /// Discards the changes of the transaction, and gives the connection back to the pool. This method does not
   /// throw.
+  ///
+  /// If the database cannot roll back, gives a `Fail`.
   Future<Checked<void>> rollback() => _close(commit: false);
 
   Future<Checked<void>> _close({required bool commit}) async {

@@ -81,6 +81,8 @@ final class SqsClient {
   final HttpClient _http;
 
   /// Calls the [operation], for example `SendMessage`, with the [input], and gives the output.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) => awsJsonCall(
     service: 'sqs',
     target: 'AmazonSQS',
@@ -94,6 +96,8 @@ final class SqsClient {
   );
 
   /// Gives the URL of the queue with the [name].
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<String>> queueUrl(String name) async => switch (await call('GetQueueUrl', {'QueueName': name})) {
     Pass(value: {'QueueUrl': final String url}) => Pass(url),
     Pass() => Fail(Issues.single(const UpstreamFailed('sqs', cause: 'GetQueueUrl gave no QueueUrl'))),
@@ -101,6 +105,8 @@ final class SqsClient {
   };
 
   /// Sends a message with the [body] to the queue at [queueUrl], and gives the id of the message.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<String>> send(String queueUrl, String body) async =>
       switch (await call('SendMessage', {'QueueUrl': queueUrl, 'MessageBody': body})) {
         Pass(value: {'MessageId': final String id}) => Pass(id),
@@ -115,6 +121,8 @@ final class SqsClient {
   ///
   /// If [wait] is zero, the default, the receive does not wait, and SQS reads only some of its servers. Then an empty
   /// result does not tell that the queue is empty. Give a [wait] of 1 to 20 seconds to read all servers.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<List<SqsMessage>>> receive(
     String queueUrl, {
     int limit = 10,
@@ -151,6 +159,8 @@ final class SqsClient {
   ];
 
   /// Deletes the message of the [receiptHandle] from the queue at [queueUrl].
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<void>> delete(String queueUrl, ReceiptHandle receiptHandle) async =>
       switch (await call('DeleteMessage', {'QueueUrl': queueUrl, 'ReceiptHandle': receiptHandle})) {
         Pass() => Checked.ok,
@@ -158,6 +168,8 @@ final class SqsClient {
       };
 
   /// Makes the message of the [receiptHandle] visible again at once, so that the next receive can get it.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<void>> release(String queueUrl, ReceiptHandle receiptHandle) async =>
       switch (await call('ChangeMessageVisibility', {
         'QueueUrl': queueUrl,

@@ -169,6 +169,8 @@ final class _RelicStart<R, D> {
   final StringSink err;
 
   /// Builds the app, binds the ports, serves the app, and writes the start lines.
+  ///
+  /// If the build fails, or a port cannot bind, gives a `Fail`.
   Future<Checked<CadenceRelicServer>> run() async {
     final built = await _built();
     if (built case Fail(:final issues)) return Fail(issues);

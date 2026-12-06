@@ -127,6 +127,8 @@ RETURNING 1''');
   ///
   /// Run it in a work of its own, for example in a scheduled job, and commit the work. Call it again while it gives
   /// [limit], so that each transaction stays short. The method does not wait for a row that an open request locked.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<int>> purge({required DateTime now, int limit = 1000}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final deleted = await tx.execute(

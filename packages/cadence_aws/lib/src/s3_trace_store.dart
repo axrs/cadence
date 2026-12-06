@@ -103,7 +103,7 @@ final class S3TraceStore implements TraceStore {
     return Pass(traces);
   }
 
-  // Gives the key of the trace of [requestId], or `null` if the store has no trace for it.
+  /// Gives the key of the trace of [requestId], or `null` if the store has no trace for it.
   Future<Checked<String?>> _pointer(String requestId) async {
     switch (await client.send(bucket, _pointerKey(requestId), method: 'GET')) {
       case Fail(:final issues):
@@ -118,7 +118,7 @@ final class S3TraceStore implements TraceStore {
     }
   }
 
-  // Gives the trace at [key], or `null` if the object is not there or is not a trace.
+  /// Gives the trace at [key], or `null` if the object is not there or is not a trace.
   Future<Checked<StoredTrace?>> _read(String key) async => switch (await client.send(bucket, key, method: 'GET')) {
     Fail(:final issues) => Fail(issues),
     Pass(value: S3Response(status: 404)) => const Pass(null),

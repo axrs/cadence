@@ -79,6 +79,8 @@ final class DynamoPage<S extends Enum> {
   ///
   /// Each problem is one `Unexpected` issue, so the app can give all of them to `App.build`. This function does not
   /// throw.
+  ///
+  /// If a sort has no index, or [paging] has a `total`, gives a `Fail`.
   static Checked<void> covers<S extends Enum>(Paging<S> paging, {required Map<S, DynamoSort> sorts}) {
     final issues = [
       for (final sort in paging.sorts)

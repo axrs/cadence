@@ -95,6 +95,8 @@ final class LambdaRuntime {
   /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
   /// `/invocation/{id}/error`. Such an event is not an object, no format recognises it, or it is not correct.
   /// See [serveInvocations] for the loop. This method does not throw.
+  ///
+  /// If [init] or the dispatch fails, or the Runtime API fails, gives a `Fail`, as [serveInvocations] does.
   Future<Checked<void>> serve<R, D>({
     required LambdaInit<App<R, D>> init,
     EventFormats? formats,

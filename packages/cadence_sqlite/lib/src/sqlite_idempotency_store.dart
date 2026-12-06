@@ -131,6 +131,8 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   ///
   /// Run it in a work of its own that writes, for example in a scheduled job, and commit the work. Call it again
   /// while it gives [limit]. Thus each transaction stays short, and the other writes do not wait long.
+  ///
+  /// If the store fails, gives a `Fail`.
   Future<Checked<int>> purge({required DateTime now, int limit = 1000}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final deleted = await tx.execute(_purge, parameters: [_us(now), limit]);

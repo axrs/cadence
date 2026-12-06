@@ -86,9 +86,13 @@ final class JwksCache {
   ///
   /// If the last fetch is more recent than `JwksPolicy.fetchInterval`, the cache does not fetch, and gives the keys
   /// that it has. This method does not throw.
+  ///
+  /// If the fetch fails and the cache has no keys, gives a `Fail`.
   Future<Checked<JwkSet>> refresh() => _fetch();
 
   /// Fetches the keys before the first request, for example during the start of a Lambda function.
+  ///
+  /// If the fetch fails and the cache has no keys, gives a `Fail`. Thus the start can report a wrong JWKS URL.
   Future<Checked<JwkSet>> warm() => keys();
 
   Future<Checked<JwkSet>> _fetch() {

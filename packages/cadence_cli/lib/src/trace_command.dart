@@ -18,6 +18,8 @@ part 'trace_text.dart';
 typedef DevApi = Future<Checked<(int, String)>> Function(Uri url, {String? body});
 
 /// A [DevApi] with the `HttpClient` of `dart:io`.
+///
+/// If the request cannot reach the server, gives a `Fail`.
 Future<Checked<(int, String)>> httpDevApi(Uri url, {String? body}) async {
   final client = HttpClient();
   try {

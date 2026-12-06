@@ -22,6 +22,8 @@ final class TransactWrite {
   final _items = <Map<String, Object?>>[];
 
   /// Checks that a store can use the work of this batch now. See `Work.check`.
+  ///
+  /// If the work is not open, gives a `Fail`, as `Work.check` does.
   Checked<void> check() => _work.check();
 
   /// The items in the order that the stores added them.
@@ -41,6 +43,8 @@ final class TransactWrite {
   }
 
   /// Adds a `Put` of the [item] to the [table]. Give a [condition] with its [names] and [values] if necessary.
+  ///
+  /// If the work is not open, or the batch is full, gives a `Fail`.
   Checked<void> put(
     String table,
     Map<String, Object?> item, {
@@ -58,6 +62,8 @@ final class TransactWrite {
   });
 
   /// Adds a `Delete` of the item with the [key] in the [table].
+  ///
+  /// If the work is not open, or the batch is full, gives a `Fail`.
   Checked<void> delete(String table, Map<String, Object?> key, {String? condition}) => add({
     'Delete': {'TableName': table, 'Key': key, 'ConditionExpression': ?condition},
   });

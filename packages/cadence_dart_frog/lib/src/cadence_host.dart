@@ -108,6 +108,8 @@ final class CadenceHost<R, D> implements RunningServer {
   /// Builds the app one time, and gives the result. If the build fails or throws, writes the issues one time.
   ///
   /// This method does not throw.
+  ///
+  /// If the build fails or throws, gives a `Fail` with the issues.
   Future<Checked<App<R, D>>> app() => _app ??= buildForRuntime(
     _build,
     runtime: dartFrogSource,

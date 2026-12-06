@@ -15,9 +15,13 @@ import 'lambda_error.dart';
 /// `Fail` with `Unavailable`. The hint of the issue tells the problem.
 abstract interface class LambdaRuntimeClient {
   /// Gets the next invocation: `GET /2018-06-01/runtime/invocation/next`. The call waits until an invocation comes.
+  ///
+  /// If the call to the Runtime API fails, gives a `Fail`.
   Future<Checked<Invocation>> next();
 
   /// Sends the [payload] as the response of the invocation [requestId]. The client encodes the payload as JSON.
+  ///
+  /// If the call to the Runtime API fails, gives a `Fail`.
   Future<Checked<void>> respond(String requestId, Object? payload);
 
   /// Sends the [body] as a streamed response of the invocation [requestId], with the [contentType].
@@ -27,9 +31,13 @@ abstract interface class LambdaRuntimeClient {
   Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType});
 
   /// Reports the [error] of the invocation [requestId]. Use it only if the runtime cannot make a response.
+  ///
+  /// If the call to the Runtime API fails, gives a `Fail`.
   Future<Checked<void>> error(String requestId, LambdaError error);
 
   /// Reports the [error] of the start of the runtime. Then Lambda stops the execution environment.
+  ///
+  /// If the call to the Runtime API fails, gives a `Fail`.
   Future<Checked<void>> initError(LambdaError error);
 }
 

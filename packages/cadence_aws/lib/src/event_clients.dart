@@ -67,6 +67,8 @@ final class EventBridgeClient {
   final HttpClient _http;
 
   /// Calls the [operation], for example `PutEvents`, with the [input], and gives the output.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) => awsJsonCall(
     service: 'events',
     target: 'AWSEvents',
@@ -115,6 +117,8 @@ final class SnsClient {
   ///
   /// The client adds `Action` and `Version`. A key of a member of a list or a map has the form of the Query
   /// protocol, for example `MessageAttributes.entry.1.Name`.
+  ///
+  /// If the call fails, gives a `Fail` with the issue of the service.
   Future<Checked<String>> call(String action, Map<String, String> parameters) async {
     final body = utf8.encode(
       Uri(queryParameters: {'Action': action, 'Version': '2010-03-31', ...parameters}).query,

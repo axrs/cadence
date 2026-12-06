@@ -97,6 +97,8 @@ final class SqliteTx {
 
   /// Discards the changes of the transaction, and gives the write connection to the next transaction. This method
   /// does not throw.
+  ///
+  /// If the database cannot roll back, gives a `Fail`.
   Future<Checked<void>> rollback() async {
     if (_closed) return _closedFail();
     _closed = true;

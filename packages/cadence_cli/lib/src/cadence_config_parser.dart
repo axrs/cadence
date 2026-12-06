@@ -40,6 +40,8 @@ Fail<Never> _unreadable(Object error) => Fail(
 /// The result lists every problem, each at its path, for example `/roots/tooling`. The problems are a YAML
 /// syntax error, a missing `app` or `roots.tooling`, a wrong type, a wrong function reference, and an unknown key.
 /// This method does not throw.
+///
+/// If there is a problem, gives a `Fail` with every problem.
 Checked<CadenceConfig> parseCadenceConfig(String text) => _load(text).andThen(_read);
 
 /// Gives the YAML document of the [text], if it is a map.
