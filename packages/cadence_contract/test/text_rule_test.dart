@@ -20,20 +20,26 @@ void main() {
       expect(tag.parse('  Red ').valueOrNull, 'red');
     });
 
-    test('a value that is not a text is a TypeMismatch, also under fromText', () {
+    test('a value that is not a text is a TypeMismatch', () {
       final issue = sku.parse(7).issuesOrNull!.single;
       expect(issue.kind, sameKind(const TypeMismatch(expected: .string, received: .integer)));
       expect(issue.received, recorded(7));
+    });
+
+    test('null is a TypeMismatch also under fromText', () {
       expect(codes(sku.parse(null, context: const ParseContext(coercion: .fromText))), [
         'cadence.type_mismatch',
       ]);
     });
 
-    test('measures the length after the trim, in code points', () {
+    test('measures the length after the trim', () {
       expect(
         tag.parse('    ').issuesOrNull!.single.kind,
         sameKind(const TooSmall(Bound(measure: .length, limit: 1))),
       );
+    });
+
+    test('measures the length in code points', () {
       expect(tag.parse('😀😀😀😀').valueOrNull, '😀😀😀😀');
       expect(tag.parse('😀😀😀😀😀').issuesOrNull!.single.params, {'measure': 'length', 'limit': 4, 'inclusive': true});
     });
@@ -45,7 +51,7 @@ void main() {
       expect(issues.last.received, recorded('a'));
     });
 
-    test('a text that is too long gets only the length issue, and the pattern does not run', () {
+    test('a text that is too long gets only the length issue, because the pattern does not run', () {
       // A pattern that takes quadratic time. On a text of 200,000 characters, it takes minutes.
       const trimmed = TextRule(maxLength: 64, pattern: r'^\s*(.*?)\s*$', patternName: 'trimmed');
       final long = 'a${' ' * 200000}b\n';
@@ -74,6 +80,9 @@ void main() {
           },
         },
       );
+    });
+
+    test('describes its description and its examples', () {
       expect(
         const TextRule(description: 'A name', examples: ['Ada']).describe().toData(),
         {
@@ -88,35 +97,40 @@ void main() {
   group('TextRule.uri', () {
     test('gives an absolute URI with a permitted scheme', () {
       expect(https.parse('https://example.com/a.png').valueOrNull, 'https://example.com/a.png');
+    });
+
+    test('permits each scheme by default', () {
       expect(const TextRule.uri().parse('mailto:ada@example.com').valueOrNull, 'mailto:ada@example.com');
+    });
+
+    test('isUri is true only for a URI rule', () {
       expect(https.isUri, isTrue);
       expect(sku.isUri, isFalse);
     });
 
-    test('a character that RFC 3986 does not allow is an InvalidFormat, also with CR and LF', () {
-      for (final text in [
-        'https://a.com/x\r\nSet-Cookie: a=b',
-        'http://a.com/a b',
-        'https://a.com/<script>',
-        'mailto:a b',
-        'https://a.com/"q"',
-        'https://a.com/{x}|^`\\',
-        'https://a.com/\x7F',
-      ]) {
-        expect(
-          const TextRule.uri().parse(text).issuesOrNull!.single.kind,
-          sameKind(const InvalidFormat(.uri)),
-          reason: text,
-        );
-      }
+    for (final (name, text) in [
+      ('CR and LF', 'https://a.com/x\r\nSet-Cookie: a=b'),
+      ('a space in the path', 'http://a.com/a b'),
+      ('angle brackets', 'https://a.com/<script>'),
+      ('a space in a mailto URI', 'mailto:a b'),
+      ('quotes', 'https://a.com/"q"'),
+      ('braces, a bar, a caret, a backtick and a backslash', 'https://a.com/{x}|^`\\'),
+      ('DEL', 'https://a.com/\x7F'),
+    ]) {
+      test('a URI with $name, which RFC 3986 does not allow, is an InvalidFormat', () {
+        expect(const TextRule.uri().parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(.uri)));
+      });
+    }
+
+    test('accepts a percent escape, a query and a fragment', () {
       expect(const TextRule.uri().parse('https://a.com/a%20b?q=1#f').valueOrNull, 'https://a.com/a%20b?q=1#f');
     });
 
-    test('a relative URI or an http URI without a host is an InvalidFormat', () {
-      for (final text in ['/a.png', 'example.com', 'https://', 'https:///a', '']) {
-        expect(https.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(.uri)), reason: text);
-      }
-    });
+    for (final text in ['/a.png', 'example.com', 'https://', 'https:///a', '']) {
+      test('"$text" is relative or has no host, so it is an InvalidFormat', () {
+        expect(https.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(.uri)));
+      });
+    }
 
     test('a scheme that is not permitted is an InvalidFormat with the permitted schemes', () {
       final issue = https.parse('http://example.com').issuesOrNull!.single;

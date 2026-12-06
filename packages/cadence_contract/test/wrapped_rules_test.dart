@@ -121,21 +121,17 @@ final class _NamedSku extends Schema<String> {
 }
 
 void namedWrapperTests() {
-  test('Nullable, PersonalField and SensitiveField keep the name of the inner schema', () {
-    const sku = _NamedSku();
-    final described = [
-      const Nullable(sku).describe(),
-      const PersonalField(sku).describe(),
-      const SensitiveField(sku).describe(),
-    ];
-    expect([for (final description in described) description.name], ['Sku', 'Sku', 'Sku']);
-    expect(
-      [for (final description in described) description.examples],
-      [
-        ['SKU-1'],
-        ['SKU-1'],
-        <Object?>[],
-      ],
-    );
-  });
+  for (final (name, wrapper, examples) in <(String, Schema<Object?>, List<Object?>)>[
+    ('Nullable', const Nullable(_NamedSku()), ['SKU-1']),
+    ('PersonalField', const PersonalField(_NamedSku()), ['SKU-1']),
+    ('SensitiveField', const SensitiveField(_NamedSku()), <Object?>[]),
+  ]) {
+    test('$name keeps the name of the inner schema', () {
+      expect(wrapper.describe().name, 'Sku');
+    });
+
+    test('$name gives the examples that it can show', () {
+      expect(wrapper.describe().examples, examples);
+    });
+  }
 }

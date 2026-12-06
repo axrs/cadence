@@ -19,11 +19,11 @@ void main() {
     expect(include.parse('availability').valueOrNull, ProductInclude.availability);
   });
 
-  test('reads the same text under each coercion', () {
-    for (final coercion in Coercion.values) {
+  for (final coercion in Coercion.values) {
+    test('reads the same text under the coercion ${coercion.name}', () {
       expect(include.parse('images', context: ParseContext(coercion: coercion)).valueOrNull, ProductInclude.images);
-    }
-  });
+    });
+  }
 
   test('a text that is not a name is NotOneOf, with the allowed names and the received text', () {
     final issue = include.parse('bogus').issuesOrNull!.single;
@@ -80,13 +80,14 @@ void main() {
     expect(same.names, ['same', 'same']);
   });
 
+  test('each failure is at its item', () {
+    final issues = const Many(status).parse(['bogus', 'active', 'other']).issuesOrNull!;
+    expect(issues.map((issue) => issue.pointer), ['/body/0', '/body/2']);
+  });
+
   test('each failure gives the same allowed names, in the sequence of the values', () {
-    const list = Many(status);
-    final issues = list.parse(['bogus', 'active', 'other']).issuesOrNull!;
-    expect([for (final issue in issues) issue.pointer], ['/body/0', '/body/2']);
-    expect([
-      for (final issue in issues) issue.params['allowed'],
-    ], everyElement(['active', 'on_hold']));
+    final issues = const Many(status).parse(['bogus', 'active', 'other']).issuesOrNull!;
+    expect(issues.map((issue) => issue.params['allowed']), everyElement(['active', 'on_hold']));
   });
 
   test('describe gives a string with the wire names as enum', () {

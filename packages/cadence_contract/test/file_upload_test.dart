@@ -95,26 +95,32 @@ void main() {
   });
 
   group('imageSize', () {
-    test('reads the header of each image format', () {
-      expect(imageSize(png(640, 480)), (640, 480));
-      expect(imageSize(jpeg(1920, 1080)), (1920, 1080));
-      expect(imageSize(gif(300, 200)), (300, 200));
-      expect(imageSize(bmp(10, -20)), (10, 20));
-      expect(imageSize(webp('VP8X', [0, 0, 0, 0, ...le24(799), ...le24(599)])), (800, 600));
-      final lossy = [0, 0, 0, 0x9d, 0x01, 0x2a, ...le16(320), ...le16(240)];
-      expect(imageSize(webp('VP8 ', lossy)), (320, 240));
-      const bits = 99 | 49 << 14;
-      expect(imageSize(webp('VP8L', [0x2f, ...le32(bits), 0, 0, 0, 0, 0])), (100, 50));
-    });
+    for (final (name, bytes, size) in <(String, List<int>, (int, int))>[
+      ('PNG', png(640, 480), (640, 480)),
+      ('JPEG', jpeg(1920, 1080), (1920, 1080)),
+      ('GIF', gif(300, 200), (300, 200)),
+      ('BMP with a negative height', bmp(10, -20), (10, 20)),
+      ('WebP VP8X', webp('VP8X', [0, 0, 0, 0, ...le24(799), ...le24(599)]), (800, 600)),
+      ('WebP VP8', webp('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, ...le16(320), ...le16(240)]), (320, 240)),
+      ('WebP VP8L', webp('VP8L', [0x2f, ...le32(99 | 49 << 14), 0, 0, 0, 0, 0]), (100, 50)),
+    ]) {
+      test('reads the size from the header of a $name', () {
+        expect(imageSize(bytes), size);
+      });
+    }
 
-    test('gives null for a header that it cannot read', () {
-      expect(imageSize(png(640, 480).sublist(0, 20)), isNull);
-      expect(imageSize(png(0, 480)), isNull);
-      expect(imageSize([0xff, 0xd8, 0xff, 0xd9]), isNull);
-      expect(imageSize([0xff, 0xd8, 0x00, 0x00, 0x00]), isNull);
-      expect(imageSize(webp('VP8 ', List.filled(10, 0))), isNull);
-      expect(imageSize(pdf), isNull);
-    });
+    for (final (name, bytes) in <(String, List<int>)>[
+      ('a cut PNG', png(640, 480).sublist(0, 20)),
+      ('a PNG with a width of zero', png(0, 480)),
+      ('a JPEG with no frame', [0xff, 0xd8, 0xff, 0xd9]),
+      ('a JPEG with a bad marker', [0xff, 0xd8, 0x00, 0x00, 0x00]),
+      ('a WebP VP8 with no start code', webp('VP8 ', List.filled(10, 0))),
+      ('a PDF', pdf),
+    ]) {
+      test('gives null for $name', () {
+        expect(imageSize(bytes), isNull);
+      });
+    }
   });
 
   group('FileUpload', () {
@@ -265,23 +271,22 @@ void main() {
   });
 
   group('UploadedFile', () {
-    test('cleans the filename', () {
-      final cases = <String?, String?>{
-        'photo.png': 'photo.png',
-        '../../etc/passwd': 'passwd',
-        r'C:\Users\me\photo.png': 'photo.png',
-        ' tab\tand\nline.png ': 'tabandline.png',
-        'evil\u202egnp.exe': 'evilgnp.exe',
-        'a\u061cb\u2028c\u2029.png': 'abc.png',
-        '..': null,
-        'dir/': null,
-        '': null,
-        null: null,
-      };
-      for (final MapEntry(:key, :value) in cases.entries) {
-        expect(UploadedFile.cleanFilename(key), value, reason: '$key');
-      }
-    });
+    for (final (name, filename, cleaned) in <(String, String?, String?)>[
+      ('keeps a plain name', 'photo.png', 'photo.png'),
+      ('removes a relative path', '../../etc/passwd', 'passwd'),
+      ('removes a Windows path', r'C:\Users\me\photo.png', 'photo.png'),
+      ('removes control characters and the spaces at the ends', ' tab\tand\nline.png ', 'tabandline.png'),
+      ('removes a mark of the text direction', 'evil\u202egnp.exe', 'evilgnp.exe'),
+      ('removes the separators of lines and paragraphs', 'a\u061cb\u2028c\u2029.png', 'abc.png'),
+      ('gives null for ..', '..', null),
+      ('gives null for a folder', 'dir/', null),
+      ('gives null for an empty name', '', null),
+      ('gives null for null', null, null),
+    ]) {
+      test('cleanFilename $name', () {
+        expect(UploadedFile.cleanFilename(filename), cleaned);
+      });
+    }
 
     test('cuts the filename to 255 bytes without a cut character', () {
       final long = UploadedFile.cleanFilename('${'a' * 254}éb')!;

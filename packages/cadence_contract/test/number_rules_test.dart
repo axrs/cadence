@@ -36,11 +36,17 @@ void main() {
 
     test('reads a text of digits under fromText', () {
       expect(quantity.parse('+42', context: fromText).valueOrNull, 42);
-      expect(quantity.parse('-0', context: fromText).valueOrNull, isNull);
-      for (final text in ['4.0', ' 4', '0x10', '']) {
-        expect(codes(quantity.parse(text, context: fromText)), ['cadence.type_mismatch'], reason: text);
-      }
     });
+
+    test('-0 under fromText is zero, so it is out of the range', () {
+      expect(quantity.parse('-0', context: fromText).valueOrNull, isNull);
+    });
+
+    for (final text in ['4.0', ' 4', '0x10', '']) {
+      test('"$text" is not a text of digits, so it is a TypeMismatch under fromText', () {
+        expect(codes(quantity.parse(text, context: fromText)), ['cadence.type_mismatch']);
+      });
+    }
 
     test('a value out of the range is a TooSmall or a TooLarge issue', () {
       expect(
@@ -61,9 +67,16 @@ void main() {
 
     test('collects the range issue and the step issue', () {
       const even = Integer(max: 10, multipleOf: 2);
-      expect(even.parse(8).valueOrNull, 8);
       expect(codes(even.parse(11)), ['cadence.too_large', 'cadence.not_multiple_of']);
+    });
+
+    test('a value that is not a multiple names the step', () {
+      const even = Integer(max: 10, multipleOf: 2);
       expect(even.parse(-3).issuesOrNull!.single.params, {'step': 2});
+    });
+
+    test('accepts a multiple of the step in the range', () {
+      expect(const Integer(max: 10, multipleOf: 2).parse(8).valueOrNull, 8);
     });
 
     test('the pointer of an issue is the field of the rule', () {
@@ -88,22 +101,26 @@ void main() {
       expect(const Number().parse(BigInt.two.pow(70)).valueOrNull, 1180591620717411303424.0);
     });
 
-    test('a value that is not finite is a TypeMismatch', () {
-      for (final value in [double.nan, double.infinity, double.negativeInfinity]) {
-        expect(codes(const Number().parse(value)), ['cadence.type_mismatch'], reason: '$value');
-      }
-    });
+    for (final value in [double.nan, double.infinity, double.negativeInfinity]) {
+      test('$value is not finite, so it is a TypeMismatch', () {
+        expect(codes(const Number().parse(value)), ['cadence.type_mismatch']);
+      });
+    }
 
-    test('reads the JSON form of a number under fromText', () {
-      expect(const Number().parse('-2.5e1', context: fromText).valueOrNull, -25.0);
-      expect(const Number().parse('.5', context: fromText).valueOrNull, 0.5);
-      for (final text in ['NaN', 'Infinity', '1,5', '', '2.5', ' 1']) {
-        if (text == '2.5') {
-          expect(codes(const Number().parse(text)), ['cadence.type_mismatch']);
-        } else {
-          expect(codes(const Number().parse(text, context: fromText)), ['cadence.type_mismatch'], reason: text);
-        }
-      }
+    for (final (text, value) in [('-2.5e1', -25.0), ('.5', 0.5)]) {
+      test('reads the text $text under fromText', () {
+        expect(const Number().parse(text, context: fromText).valueOrNull, value);
+      });
+    }
+
+    for (final text in ['NaN', 'Infinity', '1,5', '', ' 1']) {
+      test('"$text" is not a number, so it is a TypeMismatch under fromText', () {
+        expect(codes(const Number().parse(text, context: fromText)), ['cadence.type_mismatch']);
+      });
+    }
+
+    test('a text is a TypeMismatch without fromText', () {
+      expect(codes(const Number().parse('2.5')), ['cadence.type_mismatch']);
     });
 
     test('a value out of the range is a TooSmall or a TooLarge issue', () {
@@ -138,15 +155,11 @@ void main() {
       expect(codes(money.parse(true)), ['cadence.type_mismatch']);
     });
 
-    test('a text that is not a decimal is an InvalidFormat', () {
-      for (final text in ['1e3', '1.', '.5', '', '1,5']) {
-        expect(
-          money.parse(text).issuesOrNull!.single.kind,
-          sameKind(const InvalidFormat(.decimal)),
-          reason: text,
-        );
-      }
-    });
+    for (final text in ['1e3', '1.', '.5', '', '1,5']) {
+      test('"$text" is not a decimal, so it is an InvalidFormat', () {
+        expect(money.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(.decimal)));
+      });
+    }
 
     test('compares the limits by value, not by scale', () {
       expect(money.parse('1000.00').valueOrNull, decimal('1000.00'));
@@ -160,6 +173,9 @@ void main() {
       final issues = money.parse('1000.001').issuesOrNull!;
       expect(issues.map((i) => i.code), ['cadence.too_large', 'cadence.too_large']);
       expect(issues.map((i) => i.params['measure']), ['scale', 'value']);
+    });
+
+    test('a value under the minimum names the decimal limit', () {
       expect(money.parse('0').issuesOrNull!.single.params, {'measure': 'value', 'limit': 0.01, 'inclusive': true});
     });
 

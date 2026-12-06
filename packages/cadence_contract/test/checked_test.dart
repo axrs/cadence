@@ -57,27 +57,16 @@ void main() {
       expect(checked.fold(pass: (_) => 'pass', fail: (i) => 'fail ${i.length}'), 'fail 1');
     });
 
-    test('map and andThen keep the issues and do not call the function', () {
+    test('map keeps the issues and does not call the function', () {
       var calls = 0;
-      expect(
-        show(
-          checked.map((v) {
-            calls++;
-            return v;
-          }),
-        ),
-        'fail cadence.required',
-      );
-      expect(
-        show(
-          checked.andThen((v) {
-            calls++;
-            return Pass(v);
-          }),
-        ),
-        'fail cadence.required',
-      );
-      expect(calls, 0);
+      final mapped = checked.map((v) => v + calls++);
+      expect((show(mapped), calls), ('fail cadence.required', 0));
+    });
+
+    test('andThen keeps the issues and does not call the function', () {
+      var calls = 0;
+      final next = checked.andThen((v) => Pass(v + calls++));
+      expect((show(next), calls), ('fail cadence.required', 0));
     });
   });
 
@@ -107,28 +96,24 @@ void main() {
     Checked<int> minusOne(int v) => v > 0 ? Pass(v - 1) : fail('zero');
     final samples = <Checked<int>>[const Pass(0), const Pass(1), const Pass(4), const Pass(6), fail('start')];
 
-    test('left identity: Pass(a).andThen(f) is f(a)', () {
-      for (final a in [0, 1, 4, 6]) {
+    for (final a in [0, 1, 4, 6]) {
+      test('left identity: Pass($a).andThen(f) is f($a)', () {
         expect(show(Pass(a).andThen(half)), show(half(a)));
-      }
-    });
+      });
+    }
 
-    test('right identity: m.andThen(Pass.new) is m', () {
-      for (final m in samples) {
+    for (final m in samples) {
+      test('right identity: ${show(m)}.andThen(Pass.new) is the same', () {
         expect(show(m.andThen(Pass.new)), show(m));
-      }
-    });
+      });
 
-    test('associativity: m.andThen(f).andThen(g) is m.andThen((x) => f(x).andThen(g))', () {
-      for (final m in samples) {
+      test('associativity: ${show(m)}.andThen(f).andThen(g) is ${show(m)}.andThen((x) => f(x).andThen(g))', () {
         expect(show(m.andThen(half).andThen(minusOne)), show(m.andThen((x) => half(x).andThen(minusOne))));
-      }
-    });
+      });
 
-    test('map is andThen with Pass', () {
-      for (final m in samples) {
+      test('map of ${show(m)} is andThen with Pass', () {
         expect(show(m.map((v) => v + 1)), show(m.andThen((v) => Pass(v + 1))));
-      }
-    });
+      });
+    }
   });
 }

@@ -54,6 +54,29 @@ List<(String, String)> found(Checked<Object?> result) => [
   for (final issue in result.issuesOrNull!.under(.body)) (issue.pointer!, issue.code),
 ];
 
+/// Reads each kind of field: required, nullable, optional, and two with a default.
+Checked<void> everyRead(ObjectReader f) {
+  f
+    ..required('a', const Integer())
+    ..nullable('b', const Integer())
+    ..optional('c', const Integer())
+    ..withDefault('d', const Integer(), 3)
+    ..withDefault('e', const Many(Integer()), const <int>[]);
+  return f.build(() {});
+}
+
+/// Reads `a`, then reads its value before the read of `b`. Thus the read of the value throws in `describe`.
+Checked<int> readValueEarly(ObjectReader f, void Function() onCheck) {
+  final a = f.required('a', const Integer());
+  f.check(() {
+    onCheck();
+    return .ok;
+  });
+  final value = a.value;
+  f.required('b', const Integer());
+  return Pass(value);
+}
+
 void main() {
   group('ObjectRule', () {
     test('an empty text is an empty object under fromText only, as the XML codec gives for {}', () {
@@ -148,17 +171,23 @@ void main() {
       expect(causeOf(ObjectRule(wrong).parse({'a': 'x'})), isA<StateError>());
     });
 
-    test('build gives the value of each field that passed', () {
+    group('build', () {
       final rule = ObjectRule<(int, String)>((f) {
         final a = f.required('a', const Integer());
         final b = f.required('b', const TextRule());
         return f.build(() => (a.value, b.value));
       });
-      expect(rule.parse({'a': 7, 'b': 'x'}).valueOrNull, (7, 'x'));
-      expect(
-        rule.parse({'a': 'x', 'b': 1}),
-        isA<Fail<(int, String)>>().having((fail) => fail.issues.length, 'issues', 2),
-      );
+
+      test('gives the value of each field that passed', () {
+        expect(rule.parse({'a': 7, 'b': 'x'}).valueOrNull, (7, 'x'));
+      });
+
+      test('gives the issues of each field that failed', () {
+        expect(
+          rule.parse({'a': 'x', 'b': 1}),
+          isA<Fail<(int, String)>>().having((fail) => fail.issues.length, 'issues', 2),
+        );
+      });
     });
 
     test('the value of a field that did not pass throws, and the parse gives Unexpected', () {
@@ -205,21 +234,23 @@ void main() {
         expect(absent.valueOrNull, 3);
       });
 
-      test('each read parses a present value with its rule, under the key', () {
-        for (final read in <Field<Object?> Function(ObjectReader)>[
-          (f) => f.required('a', const Integer(max: 1)),
-          (f) => f.nullable('a', const Integer(max: 1)),
-          (f) => f.optional('a', const Integer(max: 1)),
-          (f) => f.withDefault('a', const Integer(max: 1), 0),
-        ]) {
+      for (final (name, read) in <(String, Field<Object?> Function(ObjectReader))>[
+        ('required', (f) => f.required('a', const Integer(max: 1))),
+        ('nullable', (f) => f.nullable('a', const Integer(max: 1))),
+        ('optional', (f) => f.optional('a', const Integer(max: 1))),
+        ('withDefault', (f) => f.withDefault('a', const Integer(max: 1), 0)),
+      ]) {
+        test('$name parses a present value with its rule, under the key', () {
           final rule = ObjectRule<Object?>((f) {
             final field = read(f);
             return f.build(() => field.value);
           });
+
           final issue = rule.parse({'a': 7}).issuesOrNull!.single;
+
           expect((issue.at, issue.code), (const IssuePath([FieldKey('a')]), 'cadence.too_large'));
-        }
-      });
+        });
+      }
     });
 
     group('strict', () {
@@ -237,13 +268,26 @@ void main() {
         expect(issues[1].hint, isNull);
       });
 
-      test('a context that ignores unknown fields reads the known keys, also in a nested object', () {
-        final data = anOrder()..['notes'] = 'x';
-        (data['shipping']! as Map<String, Object?>)['region'] = 'NSW';
+      group('a context that ignores unknown fields', () {
+        Map<String, Object?> extra() {
+          final data = anOrder()..['notes'] = 'x';
+          (data['shipping']! as Map<String, Object?>)['region'] = 'NSW';
+          return data;
+        }
+
         const context = ParseContext(ignoreUnknownFields: true);
-        expect(order.parse(data, context: context).isPass, isTrue);
-        expect(order.parse(data, context: context.deeper()).isPass, isTrue);
-        expect(order.parse(data).isPass, isFalse, reason: 'the default context is strict');
+
+        test('reads the known keys, also in a nested object', () {
+          expect(order.parse(extra(), context: context).isPass, isTrue);
+        });
+
+        test('keeps the setting in a deeper context', () {
+          expect(order.parse(extra(), context: context.deeper()).isPass, isTrue);
+        });
+
+        test('is not the default', () {
+          expect(order.parse(extra()).isPass, isFalse);
+        });
       });
 
       test('a typo in a nested object is caught at its own path', () {
@@ -261,14 +305,19 @@ void main() {
         ]);
       });
 
-      test('a rule that is not strict ignores other keys', () {
+      group('strict', () {
         Checked<int> reader(ObjectReader f) {
           final a = f.required('a', const Integer());
           return f.build(() => a.value);
         }
 
-        expect(ObjectRule(reader, strict: false).parse({'a': 1, 'b': 2}).valueOrNull, 1);
-        expect(ObjectRule(reader).parse({'a': 1, 'b': 2}).issuesOrNull!.single.code, 'cadence.unknown_field');
+        test('a rule that is not strict ignores other keys', () {
+          expect(ObjectRule(reader, strict: false).parse({'a': 1, 'b': 2}).valueOrNull, 1);
+        });
+
+        test('a rule is strict by default', () {
+          expect(ObjectRule(reader).parse({'a': 1, 'b': 2}).issuesOrNull!.single.code, 'cadence.unknown_field');
+        });
       });
 
       test('a key that a failed read names is not unknown', () {
@@ -286,9 +335,12 @@ void main() {
 
     test('stops at maxIssues', () {
       Checked<void> many(ObjectReader f) {
-        for (var i = 0; i < 5; i++) {
-          f.required('k$i', const Integer());
-        }
+        f
+          ..required('k0', const Integer())
+          ..required('k1', const Integer())
+          ..required('k2', const Integer())
+          ..required('k3', const Integer())
+          ..required('k4', const Integer());
         return f.build(() {});
       }
 
@@ -303,8 +355,11 @@ void main() {
       ]);
     });
 
-    test('Schema.object gives the same rule, and describes an object', () {
+    test('Schema.object gives the same rule', () {
       expect(Schema.object(readOrder).parse(anOrder()).isPass, isTrue);
+    });
+
+    test('describes an object with its required keys and its children', () {
       final description = const ObjectRule(readOrder, description: 'An order').describe();
       expect(description.description, 'An order');
       expect(description.constraints, {
@@ -314,63 +369,63 @@ void main() {
       expect(description.children['shipping']!.children.keys, ['lines', 'postcode', 'country']);
     });
 
-    test('describes each kind of read, and a rule that is not strict', () {
-      Checked<void> reads(ObjectReader f) {
-        f
-          ..required('a', const Integer())
-          ..nullable('b', const Integer())
-          ..optional('c', const Integer())
-          ..withDefault('d', const Integer(), 3)
-          ..withDefault('e', const Many(Integer()), const <int>[]);
-        return f.build(() {});
-      }
-
-      expect(ObjectRule(reads, strict: false).describe().toData(), {
-        'type': 'object',
-        'constraints': {
-          'required': ['a', 'b'],
-          'strict': false,
-        },
-        'children': {
-          'a': {'type': 'integer'},
-          'b': {
-            'type': 'integer',
-            'constraints': {'nullable': true},
-          },
-          'c': {
-            'type': 'integer',
-            'constraints': {'nullable': true},
-          },
-          'd': {
-            'type': 'integer',
-            'constraints': {'default': 3},
-          },
-          'e': {
-            'type': 'list',
-            'constraints': {'default': <Object?>[]},
-            'children': {
-              'item': {'type': 'integer'},
-            },
-          },
-        },
+    test('describes a rule that is not strict, with the required reads', () {
+      final data = const ObjectRule(everyRead, strict: false).describe().toData();
+      expect(data['type'], 'object');
+      expect(data['constraints'], {
+        'required': ['a', 'b'],
+        'strict': false,
       });
     });
 
-    test('describe does not run checks or build, and keeps the reads before a field read that throws', () {
-      var runs = 0;
-      Checked<int> early(ObjectReader f) {
-        final a = f.required('a', const Integer());
-        f.check(() {
-          runs++;
-          return .ok;
-        });
-        final value = a.value;
-        f.required('b', const Integer());
-        return Pass(value);
-      }
+    for (final (key, description) in <(String, Map<String, Object?>)>[
+      ('a', {'type': 'integer'}),
+      (
+        'b',
+        {
+          'type': 'integer',
+          'constraints': {'nullable': true},
+        },
+      ),
+      (
+        'c',
+        {
+          'type': 'integer',
+          'constraints': {'nullable': true},
+        },
+      ),
+      (
+        'd',
+        {
+          'type': 'integer',
+          'constraints': {'default': 3},
+        },
+      ),
+      (
+        'e',
+        {
+          'type': 'list',
+          'constraints': {'default': <Object?>[]},
+          'children': {
+            'item': {'type': 'integer'},
+          },
+        },
+      ),
+    ]) {
+      test('describes the read of the field $key', () {
+        final children = const ObjectRule(everyRead).describe().toData()['children']! as Map<String, Object?>;
+        expect(children[key], description);
+      });
+    }
 
-      expect(ObjectRule(early).describe().children.keys, ['a']);
+    test('describe does not run checks', () {
+      var runs = 0;
+      ObjectRule<int>((f) => readValueEarly(f, () => runs++)).describe();
       expect(runs, 0);
+    });
+
+    test('describe keeps the reads before a field read that throws', () {
+      expect(ObjectRule<int>((f) => readValueEarly(f, () {})).describe().children.keys, ['a']);
     });
   });
 }
