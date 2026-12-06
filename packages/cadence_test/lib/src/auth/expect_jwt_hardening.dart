@@ -62,14 +62,15 @@ Future<void> expectJwtHardening<D>(
 Map<String, (String, String)> _attacksOf(MkIssuer issuer, String good, ({String sub, String audienceClaim}) of) {
   final [header, payload, signature] = good.split('.');
   final all = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload)))) as Map<String, Object?>;
-  String signed(Map<String, Object?> changes) => issuer.sign({...all, ...changes}..removeWhere((_, v) => v == null));
+  String signed(Map<String, Object?> changes) =>
+      issuer.key.sign({...all, ...changes}..removeWhere((_, v) => v == null));
   final now = issuer.clock.now().millisecondsSinceEpoch ~/ 1000;
   return {
     'alg none': ('${encodePart({'alg': 'none', 'typ': 'JWT'})}.$payload.', 'malformed'),
     'base64url with bits after the end': ('AB.AB.AB', 'malformed'),
     'a signature of two characters': ('$header.$payload.AB', 'malformed'),
     'HS256 with the public key': (_hsToken(issuer, payload), 'algorithm'),
-    'a forged kid': (issuer.sign(all, header: {'kid': 'forged'}), 'unknown_key'),
+    'a forged kid': (issuer.key.sign(all, header: {'kid': 'forged'}), 'unknown_key'),
     'a wrong iss': (signed({'iss': '${issuer.issuer}/other'}), 'issuer'),
     'no ${of.audienceClaim}': (signed({of.audienceClaim: null}), 'audience'),
     'the ${of.audienceClaim} of an other client': (signed({of.audienceClaim: 'other-client'}), 'audience'),
@@ -81,7 +82,7 @@ Map<String, (String, String)> _attacksOf(MkIssuer issuer, String good, ({String 
 
 /// Gives a token with the [payload], signed with HS256 and the public keys of the [issuer] as the secret.
 String _hsToken(MkIssuer issuer, String payload) {
-  final input = '${encodePart({'alg': 'HS256', 'typ': 'JWT', 'kid': issuer.keyId})}.$payload';
-  final signature = Hmac(sha256, utf8.encode(jsonEncode(issuer.jwks['keys']))).convert(ascii.encode(input)).bytes;
+  final input = '${encodePart({'alg': 'HS256', 'typ': 'JWT', 'kid': issuer.key.keyId})}.$payload';
+  final signature = Hmac(sha256, utf8.encode(jsonEncode(issuer.key.jwks['keys']))).convert(ascii.encode(input)).bytes;
   return '$input.${base64Url.encode(signature).replaceAll('=', '')}';
 }

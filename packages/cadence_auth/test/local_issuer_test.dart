@@ -50,7 +50,7 @@ void main() {
     final seed = List.generate(32, (i) => i);
     final first = LocalIssuer(audience: 'shop-api', seed: seed, clock: MkClock(now));
     final second = LocalIssuer(audience: 'shop-api', seed: seed, clock: MkClock(now));
-    expect(second.jwks, first.jwks);
+    expect(second.key.jwks, first.key.jwks);
     final outcome = await Oidc.forTest<String>(second).authenticate(request(first.token(sub: 'stf_1')), 'd');
     expect(outcome, isA<Authenticated>());
   });

@@ -80,7 +80,7 @@ void main() {
     // The two commands use the same key, from .dart_tool/cadence/local_issuer.json.
     final seed = (await localIssuerSeed(dir)).valueOrNull!;
     final issuer = localIssuer(seed);
-    final keys = JwkSet.parse(issuer.jwks).valueOrNull!;
+    final keys = JwkSet.parse(issuer.key.jwks).valueOrNull!;
     final jwt = JwtVerifier(issuer.rules).verify(keys, first).valueOrNull!;
     expect(jwt.subject, 'usr_publisher');
     expect(jwt.claims, containsPair('scope', 'products:write'));

@@ -30,12 +30,12 @@ base class LocalIssuer {
   LocalIssuer({
     this.issuer = 'http://localhost:8787',
     required this.audience,
-    this.keyId = 'local-1',
+    String keyId = 'local-1',
     this.tenantClaim = 'tenant',
-    this.algorithm = JwsAlgorithm.edDsa,
+    JwsAlgorithm algorithm = JwsAlgorithm.edDsa,
     List<int>? seed,
     this.clock = const Clock.system(),
-  }) : _key = algorithm == .rs256 ? _RsaKey(seed) : _EdKey(seed);
+  }) : key = LocalIssuerKey(keyId: keyId, algorithm: algorithm, seed: seed);
 
   /// The `iss` of the tokens. It has no trailing slash.
   final String issuer;
@@ -43,19 +43,14 @@ base class LocalIssuer {
   /// The `aud` of the tokens.
   final String audience;
 
-  /// The `kid` of the key.
-  final String keyId;
-
   /// The claim with the tenant.
   final String tenantClaim;
-
-  /// The algorithm of the signatures.
-  final JwsAlgorithm algorithm;
 
   /// The source of the current time.
   final Clock clock;
 
-  final _Key _key;
+  /// The key that signs the tokens, with its `kid`, its algorithm and its JWK set.
+  final LocalIssuerKey key;
 
   /// The location of the discovery document.
   Uri get discoveryUri => Uri.parse('$_base/.well-known/openid-configuration');
@@ -67,26 +62,19 @@ base class LocalIssuer {
   String get _base => issuer.endsWith('/') ? issuer.substring(0, issuer.length - 1) : issuer;
 
   /// The rules that accept the tokens of this issuer.
-  JwtRules get rules => .new(issuer: issuer, audience: audience, algorithms: {algorithm});
-
-  /// The JWK set with the public key.
-  Map<String, Object?> get jwks => {
-    'keys': [
-      {..._key.publicJwk, 'kid': keyId, 'alg': algorithm.id, 'use': 'sig'},
-    ],
-  };
+  JwtRules get rules => .new(issuer: issuer, audience: audience, algorithms: {key.algorithm});
 
   /// The OIDC discovery document.
   Map<String, Object?> get discovery => {
     'issuer': issuer,
     'jwks_uri': '$jwksUri',
-    'id_token_signing_alg_values_supported': [algorithm.id],
+    'id_token_signing_alg_values_supported': [key.algorithm.id],
   };
 
-  /// A [JwksFetch] that gives the [discovery] document and the [jwks] from memory. Other locations give `404`.
+  /// A [JwksFetch] that gives the [discovery] document and the JWK set of the [key] from memory. Other locations give `404`.
   JwksFetch get fetch => (uri) async {
     if (uri == discoveryUri) return Pass(JwksResponse(discovery));
-    if (uri == jwksUri) return Pass(JwksResponse(jwks));
+    if (uri == jwksUri) return Pass(JwksResponse(key.jwks));
     return Fail(Issues.single(const UpstreamFailed('jwks', upstreamStatus: 404)));
   };
 
@@ -117,10 +105,38 @@ base class LocalIssuer {
       tenantClaim: ?tenant,
       ...claims,
     }..removeWhere((_, value) => value == null);
-    return sign(all);
+    return key.sign(all);
   }
 
-  /// Signs [claims] with the key of this issuer. The [header] replaces the values of the default header.
+  @override
+  String toString() => 'LocalIssuer($issuer)';
+}
+
+/// The key of a [LocalIssuer]: it signs the tokens, and gives the JWK set with its public key.
+final class LocalIssuerKey {
+  /// Makes the key.
+  ///
+  /// If you give a [seed] of 32 bytes, the key is always the same. The [algorithm] must be `JwsAlgorithm.edDsa` or
+  /// `JwsAlgorithm.rs256`. An RS256 key takes approximately one second to make.
+  LocalIssuerKey({this.keyId = 'local-1', this.algorithm = JwsAlgorithm.edDsa, List<int>? seed})
+    : _key = algorithm == .rs256 ? _RsaKey(seed) : _EdKey(seed);
+
+  /// The `kid` of the key.
+  final String keyId;
+
+  /// The algorithm of the signatures.
+  final JwsAlgorithm algorithm;
+
+  final _Key _key;
+
+  /// The JWK set with the public key.
+  Map<String, Object?> get jwks => {
+    'keys': [
+      {..._key.publicJwk, 'kid': keyId, 'alg': algorithm.id, 'use': 'sig'},
+    ],
+  };
+
+  /// Signs [claims] with this key. The [header] replaces the values of the default header.
   ///
   /// Tests use it to make tokens that are not correct.
   String sign(Map<String, Object?> claims, {Map<String, Object?> header = const {}}) {
@@ -129,7 +145,7 @@ base class LocalIssuer {
   }
 
   @override
-  String toString() => 'LocalIssuer($issuer)';
+  String toString() => 'LocalIssuerKey($keyId, ${algorithm.id})';
 }
 
 /// Encodes [value] as JSON in base64url without padding: one part of a compact JWS.

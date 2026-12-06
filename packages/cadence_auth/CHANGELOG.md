@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: move the key of LocalIssuer to LocalIssuerKey
 - feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: name the magic numbers of the other packages
 - feature: wrap the hash of a session in a value type

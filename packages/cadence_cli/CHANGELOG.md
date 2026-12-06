@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: move the key of LocalIssuer to LocalIssuerKey
 - feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: replace chains through objects with getters
 - feature: give each class of core a modifier
