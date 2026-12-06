@@ -50,36 +50,36 @@ RawRequest _get(String path) => RawRequest(
   meta: const RequestMeta(requestId: RequestId('req_7'), source: 'test', traceId: 'trace_7'),
 );
 
+/// The line `product.read` of a request to `/products/prd_1`, with its fields in sequence.
+final readLine = {
+  'time': matches(RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$')),
+  'level': 'info',
+  'message': 'product.read',
+  'requestId': 'req_7',
+  'traceId': 'trace_7',
+  'method': 'GET',
+  'path': '/products/prd_1',
+  'routeTemplate': '/products/:productId',
+  'endpoint': 'GetProduct',
+  'version': '1',
+  'productId': 'prd_1',
+};
+
 void main() {
-  test('a line of ctx.logger has the fields of the request, then the fields of the line', () async {
-    final (app, lines) = _app();
-    await app.handle(_get('/products/prd_1?include=images'));
-    final line = lines.firstWhere((line) => line['message'] == 'product.read');
-    expect(line.keys, [
-      'time',
-      'level',
-      'message',
-      'requestId',
-      'traceId',
-      'method',
-      'path',
-      'routeTemplate',
-      'endpoint',
-      'version',
-      'productId',
-    ]);
-    expect(line, {
-      'time': matches(RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$')),
-      'level': 'info',
-      'message': 'product.read',
-      'requestId': 'req_7',
-      'traceId': 'trace_7',
-      'method': 'GET',
-      'path': '/products/prd_1',
-      'routeTemplate': '/products/:productId',
-      'endpoint': 'GetProduct',
-      'version': '1',
-      'productId': 'prd_1',
+  group('a line of ctx.logger', () {
+    late Map<String, Object?> line;
+    setUp(() async {
+      final (app, lines) = _app();
+      await app.handle(_get('/products/prd_1?include=images'));
+      line = lines.firstWhere((line) => line['message'] == 'product.read');
+    });
+
+    test('has the fields of the request, then the fields of the line', () {
+      expect(line.keys, readLine.keys);
+    });
+
+    test('has the values of the request and of the line', () {
+      expect(line, readLine);
     });
   });
 
@@ -96,12 +96,12 @@ void main() {
     await app.handle(_get('/products/prd_1'));
     final summary = lines.last;
     expect(summary['message'], '204 at to_content');
-    for (final key in ['requestId', 'traceId', 'method', 'path', 'routeTemplate', 'endpoint']) {
-      expect(summary[key], lines.first[key], reason: key);
-    }
+    const keys = ['requestId', 'traceId', 'method', 'path', 'routeTemplate', 'endpoint'];
+    expect(keys.map((key) => summary[key]), keys.map((key) => lines.first[key]));
   });
 
   test('a context with no logger drops each line', () {
-    RequestContext(requestId: const RequestId('req_1'), endpoint: _getProduct).logger.info('product.read');
+    final logger = RequestContext(requestId: const RequestId('req_1'), endpoint: _getProduct).logger;
+    expect(() => logger.info('product.read'), returnsNormally);
   });
 }

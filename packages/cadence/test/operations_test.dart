@@ -113,6 +113,26 @@ final class InMemoryOperationStoreUnderTest implements OperationStoreUnderTest {
   Future<void> close() => .value();
 }
 
+/// The id of the operation in the body of [res].
+String _idOf(MkResponse res) => (res.data! as Map<String, Object?>)['id']! as String;
+
+/// Runs one attempt of each queued job of [app], with no job store, and gives the outcomes.
+Future<List<JobOutcome?>> _attemptEach(MkApp<String> app) async {
+  final runner = app.jobs.runner;
+  final outcomes = <JobOutcome?>[];
+  for (final job in app.jobs.queued) {
+    outcomes.add((await runner.attempt(job)).outcome);
+  }
+  return outcomes;
+}
+
+/// Waits at most 200 ms until the operation [id] in [store] has the [progress].
+Future<void> _progressOf(InMemoryOperationStore store, String id, double progress) async {
+  for (var i = 0; i < 200 && store.operations[id]!.status.progress != progress; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+  }
+}
+
 void main() {
   runOperationStoreConformance('InMemoryOperationStore', () async => InMemoryOperationStoreUnderTest());
 
@@ -126,30 +146,40 @@ void main() {
 
   OperationStatus statusOf(String id) => store.operations[id]!.status;
 
-  test('the handler answers 202 with the pending status, its Location and Retry-After', () async {
-    final res = await app.send(MkRequest.post('/exports/2026-11'));
-    expect(res, hasStatus(202));
-    final data = res.data! as Map<String, Object?>;
-    final id = data['id']! as String;
-    expect(data, containsPair('state', 'pending'));
-    expect(data, containsPair('name', 'ExportOrders'));
-    expect(res.headers.first('location'), '/operations/$id');
-    expect(res.headers.first('retry-after'), '1');
-    expect(statusOf(id).state, OperationState.pending);
+  group('the handler', () {
+    late MkResponse res;
+    late String id;
+    setUp(() async {
+      res = await app.send(MkRequest.post('/exports/2026-11'));
+      id = _idOf(res);
+    });
+
+    test('answers 202 with the pending status of the operation', () {
+      expect(res, hasStatus(202));
+      expect(res.data, allOf(containsPair('state', 'pending'), containsPair('name', 'ExportOrders')));
+    });
+
+    test('answers with the Location of the status, and Retry-After', () {
+      expect(res.headers.first('location'), '/operations/$id');
+      expect(res.headers.first('retry-after'), '1');
+    });
+
+    test('writes the pending status to the store', () {
+      expect(statusOf(id).state, OperationState.pending);
+    });
   });
 
   test('the job writes the progress, then the state succeeded with the location of the result', () async {
-    final id = ((await app.send(MkRequest.post('/exports/2026-11'))).data! as Map<String, Object?>)['id']! as String;
+    final id = _idOf(await app.send(MkRequest.post('/exports/2026-11')));
     await app.jobs.runUntilSettled();
     final status = statusOf(id);
-    expect(status.state, OperationState.succeeded);
+    expect((status.state, status.progress), (OperationState.succeeded, 1));
     expect(status.location, Uri.parse('/files/orders-2026-11.csv'));
-    expect(status.progress, 1);
-    expect(status.updatedAt.isAfter(status.createdAt) || status.updatedAt == status.createdAt, isTrue);
+    expect(status.updatedAt.isBefore(status.createdAt), isFalse);
   });
 
   test('a job that fails gives the state failed with a problem', () async {
-    final id = ((await app.send(MkRequest.post('/exports/fail'))).data! as Map<String, Object?>)['id']! as String;
+    final id = _idOf(await app.send(MkRequest.post('/exports/fail')));
     await app.jobs.runUntilSettled();
     final status = statusOf(id);
     expect(status.state, OperationState.failed);
@@ -157,27 +187,36 @@ void main() {
   });
 
   test('a cancelled job gives the state cancelled with its reason', () async {
-    final id = ((await app.send(MkRequest.post('/exports/cancel'))).data! as Map<String, Object?>)['id']! as String;
+    final id = _idOf(await app.send(MkRequest.post('/exports/cancel')));
     await app.jobs.runUntilSettled();
     expect(statusOf(id).state, OperationState.cancelled);
     expect(statusOf(id).message, 'no orders');
   });
 
-  test('an attempt with no job store, for example from SQS, writes the states of the operation', () async {
-    Future<String> start(String month) async =>
-        ((await app.send(MkRequest.post('/exports/$month'))).data! as Map<String, Object?>)['id']! as String;
-    final done = await start('2026-11');
-    final failed = await start('fail');
-    final cancelled = await start('2026-10');
-    await app.send(MkRequest(HttpMethod.delete, '/operations/$cancelled'));
-    final runner = app.jobs.runner;
-    final outcomes = [for (final job in app.jobs.queued) (await runner.attempt(job)).outcome];
-    expect(outcomes.lastOrNull, isA<JobCancelled>());
-    expect(
-      [statusOf(done).state, statusOf(failed).state, statusOf(cancelled).state],
-      [OperationState.succeeded, OperationState.failed, OperationState.cancelled],
-    );
-    expect(statusOf(done).location, Uri.parse('/files/orders-2026-11.csv'));
+  group('an attempt with no job store, for example from SQS', () {
+    late String done;
+    late String failed;
+    late String cancelled;
+    late List<JobOutcome?> outcomes;
+    setUp(() async {
+      done = _idOf(await app.send(MkRequest.post('/exports/2026-11')));
+      failed = _idOf(await app.send(MkRequest.post('/exports/fail')));
+      cancelled = _idOf(await app.send(MkRequest.post('/exports/2026-10')));
+      await app.send(MkRequest(HttpMethod.delete, '/operations/$cancelled'));
+      outcomes = await _attemptEach(app);
+    });
+
+    test('writes the states of the operations', () {
+      expect(
+        [statusOf(done).state, statusOf(failed).state, statusOf(cancelled).state],
+        [OperationState.succeeded, OperationState.failed, OperationState.cancelled],
+      );
+      expect(statusOf(done).location, Uri.parse('/files/orders-2026-11.csv'));
+    });
+
+    test('gives JobCancelled for the job of a cancelled operation', () {
+      expect(outcomes.lastOrNull, isA<JobCancelled>());
+    });
   });
 
   test('if the request rolls back, the operation does not exist', () async {
@@ -208,12 +247,14 @@ void main() {
       app = OperationsTest.appWith(store, authenticator: auth, clock: clock);
     });
 
-    Future<String> start(String month) async =>
-        ((await app.send(MkRequest.post('/exports/$month'))).data! as Map<String, Object?>)['id']! as String;
+    Future<String> start(String month) async => _idOf(await app.send(MkRequest.post('/exports/$month')));
 
-    test('GET gives the status, and expectOperation runs the jobs to the end', () async {
+    test('expectOperation runs the jobs to the end, and GET gives the status', () async {
       final status = await expectOperation(app, await app.send(MkRequest.post('/exports/2026-11')));
       expect(status.location, Uri.parse('/files/orders-2026-11.csv'));
+    });
+
+    test('expectOperation gives the status of a failed operation, with its problem', () async {
       final failed = await expectOperation(
         app,
         await app.send(MkRequest.post('/exports/fail')),
@@ -222,10 +263,13 @@ void main() {
       expect(OperationStatus.toData(failed)['problem'], containsPair('status', 404));
     });
 
-    test('another subject, and an unknown id, get 404', () async {
+    test('another subject gets 404', () async {
       final id = await start('2026-11');
       auth.next(const MkReply.value(Authenticated(OperationsTest.bob)));
       expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));
+    });
+
+    test('an unknown id gets 404', () async {
       expect(await app.send(MkRequest.get('/operations/op_unknown')), hasStatus(404));
     });
 
@@ -238,32 +282,47 @@ void main() {
       expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(200), reason: 'the issuer mk');
     });
 
-    test('DELETE cancels the operation, its job does not run, and a second DELETE gives 409', () async {
+    test('DELETE cancels the operation', () async {
       final id = await start('2026-11');
       final cancelled = await app.send(MkRequest(HttpMethod.delete, '/operations/$id'));
       expect(cancelled, allOf(hasStatus(200), hasData(containsPair('state', 'cancelled'))));
+    });
+
+    test('the job of a cancelled operation does not run', () async {
+      final id = await start('2026-11');
+      await app.send(MkRequest(HttpMethod.delete, '/operations/$id'));
       await app.jobs.runUntilSettled();
-      expect(statusOf(id).location, isNull);
-      expect(statusOf(id).state, OperationState.cancelled);
+      expect((statusOf(id).state, statusOf(id).location), (OperationState.cancelled, null));
+    });
+
+    test('a second DELETE gives 409', () async {
+      final id = await start('2026-11');
+      await app.send(MkRequest(HttpMethod.delete, '/operations/$id'));
       expect(await app.send(MkRequest(HttpMethod.delete, '/operations/$id')), hasStatus(409));
     });
 
-    test('a cancel while the job runs stays cancelled, and the job sees it after its next progress', () async {
-      final gate = Completer<void>();
-      watchGate = gate;
-      addTearDown(() => watchGate = null);
-      final id = await start('watch');
-      final settled = app.jobs.runUntilSettled();
-      for (var i = 0; i < 200 && statusOf(id).progress != 0.2; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
-      expect(statusOf(id).state, OperationState.running);
-      expect(await app.send(MkRequest(HttpMethod.delete, '/operations/$id')), hasStatus(200));
-      gate.complete();
-      await settled;
-      expect(watchSawCancel, isTrue);
-      expect(statusOf(id).state, OperationState.cancelled);
-      expect(statusOf(id).location, isNull);
+    group('a cancel while the job runs', () {
+      late String id;
+      setUp(() async {
+        final gate = Completer<void>();
+        watchGate = gate;
+        addTearDown(() => watchGate = null);
+        id = await start('watch');
+        final settled = app.jobs.runUntilSettled();
+        await _progressOf(store, id, 0.2);
+        expect(statusOf(id).state, OperationState.running);
+        expect(await app.send(MkRequest(HttpMethod.delete, '/operations/$id')), hasStatus(200));
+        gate.complete();
+        await settled;
+      });
+
+      test('stays cancelled', () {
+        expect((statusOf(id).state, statusOf(id).location), (OperationState.cancelled, null));
+      });
+
+      test('the job sees the cancel after its next progress', () {
+        expect(watchSawCancel, isTrue);
+      });
     });
 
     test('a finished operation is visible until purge removes it', () async {

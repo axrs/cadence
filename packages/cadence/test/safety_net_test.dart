@@ -158,16 +158,21 @@ void main() {
     });
   });
 
-  test('the app writes the exception to the log as an error, after the redaction pass', () async {
+  test('the app writes the exception to the log as an error of the request', () async {
     await app(lines).handle(get('/break/throws'));
     final log = decode(lines.single);
     expect(log['level'], 'error');
     expect(log, containsPair('requestId', 'req_1'));
     expect(log, containsPair('handler.threw', true));
+    expect(log, isNot(contains('afterResponse')));
+  });
+
+  test('the log line of the exception has the type, the message and the stack', () async {
+    await app(lines).handle(get('/break/throws'));
+    final log = decode(lines.single);
     expect(log, containsPair('errorType', 'StateError'));
     expect(log['error'], contains('the store is down'));
     expect(log['stackTrace'], isA<String>());
-    expect(log, isNot(contains('afterResponse')));
   });
 
   test('an error of a future that the handler does not await gives a 500, and the request ends', () async {
@@ -193,12 +198,20 @@ void main() {
     expect(decode(lines.single)['error'], 'a NoText that has no text');
   });
 
-  test('the same stack gives the same hash, and a different stack gives a different hash', () {
+  test('the same stack gives the same hash', () {
     final one = StackTrace.fromString('#0 main (file.dart:1)');
     expect(SafetyNet.hashOf(one), SafetyNet.hashOf(StackTrace.fromString('#0 main (file.dart:1)')));
-    expect(SafetyNet.hashOf(one), isNot(SafetyNet.hashOf(StackTrace.fromString('#0 main (file.dart:2)'))));
-    // The FNV-1a hash of an empty text is its offset basis.
-    expect(SafetyNet.hashOf(StackTrace.fromString('')), '811c9dc5');
-    expect(SafetyNet.hashOf(StackTrace.fromString('a')), 'e40c292c');
   });
+
+  test('a different stack gives a different hash', () {
+    final one = StackTrace.fromString('#0 main (file.dart:1)');
+    expect(SafetyNet.hashOf(one), isNot(SafetyNet.hashOf(StackTrace.fromString('#0 main (file.dart:2)'))));
+  });
+
+  // The FNV-1a hash of an empty text is its offset basis.
+  for (final (text, hash) in [('', '811c9dc5'), ('a', 'e40c292c')]) {
+    test('the hash of the stack "$text" is the FNV-1a hash $hash', () {
+      expect(SafetyNet.hashOf(StackTrace.fromString(text)), hash);
+    });
+  }
 }

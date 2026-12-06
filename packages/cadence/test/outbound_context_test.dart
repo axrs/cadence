@@ -73,6 +73,22 @@ final class _Spans implements SpanExport {
   void record(Span span) => spans.add(span);
 }
 
+/// Builds an app with the job `Run`, which keeps each context in [contexts], and exports its spans to [spans].
+App<String, String> _jobApp(List<JobContext> contexts, _Spans spans) => App.build<String, String>(
+  routes: const [],
+  root: 'deps',
+  work: FakeUnitOfWork<String>(),
+  effects: EffectHandling(registry: EffectRegistry<String>(const []), outbox: (_) => FakeOutboxStore()),
+  jobs: Jobs(
+    registry: JobRegistry([Job<String, String>(name: 'Run', incoming: _command, create: (_) => _Run(contexts))]),
+    store: (_) => MemoryJobStore(),
+  ),
+  observability: Observability(
+    logs: LogPolicy.json(write: (_) {}),
+    spans: spans,
+  ),
+).valueOrNull!;
+
 void main() {
   group('SpanContext', () {
     test('a child has the same trace and tracestate, and a new span id', () {
@@ -80,15 +96,33 @@ void main() {
       final child = span.child();
       expect((child.traceId, child.tracestate), (span.traceId, 'v=1'));
       expect(child.spanId, isNot(span.spanId));
+    });
+
+    test('the headers have the tracestate only if the span has one', () {
+      final child = const SpanContext(
+        '4bf92f3577b34da6a3ce929d0e0e4736',
+        '00f067aa0ba902b7',
+        tracestate: 'v=1',
+      ).child();
       expect(child.headers, {'traceparent': child.traceparent, 'tracestate': 'v=1'});
       expect(_caller.headers, {'traceparent': _caller.traceparent});
     });
 
-    test('parse keeps a correct tracestate, and drops one that is not correct', () {
+    test('parse keeps a correct tracestate, with no spaces at the ends', () {
       expect(SpanContext.parse(_caller.traceparent, tracestate: ' a=1,b=2 ')?.tracestate, 'a=1,b=2');
-      expect(SpanContext.parse(_caller.traceparent, tracestate: '')?.tracestate, isNull);
-      expect(SpanContext.parse(_caller.traceparent, tracestate: 'a=1\nb=2')?.tracestate, isNull);
-      expect(SpanContext.parse(_caller.traceparent, tracestate: 'a=${'x' * 512}')?.tracestate, isNull);
+    });
+
+    for (final (name, tracestate) in [
+      ('an empty tracestate', ''),
+      ('a tracestate with a line break', 'a=1\nb=2'),
+      ('a tracestate that is too long', 'a=${'x' * 512}'),
+    ]) {
+      test('parse drops $name', () {
+        expect(SpanContext.parse(_caller.traceparent, tracestate: tracestate)?.tracestate, isNull);
+      });
+    }
+
+    test('parse gives null for a bad traceparent with a tracestate', () {
       expect(SpanContext.parse('bad', tracestate: 'a=1'), isNull);
     });
 
@@ -127,36 +161,52 @@ void main() {
       ).valueOrNull!;
     });
 
-    test('ctx.trace is the server span, in the trace of the caller, with the tracestate of the caller', () async {
-      final handled = await app.handle(
-        _get(headers: {'traceparent': _caller.traceparent, 'tracestate': 'vendor=abc'}),
-      );
-      await handled.afterResponse?.call();
-      final ctx = contexts.single;
-      expect(ctx.trace, handled.trace.span);
-      expect(ctx.trace.traceId, _caller.traceId);
-      expect(ctx.trace.spanId, isNot(_caller.spanId));
-      expect(ctx.trace.tracestate, 'vendor=abc');
-      expect(handled.trace.parentSpanId, _caller.spanId);
-      // An effect after the response gets the same span and tracestate.
-      expect(delivered, ['${ctx.trace.traceparent} vendor=abc']);
+    group('with the traceparent and the tracestate of a caller', () {
+      late Handled handled;
+      late RequestContext ctx;
+      setUp(() async {
+        handled = await app.handle(_get(headers: {'traceparent': _caller.traceparent, 'tracestate': 'vendor=abc'}));
+        await handled.afterResponse?.call();
+        ctx = contexts.single;
+      });
+
+      test('ctx.trace is the server span, a child of the span of the caller', () {
+        expect(ctx.trace, handled.trace.span);
+        expect((ctx.trace.traceId, handled.trace.parentSpanId), (_caller.traceId, _caller.spanId));
+        expect(ctx.trace.spanId, isNot(_caller.spanId));
+      });
+
+      test('ctx.trace has the tracestate of the caller', () {
+        expect(ctx.trace.tracestate, 'vendor=abc');
+      });
+
+      test('an effect after the response gets the same span and tracestate', () {
+        expect(delivered, ['${ctx.trace.traceparent} vendor=abc']);
+      });
     });
 
-    test('outboundHeaders gives a new child span for each call, and the request id if the app asks', () async {
-      await app.handle(_get(headers: {'traceparent': _caller.traceparent, 'tracestate': 'vendor=abc'}));
-      final ctx = contexts.single;
-      final first = ctx.outboundHeaders();
-      final second = ctx.outboundHeaders(requestId: true);
-      expect(first.keys, ['traceparent', 'tracestate']);
-      expect(second, {
-        'traceparent': second['traceparent'],
-        'tracestate': 'vendor=abc',
-        'x-request-id': 'req_1',
+    group('outboundHeaders', () {
+      late RequestContext ctx;
+      setUp(() async {
+        await app.handle(_get(headers: {'traceparent': _caller.traceparent, 'tracestate': 'vendor=abc'}));
+        ctx = contexts.single;
       });
-      final one = _traceparent.firstMatch(first['traceparent']!)!;
-      final two = _traceparent.firstMatch(second['traceparent']!)!;
-      expect((one[1], two[1]), (_caller.traceId, _caller.traceId));
-      expect({one[2], two[2], ctx.trace.spanId}, hasLength(3));
+
+      test('gives the trace headers', () {
+        expect(ctx.outboundHeaders().keys, ['traceparent', 'tracestate']);
+      });
+
+      test('gives the request id if the app asks', () {
+        final headers = ctx.outboundHeaders(requestId: true);
+        expect(headers, {'traceparent': headers['traceparent'], 'tracestate': 'vendor=abc', 'x-request-id': 'req_1'});
+      });
+
+      test('gives a new child span in the trace of the caller for each call', () {
+        final one = _traceparent.firstMatch(ctx.outboundHeaders()['traceparent']!)!;
+        final two = _traceparent.firstMatch(ctx.outboundHeaders()['traceparent']!)!;
+        expect((one[1], two[1]), (_caller.traceId, _caller.traceId));
+        expect({one[2], two[2], ctx.trace.spanId}, hasLength(3));
+      });
     });
 
     test('a request with no traceparent drops its tracestate, and gets a new trace', () async {
@@ -166,18 +216,30 @@ void main() {
       expect(ctx.outboundHeaders().keys, ['traceparent']);
     });
 
-    test('timeLeft gives the time to the deadline less the margin, never less than zero', () async {
-      await app.handle(_get());
-      // The engine gives each request a deadline: the timeout of the endpoint, at most.
-      final deadline = contexts.single.deadline!;
-      final clock = MkClock(deadline.subtract(const Duration(seconds: 3)));
-      final ctx = contexts.single;
-      expect(ctx.timeLeft(clock: clock), const Duration(milliseconds: 2750));
-      expect(ctx.timeLeft(margin: .zero, clock: clock), const Duration(seconds: 3));
-      clock.advance(const Duration(seconds: 4));
-      expect(ctx.timeLeft(clock: clock), Duration.zero);
-      final none = RequestContext(requestId: const RequestId('req_2'), endpoint: _endpoint);
-      expect(none.timeLeft(clock: clock), isNull);
+    group('timeLeft', () {
+      late RequestContext ctx;
+      late MkClock clock;
+      setUp(() async {
+        await app.handle(_get());
+        ctx = contexts.single;
+        // The engine gives each request a deadline: the timeout of the endpoint, at most.
+        clock = MkClock(ctx.deadline!.subtract(const Duration(seconds: 3)));
+      });
+
+      test('gives the time to the deadline less the margin', () {
+        expect(ctx.timeLeft(clock: clock), const Duration(milliseconds: 2750));
+        expect(ctx.timeLeft(margin: .zero, clock: clock), const Duration(seconds: 3));
+      });
+
+      test('is never less than zero', () {
+        clock.advance(const Duration(seconds: 4));
+        expect(ctx.timeLeft(clock: clock), Duration.zero);
+      });
+
+      test('gives null for a context with no deadline', () {
+        final none = RequestContext(requestId: const RequestId('req_2'), endpoint: _endpoint);
+        expect(none.timeLeft(clock: clock), isNull);
+      });
     });
 
     test('a context with no trace recorder has a span in a new trace', () {
@@ -188,8 +250,7 @@ void main() {
   });
 
   group('the effect context', () {
-    test('trace comes from the traceparent and tracestate, and timeLeft from the deadline', () {
-      final clock = MkClock(_start);
+    group('with a traceparent, a tracestate and a deadline', () {
       final ctx = EffectContext(
         effectId: const EffectId('eff_1'),
         type: 'Called',
@@ -199,11 +260,20 @@ void main() {
         tracestate: 'vendor=abc',
         deadline: _start.add(const Duration(seconds: 1)),
       );
-      expect(ctx.trace, SpanContext(_caller.traceId, _caller.spanId, tracestate: 'vendor=abc'));
-      final headers = ctx.outboundHeaders(requestId: true);
-      expect(_traceparent.firstMatch(headers['traceparent']!)![1], _caller.traceId);
-      expect((headers['tracestate'], headers['x-request-id']), ('vendor=abc', 'req_1'));
-      expect(ctx.timeLeft(clock: clock), const Duration(milliseconds: 750));
+
+      test('trace comes from the traceparent and the tracestate', () {
+        expect(ctx.trace, SpanContext(_caller.traceId, _caller.spanId, tracestate: 'vendor=abc'));
+      });
+
+      test('outboundHeaders gives the trace, the tracestate and the request id', () {
+        final headers = ctx.outboundHeaders(requestId: true);
+        expect(_traceparent.firstMatch(headers['traceparent']!)![1], _caller.traceId);
+        expect((headers['tracestate'], headers['x-request-id']), ('vendor=abc', 'req_1'));
+      });
+
+      test('timeLeft comes from the deadline', () {
+        expect(ctx.timeLeft(clock: MkClock(_start)), const Duration(milliseconds: 750));
+      });
     });
 
     test('a context with no traceparent has no trace, and no trace headers', () {
@@ -220,37 +290,32 @@ void main() {
   });
 
   group('the job context', () {
-    test('the runner gives each attempt the span that it exports', () async {
-      final contexts = <JobContext>[];
-      final spans = _Spans();
-      final clock = MkClock(_start);
-      final app = App.build<String, String>(
-        routes: const [],
-        root: 'deps',
-        work: FakeUnitOfWork<String>(),
-        effects: EffectHandling(registry: EffectRegistry<String>(const []), outbox: (_) => FakeOutboxStore()),
-        jobs: Jobs(
-          registry: JobRegistry([
-            Job<String, String>(name: 'Run', incoming: _command, create: (_) => _Run(contexts)),
-          ]),
-          store: (_) => MemoryJobStore(),
-        ),
-        observability: Observability(
-          logs: LogPolicy.json(write: (_) {}),
-          spans: spans,
-        ),
-      );
-      if (app case Fail(:final issues)) fail('$issues');
-      await JobRunner.of(app.valueOrNull!, clock: clock).attempt(
-        QueuedJob(jobId: const JobId('job_1'), name: 'Run', input: 'a', enqueuedAt: _start, dueAt: _start),
-      );
-      final ctx = contexts.single;
-      final span = spans.spans.single;
-      expect((ctx.trace.traceId, ctx.trace.spanId), (span.traceId, span.spanId));
-      final headers = ctx.outboundHeaders(requestId: true);
-      expect(_traceparent.firstMatch(headers['traceparent']!)![1], span.traceId);
-      expect(headers['x-request-id'], 'job_1');
-      expect(ctx.timeLeft(margin: .zero), ctx.deadline.difference(_start));
+    group('an attempt of the runner', () {
+      late JobContext ctx;
+      late Span span;
+      setUp(() async {
+        final contexts = <JobContext>[];
+        final spans = _Spans();
+        await JobRunner.of(_jobApp(contexts, spans), clock: MkClock(_start)).attempt(
+          QueuedJob(jobId: const JobId('job_1'), name: 'Run', input: 'a', enqueuedAt: _start, dueAt: _start),
+        );
+        ctx = contexts.single;
+        span = spans.spans.single;
+      });
+
+      test('gets the span that it exports', () {
+        expect((ctx.trace.traceId, ctx.trace.spanId), (span.traceId, span.spanId));
+      });
+
+      test('gives the trace and the id of the job to outboundHeaders', () {
+        final headers = ctx.outboundHeaders(requestId: true);
+        expect(_traceparent.firstMatch(headers['traceparent']!)![1], span.traceId);
+        expect(headers['x-request-id'], 'job_1');
+      });
+
+      test('gives the time to the deadline of the job', () {
+        expect(ctx.timeLeft(margin: .zero), ctx.deadline.difference(_start));
+      });
     });
   });
 }

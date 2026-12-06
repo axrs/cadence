@@ -58,23 +58,26 @@ RawRequest request(String path, {HttpMethod method = HttpMethod.get, String? req
 Map<String, Object?> decode(String line) => jsonDecode(line) as Map<String, Object?>;
 
 /// The summary lines in [lines], without the lines of the safety net.
-List<Map<String, Object?>> summaries(List<String> lines) => [
-  for (final line in lines.map(decode))
-    if (line['handler.threw'] == null) line,
-];
+List<Map<String, Object?>> summaries(List<String> lines) =>
+    lines.map(decode).where((line) => line['handler.threw'] == null).toList();
 
 void main() {
   group('the summary line', () {
-    test('each request gets one line, with the endpoint and the template of its route', () async {
+    test('each request gets one line at the level info, with its status and its node', () async {
       final lines = <String>[];
       await app(lines).call(request('/products/prd_1'));
       final line = summaries(lines).single;
-      expect(line['level'], 'info');
-      expect(line['message'], '204 at to_content');
+      expect((line['level'], line['message']), ('info', '204 at to_content'));
+      expect(line, isNot(contains('trace')));
+    });
+
+    test('the line has the request id, the endpoint and the template of the route', () async {
+      final lines = <String>[];
+      await app(lines).call(request('/products/prd_1'));
+      final line = summaries(lines).single;
       expect(line, containsPair('requestId', 'req_adapter'));
       expect(line, containsPair('endpoint', 'GetProduct'));
       expect(line, containsPair('routeTemplate', '/products/:id'));
-      expect(line, isNot(contains('trace')));
     });
 
     test('a request with no route also gets a line, without an endpoint', () async {
@@ -85,22 +88,24 @@ void main() {
       expect(line, isNot(contains('endpoint')));
     });
 
-    test('the level depends on the status', () async {
+    for (final (path, status, level) in [
+      ('/products/prd_409', 409, 'info'),
+      ('/products/prd_404', 404, 'warn'),
+      ('/products/nope', 422, 'info'),
+      ('/products/prd_500', 500, 'error'),
+    ]) {
+      test('a status of $status gives the level $level', () async {
+        final lines = <String>[];
+        await app(lines).call(request(path));
+        final line = summaries(lines).single;
+        expect((line['status'], line['level']), (status, level));
+      });
+    }
+
+    test('a line of an error has the trace', () async {
       final lines = <String>[];
-      final built = app(lines);
-      for (final path in ['/products/prd_409', '/products/prd_404', '/products/nope', '/products/prd_500']) {
-        await built(request(path));
-      }
-      expect(
-        [for (final line in summaries(lines)) (line['status'], line['level'])],
-        [
-          (409, 'info'),
-          (404, 'warn'),
-          (422, 'info'),
-          (500, 'error'),
-        ],
-      );
-      expect(summaries(lines).last['trace'], isA<Map<String, Object?>>());
+      await app(lines).call(request('/products/prd_500'));
+      expect(summaries(lines).single['trace'], isA<Map<String, Object?>>());
     });
 
     test('with logBadRequests, a 422 is a warning', () async {
@@ -125,39 +130,51 @@ void main() {
       expect(handled.trace.requestId, 'req_adapter');
     });
 
-    test('if it is true, the id of the header goes into the response, the problem, the trace and the log', () async {
-      final lines = <String>[];
-      final handled = await app(
-        lines,
-        system: trusted,
-      ).handle(request('/products/prd_404', requestIdHeader: 'abc-123'));
-      expect(handled.response.headers.first('x-request-id'), 'abc-123');
-      expect((jsonDecode(utf8.decode(handled.response.body.bytes!)) as Map)['requestId'], 'abc-123');
-      expect(handled.trace.requestId, 'abc-123');
-      expect(summaries(lines).single['requestId'], 'abc-123');
-      expect(
-        handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
-        [('request_id.adapter', 'req_adapter')],
-      );
+    group('if it is true', () {
+      late List<String> lines;
+      late Handled handled;
+      setUp(() async {
+        lines = <String>[];
+        handled = await app(lines, system: trusted).handle(request('/products/prd_404', requestIdHeader: 'abc-123'));
+      });
+
+      test('the id of the header goes into the response and the problem', () {
+        expect(handled.response.headers.first('x-request-id'), 'abc-123');
+        expect((jsonDecode(utf8.decode(handled.response.body.bytes!)) as Map)['requestId'], 'abc-123');
+      });
+
+      test('the id of the header goes into the trace and the log', () {
+        expect(handled.trace.requestId, 'abc-123');
+        expect(summaries(lines).single['requestId'], 'abc-123');
+      });
+
+      test('the trace keeps the id of the adapter in a note', () {
+        expect(handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)), [
+          ('request_id.adapter', 'req_adapter'),
+        ]);
+      });
     });
 
-    test('an id that does not agree with the pattern is not used', () async {
-      final built = app([], system: trusted, summary: false);
-      for (final bad in ['has space', 'a' * 129, '<script>', '']) {
-        final handled = await built.handle(request('/products/prd_1', requestIdHeader: bad));
-        expect(handled.response.headers.first('x-request-id'), 'req_adapter', reason: bad);
-      }
-    });
+    for (final (name, bad) in [
+      ('a space', 'has space'),
+      ('129 characters', 'a' * 129),
+      ('markup', '<script>'),
+      ('no characters', ''),
+    ]) {
+      test('an id with $name does not agree with the pattern, so the app does not use it', () async {
+        final handled = await app(
+          [],
+          system: trusted,
+          summary: false,
+        ).handle(request('/products/prd_1', requestIdHeader: bad));
+        expect(handled.response.headers.first('x-request-id'), 'req_adapter');
+      });
+    }
 
-    test('the pattern accepts the usual forms of an id', () {
-      for (final id in [
-        'abc-123',
-        '1-67891233-abcdef012345678912345678',
-        'Root=1-5759e988;'.replaceAll(';', ''),
-        'a/b+c=',
-      ]) {
-        expect(SystemPolicy.requestIdPattern.hasMatch(id), isTrue, reason: id);
-      }
-    });
+    for (final id in ['abc-123', '1-67891233-abcdef012345678912345678', 'Root=1-5759e988', 'a/b+c=']) {
+      test('the pattern accepts the id $id', () {
+        expect(SystemPolicy.requestIdPattern.hasMatch(id), isTrue);
+      });
+    }
   });
 }

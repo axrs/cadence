@@ -36,31 +36,43 @@ void main() {
   final clock = MkClock(_now);
 
   group('upstreamIssueOf', () {
-    test('a 2xx passes, and 429 and 503 give UpstreamUnavailable with the wait', () {
-      expect(upstreamIssueOf('rates', 200), isNull);
-      expect(upstreamIssueOf('rates', 204), isNull);
-      for (final status in [429, 503]) {
+    for (final status in [200, 204]) {
+      test('the status $status passes', () {
+        expect(upstreamIssueOf('rates', status), isNull);
+      });
+    }
+
+    for (final status in [429, 503]) {
+      test('the status $status gives UpstreamUnavailable with the wait', () {
         final kind = upstreamIssueOf('rates', status, retryAfter: '30');
-        expect(kind, isA<UpstreamUnavailable>());
         expect((kind! as UpstreamUnavailable).retryAfter, const Duration(seconds: 30));
         expect(kind.params, {'service': 'rates', 'retryAfter': 30});
-      }
+      });
+    }
+
+    test('the status 503 with no Retry-After gives no wait', () {
       expect((upstreamIssueOf('rates', 503)! as UpstreamUnavailable).retryAfter, isNull);
     });
 
-    test('another status gives UpstreamFailed with the status, unless the app accepts it', () {
-      for (final status in [500, 502, 504, 404, 400, 302, 99]) {
+    for (final status in [500, 502, 504, 404, 400, 302, 99]) {
+      test('the status $status gives UpstreamFailed with the status', () {
         expect(upstreamIssueOf('rates', status)?.params, {'service': 'rates', 'upstreamStatus': status});
-      }
+      });
+    }
+
+    test('a status that the app accepts passes', () {
       expect(upstreamIssueOf('rates', 404, accept: {404, 409}), isNull);
       expect(upstreamIssueOf('rates', 503, accept: {503}), isNull);
     });
   });
 
   group('UpstreamAnswer.check', () {
-    test('gives Pass with the status, or Fail with the issue', () {
+    test('gives Pass with a status that passes, or that the app accepts', () {
       expect(UpstreamAnswer.check('rates', 201).valueOrNull, 201);
       expect(UpstreamAnswer.check('rates', 404, accept: {404}).valueOrNull, 404);
+    });
+
+    test('gives Fail with the issue of another status', () {
       expect(UpstreamAnswer.check('rates', 404).issuesOrNull, hasIssue(code: 'cadence.upstream_failed'));
       expect(
         UpstreamAnswer.check('rates', 429, retryAfter: 'Sun, 13 Dec 2026 10:01:00 GMT', clock: clock).issuesOrNull,
@@ -70,18 +82,22 @@ void main() {
   });
 
   group('retryAfterOf', () {
-    test('reads seconds and HTTP dates, and gives null for a value that is not correct', () {
-      expect(retryAfterOf(' 120 '), const Duration(seconds: 120));
-      expect(retryAfterOf('0'), Duration.zero);
-      expect(retryAfterOf('Sun, 13 Dec 2026 10:00:30 GMT', clock: clock), const Duration(seconds: 30));
-      expect(retryAfterOf('Sun, 13 Dec 2026 09:00:00 GMT', clock: clock), Duration.zero);
-      expect(retryAfterOf(null), isNull);
-      expect(retryAfterOf(''), isNull);
-      expect(retryAfterOf('-5'), isNull);
-      expect(retryAfterOf('1.5'), isNull);
-      expect(retryAfterOf('1234567890'), isNull);
-      expect(retryAfterOf('tomorrow'), isNull);
-    });
+    for (final (value, wait) in [
+      (' 120 ', const Duration(seconds: 120)),
+      ('0', Duration.zero),
+      ('Sun, 13 Dec 2026 10:00:30 GMT', const Duration(seconds: 30)),
+      ('Sun, 13 Dec 2026 09:00:00 GMT', Duration.zero),
+    ]) {
+      test('reads "$value" as $wait', () {
+        expect(retryAfterOf(value, clock: clock), wait);
+      });
+    }
+
+    for (final value in [null, '', '-5', '1.5', '1234567890', 'tomorrow']) {
+      test('gives null for "$value"', () {
+        expect(retryAfterOf(value), isNull);
+      });
+    }
   });
 
   group('the response', () {
@@ -93,11 +109,12 @@ void main() {
 
     test('UpstreamUnavailable gives 503 with Retry-After in whole seconds, rounded up', () async {
       final response = await app.send(MkRequest.get('/convert/wait'));
-      expect(response.status, 503);
-      expect(response.headers['retry-after'], '30');
+      expect((response.status, response.headers['retry-after']), (503, '30'));
+    });
+
+    test('UpstreamUnavailable with no wait gives 503 with no Retry-After', () async {
       final down = await app.send(MkRequest.get('/convert/down'));
-      expect(down.status, 503);
-      expect(down.headers['retry-after'], isNull);
+      expect((down.status, down.headers['retry-after']), (503, null));
     });
 
     test('UpstreamFailed gives 502', () async {

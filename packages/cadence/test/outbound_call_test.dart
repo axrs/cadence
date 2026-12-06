@@ -98,42 +98,55 @@ void main() {
 
   OutboundCall stepOf(Handled handled) => handled.trace.steps.whereType<OutboundCall>().single;
 
-  test('a call gets the headers of its client span, and the trace, the spans and the metrics get it', () async {
-    final handled = await send('ok');
-    expect(results.single.valueOrNull, (status: 200, body: '1.1'));
-    final step = stepOf(handled);
-    expect(
-      (step.service, step.method, step.route, step.status, step.issues),
-      ('rates', HttpMethod.get, '/rates/{currency}', 200, null),
-    );
-    final server = handled.trace.span;
-    expect(headers.single, {
-      'traceparent': '00-${server.traceId}-${step.spanId}-01',
-      'x-request-id': 'req_1',
+  group('a call that passes', () {
+    late Handled handled;
+    late OutboundCall step;
+    late SpanContext server;
+    late Span client;
+    setUp(() async {
+      handled = await send('ok');
+      step = stepOf(handled);
+      server = handled.trace.span;
+      client = spans.spans.singleWhere((span) => span.kind == .client);
     });
-    expect(step.spanId, isNot(server.spanId));
 
-    final client = spans.spans.singleWhere((span) => span.kind == .client);
-    expect(client.name, 'GET /rates/{currency}');
-    expect((client.traceId, client.spanId, client.parentSpanId), (server.traceId, step.spanId, server.spanId));
-    expect(client.error, isFalse);
-    expect(client.attributes, {
-      'http.request.method': 'GET',
-      'url.template': '/rates/{currency}',
-      'peer.service': 'rates',
-      'http.response.status_code': 200,
+    test('gives the result of the call', () {
+      expect(results.single.valueOrNull, (status: 200, body: '1.1'));
     });
-    expect(client.end.difference(client.start), step.took);
 
-    expect(
-      telemetry.metric(
-        StandardMetrics.clientDuration,
-        dimensions: {'service': 'rates', 'method': 'GET', 'status': '2xx'},
-      ),
-      greaterThanOrEqualTo(0),
-    );
-    expect(telemetry.metrics.where((metric) => metric.name == StandardMetrics.clientDuration), hasLength(1));
-    expectBoundedCardinality(telemetry);
+    test('records a step in the trace', () {
+      expect(
+        (step.service, step.method, step.route, step.status, step.issues),
+        ('rates', HttpMethod.get, '/rates/{currency}', 200, null),
+      );
+    });
+
+    test('gets the headers of its own span', () {
+      expect(headers.single, {'traceparent': '00-${server.traceId}-${step.spanId}-01', 'x-request-id': 'req_1'});
+      expect(step.spanId, isNot(server.spanId));
+    });
+
+    test('gives a client span, a child of the server span', () {
+      expect((client.name, client.error), ('GET /rates/{currency}', false));
+      expect((client.traceId, client.spanId, client.parentSpanId), (server.traceId, step.spanId, server.spanId));
+      expect(client.end.difference(client.start), step.took);
+    });
+
+    test('gives the attributes of the client span', () {
+      expect(client.attributes, {
+        'http.request.method': 'GET',
+        'url.template': '/rates/{currency}',
+        'peer.service': 'rates',
+        'http.response.status_code': 200,
+      });
+    });
+
+    test('gives one metric of the duration, with bounded dimensions', () {
+      final dimensions = {'service': 'rates', 'method': 'GET', 'status': '2xx'};
+      expect(telemetry.metric(StandardMetrics.clientDuration, dimensions: dimensions), greaterThanOrEqualTo(0));
+      expect(telemetry.metrics.where((metric) => metric.name == StandardMetrics.clientDuration), hasLength(1));
+      expectBoundedCardinality(telemetry);
+    });
   });
 
   test('a status of 400 or more passes, and marks the client span as an error', () async {
@@ -144,24 +157,25 @@ void main() {
     expect(telemetry.metric(StandardMetrics.clientDuration, dimensions: {'status': '5xx'}), greaterThanOrEqualTo(0));
   });
 
-  test('an exception of the call gives a Fail, and the call never throws', () async {
-    final kinds = <String, Type>{};
-    final classes = <String, String>{};
-    for (final id in ['slow', 'down', 'bug']) {
-      results.clear();
+  for (final (id, kind, statusClass, code) in [
+    ('slow', UpstreamTimedOut, 'timeout', 'cadence.upstream_timeout'),
+    ('down', UpstreamFailed, 'error', 'cadence.upstream_failed'),
+    ('bug', Unexpected, 'error', 'cadence.unexpected'),
+  ]) {
+    test('the exception of the call "$id" gives a Fail with $kind, and the call does not throw', () async {
       final handled = await send(id);
       expect(handled.response.status, 204);
-      kinds[id] = results.single.issuesOrNull!.single.kind.runtimeType;
-      classes[id] = StandardMetrics.statusClassOf(stepOf(handled));
-    }
-    expect(kinds, {'slow': UpstreamTimedOut, 'down': UpstreamFailed, 'bug': Unexpected});
-    expect(classes, {'slow': 'timeout', 'down': 'error', 'bug': 'error'});
-    final codes = spans.spans
-        .where((span) => span.kind == .client)
-        .map((span) => span.attributes['cadence.issue_codes']);
-    expect(codes.first, ['cadence.upstream_timeout']);
-    expect(spans.spans.where((span) => span.kind == .client).every((span) => span.error), isTrue);
-  });
+      expect(results.single.issuesOrNull!.single.kind.runtimeType, kind);
+    });
+
+    test('the exception of the call "$id" gives the status class $statusClass, and an error span', () async {
+      final handled = await send(id);
+      final client = spans.spans.singleWhere((span) => span.kind == .client);
+      expect(StandardMetrics.statusClassOf(stepOf(handled)), statusClass);
+      expect(client.error, isTrue);
+      expect(client.attributes['cadence.issue_codes'], [code]);
+    });
+  }
 
   test('a method that is not standard is _OTHER in the span and the metric', () async {
     final handled = await send('odd');
@@ -197,13 +211,16 @@ void main() {
     expect(StandardMetrics.statusClassOf(step), 'timeout');
   });
 
-  test('the status class of a call with no status, or a status out of range', () {
-    OutboundCall call({int? status}) =>
-        OutboundCall(.zero, 'rates', method: HttpMethod.get, route: '/rates', spanId: 'a', status: status);
-    expect(StandardMetrics.statusClassOf(call()), 'none');
-    expect(StandardMetrics.statusClassOf(call(status: 99)), 'other');
-    expect(StandardMetrics.statusClassOf(call(status: 404)), '4xx');
-  });
+  for (final (name, status, statusClass) in [
+    ('no status', null, 'none'),
+    ('a status out of range', 99, 'other'),
+    ('the status 404', 404, '4xx'),
+  ]) {
+    test('the status class of a call with $name is $statusClass', () {
+      final call = OutboundCall(.zero, 'rates', method: HttpMethod.get, route: '/rates', spanId: 'a', status: status);
+      expect(StandardMetrics.statusClassOf(call), statusClass);
+    });
+  }
 
   test('a context with no trace recorder runs the call and records nothing', () async {
     final ctx = RequestContext(requestId: const RequestId('req_2'), endpoint: _endpoint);

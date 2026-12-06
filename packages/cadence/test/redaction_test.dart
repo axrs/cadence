@@ -17,6 +17,36 @@ Object? receivedOf(Issue issue) => Problem.issueToData(standard.issue(issue))['r
   return (Logger(write: lines.add, clock: () => DateTime.utc(2026, 12, 7), redaction: redaction), lines);
 }
 
+/// A map with a text of [length] characters at the top and at depth, and the other values.
+///
+/// If [bounded] is true, the texts have the bounded form of the standard redaction.
+Map<String, Object?> longValues(DataTimestamp at, int length, {bool bounded = false}) {
+  String text(String char) => bounded ? '${char * 256}… ($length characters)' : char * length;
+  return {
+    'long': text('x'),
+    'list': [
+      {'deep': text('y')},
+    ],
+    'n': 1,
+    'b': true,
+    'null': null,
+    'at': at,
+  };
+}
+
+/// The issues of a request with a secret header and a bad pin.
+Issues secretIssues() => Issues.of(
+  recorded(IssuePath.header / 'authorization', 'Bearer s3cr3t'),
+  rest: [...?pin.parse('12').issuesOrNull?.prefixed(const FieldKey('pin')).under(.body)],
+);
+
+/// A trace of a failed request with the [issues] and a long note.
+DecisionTrace secretTrace(Issues issues) =>
+    (TraceRecorder(requestId: const RequestId('req_1'), startedAt: DateTime.utc(2026), clock: () => Duration.zero)
+          ..visit(.fromContent, .fail, issues: issues)
+          ..note('blob', 'z' * 1000))
+        .finish(status: 500, terminalNode: .safetyNet);
+
 void main() {
   group('Redaction.text', () {
     test('a text at the limit does not change', () {
@@ -42,12 +72,18 @@ void main() {
       expect((standard.apply(issues)! as List).single, containsPair('code', 'cadence.not_found'));
     });
 
-    test('a rule with a namespace gives the code that a client sees, and keeps the other settings', () {
+    test('a rule with a namespace keeps the other settings', () {
       final shop = const Redaction.standard(maxValueLength: 9).withNamespace('shop');
-      expect(shop.namespace, 'shop');
-      expect(shop.maxValueLength, 9);
+      expect((shop.namespace, shop.maxValueLength), ('shop', 9));
+    });
+
+    test('a rule with a namespace gives the code that a client sees', () {
+      final shop = const Redaction.standard().withNamespace('shop');
       expect(shop.codes(issues), ['shop.not_found']);
       expect((shop.apply(issues)! as List).single, containsPair('code', 'shop.not_found'));
+    });
+
+    test('the namespace of an observability goes to its redaction', () {
       expect(const Observability.stdout().withNamespace('shop').redaction.namespace, 'shop');
     });
 
@@ -63,13 +99,13 @@ void main() {
   });
 
   group('Redaction.issue', () {
-    test('redacts the standard headers, and keeps the name of the header in the pointer', () {
-      for (final name in ['Authorization', 'cookie', 'set-cookie', 'x-api-key', 'proxy-authorization']) {
+    for (final name in ['Authorization', 'cookie', 'set-cookie', 'x-api-key', 'proxy-authorization']) {
+      test('redacts the standard header $name, and keeps its name in the pointer', () {
         final issue = standard.issue(recorded(IssuePath.header / name, 'secret-value'));
-        expect(issue.received, isA<Redacted>().having((r) => r.length, 'length', 12), reason: name);
+        expect(issue.received, isA<Redacted>().having((r) => r.length, 'length', 12));
         expect(issue.pointer, '/header/$name');
-      }
-    });
+      });
+    }
 
     test('keeps the value of another header, bounded', () {
       expect(receivedOf(recorded(IssuePath.header / 'x-request-id', 'abc')), 'abc');
@@ -97,7 +133,7 @@ void main() {
       expect(custom.issue(recorded(IssuePath.query / 'token', 's')).received, isA<Recorded>());
     });
 
-    test('redacts the names that a matcher finds: exact, prefix, suffix and custom', () {
+    group('a rule with matchers', () {
       const custom = Redaction.standard(
         headerMatchers: [NameMatcher.prefix('X-Secret-')],
         queryParamMatchers: [
@@ -106,18 +142,23 @@ void main() {
           NameMatcher.custom(_internal),
         ],
       );
-      Received received(IssuePath path) => custom.issue(recorded(path, 's')).received;
-      expect(received(IssuePath.header / 'x-secret-tenant'), isA<Redacted>());
-      expect(received(IssuePath.header / 'X-SECRET-ID'), isA<Redacted>(), reason: 'the case does not matter');
-      expect(received(IssuePath.header / 'x-public'), isA<Recorded>());
-      expect(received(IssuePath.query / 'Access_Token'), isA<Redacted>());
-      expect(received(IssuePath.query / 'access_token_hint'), isA<Recorded>(), reason: 'exact is not a prefix');
-      expect(received(IssuePath.query / 'stripe_key'), isA<Redacted>());
-      expect(received(IssuePath.query / 'internal.ref'), isA<Redacted>());
-      expect(received(IssuePath.query / 'token'), isA<Redacted>(), reason: 'the standard names stay');
-      expect(received(IssuePath.query / 'page'), isA<Recorded>());
-      // A header matcher does not apply to a query parameter.
-      expect(received(IssuePath.query / 'x-secret-tenant'), isA<Recorded>());
+
+      for (final (name, path, redacted) in [
+        ('a header with the prefix', IssuePath.header / 'x-secret-tenant', true),
+        ('a header with the prefix in another case', IssuePath.header / 'X-SECRET-ID', true),
+        ('another header', IssuePath.header / 'x-public', false),
+        ('the exact query parameter in another case', IssuePath.query / 'Access_Token', true),
+        ('a query parameter that starts with an exact name', IssuePath.query / 'access_token_hint', false),
+        ('a query parameter with the suffix', IssuePath.query / 'stripe_key', true),
+        ('a query parameter that the custom matcher finds', IssuePath.query / 'internal.ref', true),
+        ('a standard query parameter', IssuePath.query / 'token', true),
+        ('another query parameter', IssuePath.query / 'page', false),
+        ('a query parameter with the prefix of a header matcher', IssuePath.query / 'x-secret-tenant', false),
+      ]) {
+        test('${redacted ? 'redacts' : 'keeps'} $name', () {
+          expect(custom.issue(recorded(path, 's')).received, redacted ? isA<Redacted>() : isA<Recorded>());
+        });
+      }
     });
 
     test('a custom matcher that throws redacts the value', () {
@@ -166,28 +207,7 @@ void main() {
   group('Redaction.apply', () {
     test('bounds each text at any depth, and keeps the other values', () {
       final at = DataTimestamp(DateTime.utc(2026));
-      expect(
-        standard.apply({
-          'long': 'x' * 257,
-          'list': [
-            {'deep': 'y' * 257},
-          ],
-          'n': 1,
-          'b': true,
-          'null': null,
-          'at': at,
-        }),
-        {
-          'long': '${'x' * 256}… (257 characters)',
-          'list': [
-            {'deep': '${'y' * 256}… (257 characters)'},
-          ],
-          'n': 1,
-          'b': true,
-          'null': null,
-          'at': at,
-        },
-      );
+      expect(standard.apply(longValues(at, 257)), longValues(at, 257, bounded: true));
     });
 
     test('renders an issue and issues as problem issues, after redaction', () {
@@ -204,29 +224,26 @@ void main() {
   });
 
   group('the pass before each log sink', () {
-    test('a log line does not contain a secret from a field or from a trace', () {
-      final issues = Issues.of(
-        recorded(IssuePath.header / 'authorization', 'Bearer s3cr3t'),
-        rest: [
-          ...?pin.parse('12').issuesOrNull?.prefixed(const FieldKey('pin')).under(.body),
-        ],
-      );
-      final trace =
-          (TraceRecorder(requestId: const RequestId('req_1'), startedAt: DateTime.utc(2026), clock: () => Duration.zero)
-                ..visit(.fromContent, .fail, issues: issues)
-                ..note('blob', 'z' * 1000))
-              .finish(status: 500, terminalNode: .safetyNet);
-      final (logger, lines) = capture();
-      logger.warn('failed', fields: {'issues': issues});
-      RequestSummary.of(trace).writeTo(logger);
-      for (final line in lines) {
-        expect(line, isNot(contains('s3cr3t')));
-        expect(line, isNot(contains('"12"')));
-        expect(line, isNot(contains('z' * 257)));
-      }
-      final steps = (jsonDecode(lines.last) as Map<String, Object?>)['trace']! as Map<String, Object?>;
-      final note = (steps['steps']! as List<Object?>)[1]! as Map<String, Object?>;
-      expect(note['value'], '${'z' * 256}… (1000 characters)');
+    group('a log line of a field and of a trace with secrets', () {
+      late List<String> lines;
+      setUp(() {
+        final issues = secretIssues();
+        final (logger, captured) = capture();
+        logger.warn('failed', fields: {'issues': issues});
+        RequestSummary.of(secretTrace(issues)).writeTo(logger);
+        lines = captured;
+      });
+
+      test('does not contain a secret', () {
+        expect(lines, everyElement(allOf(isNot(contains('s3cr3t')), isNot(contains('"12"')))));
+      });
+
+      test('bounds a long note of the trace', () {
+        expect(lines, everyElement(isNot(contains('z' * 257))));
+        final steps = (jsonDecode(lines.last) as Map<String, Object?>)['trace']! as Map<String, Object?>;
+        final note = (steps['steps']! as List<Object?>)[1]! as Map<String, Object?>;
+        expect(note['value'], '${'z' * 256}… (1000 characters)');
+      });
     });
 
     test('a trace gives redacted Data by default', () {
