@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:glados/glados.dart' show ExploreConfig, Glados2, IntAnys, any;
 import 'package:test/test.dart';
 
 typedef Line = ({String sku, int quantity, String? note, bool gift});
@@ -88,13 +89,16 @@ void main() {
       'a union': SamplerTest.payment,
     };
     for (final MapEntry(key: name, value: rule) in rules.entries) {
-      test(name, () {
-        // The sampler obeys each constraint, so each Data passes the parse at the first try.
-        final sampler = Sampler(Random(7));
-        for (var i = 0; i < 200; i++) {
-          final data = sampler.data(rule.describe(), size: i % 50 + 1).valueOrNull;
-          expect(rule.parse(data), isA<Pass<Object?>>(), reason: 'the data ${jsonEncode(data)}');
-        }
+      // The sampler obeys each constraint, so each Data passes the parse at the first try.
+      Glados2(any.int, any.intInRange(1, 51), ExploreConfig(numRuns: 200)).test('$name: each sample passes the parse', (
+        seed,
+        size,
+      ) {
+        final data = Sampler(Random(seed)).data(rule.describe(), size: size).valueOrNull;
+        expect(rule.parse(data), isA<Pass<Object?>>(), reason: 'the data ${jsonEncode(data)}');
+      });
+
+      test('$name: samples gives the count', () {
         expect(rule.samples(count: 20).valueOrNull, hasLength(20));
       });
     }

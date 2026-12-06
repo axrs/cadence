@@ -1,4 +1,5 @@
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:glados/glados.dart' show BoolAny, Glados, Glados2, IntAnys, any;
 import 'package:test/test.dart';
 
 import 'support/test_issue.dart';
@@ -94,26 +95,28 @@ void main() {
   group('the laws of andThen', () {
     Checked<int> half(int v) => v.isEven ? Pass(v ~/ 2) : fail('odd');
     Checked<int> minusOne(int v) => v > 0 ? Pass(v - 1) : fail('zero');
-    final samples = <Checked<int>>[const Pass(0), const Pass(1), const Pass(4), const Pass(6), fail('start')];
+    Checked<int> checked(int value, {required bool passes}) => passes ? Pass(value) : fail('start');
 
-    for (final a in [0, 1, 4, 6]) {
-      test('left identity: Pass($a).andThen(f) is f($a)', () {
-        expect(show(Pass(a).andThen(half)), show(half(a)));
-      });
-    }
+    Glados(any.int).test('left identity: Pass(a).andThen(f) is f(a)', (a) {
+      expect(show(Pass(a).andThen(half)), show(half(a)));
+    });
 
-    for (final m in samples) {
-      test('right identity: ${show(m)}.andThen(Pass.new) is the same', () {
-        expect(show(m.andThen(Pass.new)), show(m));
-      });
+    Glados2(any.int, any.bool).test('right identity: m.andThen(Pass.new) is m', (value, passes) {
+      final m = checked(value, passes: passes);
+      expect(show(m.andThen(Pass.new)), show(m));
+    });
 
-      test('associativity: ${show(m)}.andThen(f).andThen(g) is ${show(m)}.andThen((x) => f(x).andThen(g))', () {
-        expect(show(m.andThen(half).andThen(minusOne)), show(m.andThen((x) => half(x).andThen(minusOne))));
-      });
+    Glados2(any.int, any.bool).test('associativity: m.andThen(f).andThen(g) is m.andThen((x) => f(x).andThen(g))', (
+      value,
+      passes,
+    ) {
+      final m = checked(value, passes: passes);
+      expect(show(m.andThen(half).andThen(minusOne)), show(m.andThen((x) => half(x).andThen(minusOne))));
+    });
 
-      test('map of ${show(m)} is andThen with Pass', () {
-        expect(show(m.map((v) => v + 1)), show(m.andThen((v) => Pass(v + 1))));
-      });
-    }
+    Glados2(any.int, any.bool).test('map is andThen with Pass', (value, passes) {
+      final m = checked(value, passes: passes);
+      expect(show(m.map((v) => v + 1)), show(m.andThen((v) => Pass(v + 1))));
+    });
   });
 }
