@@ -80,6 +80,27 @@ MkApp<String> app() => MkApp<String>(
   deps: 'deps',
 );
 
+/// Builds an app whose endpoint takes no body, but reads the idempotency key from the body.
+Checked<App<String, String>> bodyKeyWithNoBody() => App.build<String, String>(
+  routes: [
+    Route.of(
+      const Endpoint<int>(
+        name: 'PostPing',
+        method: HttpMethod.post,
+        path: '/ping',
+        incoming: RequestContract<int>(name: 'IncomingPing', read: _ping),
+        authentication: .none,
+        idempotency: Idempotency.required(key: IdempotencyKeySource.body('id'), scope: _byClient),
+        responses: {204: ResponseSpec.empty()},
+      ),
+      (deps) => FakeHandler(deps),
+    ),
+  ],
+  root: 'root',
+  work: const UnitOfWork.none(reason: 'no store'),
+  observability: Observability(logs: LogPolicy.json(write: (_) {})),
+);
+
 void main() {
   group('idempotencyKeyOf', () {
     test('a Structured Field string gives its text, and \\" and \\ are escapes', () {
@@ -92,16 +113,16 @@ void main() {
       expect(issuesOf(read([key], bare: false)), [('cadence.invalid_format', '/header/idempotency-key')]);
     });
 
-    test('a string that is not complete, a bad escape, or two values are not a key', () {
-      for (final values in [
-        ['"$key'],
-        ['"$key"x'],
-        [r'"0123456789abcdef\n"'],
-        ['"$key"', '"$key"'],
-      ]) {
-        expect(issuesOf(read(values)), [('cadence.invalid_format', '/header/idempotency-key')], reason: '$values');
-      }
-    });
+    for (final (name, values) in [
+      ('a string that is not complete', ['"$key']),
+      ('a text after the string', ['"$key"x']),
+      ('a bad escape', [r'"0123456789abcdef\n"']),
+      ('two values', ['"$key"', '"$key"']),
+    ]) {
+      test('$name is not a key', () {
+        expect(issuesOf(read(values)), [('cadence.invalid_format', '/header/idempotency-key')]);
+      });
+    }
 
     test('a key must have 16 to 255 printable ASCII characters', () {
       expect(issuesOf(read(['"short"'])), [('cadence.too_small', '/header/idempotency-key')]);
@@ -190,25 +211,7 @@ void main() {
   });
 
   test('App.build fails for a key in the body of an endpoint that takes no body', () {
-    final built = App.build<String, String>(
-      routes: [
-        Route.of(
-          const Endpoint<int>(
-            name: 'PostPing',
-            method: HttpMethod.post,
-            path: '/ping',
-            incoming: RequestContract<int>(name: 'IncomingPing', read: _ping),
-            authentication: .none,
-            idempotency: Idempotency.required(key: IdempotencyKeySource.body('id'), scope: _byClient),
-            responses: {204: ResponseSpec.empty()},
-          ),
-          (deps) => FakeHandler(deps),
-        ),
-      ],
-      root: 'root',
-      work: const UnitOfWork.none(reason: 'no store'),
-      observability: Observability(logs: LogPolicy.json(write: (_) {})),
-    );
+    final built = bodyKeyWithNoBody();
     expect(
       built.issuesOrNull!.map((issue) => issue.kind),
       contains(const Inconsistent(['incoming.body', 'idempotency.key'], 'body_key_needs_body')),

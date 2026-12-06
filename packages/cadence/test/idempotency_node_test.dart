@@ -140,25 +140,41 @@ void main() {
   const scoped = IdempotencyScopedKey(subject: '["mk",null,"usr_1"]', endpoint: 'Refund', key: _key);
 
   group('check_idempotency', () {
-    test('a fresh key claims the key, the handler runs, and the commit completes the key', () async {
+    test('a fresh key claims the key, and the handler runs', () async {
       final res = await send(app());
+
       expect(res, hasStatus(201));
       expect(res.trace, allOf(hasNote('idempotency', 'fresh'), visited([.checkIdempotency, .handle])));
-      expect(res.trace, hasNote('idempotency.settle', 'completed'));
       expect(calls, [5]);
+    });
+
+    test('the commit of a fresh key completes the key in the same work', () async {
+      final res = await send(app());
+
+      expect(res.trace, hasNote('idempotency.settle', 'completed'));
       expect(store.log, ['claim $_key fresh', 'complete $_key 201']);
       expect(work.log, ['begin#1', 'commit#1']);
     });
 
-    test('a retry replays the stored response, with Idempotent-Replayed, and the handler does not run', () async {
+    test('a retry replays the stored response, with Idempotent-Replayed', () async {
       final a = app();
       final first = await send(a);
+
       final replay = await send(a);
+
       expect(replay, allOf(hasStatus(201), hasData(5), hasHeader('idempotent-replayed', ['true'])));
       expect(replay, hasHeader('location', first.headers.values('location')));
       expect(replay.contentType?.essence, 'application/json');
+    });
+
+    test('a retry halts at check_idempotency, and the handler does not run again', () async {
+      final a = app();
+      await send(a);
+
+      final replay = await send(a);
+
       expect(replay.trace, allOf(hasNote('idempotency', 'replay'), haltedAt(.checkIdempotency)));
-      expect(calls, [5], reason: 'the handler ran only for the first request');
+      expect(calls, [5]);
     });
 
     test('the store keeps Location, the declared headers and no other header', () async {

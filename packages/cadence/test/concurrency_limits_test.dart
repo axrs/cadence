@@ -101,6 +101,71 @@ Future<Handled> handle(MkApp<String> app, String path) async {
   return app.app.handle(raw);
 }
 
+/// A limit of 2 at the same time, with a queue of 1 that waits for 5 seconds.
+const twoAndAQueue = RateLimit.concurrent(2, name: 'slow', queue: 1, wait: Duration(seconds: 5));
+
+/// Sends four requests that wait, to an app with [twoAndAQueue], and gives back the slots in steps.
+final class QueueRun {
+  /// Sends the four requests to [app].
+  QueueRun(MkApp<String> app) : _all = app.sendConcurrently([for (var i = 0; i < 4; i++) MkRequest.get('/run/hold')]);
+
+  final Future<List<MkResponse>> _all;
+
+  /// Gives the number of requests that hold a slot after the start.
+  Future<int> heldAtStart() async {
+    await pumpEventQueue();
+    return held.length;
+  }
+
+  /// Ends the first request, and gives the number of requests that held a slot.
+  Future<int> heldAfterOneEnds() async {
+    held.first.complete();
+    await pumpEventQueue();
+    return held.length;
+  }
+
+  /// Ends each request, and gives the responses.
+  ///
+  /// The request in the queue gets a slot only after a slot is free. Thus free the slots two times.
+  Future<List<MkResponse>> finish() async {
+    await pumpEventQueue();
+    _release();
+    await pumpEventQueue();
+    _release();
+    return _all;
+  }
+
+  void _release() {
+    for (final gate in held.where((gate) => !gate.isCompleted)) {
+      gate.complete();
+    }
+  }
+}
+
+/// Builds an app whose concurrent limits have each kind of wrong value.
+Checked<App<String, String>> wrongLimits() => App.build<String, String>(
+  routes: [
+    Route.of(
+      const Endpoint<String>.get(
+        '/run/:mode',
+        name: 'Run',
+        incoming: RequestContract<String>(name: 'IncomingRun', read: readMode),
+        authentication: .none,
+        responses: {204: ResponseSpec.empty()},
+        rateLimits: [
+          RateLimit.concurrent(0, name: 'none', queue: -1, wait: .zero),
+          RateLimit.concurrent(1, name: 'by-context', by: .context),
+        ],
+      ),
+      (_) => const SlowHandler(),
+    ),
+  ],
+  root: 'deps',
+  rateLimits: const RateLimits(
+    defaults: [RateLimit.concurrent(1, name: '', wait: Duration(seconds: -1))],
+  ),
+);
+
 void main() {
   setUp(() {
     held.clear();
@@ -113,28 +178,39 @@ void main() {
     }
   }
 
-  test('n requests pass, the queue waits, and the next gets 503 with Retry-After', () async {
-    final gauges = Gauges();
-    final app = slowApp([
-      const RateLimit.concurrent(2, name: 'slow', queue: 1, wait: Duration(seconds: 5)),
-    ], gauges: gauges);
-    final all = app.sendConcurrently([for (var i = 0; i < 4; i++) MkRequest.get('/run/hold')]);
-    await pumpEventQueue();
-    expect(held, hasLength(2));
+  group('a limit of 2 with a queue of 1, and four requests', () {
+    test('lets 2 requests pass, and the others wait', () async {
+      final run = QueueRun(slowApp([twoAndAQueue]));
+      expect(await run.heldAtStart(), 2);
+      await run.finish();
+    });
 
-    held.first.complete();
-    await pumpEventQueue();
-    expect(held, hasLength(3), reason: 'the request in the queue got the free slot');
+    test('gives a free slot to the request in the queue', () async {
+      final run = QueueRun(slowApp([twoAndAQueue]));
+      await run.heldAtStart();
+      expect(await run.heldAfterOneEnds(), 3);
+      await run.finish();
+    });
 
-    releaseAll();
-    final responses = await all;
-    expect([for (final response in responses) response.status], [204, 204, 204, 503]);
-    expect(responses[3], hasHeader('retry-after', ['5']));
-    expect(responses[3], hasIssue(code: 'cadence.unavailable'));
-    expect(responses[2].trace.notesOf('rate_limit.queued'), ['slow']);
-    expect(responses[3].trace.notesOf('rate_limit.policy'), ['slow']);
-    expect(gauges.values.reduce((a, b) => a > b ? a : b), 2);
-    expect(gauges.values.last, 0);
+    test('gives 503 with Retry-After to the request after the queue', () async {
+      final responses = await QueueRun(slowApp([twoAndAQueue])).finish();
+
+      expect(responses.map((response) => response.status), [204, 204, 204, 503]);
+      expect(responses[3], hasHeader('retry-after', ['5']));
+      expect(responses[3], hasIssue(code: 'cadence.unavailable'));
+    });
+
+    test('notes the queued request and the refused policy in the trace', () async {
+      final responses = await QueueRun(slowApp([twoAndAQueue])).finish();
+      expect(responses[2].trace.notesOf('rate_limit.queued'), ['slow']);
+      expect(responses[3].trace.notesOf('rate_limit.policy'), ['slow']);
+    });
+
+    test('the gauge of the running requests goes to 2, then back to 0', () async {
+      final gauges = Gauges();
+      await QueueRun(slowApp([twoAndAQueue], gauges: gauges)).finish();
+      expect((gauges.values.reduce((a, b) => a > b ? a : b), gauges.values.last), (2, 0));
+    });
   });
 
   test('a wait that ends refuses the request', () async {
@@ -151,25 +227,29 @@ void main() {
     expect(await app.send(MkRequest.get('/run/fast')), hasStatus(204));
   });
 
-  test('a limit by subject gives 429, and each subject has its own count', () async {
-    final app = slowApp([
-      const RateLimit.concurrent(1, name: 'per-user', by: .subject),
-    ], auth: .required);
-    final all = app.sendConcurrently([
-      MkRequest.get('/run/hold').header('x-user', 'sam'),
-      MkRequest.get('/run/hold').header('x-user', 'sam'),
-      MkRequest.get('/run/hold').header('x-user', 'kim'),
-    ]);
-    await pumpEventQueue();
-    expect(held, hasLength(2));
-    releaseAll();
-    final responses = await all;
-    expect([for (final response in responses) response.status], [204, 429, 204]);
-    expect(responses[1], hasHeader('retry-after', ['1']));
-    expect(
-      responses[1],
-      hasIssue(code: 'cadence.rate_limited', params: containsPair('policy', 'per-user')),
-    );
+  group('a limit by subject', () {
+    Future<List<MkResponse>> twoForSamOneForKim() async {
+      final app = slowApp([const RateLimit.concurrent(1, name: 'per-user', by: .subject)], auth: .required);
+      final all = app.sendConcurrently([
+        MkRequest.get('/run/hold').header('x-user', 'sam'),
+        MkRequest.get('/run/hold').header('x-user', 'sam'),
+        MkRequest.get('/run/hold').header('x-user', 'kim'),
+      ]);
+      await pumpEventQueue();
+      releaseAll();
+      return all;
+    }
+
+    test('gives each subject its own count', () async {
+      final responses = await twoForSamOneForKim();
+      expect(responses.map((response) => response.status), [204, 429, 204]);
+    });
+
+    test('gives 429 with Retry-After and the name of the policy', () async {
+      final refused = (await twoForSamOneForKim())[1];
+      expect(refused, hasHeader('retry-after', ['1']));
+      expect(refused, hasIssue(code: 'cadence.rate_limited', params: containsPair('policy', 'per-user')));
+    });
   });
 
   test('a handler that throws gives back its slot', () async {
@@ -233,40 +313,17 @@ void main() {
     expect((await handle(app, '/run/fast')).response.status, 204);
   });
 
-  test('App.build gives each wrong value of a concurrent limit', () {
-    final built = App.build<String, String>(
-      routes: [
-        Route.of(
-          const Endpoint<String>.get(
-            '/run/:mode',
-            name: 'Run',
-            incoming: RequestContract<String>(name: 'IncomingRun', read: readMode),
-            authentication: .none,
-            responses: {204: ResponseSpec.empty()},
-            rateLimits: [
-              RateLimit.concurrent(0, name: 'none', queue: -1, wait: .zero),
-              RateLimit.concurrent(1, name: 'by-context', by: .context),
-            ],
-          ),
-          (_) => const SlowHandler(),
-        ),
-      ],
-      root: 'deps',
-      rateLimits: const RateLimits(
-        defaults: [RateLimit.concurrent(1, name: '', wait: Duration(seconds: -1))],
-      ),
-    );
-    final reasons = [for (final issue in built.issuesOrNull!) (issue.hint! as Because).reason];
-    expect(
-      reasons,
-      containsAll([
-        'rateLimits: the limit needs a name.',
-        startsWith('rateLimits: the wait of  is -0:00:01'),
-        'Run: the limit of none is 0, but it must be 1 or more.',
-        'Run: the queue of none is -1, but it must be 0 or more.',
-        'Run: the wait of none is 0:00:00.000000, but it must be longer than 0.',
-        contains('by-context counts by context'),
-      ]),
-    );
-  });
+  for (final reason in [
+    equals('rateLimits: the limit needs a name.'),
+    startsWith('rateLimits: the wait of  is -0:00:01'),
+    equals('Run: the limit of none is 0, but it must be 1 or more.'),
+    equals('Run: the queue of none is -1, but it must be 0 or more.'),
+    equals('Run: the wait of none is 0:00:00.000000, but it must be longer than 0.'),
+    contains('by-context counts by context'),
+  ]) {
+    test('App.build gives the wrong value: ${reason.describe(StringDescription())}', () {
+      final reasons = wrongLimits().issuesOrNull!.map((issue) => (issue.hint! as Because).reason);
+      expect(reasons, contains(reason));
+    });
+  }
 }

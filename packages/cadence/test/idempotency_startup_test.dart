@@ -71,21 +71,22 @@ void main() {
       expect(_issuesOf(_route()), isEmpty);
     });
 
-    test('fails for a POST or a PATCH with Idempotency.none, unless requireDeclaration is false', () {
-      for (final method in [HttpMethod.post, HttpMethod.patch]) {
+    for (final method in [HttpMethod.post, HttpMethod.patch]) {
+      test('fails for a ${method.value} with Idempotency.none', () {
         expect(
           _issuesOf(_route(method: method, idempotency: .none)),
           _one('cadence.required', 'must declare its idempotency'),
         );
-      }
+      });
+    }
+
+    test('accepts a PUT with Idempotency.none', () {
       expect(_issuesOf(_route(method: HttpMethod.put, idempotency: .none)), isEmpty);
-      expect(
-        _issuesOf(
-          _route(idempotency: .none),
-          policy: const IdempotencyPolicy(requireDeclaration: false),
-        ),
-        isEmpty,
-      );
+    });
+
+    test('accepts Idempotency.none if requireDeclaration is false', () {
+      final issues = _issuesOf(_route(idempotency: .none), policy: const IdempotencyPolicy(requireDeclaration: false));
+      expect(issues, isEmpty);
     });
 
     test('fails for an endpoint with keys and no store', () {
@@ -96,39 +97,44 @@ void main() {
       expect(_issuesOf(_route(), work: false), _one('cadence.inconsistent', 'need a unit of work'));
     });
 
-    test('fails for an anonymous endpoint that scopes by the subject, and accepts IdempotencyScope.by', () {
-      for (final authentication in [Authentication.none, Authentication.optional]) {
+    for (final authentication in [Authentication.none, Authentication.optional]) {
+      test('fails for an endpoint with $authentication that scopes by the subject', () {
         expect(
           _issuesOf(_route(authentication: authentication)),
           _one('cadence.inconsistent', 'an anonymous caller has no subject'),
         );
-        expect(
-          _issuesOf(
-            _route(
-              authentication: authentication,
-              idempotency: const Idempotency.required(scope: _byClient),
-            ),
-          ),
-          isEmpty,
-        );
-      }
-    });
+      });
 
-    test('fails if the lease is not longer than the timeout of the endpoint', () {
+      test('accepts IdempotencyScope.by for an endpoint with $authentication', () {
+        final route = _route(
+          authentication: authentication,
+          idempotency: const Idempotency.required(scope: _byClient),
+        );
+        expect(_issuesOf(route), isEmpty);
+      });
+    }
+
+    test('fails if the lease of the policy is not longer than the timeout of the endpoint', () {
       expect(
         _issuesOf(_route(), policy: const IdempotencyPolicy(lease: Duration(seconds: 30))),
         _one('cadence.inconsistent', 'must be longer than the timeout'),
       );
+    });
+
+    test('fails if the timeout of the endpoint is not shorter than the lease', () {
       expect(
         _issuesOf(_route(timeout: const Duration(minutes: 2))),
         _one('cadence.inconsistent', 'must be longer than the timeout'),
       );
+    });
+
+    test('accepts a timeout shorter than the lease', () {
       expect(_issuesOf(_route(timeout: const Duration(seconds: 5))), isEmpty);
     });
   });
 
-  test('IdempotencyScope.by scopes the key of an anonymous caller by the value of the request', () async {
-    final app = MkApp<String>(
+  group('IdempotencyScope.by', () {
+    MkApp<String> byClient() => MkApp<String>(
       routes: [
         _route(
           authentication: .none,
@@ -141,19 +147,23 @@ void main() {
       '/refund',
       data: {'amount': 5},
     ).idempotencyKey('8e03978e-40d5-43e8-bc93-6894a57f9324').header('x-client-id', client);
-    expect(await app.send(request('cli_1')), hasStatus(204));
-    expect(await app.send(request('cli_2')), hasStatus(204), reason: 'another client with the same key is fresh');
-    final store = app.idempotency! as FakeIdempotencyStore;
-    expect(store.log, hasLength(4));
-    expect(
-      store.stored(
-        const IdempotencyScopedKey(
-          subject: 'cli_1',
-          endpoint: 'Refund',
-          key: '8e03978e-40d5-43e8-bc93-6894a57f9324',
-        ),
-      ),
-      isNotNull,
-    );
+
+    test('gives another client with the same key a fresh claim', () async {
+      final app = byClient();
+      await app.send(request('cli_1'));
+      expect(await app.send(request('cli_2')), hasStatus(204));
+      expect((app.idempotency! as FakeIdempotencyStore).log, hasLength(4));
+    });
+
+    test('scopes the key of an anonymous caller by the value of the request', () async {
+      final app = byClient();
+      await app.send(request('cli_1'));
+      const scoped = IdempotencyScopedKey(
+        subject: 'cli_1',
+        endpoint: 'Refund',
+        key: '8e03978e-40d5-43e8-bc93-6894a57f9324',
+      );
+      expect((app.idempotency! as FakeIdempotencyStore).stored(scoped), isNotNull);
+    });
   });
 }

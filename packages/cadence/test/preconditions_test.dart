@@ -128,11 +128,11 @@ void main() {
       expect(await put('p1', {'if-match': '"a,b", "p1.3"'}), hasStatus(204));
     });
 
-    test('an empty element of the list is skipped', () async {
-      for (final list in ['"p1.3", ', ', "p1.3"', '"x",,"p1.3"']) {
-        expect(await put('p1', {'if-match': list}), hasStatus(204), reason: list);
-      }
-    });
+    for (final list in ['"p1.3", ', ', "p1.3"', '"x",,"p1.3"']) {
+      test('an empty element of the list $list is skipped', () async {
+        expect(await put('p1', {'if-match': list}), hasStatus(204));
+      });
+    }
 
     test('a tag that does not match gives 412', () async {
       expect(await put('p1', {'if-match': '"p1.2"'}), failed('if-match', .hasIfMatch));
@@ -265,28 +265,58 @@ void main() {
     });
   });
 
-  test('the tag of a compressed body matches in If-Match and If-None-Match, and an unknown suffix does not', () async {
-    expect(await put('p1', {'if-match': '"p1.3-gzip"'}), hasStatus(204));
-    expect(await put('p1', {'if-match': '"p1.3-custom"'}), hasStatus(412));
-    expect(await put('p1', {'if-match': 'W/"p1.3-gzip"'}), hasStatus(412), reason: 'If-Match is strong');
-    expect(await get('p1', {'if-none-match': '"p1.3-br"'}), hasStatus(304));
-    expect(await get('p1', {'if-none-match': 'W/"p1.3-gzip"'}), hasStatus(304));
-    expect(await get('p1', {'if-none-match': '"p1.3-custom"'}), hasStatus(200));
-  });
+  for (final (name, tag, status) in [
+    ('the tag of a compressed body matches', '"p1.3-gzip"', 204),
+    ('an unknown suffix does not match', '"p1.3-custom"', 412),
+    ('a weak tag does not match, because If-Match is strong', 'W/"p1.3-gzip"', 412),
+  ]) {
+    test('in If-Match, $name', () async {
+      expect(await put('p1', {'if-match': tag}), hasStatus(status));
+    });
+  }
+
+  for (final (name, tag, status) in [
+    ('the tag of a compressed body matches', '"p1.3-br"', 304),
+    ('a weak tag of a compressed body matches', 'W/"p1.3-gzip"', 304),
+    ('an unknown suffix does not match', '"p1.3-custom"', 200),
+  ]) {
+    test('in If-None-Match, $name', () async {
+      expect(await get('p1', {'if-none-match': tag}), hasStatus(status));
+    });
+  }
 
   group('EntityTag', () {
-    test('parses strong and weak tags, and lists', () {
+    test('parses a weak tag', () {
       expect('${EntityTag.parse('W/"a"')}', 'W/"a"');
-      expect([for (final tag in EntityTag.parseList(' "a" ,W/"b,c"')!) '$tag'], ['"a"', 'W/"b,c"']);
-      expect(EntityTag.parse('a'), isNull);
-      expect(EntityTag.parseList('"a" "b"'), isNull);
-      for (final list in ['"a",', ',"a"', '"a",,"b"', ' , "a" , , ']) {
-        expect(EntityTag.parseList(list)?.first.opaque, 'a', reason: list);
-      }
-      expect([for (final tag in EntityTag.parseList('"a",,"b"')!) tag.opaque], ['a', 'b']);
-      expect(EntityTag.parseList(','), isNull);
-      expect(EntityTag.parseList(''), isNull);
     });
+
+    test('parses a list of strong and weak tags, with a comma in a tag', () {
+      expect(EntityTag.parseList(' "a" ,W/"b,c"')!.map((tag) => '$tag'), ['"a"', 'W/"b,c"']);
+    });
+
+    test('a text without quotes is not a tag', () {
+      expect(EntityTag.parse('a'), isNull);
+    });
+
+    test('two tags with no comma are not a list', () {
+      expect(EntityTag.parseList('"a" "b"'), isNull);
+    });
+
+    for (final list in ['"a",', ',"a"', '"a",,"b"', ' , "a" , , ']) {
+      test('skips the empty elements of the list $list', () {
+        expect(EntityTag.parseList(list)?.first.opaque, 'a');
+      });
+    }
+
+    test('keeps each tag between empty elements', () {
+      expect(EntityTag.parseList('"a",,"b"')!.map((tag) => tag.opaque), ['a', 'b']);
+    });
+
+    for (final list in [',', '']) {
+      test('a list with no tag, "$list", is null', () {
+        expect(EntityTag.parseList(list), isNull);
+      });
+    }
 
     test('a strong tag gets a known content coding, and a weak tag or another coding gets no coded tag', () {
       expect('${const EntityTag('v1').withCoding('gzip')}', '"v1-gzip"');

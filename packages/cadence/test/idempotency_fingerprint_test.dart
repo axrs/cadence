@@ -85,35 +85,36 @@ void main() {
       expect(fingerprint(body: null), isNot(fingerprint(body: 'null')));
     });
 
-    test('a query parameter or a header that the contract reads counts', () {
-      expect(
-        fingerprint(
-          query: {
-            'notify': ['yes'],
-          },
-        ),
-        isNot(fingerprint()),
+    test('a query parameter that the contract reads counts', () {
+      final notify = fingerprint(
+        query: {
+          'notify': ['yes'],
+        },
       );
-      expect(
-        fingerprint(
-          headers: {
-            'x-reason': ['late'],
-          },
-        ),
-        isNot(fingerprint()),
+      expect(notify, isNot(fingerprint()));
+    });
+
+    test('a header that the contract reads counts', () {
+      final reason = fingerprint(
+        headers: {
+          'x-reason': ['late'],
+        },
       );
-      expect(
-        fingerprint(
-          headers: {
-            'X-Reason': ['late'],
-          },
-        ),
-        fingerprint(
-          headers: {
-            'x-reason': ['late'],
-          },
-        ),
+      expect(reason, isNot(fingerprint()));
+    });
+
+    test('the name of a header counts in lower case', () {
+      final upper = fingerprint(
+        headers: {
+          'X-Reason': ['late'],
+        },
       );
+      final lower = fingerprint(
+        headers: {
+          'x-reason': ['late'],
+        },
+      );
+      expect(upper, lower);
     });
 
     test('a query parameter or a header that the contract does not read does not count', () {

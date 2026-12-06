@@ -145,17 +145,26 @@ void main() {
   late MkClock clock;
   setUp(() => clock = MkClock(t0));
 
-  test(
-    'a limit by IP refuses before the interceptors, with a 429 that names the policy, until the window ends',
-    () async {
-      final f = Fixture([
-        get(
-          '/a',
-          limits: const [RateLimit.perIp(2, per: minute, name: 'per-ip')],
-        ),
-      ], RateLimits(clock: clock));
-      expect(await f.statuses(2, () => MkRequest.get('/a')), [204, 204]);
-      final refused = await f.send(MkRequest.get('/a'));
+  group('a limit by IP of 2 in a minute', () {
+    Fixture perIp() => Fixture([
+      get(
+        '/a',
+        limits: const [RateLimit.perIp(2, per: minute, name: 'per-ip')],
+      ),
+    ], RateLimits(clock: clock));
+
+    Future<MkResponse> third(Fixture f) async {
+      await f.statuses(2, () => MkRequest.get('/a'));
+      return f.send(MkRequest.get('/a'));
+    }
+
+    test('lets 2 requests pass', () async {
+      expect(await perIp().statuses(2, () => MkRequest.get('/a')), [204, 204]);
+    });
+
+    test('refuses the third with a 429 that names the policy', () async {
+      final refused = await third(perIp());
+
       expect(refused, hasStatus(429));
       expect(
         refused,
@@ -164,24 +173,39 @@ void main() {
           params: {'policy': 'per-ip', 'limit': 2, 'window': 'PT60S', 'retryAfter': 90},
         ),
       );
+    });
+
+    test('refuses at is_rate_limited, after is_method_allowed', () async {
+      final refused = await third(perIp());
       expect(
         refused.trace.steps.whereType<NodeVisited>().map((step) => step.node),
         containsAllInOrder([Node.isMethodAllowed, Node.isRateLimited]),
       );
-      expect(f.counter.calls, 2, reason: 'the refused request did not reach the interceptors');
-      expect(
-        (await f.send(MkRequest.get('/a'), ip: '198.51.100.1')).status,
-        204,
-        reason: 'another IP has its own count',
-      );
+    });
+
+    test('refuses before the interceptors', () async {
+      final f = perIp();
+      await third(f);
+      expect(f.counter.calls, 2);
+    });
+
+    test('gives another IP its own count', () async {
+      final f = perIp();
+      await third(f);
+      expect((await f.send(MkRequest.get('/a'), ip: '198.51.100.1')).status, 204);
+    });
+
+    test('lets a request pass again when the wait ends', () async {
+      final f = perIp();
+      await third(f);
       // The sliding window gives weight to the previous window, so the wait is 90 seconds.
       clock.advance(const Duration(seconds: 90));
       expect((await f.send(MkRequest.get('/a'))).status, 204);
-    },
-  );
+    });
+  });
 
-  test('a default limit counts across all endpoints; a limit of one endpoint counts for that endpoint only', () async {
-    final f = Fixture(
+  group('a default limit of 3 and a limit of 1 on /a and /b', () {
+    Fixture shared() => Fixture(
       [
         get(
           '/a',
@@ -199,12 +223,30 @@ void main() {
         defaults: const [RateLimit.perIp(3, per: minute, name: 'shared')],
       ),
     );
-    expect((await f.send(MkRequest.get('/a'))).status, 204);
-    expect((await f.send(MkRequest.get('/b'))).status, 204, reason: 'own is counted for each endpoint');
-    expect(await f.send(MkRequest.get('/a')), hasIssue(params: containsPair('policy', 'own')));
-    expect(await f.statuses(5, () => MkRequest.get('/health')), [204, 204, 204, 204, 204]);
-    expect((await f.send(MkRequest.get('/c'))).status, 204, reason: 'shared counted /a, /b and /c');
-    expect(await f.send(MkRequest.get('/c')), hasIssue(params: containsPair('policy', 'shared')));
+
+    test('counts the limit of an endpoint for that endpoint only', () async {
+      final f = shared();
+      await f.send(MkRequest.get('/a'));
+      expect((await f.send(MkRequest.get('/b'))).status, 204);
+    });
+
+    test('refuses a second request to /a with the limit of the endpoint', () async {
+      final f = shared();
+      await f.send(MkRequest.get('/a'));
+      expect(await f.send(MkRequest.get('/a')), hasIssue(params: containsPair('policy', 'own')));
+    });
+
+    test('does not count an exempt endpoint', () async {
+      expect(await shared().statuses(5, () => MkRequest.get('/health')), [204, 204, 204, 204, 204]);
+    });
+
+    test('counts the default limit across all endpoints', () async {
+      final f = shared();
+      await f.send(MkRequest.get('/a'));
+      await f.send(MkRequest.get('/b'));
+      expect((await f.send(MkRequest.get('/c'))).status, 204);
+      expect(await f.send(MkRequest.get('/c')), hasIssue(params: containsPair('policy', 'shared')));
+    });
   });
 
   test('a limit by subject counts each caller, and falls back to the IP for an anonymous caller', () async {
@@ -253,8 +295,8 @@ void main() {
     expect((await f.send(attempt('kim@example.com'))).status, 204);
   });
 
-  test('the hooks of the app give the key of byContext and the size of a limit', () async {
-    final f = Fixture(
+  group('the hooks of the app', () {
+    Fixture byTeam() => Fixture(
       [
         get(
           '/teams',
@@ -272,16 +314,26 @@ void main() {
         },
       ),
     );
-    expect(await f.statuses(4, () => MkRequest.get('/teams'), headers: {'x-user': 'pro', 'x-tenant': 'red'}), [
-      204,
-      204,
-      204,
-      429,
-    ]);
-    expect(await f.statuses(2, () => MkRequest.get('/teams'), headers: {'x-user': 'sam', 'x-tenant': 'blue'}), [
-      204,
-      204,
-    ]);
+
+    test('give the size of a limit', () async {
+      final statuses = await byTeam().statuses(
+        4,
+        () => MkRequest.get('/teams'),
+        headers: {'x-user': 'pro', 'x-tenant': 'red'},
+      );
+      expect(statuses, [204, 204, 204, 429]);
+    });
+
+    test('give the key of byContext, so another team has its own count', () async {
+      final f = byTeam();
+      await f.statuses(4, () => MkRequest.get('/teams'), headers: {'x-user': 'pro', 'x-tenant': 'red'});
+      final statuses = await f.statuses(
+        2,
+        () => MkRequest.get('/teams'),
+        headers: {'x-user': 'sam', 'x-tenant': 'blue'},
+      );
+      expect(statuses, [204, 204]);
+    });
   });
 
   test('a limit by API key id counts only a verified key, so a refused key does not lock out the owner', () async {
