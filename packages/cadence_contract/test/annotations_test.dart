@@ -146,54 +146,82 @@ void main() {
     expect(const SkuTaken(), isA<SkuTaken>());
   });
 
-  test('the contract annotations are const and keep their arguments', () {
-    const request = IncomingRequest(name: 'IncomingGetProduct');
-    const body = IncomingBody(name: 'IncomingCreateProductBody');
-    const row = RowContract(name: 'ProductRow', table: 'products');
-    const union = UnionContract(discriminator: 'type');
-    const query = Query('include');
-    expect((request.name, request.body), ('IncomingGetProduct', BodyRule.none));
-    expect((body.name, body.strict), ('IncomingCreateProductBody', true));
-    expect(const OutgoingContract(name: 'OutgoingProduct').name, 'OutgoingProduct');
-    expect((row.name, row.table), ('ProductRow', 'products'));
-    expect(
-      (union.discriminator, union.unknown, union.onVariantFailure, union.fallback),
+  for (final (name, kept, given) in <(String, Object?, Object?)>[
+    (
+      'IncomingRequest',
+      (const IncomingRequest(name: 'IncomingGetProduct').name, const IncomingRequest(name: 'x').body),
+      ('IncomingGetProduct', BodyRule.none),
+    ),
+    (
+      'IncomingBody',
+      (const IncomingBody(name: 'IncomingCreateProductBody').name, const IncomingBody(name: 'x').strict),
+      ('IncomingCreateProductBody', true),
+    ),
+    ('OutgoingContract', const OutgoingContract(name: 'OutgoingProduct').name, 'OutgoingProduct'),
+    (
+      'RowContract',
       (
-        'type',
-        null,
-        null,
-        UnionFallback.none,
+        const RowContract(name: 'ProductRow', table: 'products').name,
+        const RowContract(name: 'x', table: 'products').table,
       ),
-    );
-    expect((query.name, query.csv), ('include', false));
-    expect(const Variant('card').type, 'card');
-    expect(
-      const Check(IncomingCreateProductBody.priceIsPositive).rule,
-      same(IncomingCreateProductBody.priceIsPositive),
-    );
-    expect(
-      (const Path('productId').name, const Header('if-match').name, const WireKey('updated_at').key),
-      ('productId', 'if-match', 'updated_at'),
-    );
-    expect(const Rule(ProductRules.name).rule, same(ProductRules.name));
-    expect(const Default(7).value, 7);
-    expect((const WireName('in_stock').name, const Since('2026-12').version), ('in_stock', '2026-12'));
-    expect(identical(const Body(), const Body()) && identical(const Sensitive(), const Sensitive()), isTrue);
-  });
+      ('ProductRow', 'products'),
+    ),
+    (
+      'UnionContract',
+      (
+        const UnionContract(discriminator: 'type').discriminator,
+        const UnionContract(discriminator: 'type').unknown,
+        const UnionContract(discriminator: 'type').onVariantFailure,
+        const UnionContract(discriminator: 'type').fallback,
+      ),
+      ('type', null, null, UnionFallback.none),
+    ),
+    ('Query', (const Query('include').name, const Query('include').csv), ('include', false)),
+    ('Variant', const Variant('card').type, 'card'),
+    (
+      'Check',
+      identical(const Check(IncomingCreateProductBody.priceIsPositive).rule, IncomingCreateProductBody.priceIsPositive),
+      true,
+    ),
+    ('Path', const Path('productId').name, 'productId'),
+    ('Header', const Header('if-match').name, 'if-match'),
+    ('WireKey', const WireKey('updated_at').key, 'updated_at'),
+    ('Rule', identical(const Rule(ProductRules.name).rule, ProductRules.name), true),
+    ('Default', const Default(7).value, 7),
+    ('WireName', const WireName('in_stock').name, 'in_stock'),
+    ('Since', const Since('2026-12').version, '2026-12'),
+    ('Body', identical(const Body(), const Body()), true),
+    ('Sensitive', identical(const Sensitive(), const Sensitive()), true),
+  ]) {
+    test('the annotation $name is const and keeps its arguments', () {
+      expect(kept, given);
+    });
+  }
 
-  test('hand-written classes compile with the annotations and without generated mixins', () {
-    const product = IncomingGetProduct(productId: 'p_1', include: {.stock});
-    const create = IncomingCreateProduct(
-      body: IncomingCreateProductBody(name: 'Lamp', priceCents: 1200),
-    );
-    expect((product.productId, product.ifNoneMatch), ('p_1', null));
-    expect(product.include, {ProductInclude.stock});
-    expect(IncomingCreateProductBody.priceIsPositive(create.body), isA<Pass<void>>());
-    expect(const IncomingStripeEvent(id: 'evt_1').id, 'evt_1');
-    expect(const OutgoingProduct(id: 'p_1', availability: .inStock).subtitle, isNull);
-    expect(ProductRow(id: 'p_1', updatedAt: DateTime.utc(2026)).updatedAt.year, 2026);
-    final other = IncomingPaymentMethod.other('crypto', const {}) as OtherPayment;
-    expect(other.type, 'crypto');
-    expect(<IncomingPaymentMethod>[const CardPayment(token: 't'), const InvoicePayment()], hasLength(2));
+  group('hand-written classes compile with the annotations and without generated mixins', () {
+    test('a request keeps its path, its header and its query', () {
+      const product = IncomingGetProduct(productId: 'p_1', include: {.stock});
+      expect((product.productId, product.ifNoneMatch), ('p_1', null));
+      expect(product.include, {ProductInclude.stock});
+    });
+
+    test('a body runs its check', () {
+      const create = IncomingCreateProduct(
+        body: IncomingCreateProductBody(name: 'Lamp', priceCents: 1200),
+      );
+      expect(IncomingCreateProductBody.priceIsPositive(create.body), isA<Pass<void>>());
+    });
+
+    test('an event, an outgoing contract and a row keep their fields', () {
+      expect(const IncomingStripeEvent(id: 'evt_1').id, 'evt_1');
+      expect(const OutgoingProduct(id: 'p_1', availability: .inStock).subtitle, isNull);
+      expect(ProductRow(id: 'p_1', updatedAt: DateTime.utc(2026)).updatedAt.year, 2026);
+    });
+
+    test('a union has its variants and its fallback', () {
+      final other = IncomingPaymentMethod.other('crypto', const {}) as OtherPayment;
+      expect(other.type, 'crypto');
+      expect(<IncomingPaymentMethod>[const CardPayment(token: 't'), const InvoicePayment()], hasLength(2));
+    });
   });
 }

@@ -73,13 +73,16 @@ void main() {
       expect((made.valueOrNull!).sku, 'A-1');
     });
 
-    test('Unexpected is internal, has status 500 and has no params', () {
+    test('Unexpected is internal, with the status 500', () {
       final unexpected = Issue(Unexpected(StateError('secret'), .current));
-      expect(unexpected.code, 'cadence.unexpected');
-      expect(unexpected.status, 500);
-      expect(unexpected.visibility, Visibility.internal);
-      expect(unexpected.source, IssueSource.internal);
-      expect(unexpected.params, isEmpty);
+      expect(
+        (unexpected.code, unexpected.status, unexpected.visibility, unexpected.source),
+        ('cadence.unexpected', 500, Visibility.internal, IssueSource.internal),
+      );
+    });
+
+    test('Unexpected has no params, so a client cannot make it again', () {
+      expect(Issue(Unexpected(StateError('secret'), .current)).params, isEmpty);
       expect(Unexpected.info.fromParams, isNull);
     });
 
@@ -162,23 +165,31 @@ void main() {
     expect(Issue(const SkuTaken('A')).toString(), 'Issue(shop.sku_taken)');
   });
 
-  test('describe gives the code, the pointer if it is not empty, the hint, and a label for a warning', () {
-    expect(
-      Issue(const Required(), at: IssuePath.body / 'title', hint: const Because('a note needs a title')).describe(),
+  for (final (name, issue, text) in [
+    (
+      'the code, the pointer and the hint',
+      Issue(const Required(), at: IssuePath.body / 'title', hint: const Because('a note needs a title')),
       'cadence.required at /body/title: a note needs a title',
-    );
-    expect(Issue(const Required()).describe(), 'cadence.required', reason: 'an empty path gives no " at "');
-    expect(Issue(const SkuTaken('A')).describe(), 'shop.sku_taken', reason: 'no pointer, so no " at "');
-    expect(Issue(const SkuTaken('A'), severity: .warning).describe(), 'warning: shop.sku_taken');
-    expect(Issue(const Required()).describe(namespace: 'my_notes'), 'my_notes.required');
-    expect(
-      Issue(const Required(), hint: const DidYouMean('title')).describe(),
+    ),
+    ('no " at " for an empty path', Issue(const Required()), 'cadence.required'),
+    ('no " at " for no pointer', Issue(const SkuTaken('A')), 'shop.sku_taken'),
+    ('a label for a warning', Issue(const SkuTaken('A'), severity: .warning), 'warning: shop.sku_taken'),
+    (
+      'the text of DidYouMean',
+      Issue(const Required(), hint: const DidYouMean('title')),
       'cadence.required: did you mean title?',
-    );
-    expect(
-      Issue(const Required(), hint: const Because('why')).toString(),
-      'Issue(cadence.required at /body: why)',
-      reason: 'toString keeps the reason',
-    );
+    ),
+  ]) {
+    test('describe gives $name', () {
+      expect(issue.describe(), text);
+    });
+  }
+
+  test('describe gives the namespace in the place of cadence', () {
+    expect(Issue(const Required()).describe(namespace: 'my_notes'), 'my_notes.required');
+  });
+
+  test('toString keeps the reason', () {
+    expect(Issue(const Required(), hint: const Because('why')).toString(), 'Issue(cadence.required at /body: why)');
   });
 }

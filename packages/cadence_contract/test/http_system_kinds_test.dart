@@ -3,6 +3,59 @@ import 'package:test/test.dart';
 
 typedef Expect = (String, int, IssueSource, Map<String, Object?>);
 
+/// The info of each issue kind of the framework.
+const frameworkInfos = <IssueInfo<IssueKind>>[
+  Unexpected.info,
+  Required.info,
+  UnknownField.info,
+  TypeMismatch.info,
+  NullNotAllowed.info,
+  TooSmall.info,
+  TooLarge.info,
+  NotMultipleOf.info,
+  InvalidFormat.info,
+  NotOneOf.info,
+  NoVariantMatched.info,
+  DuplicateItem.info,
+  Inconsistent.info,
+  Malformed.info,
+  PayloadTooLarge.info,
+  ResponseTooLarge.info,
+  UnsupportedMediaType.info,
+  NotAcceptable.info,
+  NotImplemented.info,
+  MethodNotAllowed.info,
+  AuthenticationRequired.info,
+  AuthenticationInvalid.info,
+  IdentityUnresolvable.info,
+  InsufficientUserAuthentication.info,
+  InsufficientScope.info,
+  Forbidden.info,
+  PaymentRequired.info,
+  CrossSiteRequest.info,
+  NotFound.info,
+  Gone.info,
+  Conflict.info,
+  PreconditionRequired.info,
+  PreconditionFailed.info,
+  IdempotencyInProgress.info,
+  IdempotencyKeyReused.info,
+  UpstreamFailed.info,
+  UpstreamTimedOut.info,
+  UpstreamUnavailable.info,
+  DeadlineExceeded.info,
+  Unavailable.info,
+  VersionRequired.info,
+  UnsupportedVersion.info,
+  VersionConflict.info,
+  VersionRetired.info,
+  ContractViolation.info,
+  WorkClosed.info,
+  WorkMismatch.info,
+  UnregisteredEffect.info,
+  Internal.info,
+];
+
 void main() {
   final kinds = <IssueKind, Expect>{
     const Malformed('json', offset: 12): ('cadence.malformed', 400, IssueSource.body, {'format': 'json', 'offset': 12}),
@@ -168,58 +221,7 @@ void main() {
   });
 
   test('every framework code is unique', () {
-    final infos = <IssueInfo<IssueKind>>[
-      Unexpected.info,
-      Required.info,
-      UnknownField.info,
-      TypeMismatch.info,
-      NullNotAllowed.info,
-      TooSmall.info,
-      TooLarge.info,
-      NotMultipleOf.info,
-      InvalidFormat.info,
-      NotOneOf.info,
-      NoVariantMatched.info,
-      DuplicateItem.info,
-      Inconsistent.info,
-      Malformed.info,
-      PayloadTooLarge.info,
-      ResponseTooLarge.info,
-      UnsupportedMediaType.info,
-      NotAcceptable.info,
-      NotImplemented.info,
-      MethodNotAllowed.info,
-      AuthenticationRequired.info,
-      AuthenticationInvalid.info,
-      IdentityUnresolvable.info,
-      InsufficientUserAuthentication.info,
-      InsufficientScope.info,
-      Forbidden.info,
-      PaymentRequired.info,
-      CrossSiteRequest.info,
-      NotFound.info,
-      Gone.info,
-      Conflict.info,
-      PreconditionRequired.info,
-      PreconditionFailed.info,
-      IdempotencyInProgress.info,
-      IdempotencyKeyReused.info,
-      UpstreamFailed.info,
-      UpstreamTimedOut.info,
-      UpstreamUnavailable.info,
-      DeadlineExceeded.info,
-      Unavailable.info,
-      VersionRequired.info,
-      UnsupportedVersion.info,
-      VersionConflict.info,
-      VersionRetired.info,
-      ContractViolation.info,
-      WorkClosed.info,
-      WorkMismatch.info,
-      UnregisteredEffect.info,
-      Internal.info,
-    ];
-    expect(infos.map((i) => i.code).toSet(), hasLength(infos.length));
+    expect(frameworkInfos.map((i) => i.code).toSet(), hasLength(frameworkInfos.length));
   });
 
   group('secrets stay out of the params', () {
@@ -237,16 +239,16 @@ void main() {
   });
 
   group('pointer', () {
-    test('an access, resource, upstream or system issue has no pointer', () {
-      for (final kind in const <IssueKind>[
-        Forbidden(),
-        NotFound('product'),
-        UpstreamTimedOut('images'),
-        Unavailable(),
-      ]) {
-        expect(Issue(kind).pointer, isNull, reason: kind.code);
-      }
-    });
+    for (final kind in const <IssueKind>[
+      Forbidden(),
+      NotFound('product'),
+      UpstreamTimedOut('images'),
+      Unavailable(),
+    ]) {
+      test('${kind.code}, an access, resource, upstream or system issue, has no pointer', () {
+        expect(Issue(kind).pointer, isNull);
+      });
+    }
 
     test('a resource issue can point at the body field that caused it', () {
       expect(Issue(const Conflict(reason: 'sku_taken'), at: IssuePath.body / 'sku').pointer, '/body/sku');

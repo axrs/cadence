@@ -84,11 +84,50 @@ OutgoingProduct aProduct({String id = 'prd_1', String name = 'Mug', String amoun
 Object? throwing(OutgoingMoney m) => throw StateError('bad');
 Object? notData(OutgoingMoney m) => {'amount': Object()};
 
+/// The description of [OutgoingProduct.contract].
+Map<String, Object?> outgoingProductDescription() => {
+  'name': 'OutgoingProduct',
+  'type': 'object',
+  'constraints': {
+    'required': ['id', 'name', 'description', 'price', 'tags', 'updatedAt'],
+  },
+  'children': {
+    'id': {
+      'type': 'string',
+      'constraints': {'pattern': r'^prd_', 'patternName': 'product_id'},
+    },
+    'name': {
+      'type': 'string',
+      'constraints': {'minLength': 1, 'maxLength': 120},
+    },
+    'description': {
+      'type': 'string',
+      'constraints': {'maxLength': 2000, 'nullable': true},
+    },
+    'price': OutgoingMoney.contract.schema.describe().toData(),
+    'tags': {
+      'type': 'list',
+      'constraints': {'nullable': true},
+      'children': {
+        'item': {
+          'type': 'string',
+          'constraints': {'maxLength': 20},
+        },
+      },
+    },
+    'updatedAt': const Timestamp().describe().toData(),
+  },
+};
+
 void main() {
   group('Contract', () {
-    test('OutgoingProduct round-trips: encode, then parse, gives the same fields', () {
+    test('encode gives a timestamp as a DataTimestamp', () {
       final data = OutgoingProduct.contract.encode(aProduct()).valueOrNull!;
       expect(Data.debug(data), contains('"updatedAt": timestamp(2026-12-07T09:30:00.000Z)'));
+    });
+
+    test('OutgoingProduct round-trips: encode, then parse, gives the same fields', () {
+      final data = OutgoingProduct.contract.encode(aProduct()).valueOrNull!;
       final back = OutgoingProduct.contract.parse(data).valueOrNull!;
       expect((back.id, back.name, back.description), ('prd_1', 'Mug', null));
       expect(back.tags, ['kitchen']);
@@ -138,6 +177,9 @@ void main() {
 
     test('parse gives the issues of the schema', () {
       expect(OutgoingMoney.contract.parse({'amount': '1'}).issuesOrNull!.single.code, 'cadence.required');
+    });
+
+    test('toString gives the name of the contract', () {
       expect(OutgoingMoney.contract.toString(), 'Contract(OutgoingMoney)');
     });
   });
@@ -153,46 +195,15 @@ Checked<int> readCount(ObjectReader f) {
 void describeAndRows() {
   group('describe', () {
     test('gives the full tree of OutgoingProduct, with the name of the contract', () {
-      expect(OutgoingProduct.contract.describe().toData(), {
-        'name': 'OutgoingProduct',
-        'type': 'object',
-        'constraints': {
-          'required': ['id', 'name', 'description', 'price', 'tags', 'updatedAt'],
-        },
-        'children': {
-          'id': {
-            'type': 'string',
-            'constraints': {'pattern': r'^prd_', 'patternName': 'product_id'},
-          },
-          'name': {
-            'type': 'string',
-            'constraints': {'minLength': 1, 'maxLength': 120},
-          },
-          'description': {
-            'type': 'string',
-            'constraints': {'maxLength': 2000, 'nullable': true},
-          },
-          'price': OutgoingMoney.contract.schema.describe().toData(),
-          'tags': {
-            'type': 'list',
-            'constraints': {'nullable': true},
-            'children': {
-              'item': {
-                'type': 'string',
-                'constraints': {'maxLength': 20},
-              },
-            },
-          },
-          'updatedAt': const Timestamp().describe().toData(),
-        },
-      });
+      expect(OutgoingProduct.contract.describe().toData(), outgoingProductDescription());
     });
 
-    test('is the same on each run', () {
+    test('gives the same Data on each run', () {
       final first = Data.debug(OutgoingProduct.contract.describe().toData());
-      for (var i = 0; i < 3; i++) {
-        expect(Data.debug(OutgoingProduct.contract.describe().toData()), first);
-      }
+      expect(Data.debug(OutgoingProduct.contract.describe().toData()), first);
+    });
+
+    test('gives an equal description on each run', () {
       expect(OutgoingProduct.contract.describe(), OutgoingProduct.contract.describe());
     });
   });

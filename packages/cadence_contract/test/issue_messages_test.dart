@@ -114,11 +114,11 @@ void main() {
   });
 
   group('EnglishIssueMessages.title', () {
-    test('has a title for each status that cadence gives', () {
-      for (final status in [400, 401, 402, 403, 404, 406, 409, 410, 412, 413, 415, 422, 428, 429, 500, 502, 503, 504]) {
-        expect(english.title(status), isNot(anyOf('The request failed', 'The server failed')), reason: '$status');
-      }
-    });
+    for (final status in [400, 401, 402, 403, 404, 406, 409, 410, 412, 413, 415, 422, 428, 429, 500, 502, 503, 504]) {
+      test('has a title of its own for the status $status, which cadence gives', () {
+        expect(english.title(status), isNot(anyOf('The request failed', 'The server failed')));
+      });
+    }
 
     test('has a general title for another status', () {
       expect(english.title(418), 'The request failed');

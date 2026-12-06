@@ -57,21 +57,23 @@ void main() {
       expect(DataDecimal.parse('1' * DataDecimal.maxTextLength), isA<Pass<DataDecimal>>());
     });
 
-    test('text and parse round-trip', () {
-      for (final text in ['0', '-0.5', '0.05', '19.90', '-123', '123456789012345678901234567890.123']) {
-        expect(DataDecimal.parse(text).valueOrNull!.text, text, reason: text);
-      }
+    for (final text in ['0', '-0.5', '0.05', '19.90', '-123', '123456789012345678901234567890.123']) {
+      test('the text of the parse of $text is the same text', () {
+        expect(DataDecimal.parse(text).valueOrNull!.text, text);
+      });
+    }
+
+    test('the text of the parse of +1.5 has no sign', () {
       expect(DataDecimal.parse('+1.5').valueOrNull!.text, '1.5');
     });
 
-    test('parse gives InvalidFormat for a text that is not a decimal, and does not throw', () {
-      for (final text in ['', '1.', '.5', '1e3', 'abc', '1.2.3', ' 1']) {
+    for (final text in ['', '1.', '.5', '1e3', 'abc', '1.2.3', ' 1']) {
+      test('parse gives InvalidFormat for "$text", which is not a decimal', () {
         final issue = DataDecimal.parse(text).issuesOrNull!.single;
-        expect(issue.code, 'cadence.invalid_format', reason: text);
+        expect((issue.code, (issue.received as Recorded).value), ('cadence.invalid_format', text));
         expect(issue.params, {'format': 'decimal'});
-        expect((issue.received as Recorded).value, text);
-      }
-    });
+      });
+    }
 
     test('the scale is a part of the value', () {
       expect(DataDecimal.parse('19.9').valueOrNull, DataDecimal(BigInt.from(199), 1));

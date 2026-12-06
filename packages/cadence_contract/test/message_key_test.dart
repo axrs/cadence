@@ -89,17 +89,20 @@ void main() {
     const Internal(),
   ];
 
-  test('the English template of each key gives the text of EnglishIssueMessages', () {
-    for (final kind in kinds) {
+  for (final kind in kinds) {
+    test('the English template of the key of ${kind.code} gives the text of EnglishIssueMessages', () {
       final issue = Issue(kind);
-      expect(_render(MessageKey.of(issue)), english.message(issue), reason: '$kind');
-    }
-  });
+      expect(_render(MessageKey.of(issue)), english.message(issue));
+    });
+  }
 
-  test('the title of each status has a key, and the English template gives the same text', () {
-    for (final status in [400, 404, 418, 429, 500, 507]) {
-      expect(englishMessageTemplates[MessageKey.title(status).key], english.title(status), reason: '$status');
-    }
+  for (final status in [400, 404, 418, 429, 500, 507]) {
+    test('the English template of the title of the status $status gives the same text', () {
+      expect(englishMessageTemplates[MessageKey.title(status).key], english.title(status));
+    });
+  }
+
+  test('a status with no title of its own has the key titleClient or titleServer', () {
     expect(MessageKey.title(418).key, 'titleClient');
     expect(MessageKey.title(507).key, 'titleServer');
   });

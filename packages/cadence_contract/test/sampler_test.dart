@@ -106,20 +106,30 @@ void main() {
     expect(rule.samples(seed: 3).valueOrNull, isNot(rule.samples(seed: 4).valueOrNull));
   });
 
-  test('the values agree with the constraints, and they are not all the same', () {
+  test('the integers agree with the range and the step, and they are not all the same', () {
     final integers = const Integer(min: -7, max: 40, multipleOf: 5).samples(count: 200).valueOrNull!;
     expect(integers, everyElement(inInclusiveRange(-5, 40)));
     expect(integers.map((value) => value % 5).toSet(), {0});
     expect(integers.toSet().length, greaterThan(5));
+  });
+
+  test('the texts have each permitted length', () {
     final texts = const TextRule(minLength: 3, maxLength: 5).samples(count: 200).valueOrNull!;
     expect(texts.map((text) => text.length).toSet(), {3, 4, 5});
+  });
+
+  test('the objects have optional fields with and without a value', () {
     final lines = SamplerTest.line.samples(count: 200).valueOrNull!;
     expect(lines.map((value) => value.note), containsAll([isNull, isNotNull]));
     expect(lines.map((value) => value.gift).toSet(), {true, false});
-    expect(SamplerTest.payment.samples(count: 200).valueOrNull!.map((value) => value.isNegative).toSet(), {
-      true,
-      false,
-    });
+  });
+
+  test('the unions give each variant', () {
+    final payments = SamplerTest.payment.samples(count: 200).valueOrNull!;
+    expect(payments.map((value) => value.isNegative).toSet(), {true, false});
+  });
+
+  test('a nullable rule gives null and other values', () {
     expect(const Integer(min: 1).nullable().samples(count: 200).valueOrNull, containsAll([isNull, isNotNull]));
   });
 

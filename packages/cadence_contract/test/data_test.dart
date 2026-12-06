@@ -13,12 +13,15 @@ final order = <String, Object?>{
 
 void main() {
   group('isData', () {
-    test('accepts scalars, lists and maps with text keys', () {
+    test('accepts a tree of scalars, lists and maps with text keys', () {
       expect(Data.isData(order), isTrue);
-      for (final value in [null, true, 1, 1.5, BigInt.two, '', <Object?>[], <String, Object?>{}]) {
-        expect(Data.isData(value), isTrue, reason: '$value');
-      }
     });
+
+    for (final value in [null, true, 1, 1.5, BigInt.two, '', <Object?>[], <String, Object?>{}]) {
+      test('accepts the value ${value is String ? '""' : value}', () {
+        expect(Data.isData(value), isTrue);
+      });
+    }
 
     test('refuses other values, also deep in the tree', () {
       expect(Data.isData(DateTime(2026)), isFalse);

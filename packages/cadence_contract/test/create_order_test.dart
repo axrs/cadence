@@ -151,6 +151,24 @@ Map<String, Object?> aBody() => {
   'payment': {'type': 'card', 'token': 'tok_12345678'},
 };
 
+/// A body with an issue at each depth.
+Map<String, Object?> aBadBody() => aBody()
+  ..['customer'] = {'email': 'not-an-email', 'name': 'Ada'}
+  ..['shipping'] = {'address': anAddress(postcode: '20000')}
+  ..['lines'] = [
+    {
+      'productId': 'prd_1',
+      'quantity': 1,
+      'options': [
+        {'name': 'gift', 'value': 'yes'},
+        {'name': 'gift', 'value': 'no'},
+      ],
+      'optoins': <Object?>[],
+    },
+    {'productId': 'prd_2', 'quantity': 0},
+  ]
+  ..['payment'] = {'type': 'paypal'};
+
 void main() {
   test('a correct body parses into typed values', () {
     final order = createOrder.parse(aBody()).valueOrNull!;
@@ -162,53 +180,45 @@ void main() {
     expect(order.metadata, isEmpty);
   });
 
-  test('the body gives every issue, at every depth, in one Fail', () {
-    final body = aBody()
-      ..['customer'] = {'email': 'not-an-email', 'name': 'Ada'}
-      ..['shipping'] = {'address': anAddress(postcode: '20000')}
-      ..['lines'] = [
-        {
-          'productId': 'prd_1',
-          'quantity': 1,
-          'options': [
-            {'name': 'gift', 'value': 'yes'},
-            {'name': 'gift', 'value': 'no'},
-          ],
-          'optoins': <Object?>[],
-        },
-        {'productId': 'prd_2', 'quantity': 0},
-      ]
-      ..['payment'] = {'type': 'paypal'};
+  group('the body with an issue at each depth', () {
+    final issues = createOrder.parse(aBadBody()).issuesOrNull!.under(.body);
+    Issue at(String pointer) => issues.singleWhere((issue) => issue.pointer == pointer);
 
-    final issues = createOrder.parse(body).issuesOrNull!.under(.body);
-    expect(
-      [for (final issue in issues) (issue.pointer, issue.code)],
-      unorderedEquals([
-        ('/body/customer/email', 'cadence.invalid_format'),
-        ('/body/shipping/address/postcode', 'shop.postcode_country_mismatch'),
-        ('/body/lines/1/quantity', 'cadence.too_small'),
-        ('/body/lines/0/options/1/name', 'cadence.duplicate_item'),
-        ('/body/lines/0/optoins', 'cadence.unknown_field'),
-        ('/body/payment/type', 'cadence.not_one_of'),
-      ]),
-    );
-    final byPointer = {for (final issue in issues) issue.pointer: issue};
-    expect(byPointer['/body/lines/0/options/1/name']!.params, {'index': 0, 'by': 'name'});
-    expect(
-      byPointer['/body/lines/0/optoins']!.hint,
-      isA<DidYouMean>().having((h) => h.candidate, 'candidate', 'options'),
-    );
-    expect(byPointer['/body/payment/type']!.params, {
-      'allowed': ['card', 'invoice'],
+    test('gives every issue in one Fail', () {
+      expect(
+        issues.map((issue) => (issue.pointer, issue.code)),
+        unorderedEquals([
+          ('/body/customer/email', 'cadence.invalid_format'),
+          ('/body/shipping/address/postcode', 'shop.postcode_country_mismatch'),
+          ('/body/lines/1/quantity', 'cadence.too_small'),
+          ('/body/lines/0/options/1/name', 'cadence.duplicate_item'),
+          ('/body/lines/0/optoins', 'cadence.unknown_field'),
+          ('/body/payment/type', 'cadence.not_one_of'),
+        ]),
+      );
+    });
+
+    test('a duplicate option names the first equal item and the field', () {
+      expect(at('/body/lines/0/options/1/name').params, {'index': 0, 'by': 'name'});
+    });
+
+    test('an unknown key names the near key', () {
+      expect(at('/body/lines/0/optoins').hint, isA<DidYouMean>().having((h) => h.candidate, 'candidate', 'options'));
+    });
+
+    test('an unknown variant lists the allowed types', () {
+      expect(at('/body/payment/type').params, {
+        'allowed': ['card', 'invoice'],
+      });
     });
   });
 
-  test('the cross-field check runs only when the fields that it reads passed', () {
+  test('the cross-field check runs when the fields that it reads passed', () {
     final invoice = aBody()..['payment'] = {'type': 'invoice', 'terms': 30};
-    expect(
-      createOrder.parse(invoice).issuesOrNull!.under(.body).single.pointer,
-      '/body/billing',
-    );
+    expect(createOrder.parse(invoice).issuesOrNull!.under(.body).single.pointer, '/body/billing');
+  });
+
+  test('the cross-field check does not run when a field that it reads failed', () {
     final badInvoice = aBody()..['payment'] = {'type': 'invoice', 'terms': 1};
     expect(createOrder.parse(badInvoice).issuesOrNull!.single.code, 'cadence.too_small');
   });
