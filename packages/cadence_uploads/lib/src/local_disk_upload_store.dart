@@ -119,7 +119,7 @@ final class LocalDiskUploadStore implements UploadStore {
     try {
       final file = _record(uploadId);
       if (!await file.exists()) return const Pass(null);
-      return switch (Upload.fromRecord(jsonDecode(await file.readAsString()) as Map<String, Object?>)) {
+      return switch (UploadJson.fromRecord(jsonDecode(await file.readAsString()) as Map<String, Object?>)) {
         Pass(:final value) => Pass(value),
         Fail(:final issues) => Fail(issues),
       };
@@ -149,7 +149,7 @@ final class LocalDiskUploadStore implements UploadStore {
         case Pass():
       }
     }
-    return _write(_record(upload.id), utf8.encode(jsonEncode(upload.toRecord())));
+    return _write(_record(upload.id), utf8.encode(jsonEncode(UploadJson.toRecord(upload))));
   });
 
   /// The last action of each upload id that [_locked] runs.

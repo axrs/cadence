@@ -98,7 +98,7 @@ final class S3UploadStore implements UploadStore {
     if (record is! Map<String, Object?>) {
       return Fail(Issues.single(Unexpected('The record of $uploadId is not a JSON object')));
     }
-    return switch (Upload.fromRecord(record)) {
+    return switch (UploadJson.fromRecord(record)) {
       Pass(:final value) => Pass(value),
       Fail(:final issues) => Fail(issues),
     };
@@ -176,7 +176,7 @@ final class S3UploadStore implements UploadStore {
       _recordKey(upload.id),
       method: 'PUT',
       headers: {'content-type': 'application/json', 'if-match': ?read.valueOrNull},
-      body: utf8.encode(jsonEncode(upload.toRecord())),
+      body: utf8.encode(jsonEncode(UploadJson.toRecord(upload))),
     );
     return switch (saved) {
       Pass() => Checked.ok,

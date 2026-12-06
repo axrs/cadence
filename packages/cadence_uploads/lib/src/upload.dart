@@ -90,14 +90,18 @@ final class Upload {
     'expiresAt': expiresAt.toUtc().toIso8601String(),
     'reason': ?reason,
   };
+}
 
-  /// Gives the record of a store: the [toData] of the upload, with the subject, the time of creation and the
-  /// SHA-256. [fromRecord] reads it again.
-  Map<String, Object?> toRecord() => {
-    ...toData(),
-    'subject': subject,
-    'createdAt': createdAt.toUtc().toIso8601String(),
-    'sha256': ?sha256,
+/// The record of an [Upload] in a store, as JSON.
+///
+/// The record is the `toData` of the upload, with the subject, the time of creation and the SHA-256.
+abstract final class UploadJson {
+  /// Gives the record of the [upload]. [fromRecord] reads it again.
+  static Map<String, Object?> toRecord(Upload upload) => {
+    ...upload.toData(),
+    'subject': upload.subject,
+    'createdAt': upload.createdAt.toUtc().toIso8601String(),
+    'sha256': ?upload.sha256,
   };
 
   /// Reads a record that [toRecord] gave.
@@ -110,28 +114,31 @@ final class Upload {
       return Fail(Issues.single(Unexpected(error, stackTrace)));
     }
   }
-
-  static Upload _read(Map<String, Object?> data) => .new(
-    id: UploadId(_field<String>('uploadId', data)),
-    purpose: _field<String>('purpose', data),
-    subject: _field<String>('subject', data),
-    contentType: _field<String>('contentType', data),
-    size: _field<int>('size', data),
-    sha256: _field<String?>('sha256', data),
-    createdAt: DateTime.parse(_field<String>('createdAt', data)),
-    expiresAt: DateTime.parse(_field<String>('expiresAt', data)),
-    state: UploadState.values.byName(_field<String>('state', data)),
-    reason: _field<String?>('reason', data),
-  );
-
-  /// Gives the value of the [key] of the record [data] as a [T].
-  ///
-  /// If the value is not a [T], throws a `FormatException`. [fromRecord] changes it to a `Fail`.
-  static T _field<T>(String key, Map<String, Object?> data) => switch (data[key]) {
-    final T value => value,
-    _ => throw FormatException('The record of the upload has no $T at $key.'),
-  };
 }
+
+/// Reads the fields of a record.
+///
+/// If a field is not correct, throws a `FormatException`. `UploadJson.fromRecord` changes it to a `Fail`.
+Upload _read(Map<String, Object?> data) => .new(
+  id: UploadId(_field<String>('uploadId', data)),
+  purpose: _field<String>('purpose', data),
+  subject: _field<String>('subject', data),
+  contentType: _field<String>('contentType', data),
+  size: _field<int>('size', data),
+  sha256: _field<String?>('sha256', data),
+  createdAt: DateTime.parse(_field<String>('createdAt', data)),
+  expiresAt: DateTime.parse(_field<String>('expiresAt', data)),
+  state: UploadState.values.byName(_field<String>('state', data)),
+  reason: _field<String?>('reason', data),
+);
+
+/// Gives the value of the [key] of the record [data] as a [T].
+///
+/// If the value is not a [T], throws a `FormatException`. `UploadJson.fromRecord` changes it to a `Fail`.
+T _field<T>(String key, Map<String, Object?> data) => switch (data[key]) {
+  final T value => value,
+  _ => throw FormatException('The record of the upload has no $T at $key.'),
+};
 
 /// What the client needs to send the bytes of an upload: a URL, a method and the headers.
 final class UploadTicket {

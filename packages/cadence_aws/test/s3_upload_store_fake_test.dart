@@ -149,7 +149,7 @@ void main() {
 
   test('a copy that answers 200 with an error gives Fail, and the pending bytes stay', () async {
     s3
-      ..putObject('/b/records/upl_1.json', utf8.encode(jsonEncode(upload('upl_1').toRecord())))
+      ..putObject('/b/records/upl_1.json', utf8.encode(jsonEncode(UploadJson.toRecord(upload('upl_1')))))
       ..putObject('/b/pending/upl_1', bytes)
       ..brokenCopy = true;
     expect(await store.received(const UploadId('upl_1')), isFail(hasIssue(code: 'cadence.upstream_failed')));
