@@ -86,8 +86,8 @@ void main() {
     final app = MkApp<_Deps>(
       routes: [Route.of(_changeProduct, (d) => const _ChangeProduct())],
       deps: deps,
-      jobs: Jobs(registry: JobRegistry(webhooks.jobs), store: (d) => d.jobStore),
-      effects: EffectHandling(registry: EffectRegistry(webhooks.effects(store: (d) => d.jobStore))),
+      jobs: Jobs(registry: JobRegistry(webhookJobs(webhooks)), store: (d) => d.jobStore),
+      effects: EffectHandling(registry: EffectRegistry(webhookRoutes(webhooks, store: (d) => d.jobStore))),
       clock: clock,
     );
 
@@ -108,7 +108,7 @@ void main() {
       deliveries: (_) => InMemoryWebhookStore(),
       events: const [_productChanged],
     );
-    final route = webhooks.effects(store: (_) => FakeJobStore(now: DateTime.now)).single;
+    final route = webhookRoutes(webhooks, store: (_) => FakeJobStore(now: DateTime.now)).single;
     expect((route.name, route.delivery), ('product.changed', EffectDelivery.outbox));
     expect(route.describe()?.toData(), _ProductChanged.contract.describe().toData());
   });

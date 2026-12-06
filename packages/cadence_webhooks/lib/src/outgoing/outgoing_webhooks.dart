@@ -164,7 +164,7 @@ final class WebhookDisabled {
 
 /// The outgoing webhooks of an app with the dependencies [D].
 ///
-/// Add [jobs] to the `JobRegistry` of the app. A handler records a message with `ctx.effects.webhook`. Then:
+/// Add the [webhookJobs] to the `JobRegistry` of the app. A handler records a message with `ctx.effects.webhook`. Then:
 ///
 /// 1. The fan-out job gives each enabled subscription of the type one delivery job. The payload is
 ///    `{"type", "timestamp", "data"}`, and the `webhook-id` comes from the id of the fan-out job.
@@ -227,14 +227,14 @@ final class OutgoingWebhooks<D> {
   final Future<Checked<void>> Function(WebhookDisabled notice, D deps)? onDisabled;
 
   /// The fan-out job.
-  late final fanOut = Job<WebhookMessage, D>(
+  late final _fanOut = Job<WebhookMessage, D>(
     name: 'WebhookFanOut',
     incoming: WebhookMessage.contract,
     create: (deps) => _FanOut(this, deps),
   );
 
   /// The delivery job.
-  late final deliver = Job<WebhookDelivery, D>(
+  late final _deliver = Job<WebhookDelivery, D>(
     name: 'DeliverWebhook',
     incoming: WebhookDelivery.contract,
     create: (deps) => _Deliver(this, deps),
@@ -242,23 +242,11 @@ final class OutgoingWebhooks<D> {
     timeout: timeout * 2,
   );
 
-  /// The jobs to add to the `JobRegistry` of the app.
-  List<Job<Object?, D>> get jobs => [fanOut, deliver];
-
   /// The events of the app, each with the contract of its data.
   ///
-  /// The [effects] give an outbox route for each event. An event type that is not in this list can still go out
+  /// The [webhookRoutes] give an outbox route for each event. An event type that is not in this list can still go out
   /// with `ctx.effects.webhook`, but no tool can show it.
   final List<WebhookEvent<Object>> events;
-
-  /// Gives an outbox route for each of the [events]. Add the routes to the `EffectRegistry` of the app.
-  ///
-  /// A handler then records the value of an event with `ctx.effects.record(value)`. After the commit, the relay
-  /// enqueues the fan-out job in the [store], with the effect id as the job id. Thus a second delivery of the effect
-  /// does not send the event two times.
-  List<EffectRoute<D>> effects({required JobStore Function(D deps) store}) => [
-    for (final event in events) event._route(fanOut, store),
-  ];
 
   /// Gives `null` if the [url] can get a webhook, or the reason that it cannot.
   Future<String?> refusal(Uri url) async {
@@ -273,6 +261,20 @@ final class OutgoingWebhooks<D> {
   }
 }
 
+/// Gives the two jobs of [webhooks]: the fan-out of each message, and the delivery to each subscription.
+///
+/// Add them to the `JobRegistry` of the app.
+List<Job<Object?, D>> webhookJobs<D>(OutgoingWebhooks<D> webhooks) => [webhooks._fanOut, webhooks._deliver];
+
+/// Gives an outbox route for each of the events of [webhooks]. Add the routes to the `EffectRegistry` of the app.
+///
+/// A handler then records the value of an event with `ctx.effects.record(value)`. After the commit, the relay
+/// enqueues the fan-out job in the [store], with the effect id as the job id. Thus a second delivery of the effect
+/// does not send the event two times.
+List<EffectRoute<D>> webhookRoutes<D>(OutgoingWebhooks<D> webhooks, {required JobStore Function(D deps) store}) => [
+  for (final event in webhooks.events) event._route(webhooks._fanOut, store),
+];
+
 /// Records outgoing webhooks.
 extension WebhookEffects on Effects {
   /// Records a message of the [type] with the [data], for the subscriptions of the [webhooks].
@@ -280,5 +282,5 @@ extension WebhookEffects on Effects {
   /// The [data] must be Data: a `Map`, a `List`, a `String`, a number, a `bool` or `null`. Encode an event with its
   /// contract first, for example `ProductChanged.contract.encode(event)`.
   void webhook<D>(OutgoingWebhooks<D> webhooks, String type, Object? data) =>
-      enqueue(webhooks.fanOut, WebhookMessage(type: type, data: jsonEncode(data)));
+      enqueue(webhooks._fanOut, WebhookMessage(type: type, data: jsonEncode(data)));
 }

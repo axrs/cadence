@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: move the routes of OutgoingWebhooks to a webhookRoutes function
 - feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: name the magic numbers of the other packages
 - feature: wrap the id of a request in a value type

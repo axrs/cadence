@@ -18,7 +18,7 @@ final class _FanOut<D> extends JobHandler<WebhookMessage> {
     final body = _bodyOf(message, enqueuedAt: ctx.enqueuedAt);
     for (final target in targets) {
       ctx.effects.enqueue(
-        webhooks.deliver,
+        webhooks._deliver,
         WebhookDelivery(
           subscriptionId: target.id,
           messageId: MessageId('msg_${ctx.jobId}'),

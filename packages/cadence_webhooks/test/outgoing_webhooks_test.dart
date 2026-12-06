@@ -80,7 +80,7 @@ void main() {
     return MkApp<_Deps>(
       routes: [Route.of(_changeProduct, (d) => _ChangeProduct(d.webhooks))],
       deps: deps,
-      jobs: Jobs(registry: JobRegistry(webhooks.jobs)),
+      jobs: Jobs(registry: JobRegistry(webhookJobs(webhooks))),
       clock: clock,
     );
   }

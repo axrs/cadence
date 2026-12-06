@@ -22,7 +22,7 @@ that your dependencies give:
 
 <!-- sample: ../samples/lib/guides/outgoing_webhooks.dart#setup -->
 ```dart
-/// The outgoing webhooks of the app. Add `webhooks.jobs` to the `JobRegistry` of the app.
+/// The outgoing webhooks of the app. Add `webhookJobs(webhooks)` to the `JobRegistry` of the app.
 final webhooks = OutgoingWebhooks<ShippingDeps>(
   subscriptions: (deps) => deps.store,
   deliveries: (deps) => deps.store,
@@ -77,7 +77,7 @@ Add the two jobs of the webhooks to the jobs of the app:
 final shippingRoutes = [Route<String, ShippingDeps>.of(shipOrder, (_) => ShipOrderHandler(webhooks))];
 
 /// The jobs of the app: the fan-out job and the delivery job of the webhooks, and the other jobs of the app.
-final shippingJobs = JobRegistry<ShippingDeps>([...webhooks.jobs]);
+final shippingJobs = JobRegistry<ShippingDeps>([...webhookJobs(webhooks)]);
 ```
 
 Then:
@@ -129,7 +129,7 @@ final typedWebhooks = OutgoingWebhooks<ShippingDeps>(
 
 /// The effects of the app: one outbox route for each event. Give the same job store as the `Jobs` of the app.
 EffectRegistry<ShippingDeps> shippingEffects(JobStore Function(ShippingDeps deps) jobs) =>
-    EffectRegistry(typedWebhooks.effects(store: jobs));
+    EffectRegistry(webhookRoutes(typedWebhooks, store: jobs));
 ```
 
 `cadence openapi --asyncapi` then shows each event as a channel, with the event type as its address and the schema
@@ -210,7 +210,7 @@ test('a shipped order goes to each subscription of order.shipped, signed', () as
   final app = MkApp<ShippingDeps>(
     routes: [Route<String, ShippingDeps>.of(shipOrder, (_) => ShipOrderHandler(testHooks))],
     deps: deps,
-    jobs: Jobs(registry: JobRegistry(testHooks.jobs)),
+    jobs: Jobs(registry: JobRegistry(webhookJobs(testHooks))),
     clock: clock,
   );
 

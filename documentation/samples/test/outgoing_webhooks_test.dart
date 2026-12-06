@@ -51,7 +51,7 @@ void main() {
     final app = MkApp<ShippingDeps>(
       routes: [Route<String, ShippingDeps>.of(shipOrder, (_) => ShipOrderHandler(testHooks))],
       deps: deps,
-      jobs: Jobs(registry: JobRegistry(testHooks.jobs)),
+      jobs: Jobs(registry: JobRegistry(webhookJobs(testHooks))),
       clock: clock,
     );
 

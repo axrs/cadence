@@ -90,11 +90,11 @@ final class ShopWebhooks {
   final OutgoingWebhooks<ShopDeps> outgoing;
 
   /// The jobs of the shop: the two jobs of the webhooks.
-  JobRegistry<ShopDeps> get jobRegistry => JobRegistry(outgoing.jobs);
+  JobRegistry<ShopDeps> get jobRegistry => JobRegistry(webhookJobs(outgoing));
 
   /// The effects of the shop: [shopEffects], and the outbox route of [productChanged].
   EffectRegistry<ShopDeps> get effects =>
-      EffectRegistry([...shopEffects.routes, ...outgoing.effects(store: (_) => jobs)]);
+      EffectRegistry([...shopEffects.routes, ...webhookRoutes(outgoing, store: (_) => jobs)]);
 }
 
 /// Records the event `product.changed` for the [product], if the shop has [webhooks].
