@@ -69,7 +69,7 @@ void main() {
       ..addAll([...?table.issuesOrNull])
       ..setting('authenticator', const Required(), 'no authenticator is set');
     expect(
-      [for (final issue in startup.issues) (issue.hint! as Because).reason],
+      startup.issues.map((issue) => (issue.hint! as Because).reason),
       [
         'B: the route A has the same method and path.',
         'C: The template must start with "/".',
@@ -84,7 +84,7 @@ void main() {
         ..route('A', const Required(), 'one')
         ..setting('work', const Required(), 'two', severity: .warning),
     );
-    expect([for (final issue in issues) (issue.hint! as Because).reason], ['A: one', 'work: two']);
+    expect(issues.map((issue) => (issue.hint! as Because).reason), ['A: one', 'work: two']);
     expect(issues.last.severity, Severity.warning);
   });
 

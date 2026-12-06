@@ -110,6 +110,22 @@ Future<Handled> send(App<Root, Deps> app, String path) async {
 Object? note(DecisionTrace trace, String key) =>
     trace.steps.whereType<NoteRecorded>().where((step) => step.key == key).firstOrNull?.value;
 
+/// Builds an app with a none route, a none route with idempotency and a route with work, with no unbound function.
+Checked<App<Root, Deps>> buildNoneRoutes(Root root) => App.build<Root, Deps>(
+  routes: [
+    route('Export', work: const WorkOptions(scope: .none)),
+    route(
+      'Pay',
+      work: const WorkOptions(scope: .none),
+      idempotency: const Idempotency.required(scope: IdempotencyScope.by(_payer, name: 'payer')),
+    ),
+    route('Note'),
+  ],
+  root: root,
+  work: memoryWork(withUnbound: false),
+  idempotency: IdempotencyKeys(store: (_) => FakeIdempotencyStore()),
+);
+
 void main() {
   late Root root;
   setUp(() => root = Root());
@@ -155,21 +171,7 @@ void main() {
 
   group('App.build', () {
     test('fails for a none route with no unbound function, and for a none route with idempotency', () {
-      final built = App.build<Root, Deps>(
-        routes: [
-          route('Export', work: const WorkOptions(scope: .none)),
-          route(
-            'Pay',
-            work: const WorkOptions(scope: .none),
-            idempotency: const Idempotency.required(scope: IdempotencyScope.by(_payer, name: 'payer')),
-          ),
-          route('Note'),
-        ],
-        root: root,
-        work: memoryWork(withUnbound: false),
-        idempotency: IdempotencyKeys(store: (_) => FakeIdempotencyStore()),
-      );
-      final issues = built.issuesOrNull!;
+      final issues = buildNoneRoutes(root).issuesOrNull!;
       expect(issues.map((issue) => (issue.pointer, issue.code)), [
         ('/routes/Export', 'cadence.required'),
         ('/routes/Pay', 'cadence.required'),
@@ -205,12 +207,15 @@ void main() {
 
   test('the route listing shows the routes with no work', () {
     final listing = appWith(root).describe();
-    expect([for (final entry in listing.noWork) entry.endpoint], ['Export']);
-    expect(listing.toData()['routes'], [
+    expect(listing.noWork.map((entry) => entry.endpoint), ['Export']);
+    expect('$listing', contains('Routes with no unit of work:\n  POST /export/{name} (work: none)'));
+  });
+
+  test('the Data of the route listing gives the work of a none route only', () {
+    expect(appWith(root).describe().toData()['routes'], [
       containsPair('work', 'none'),
       isNot(contains('work')),
     ]);
-    expect('$listing', contains('Routes with no unit of work:\n  POST /export/{name} (work: none)'));
   });
 }
 

@@ -105,11 +105,13 @@ void main() {
     expect(await app.send(MkRequest.get('/items/taken')), hasIssue(code: 'shop.sku_taken'));
   });
 
-  test('the build fails for a namespace that is not a lowercase name', () {
-    for (final namespace in ['', 'Shop', '1shop', 'shop.v2', 'my-shop']) {
-      final built = _build(namespace, {SkuTaken.info});
-      expect(_pointers(built), ['/settings/namespace'], reason: namespace);
-    }
+  for (final namespace in ['', 'Shop', '1shop', 'shop.v2', 'my-shop']) {
+    test('the build fails for the namespace "$namespace", which is not a lowercase name', () {
+      expect(_pointers(_build(namespace, {SkuTaken.info})), ['/settings/namespace']);
+    });
+  }
+
+  test('the build passes for a lowercase name with an underscore and a digit', () {
     expect(_build('my_shop2', {SkuTaken.info}), isA<Pass<App<Object?, Object?>>>());
   });
 

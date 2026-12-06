@@ -12,6 +12,30 @@ final class _Trusting implements Authenticator<Object?>, TrustsGateway {
   String toString() => 'Trusting';
 }
 
+/// A route at `/[name]` with the [authenticator].
+Route<Object?, Object?> trustRoute(String name, {Authenticator<Object?>? authenticator}) => Route.handle(
+  Endpoint<Object?>.get(
+    '/$name',
+    name: name,
+    incoming: RequestContract<Object?>(name: 'Incoming$name', read: (r) => r.build(() => null)),
+    authentication: .none,
+    responses: const {204: ResponseSpec.empty()},
+  ),
+  (incoming, ctx, deps) async => const Reply.noContent(),
+  authenticator: authenticator,
+);
+
+/// Builds an app with the route `Ok`, the [routes] and the [authenticator].
+App<Object?, Object?> trustApp({
+  Authenticator<Object?>? authenticator,
+  List<Route<Object?, Object?>> routes = const [],
+}) => App.build<Object?, Object?>(
+  routes: [trustRoute('Ok'), ...routes],
+  root: null,
+  work: const UnitOfWork.none(reason: 'a test'),
+  authenticator: authenticator,
+).valueOrNull!;
+
 void main() {
   test('refuseGatewayTrust refuses only an authenticator that trusts a gateway', () {
     expect(refuseGatewayTrust(const NoAuthenticator<Object?>(), runtime: 'shelf'), isA<Pass<void>>());
@@ -22,38 +46,19 @@ void main() {
     expect('${issue.hint}', allOf(contains('Trusting'), contains('shelf has no gateway')));
   });
 
+  test('refuseGatewayTrustOf passes for an app with no trusted gateway', () {
+    expect(refuseGatewayTrustOf(trustApp(), runtime: 'shelf'), isA<Pass<void>>());
+  });
+
   test('refuseGatewayTrustOf examines the authenticator of the app and of each route', () {
-    Route<Object?, Object?> route(String name, {Authenticator<Object?>? authenticator}) => Route.handle(
-      Endpoint<Object?>.get(
-        '/$name',
-        name: name,
-        incoming: RequestContract<Object?>(name: 'Incoming$name', read: (r) => r.build(() => null)),
-        authentication: .none,
-        responses: const {204: ResponseSpec.empty()},
+    final both = refuseGatewayTrustOf(
+      trustApp(
+        authenticator: const _Trusting(),
+        routes: [trustRoute('Webhook', authenticator: const _Trusting())],
       ),
-      (incoming, ctx, deps) async => const Reply.noContent(),
-      authenticator: authenticator,
+      runtime: 'cadence_server',
     );
-    App<Object?, Object?> app({
-      Authenticator<Object?>? authenticator,
-      List<Route<Object?, Object?>> routes = const [],
-    }) => App.build<Object?, Object?>(
-      routes: [route('Ok'), ...routes],
-      root: null,
-      work: const UnitOfWork.none(reason: 'a test'),
-      authenticator: authenticator,
-    ).valueOrNull!;
-    expect(refuseGatewayTrustOf(app(), runtime: 'shelf'), isA<Pass<void>>());
-    final both =
-        refuseGatewayTrustOf(
-              app(
-                authenticator: const _Trusting(),
-                routes: [route('Webhook', authenticator: const _Trusting())],
-              ),
-              runtime: 'cadence_server',
-            )
-            as Fail<void>;
-    expect(both.issues.map((issue) => issue.pointer), [
+    expect((both as Fail<void>).issues.map((issue) => issue.pointer), [
       '/settings/authenticator',
       '/settings/routes/Webhook/authenticator',
     ]);

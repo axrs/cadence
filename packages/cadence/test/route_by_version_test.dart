@@ -104,18 +104,19 @@ void main() {
     expect((await send(HttpMethod.post, '/v2/search')).headers.first('x-route'), 'Reindex');
   });
 
-  test('App.build fails for the versions of a route in a different scheme', () {
+  group('App.build fails for the versions of a route in a different scheme', () {
     const dated = Versions.from(ApiVersion.dated(Date(2026, 1, 1)));
-    final issues = build([route('Search', HttpMethod.get, '/search', dated)]).issuesOrNull!;
-    expect(
-      [for (final issue in issues) (issue.hint! as Because).reason],
-      [
+
+    test('of the scheme major of the app', () {
+      final issues = build([route('Search', HttpMethod.get, '/search', dated)]).issuesOrNull!;
+      expect(issues.map((issue) => (issue.hint! as Because).reason), [
         'Search: the versions Versions.from(2026-01-01) are not in the scheme major of the app.',
-      ],
-    );
-    expect(
-      build([route('Search', HttpMethod.get, '/search', dated)], versions: const VersionPolicy.single()).isFail,
-      isTrue,
-    );
+      ]);
+    });
+
+    test('of a single version', () {
+      final built = build([route('Search', HttpMethod.get, '/search', dated)], versions: const VersionPolicy.single());
+      expect(built.isFail, isTrue);
+    });
   });
 }

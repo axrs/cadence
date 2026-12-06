@@ -53,6 +53,10 @@ final class ThrowingUri implements Uri {
   Object? noSuchMethod(Invocation invocation) => throw StateError('the uri is broken');
 }
 
+/// The codes of the issues of the [problem].
+Iterable<Object?> codesOf(Map<String, Object?> problem) =>
+    (problem['issues']! as List<Object?>).map((issue) => (issue! as Map<String, Object?>)['code']);
+
 void main() {
   group('build', () {
     test('gives the app with the root, the routes and JSON as the default codec', () {
@@ -75,7 +79,7 @@ void main() {
         root: 'root',
       );
       expect(
-        [for (final issue in result.issuesOrNull!.errors) (issue.hint! as Because).reason],
+        result.issuesOrNull!.errors.map((issue) => (issue.hint! as Because).reason),
         [
           'GetById: the route GetProduct has the same method and path.',
           'GetProduct: the route GET /products/{productId} has the same name.',
@@ -105,20 +109,18 @@ void main() {
   group('call', () {
     test('a path with no route gives a 404 problem', () async {
       final response = await app().call(get('/orders/1'));
-      expect(response.status, 404);
-      expect(response.body.contentType, 'application/problem+json');
+      expect((response.status, response.body.contentType), (404, 'application/problem+json'));
       final problem = problemOf(response);
-      expect(problem['status'], 404);
-      expect(problem['requestId'], 'req_1');
-      expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.not_found']);
+      expect((problem['status'], problem['requestId']), (404, 'req_1'));
+      expect(codesOf(problem), ['cadence.not_found']);
     });
 
-    test('a route that accepts the method runs its handler', () async {
-      for (final method in [HttpMethod.get, HttpMethod.head]) {
+    for (final method in [HttpMethod.get, HttpMethod.head]) {
+      test('a route that accepts the method ${method.value} runs its handler', () async {
         final response = await app().call(request(method, Uri.parse('/products/prd_1')));
-        expect((response.status, response.body.length), (204, 0), reason: method.value);
-      }
-    });
+        expect((response.status, response.body.length), (204, 0));
+      });
+    }
 
     test('the query does not change the match, and unicode paths match', () async {
       expect((await app().call(get('/products/caf%C3%A9?include=price'))).status, 204);
@@ -128,10 +130,13 @@ void main() {
     test('an exception gives a 500 problem with only cadence.internal, and call does not throw', () async {
       final response = await app().call(request(HttpMethod.get, ThrowingUri()));
       expect(response.status, 500);
-      final problem = problemOf(response);
-      expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.internal']);
-      expect(jsonEncode(problem), isNot(contains('the uri is broken')));
-      expect(problem['requestId'], 'req_1');
+      expect(codesOf(problemOf(response)), ['cadence.internal']);
+      expect(problemOf(response)['requestId'], 'req_1');
+    });
+
+    test('the problem of an exception does not show the exception', () async {
+      final response = await app().call(request(HttpMethod.get, ThrowingUri()));
+      expect(jsonEncode(problemOf(response)), isNot(contains('the uri is broken')));
     });
   });
 }

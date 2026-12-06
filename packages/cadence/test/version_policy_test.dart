@@ -20,11 +20,11 @@ void main() {
       expect(path.split('/v2026-12-01'), (version: '2026-12-01', rest: '/'));
     });
 
-    test('gives null if the first segment does not have the form of the pattern', () {
-      for (final target in ['/products/prd_1', '/v', '/', '/version2/x', '/videos/1', '/products/v2']) {
-        expect(path.read(request(target)), isNull, reason: target);
-      }
-    });
+    for (final target in ['/products/prd_1', '/v', '/', '/version2/x', '/videos/1', '/products/v2']) {
+      test('gives null for $target, because the first segment does not have the form of the pattern', () {
+        expect(path.read(request(target)), isNull);
+      });
+    }
 
     test('uses a different pattern', () {
       const api = PathVersion(pattern: '/api-{version}');
@@ -97,7 +97,7 @@ void main() {
       expect((policy.whenMissing as UseVersion).version, const ApiVersion.major(1));
     });
 
-    test('has the path and the header api-version as the default sources', () {
+    group('with two versions', () {
       final policy = VersionPolicy(
         scheme: .major,
         versions: [
@@ -111,12 +111,21 @@ void main() {
           ),
         ],
       );
-      expect(policy.isSingle, isFalse);
-      expect(policy.sources, [const VersionSource.path(), const VersionSource.header('api-version')]);
-      expect(policy.echoHeader, 'api-version');
-      expect(policy.known, [const ApiVersion.major(1), const ApiVersion.major(2)]);
-      expect(policy.infoOf(const ApiVersion.major(1))?.sunset, DateTime.utc(2027, 6));
-      expect(policy.infoOf(const ApiVersion.major(3)), isNull);
+
+      test('has the path and the header api-version as the default sources', () {
+        expect(policy.isSingle, isFalse);
+        expect(policy.sources, [const VersionSource.path(), const VersionSource.header('api-version')]);
+        expect(policy.echoHeader, 'api-version');
+      });
+
+      test('knows the versions, in sequence', () {
+        expect(policy.known, [const ApiVersion.major(1), const ApiVersion.major(2)]);
+      });
+
+      test('gives the information of a known version, and null for another version', () {
+        expect(policy.infoOf(const ApiVersion.major(1))?.sunset, DateTime.utc(2027, 6));
+        expect(policy.infoOf(const ApiVersion.major(3)), isNull);
+      });
     });
   });
 

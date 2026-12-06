@@ -54,15 +54,24 @@ void main() {
     meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
   );
 
-  test('the app of only some routes serves them, and gives 405 with Allow for the others', () async {
-    final only = app.only([get]).valueOrNull!;
-    expect(only.routes.map((route) => route.endpoint.name), ['GetProduct']);
-    expect((await only.handle(request('GET'))).response.status, 204);
-    final refused = (await only.handle(request('DELETE'))).response;
-    expect(refused.status, 405);
-    expect(refused.headers.first('allow'), 'GET, HEAD, OPTIONS');
-    expect(_seen, ['GetProduct']);
-    expect((await app.handle(request('DELETE'))).response.status, 204, reason: 'the first app does not change');
+  group('the app of only some routes', () {
+    test('has only those routes, and serves them', () async {
+      final only = app.only([get]).valueOrNull!;
+      expect(only.routes.map((route) => route.endpoint.name), ['GetProduct']);
+      expect((await only.handle(request('GET'))).response.status, 204);
+      expect(_seen, ['GetProduct']);
+    });
+
+    test('gives 405 with Allow for the others', () async {
+      final refused = (await app.only([get]).valueOrNull!.handle(request('DELETE'))).response;
+      expect(refused.status, 405);
+      expect(refused.headers.first('allow'), 'GET, HEAD, OPTIONS');
+    });
+
+    test('does not change the first app', () async {
+      app.only([get]);
+      expect((await app.handle(request('DELETE'))).response.status, 204);
+    });
   });
 
   test('the app finds each route by its name, and gives every unknown name in one Fail', () {

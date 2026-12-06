@@ -117,10 +117,9 @@ void main() {
       );
       final result = App.build<String, String>(routes: [open, protected, other], root: 'root');
       expect(
-        [
-          for (final issue in result.issuesOrNull!.errors)
-            '${issue.code} ${issue.at.pointer} ${(issue.hint! as Because).reason.split(',').first}',
-        ],
+        result.issuesOrNull!.errors.map(
+          (issue) => '${issue.code} ${issue.at.pointer} ${(issue.hint! as Because).reason.split(',').first}',
+        ),
         [
           'cadence.authentication_required /routes/GetOrder GetOrder: the route requires authentication',
           'cadence.authentication_required /routes/GetCart GetCart: the route requires authentication',

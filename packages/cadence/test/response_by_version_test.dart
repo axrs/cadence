@@ -117,21 +117,17 @@ void main() {
     expect(bodyOf(handled), {'title': 'Hello', 'body': 'World'});
   });
 
-  test('a vendor media type gives the version, also with strictAccept', () async {
-    for (final strict in [false, true]) {
+  for (final strict in [false, true]) {
+    test('a vendor media type gives the version, with strictAccept: $strict', () async {
       final notes = app(
         sources: const [VersionSource.vendorMediaType(vendor: 'shop')],
         system: SystemPolicy(strictAccept: strict),
       );
-      final handled = await send(
-        notes,
-        '/note',
-        headers: Headers.of({'accept': 'application/vnd.shop.v2+json'}),
-      );
-      expect(handled.response.status, 200, reason: 'strictAccept: $strict');
+      final handled = await send(notes, '/note', headers: Headers.of({'accept': 'application/vnd.shop.v2+json'}));
+      expect(handled.response.status, 200);
       expect(bodyOf(handled), {'title': 'Hello', 'body': 'World'});
-    }
-  });
+    });
+  }
 
   test('a payload with the contract of a different version gives 500 with contract_violation', () async {
     final notes = app(wrong: true);

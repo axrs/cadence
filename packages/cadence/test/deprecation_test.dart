@@ -122,22 +122,27 @@ void main() {
   });
 
   group('a deprecated field', () {
-    test('that the request uses gives the headers and a note for each use', () async {
-      final handled = await send(
-        '/v2/notes?old=1',
-        body: {
-          'title': 'a',
-          'text': 'b',
-          'tags': [
-            {'name': 'x'},
-            <String, Object?>{},
-          ],
-        },
-      );
-      final headers = handled.response.headers;
-      expect(headers.first('deprecation'), '@${seconds(DateTime.utc(2026, 6, 15))}', reason: 'the earliest since');
+    Future<Handled> useOld() => send(
+      '/v2/notes?old=1',
+      body: {
+        'title': 'a',
+        'text': 'b',
+        'tags': [
+          {'name': 'x'},
+          <String, Object?>{},
+        ],
+      },
+    );
+
+    test('that the request uses gives the headers of the earliest deprecation', () async {
+      final headers = (await useOld()).response.headers;
+      expect(headers.first('deprecation'), '@${seconds(DateTime.utc(2026, 6, 15))}');
       expect(headers.first('sunset'), 'Tue, 01 Jun 2027 00:00:00 GMT');
       expect(headers.first('link'), isNull);
+    });
+
+    test('that the request uses gives a note for each use, with the field and its pattern', () async {
+      final handled = await useOld();
       expect(notes(handled).map((note) => (note! as Map)['field']), ['/query/old', '/body/title', '/body/tags/0/name']);
       expect(notes(handled).map((note) => (note! as Map)['fieldPattern']), [
         '/query/old',

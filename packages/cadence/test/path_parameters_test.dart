@@ -38,10 +38,7 @@ void main() {
       root: 'root',
       work: const UnitOfWork.none(reason: 'test'),
     );
-    final issues = [
-      for (final issue in built.issuesOrNull!)
-        if (issue.params['rule'] == 'path_parameter_not_in_template') issue,
-    ];
+    final issues = built.issuesOrNull!.where((issue) => issue.params['rule'] == 'path_parameter_not_in_template');
     expect(issues, hasLength(2), reason: 'each route gives its issue');
     expect(
       '${issues.first.hint}',

@@ -85,6 +85,16 @@ Answer? answerOf(Handled handled) =>
 Object? noteOf(Handled handled) =>
     handled.trace.steps.whereType<NoteRecorded>().where((step) => step.key == 'version').firstOrNull?.value;
 
+/// The reasons of the problems of a policy with a duplicate version, a version of another scheme, a duplicate source
+/// and a wrong path pattern.
+const policyProblems = [
+  'versions: the version 2 occurs more than one time.',
+  'versions: the version 2026-01-01 is not in the scheme major.',
+  'versions: whenMissing uses the version 1, which is not in the versions.',
+  'versions: a source occurs more than one time.',
+  'versions: the path pattern /api/v{version} must be one segment with one {version}, for example /v{version}.',
+];
+
 void main() {
   setUp(() => seen = []);
 
@@ -144,7 +154,7 @@ void main() {
       final handled = await send(policy, '/notes/n_1?v=two', headers: {'api-version': 'x'});
       expect(handled.response.status, 422);
       expect(
-        [for (final issue in issuesOf(handled)) (issue['code'], issue['pointer'])],
+        issuesOf(handled).map((issue) => (issue['code'], issue['pointer'])),
         [('cadence.invalid_format', '/header/api-version'), ('cadence.invalid_format', '/query/v')],
       );
     });
@@ -311,16 +321,7 @@ void main() {
     );
     final issues = build(policy).issuesOrNull!;
     expect(issues.map((issue) => issue.pointer).toSet(), {'/settings/versions'});
-    expect(
-      [for (final issue in issues) (issue.hint! as Because).reason],
-      [
-        'versions: the version 2 occurs more than one time.',
-        'versions: the version 2026-01-01 is not in the scheme major.',
-        'versions: whenMissing uses the version 1, which is not in the versions.',
-        'versions: a source occurs more than one time.',
-        'versions: the path pattern /api/v{version} must be one segment with one {version}, for example /v{version}.',
-      ],
-    );
+    expect(issues.map((issue) => (issue.hint! as Because).reason), policyProblems);
   });
 }
 

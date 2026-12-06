@@ -56,14 +56,13 @@ void main() {
   });
 
   group('App.build', () {
-    test('fails for relaxed in production, also when the runtime does not tell the environment', () {
-      for (final environment in [Environment.production, Environment.fromRuntime]) {
+    for (final environment in [Environment.production, Environment.fromRuntime]) {
+      test('fails for relaxed in the environment $environment', () {
         final issue = build(SecurityPolicy.relaxed(environment: environment)).issuesOrNull!.single;
-        expect(issue.pointer, '/settings/security');
-        expect(issue.code, 'cadence.inconsistent');
+        expect((issue.pointer, issue.code), ('/settings/security', 'cadence.inconsistent'));
         expect('${issue.hint}', contains('environment is production'));
-      }
-    });
+      });
+    }
 
     test('gives a warning for relaxed in local development', () {
       final app = build(const SecurityPolicy.relaxed(environment: .local)).valueOrNull!;

@@ -65,30 +65,40 @@ List<Issue> _patternWarnings(App<String, String> app) => [
     if (warning.params['rule'] == 'pattern_without_max_length') warning,
 ];
 
+/// The fields of the request that have a pattern with no `maxLength`.
+const patternFields = [
+  ['path', 'id'],
+  ['cookies', 'session'],
+  ['body', 'sku'],
+  ['body', 'tags', 'item'],
+  ['body', 'labels', 'key'],
+  ['body', 'card', 'number'],
+  ['body', 'payment', 'card', 'number'],
+];
+
 void main() {
-  test('App.build warns for each pattern with no maxLength in each part of the request, and builds', () {
-    final app = _build([
-      _route('CreateOrder', const RequestContract(name: 'IncomingOrder', read: _readRequest, body: .required)),
-    ]).valueOrNull!;
-    final warnings = _patternWarnings(app);
-    expect(
-      [for (final warning in warnings) warning.params['fields']],
-      [
-        ['path', 'id'],
-        ['cookies', 'session'],
-        ['body', 'sku'],
-        ['body', 'tags', 'item'],
-        ['body', 'labels', 'key'],
-        ['body', 'card', 'number'],
-        ['body', 'payment', 'card', 'number'],
-      ],
+  group('a request with a pattern with no maxLength in each part', () {
+    final warnings = _patternWarnings(
+      _build([
+        _route('CreateOrder', const RequestContract(name: 'IncomingOrder', read: _readRequest, body: .required)),
+      ]).valueOrNull!,
     );
-    expect(warnings.map((warning) => warning.severity), everyElement(Severity.warning));
-    expect(warnings.map((warning) => warning.pointer), everyElement('/routes/CreateOrder'));
-    expect(
-      '${warnings.first.hint}',
-      allOf(contains('CreateOrder'), contains('/path/id'), contains('IncomingOrder'), contains('maxLength')),
-    );
+
+    test('App.build builds the app, and warns for each field', () {
+      expect(warnings.map((warning) => warning.params['fields']), patternFields);
+    });
+
+    test('each warning is a warning of the route', () {
+      expect(warnings.map((warning) => warning.severity), everyElement(Severity.warning));
+      expect(warnings.map((warning) => warning.pointer), everyElement('/routes/CreateOrder'));
+    });
+
+    test('a warning names the route, the field, the contract and maxLength', () {
+      expect(
+        '${warnings.first.hint}',
+        allOf(contains('CreateOrder'), contains('/path/id'), contains('IncomingOrder'), contains('maxLength')),
+      );
+    });
   });
 
   test('App.build gives no warning for a pattern with a maxLength, a rule with no pattern, or a response', () {

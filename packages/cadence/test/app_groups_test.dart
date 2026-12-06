@@ -40,78 +40,104 @@ Future<int> _status(App<Object?, Object?> app, String path) async {
 }
 
 void main() {
-  test('App.build reads each group when Dart infers the type of the dependencies as Object?', () async {
-    // A route that needs nothing has the dependencies `Object?`, so Dart infers `D = Object?` for the app. Each
-    // group still has the functions of `_Deps`.
-    final deps = _Deps();
-    final typed = Route<Object?, _Deps>.handle(_endpoint('Typed'), (_, ctx, deps) async {
-      deps.log.add('typed');
-      ctx.effects.record(const _Purged());
-      return const Reply.noContent();
+  group('when Dart infers the type of the dependencies as Object?', () {
+    // A route that needs nothing has the dependencies `Object?`, so Dart infers `D = Object?` for the app. Each group
+    // still has the functions of `_Deps`.
+    late _Deps deps;
+    late App<Object?, Object?> app;
+    setUp(() {
+      deps = _Deps();
+      final built = App.build(
+        routes: [
+          Route<Object?, _Deps>.handle(_endpoint('Typed'), (_, ctx, deps) async {
+            deps.log.add('typed');
+            ctx.effects.record(const _Purged());
+            return const Reply.noContent();
+          }),
+          Route<Object?, Object?>.handle(_endpoint('Health'), (_, _, _) async => const Reply.noContent()),
+        ],
+        root: deps,
+        work: const UnitOfWork<_Deps, Object?>.none(reason: 'a test'),
+        idempotency: IdempotencyKeys(store: (_Deps deps) => deps.store),
+        effects: EffectHandling(
+          registry: EffectRegistry<_Deps>([
+            EffectRoute.afterCommit<_Purged, _Deps>(
+              handle: (_, _, deps) async {
+                deps.log.add('purged');
+                return Checked.ok;
+              },
+            ),
+          ]),
+          outbox: (_Deps deps) => deps.outbox,
+        ),
+        jobs: Jobs(store: (_Deps deps) => deps.jobs),
+      );
+      app = expectPass(built);
     });
-    final health = Route<Object?, Object?>.handle(_endpoint('Health'), (_, _, _) async => const Reply.noContent());
-    final built = App.build(
-      routes: [typed, health],
-      root: deps,
-      work: const UnitOfWork<_Deps, Object?>.none(reason: 'a test'),
-      idempotency: IdempotencyKeys(store: (_Deps deps) => deps.store),
-      effects: EffectHandling(
-        registry: EffectRegistry<_Deps>([
-          EffectRoute.afterCommit<_Purged, _Deps>(
-            handle: (_, _, deps) async {
-              deps.log.add('purged');
-              return Checked.ok;
-            },
-          ),
-        ]),
-        outbox: (_Deps deps) => deps.outbox,
-      ),
-      jobs: Jobs(store: (_Deps deps) => deps.jobs),
-    );
-    final app = expectPass(built);
-    expect(app.jobStore!(deps), same(deps.jobs));
-    expect(await _status(app, '/typed'), 204);
-    expect(await _status(app, '/health'), 204);
-    expect(deps.log, ['typed', 'purged']);
+
+    test('App.build reads the store of the jobs', () {
+      expect(app.jobStore!(deps), same(deps.jobs));
+    });
+
+    test('App.build serves each route, and delivers the effects with the dependencies', () async {
+      expect(await _status(app, '/typed'), 204);
+      expect(await _status(app, '/health'), 204);
+      expect(deps.log, ['typed', 'purged']);
+    });
   });
 
-  test('a group function of another type gives an error that names the setting and the two types', () {
+  group('a group function', () {
     final deps = _Deps();
     final idempotency = IdempotencyKeys(store: (_Deps deps) => deps.store).storeOf<Object?>()!;
     final outbox = EffectHandling<_Deps>(outbox: (deps) => deps.outbox).outboxOf<Object?>()!;
     final jobs = Jobs(store: (_Deps deps) => deps.jobs).storeOf<Object?>()!;
-    expect(idempotency(deps), same(deps.store));
-    expect(outbox(deps), same(deps.outbox));
-    expect(jobs(deps), same(deps.jobs));
+
+    test('of the right type gives the store', () {
+      expect(idempotency(deps), same(deps.store));
+      expect(outbox(deps), same(deps.outbox));
+      expect(jobs(deps), same(deps.jobs));
+    });
+
     for (final (setting, call) in [
       ('idempotency.store', () => idempotency('a text')),
       ('effects.outbox', () => outbox('a text')),
       ('jobs.store', () => jobs('a text')),
     ]) {
-      expect(
-        call,
-        throwsA(
-          isA<StateError>().having(
-            (error) => error.message,
-            'message',
-            allOf(contains('`$setting`'), contains('`_Deps`'), contains('`String`')),
+      test('$setting of another type gives an error that names the setting and the two types', () {
+        expect(
+          call,
+          throwsA(
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              allOf(contains('`$setting`'), contains('`_Deps`'), contains('`String`')),
+            ),
           ),
-        ),
-      );
+        );
+      });
     }
   });
 
-  test('each group of App.build has a const default with nothing set', () {
+  test('IdempotencyKeys has a const default with nothing set', () {
     const idempotency = IdempotencyKeys<String>();
     expect(idempotency.store, isNull);
     expect(idempotency.policy.acceptBareToken, const IdempotencyPolicy().acceptBareToken);
+  });
+
+  test('EffectHandling has a const default with no routes, no outbox and a relay', () {
     const effects = EffectHandling<String>();
     expect(effects.registry.routes, isEmpty);
     expect(effects.outbox, isNull);
     expect(effects.relay, isNotNull);
+  });
+
+  test('Jobs has a const default with no jobs and no store', () {
     const jobs = Jobs<String>();
     expect(jobs.registry.jobs, isEmpty);
     expect(jobs.store, isNull);
+  });
+
+  test('Languages has a const default of English only', () {
     const languages = Languages();
     expect(languages.messages, isA<EnglishIssueMessages>());
     expect(languages.others, isEmpty);
