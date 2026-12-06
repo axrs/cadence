@@ -69,48 +69,75 @@ Future<Handled> send(String id, {String? acceptEncoding, String? ifNoneMatch}) a
 }
 
 void main() {
-  test('a large text body is compressed with the coding of Accept-Encoding, and the ETag gets the coding', () async {
-    final handled = await send('big', acceptEncoding: 'gzip');
-    final response = handled.response;
-    expect(response.body.contentEncoding, 'gzip');
-    expect(response.body.contentType, 'text/plain; charset=utf-8');
-    expect(utf8.decode(gzip.decode(response.body.bytes!)), 'a' * 2000);
-    expect(response.headers.first('etag'), '"v1-gzip"');
-    expect(response.headers.values('vary'), contains('Accept-Encoding'));
-    expect(
-      handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
-      contains(('compression', 'gzip')),
-    );
+  group('a large text body with Accept-Encoding: gzip', () {
+    test('is compressed with gzip', () async {
+      final response = (await send('big', acceptEncoding: 'gzip')).response;
+
+      expect(response.body.contentEncoding, 'gzip');
+      expect(response.body.contentType, 'text/plain; charset=utf-8');
+      expect(utf8.decode(gzip.decode(response.body.bytes!)), 'a' * 2000);
+    });
+
+    test('gets the coding in the ETag, and Vary: Accept-Encoding', () async {
+      final response = (await send('big', acceptEncoding: 'gzip')).response;
+      expect(response.headers.first('etag'), '"v1-gzip"');
+      expect(response.headers.values('vary'), contains('Accept-Encoding'));
+    });
+
+    test('notes the coding in the trace', () async {
+      final handled = await send('big', acceptEncoding: 'gzip');
+      expect(
+        handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
+        contains(('compression', 'gzip')),
+      );
+    });
   });
 
-  test('a 304 sends the ETag with the coding that the cache keeps from the 200', () async {
-    final coded = await send('same', acceptEncoding: 'gzip', ifNoneMatch: '"v1-gzip"');
-    expect((coded.response.status, coded.response.headers.first('etag')), (304, '"v1-gzip"'));
-    final plain = await send('same', acceptEncoding: 'gzip', ifNoneMatch: '"v1"');
-    expect(plain.response.headers.first('etag'), '"v1"', reason: 'the 200 of this cache was not compressed');
-    final identity = await send('same', ifNoneMatch: '"v1-gzip"');
-    expect(identity.response.headers.first('etag'), '"v1"');
+  group('a 304 sends the ETag with the coding that the cache keeps from the 200', () {
+    test('for a compressed 200', () async {
+      final coded = await send('same', acceptEncoding: 'gzip', ifNoneMatch: '"v1-gzip"');
+      expect((coded.response.status, coded.response.headers.first('etag')), (304, '"v1-gzip"'));
+    });
+
+    test('for a 200 that was not compressed', () async {
+      final plain = await send('same', acceptEncoding: 'gzip', ifNoneMatch: '"v1"');
+      expect(plain.response.headers.first('etag'), '"v1"');
+    });
+
+    test('for a request with no Accept-Encoding', () async {
+      final identity = await send('same', ifNoneMatch: '"v1-gzip"');
+      expect(identity.response.headers.first('etag'), '"v1"');
+    });
   });
 
-  test('the highest quality, then the order of the compressors, choose the coding', () async {
-    expect((await send('big', acceptEncoding: 'gzip, br')).response.body.contentEncoding, 'br');
-    expect((await send('big', acceptEncoding: 'gzip, br;q=0.5')).response.body.contentEncoding, 'gzip');
-    expect((await send('big', acceptEncoding: '*')).response.body.contentEncoding, 'br');
-    expect((await send('big', acceptEncoding: '*, br;q=0')).response.body.contentEncoding, 'gzip');
-  });
+  for (final (accept, coding) in [
+    ('gzip, br', 'br'),
+    ('gzip, br;q=0.5', 'gzip'),
+    ('*', 'br'),
+    ('*, br;q=0', 'gzip'),
+  ]) {
+    test('the highest quality, then the order of the compressors, choose $coding for "$accept"', () async {
+      expect((await send('big', acceptEncoding: accept)).response.body.contentEncoding, coding);
+    });
+  }
 
-  test('no Accept-Encoding, or no coding that it accepts, sends the body as it is', () async {
-    for (final header in [null, 'identity', 'deflate', 'gzip;q=0']) {
+  for (final header in [null, 'identity', 'deflate', 'gzip;q=0']) {
+    test('Accept-Encoding: $header sends the body as it is', () async {
       final response = (await send('big', acceptEncoding: header)).response;
-      expect(response.body.contentEncoding, isNull, reason: '$header');
+
+      expect(response.body.contentEncoding, isNull);
       expect(response.headers.first('etag'), '"v1"');
       expect(response.headers.values('vary'), contains('Accept-Encoding'));
-    }
-  });
+    });
+  }
 
-  test('a small body, an image and a body that is already encoded are not compressed', () async {
-    expect((await send('small', acceptEncoding: 'gzip')).response.body.contentEncoding, isNull);
-    expect((await send('png', acceptEncoding: 'gzip')).response.body.contentEncoding, isNull);
+  for (final (name, id) in [('a small body', 'small'), ('an image', 'png')]) {
+    test('$name is not compressed', () async {
+      expect((await send(id, acceptEncoding: 'gzip')).response.body.contentEncoding, isNull);
+    });
+  }
+
+  test('a body that is already encoded is not compressed again', () async {
     final zipped = (await send('zipped', acceptEncoding: 'br')).response;
     expect((zipped.body.contentEncoding, zipped.body.bytes!.length), ('gzip', 2000));
   });

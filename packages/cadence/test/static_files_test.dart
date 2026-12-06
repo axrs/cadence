@@ -5,6 +5,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/with_headers.dart';
+
 final _modified = DateTime.utc(2026, 12, 1, 8, 30);
 
 /// A source that counts the calls, so that a test can show that a path never reached it.
@@ -48,22 +50,28 @@ void main() {
 
   test('a file gives 200 with its type, its validators and its cache rule', () async {
     final response = await app.send(MkRequest.get('/app/app.3f9a1c2b.js'));
-    expect(response.status, 200);
-    expect(utf8.decode(response.bytes), 'console.log(1);');
+
+    expect((response.status, utf8.decode(response.bytes)), (200, 'console.log(1);'));
     expect('${response.contentType}', startsWith('text/javascript'));
     expect(response.headers['etag'], startsWith('"'));
     expect(response.headers['last-modified'], 'Tue, 01 Dec 2026 08:30:00 GMT');
-    expect(response.headers['cache-control'], StaticFiles.immutable);
-    expect(response.headers['accept-ranges'], 'bytes');
+    expect((response.headers['cache-control'], response.headers['accept-ranges']), (StaticFiles.immutable, 'bytes'));
+  });
+
+  test('a file of an unknown type gives application/octet-stream', () async {
     expect('${(await app.send(MkRequest.get('/app/logo.unknown'))).contentType}', 'application/octet-stream');
   });
 
-  test('the prefix and a folder serve the index, and HTML gets no-cache and the CSP of the group', () async {
+  test('the prefix serves the index, and HTML gets no-cache and the CSP of the group', () async {
     final root = await app.send(MkRequest.get('/app'));
+
     expect(utf8.decode(root.bytes), '<h1>Notes</h1>');
     expect(root.headers['cache-control'], 'no-cache');
     expect(root.headers['content-security-policy'], contains("script-src 'self'"));
     expect(root.headers['content-security-policy'], contains("frame-ancestors 'none'"));
+  });
+
+  test('a folder serves its index', () async {
     expect(utf8.decode((await app.send(MkRequest.get('/app/docs'))).bytes), '<h1>Docs</h1>');
   });
 
@@ -78,111 +86,152 @@ void main() {
   group('conditional requests', () {
     test('If-None-Match with the tag gives 304 with the validators and the cache rule', () async {
       final etag = (await app.send(MkRequest.get('/app/index.html'))).headers['etag']!;
+
       final response = await app.send(MkRequest.get('/app/index.html').header('if-none-match', 'W/$etag, "x"'));
+
       expect(response.status, 304);
       expect(response.bytes, isEmpty);
       expect((response.headers['etag'], response.headers['cache-control']), (etag, 'no-cache'));
+    });
+
+    test('If-None-Match with another tag gives 200', () async {
       final other = await app.send(MkRequest.get('/app/index.html').header('if-none-match', '"other"'));
       expect(other.status, 200);
     });
 
-    test('If-Modified-Since gives 304 if the file did not change after the date', () async {
-      Future<int> since(String date) async =>
-          (await app.send(MkRequest.get('/app/index.html').header('if-modified-since', date))).status;
-      expect(await since('Tue, 01 Dec 2026 08:30:00 GMT'), 304);
-      expect(await since('Tue, 01 Dec 2026 08:29:59 GMT'), 200);
-      expect(await since('not a date'), 200);
-    });
+    for (final (date, status) in [
+      ('Tue, 01 Dec 2026 08:30:00 GMT', 304),
+      ('Tue, 01 Dec 2026 08:29:59 GMT', 200),
+      ('not a date', 200),
+    ]) {
+      test('If-Modified-Since: $date gives $status', () async {
+        final response = await app.send(MkRequest.get('/app/index.html').header('if-modified-since', date));
+        expect(response.status, status);
+      });
+    }
   });
 
   group('ranges', () {
-    Future<MkResponse> range(String value, {String? ifRange}) {
-      var request = MkRequest.get('/app/data/numbers.txt').header('range', value);
-      if (ifRange != null) request = request.header('if-range', ifRange);
-      return app.send(request);
+    Future<MkResponse> range(String value, {String? ifRange}) =>
+        app.send(withHeaders(MkRequest.get('/app/data/numbers.txt'), {'range': value, 'if-range': ifRange}));
+
+    for (final (value, body, contentRange) in [
+      ('bytes=2-4', '234', 'bytes 2-4/10'),
+      ('bytes=7-', '789', 'bytes 7-9/10'),
+      ('bytes=-2', '89', 'bytes 8-9/10'),
+      ('bytes=8-99', '89', 'bytes 8-9/10'),
+    ]) {
+      test('the range $value gives 206 with $contentRange', () async {
+        final response = await range(value);
+        expect((response.status, utf8.decode(response.bytes)), (206, body));
+        expect(response.headers['content-range'], contentRange);
+      });
     }
 
-    test('one range gives 206 with Content-Range', () async {
-      final cases = {
-        'bytes=2-4': ('234', 'bytes 2-4/10'),
-        'bytes=7-': ('789', 'bytes 7-9/10'),
-        'bytes=-2': ('89', 'bytes 8-9/10'),
-        'bytes=8-99': ('89', 'bytes 8-9/10'),
-      };
-      for (final MapEntry(key: value, value: (body, contentRange)) in cases.entries) {
+    for (final value in ['bytes=10-', 'bytes=-0']) {
+      test('the range $value, out of the file, gives 416', () async {
         final response = await range(value);
-        expect(response.status, 206, reason: value);
-        expect(utf8.decode(response.bytes), body, reason: value);
-        expect(response.headers['content-range'], contentRange, reason: value);
-      }
-    });
+        expect((response.status, response.headers['content-range']), (416, 'bytes */10'));
+      });
+    }
 
-    test('a range out of the file gives 416, a list gives parts, and a wrong range gives the whole file', () async {
-      for (final value in ['bytes=10-', 'bytes=-0']) {
-        final response = await range(value);
-        expect(response.status, 416, reason: value);
-        expect(response.headers['content-range'], 'bytes */10');
-      }
+    test('a list of ranges gives the parts', () async {
       final parts = await range('bytes=0-1,4-5');
+
       expect(parts.status, 206);
       expect(parts.response.body.contentType, startsWith('multipart/byteranges; boundary='));
       expect(utf8.decode(parts.bytes), allOf(contains('Content-Range: bytes 0-1/10\r\n\r\n01'), contains('45')));
-      for (final value in ['bytes=5-2', 'items=0-1', 'bytes=x-']) {
-        final response = await range(value);
-        expect((response.status, utf8.decode(response.bytes)), (200, '0123456789'), reason: value);
-      }
     });
 
-    test('If-Range applies the range only if the tag or the date is the same', () async {
-      final etag = (await app.send(MkRequest.get('/app/data/numbers.txt'))).headers['etag']!;
-      expect((await range('bytes=0-0', ifRange: etag)).status, 206);
-      expect((await range('bytes=0-0', ifRange: '"old"')).status, 200);
-      expect((await range('bytes=0-0', ifRange: 'W/$etag')).status, 200);
-      expect((await range('bytes=0-0', ifRange: 'Tue, 01 Dec 2026 08:30:00 GMT')).status, 206);
-      expect((await range('bytes=0-0', ifRange: 'Tue, 01 Dec 2026 08:31:00 GMT')).status, 200);
+    for (final value in ['bytes=5-2', 'items=0-1', 'bytes=x-']) {
+      test('the wrong range $value gives the whole file', () async {
+        final response = await range(value);
+        expect((response.status, utf8.decode(response.bytes)), (200, '0123456789'));
+      });
+    }
+
+    group('If-Range', () {
+      late String etag;
+      setUp(() async => etag = (await app.send(MkRequest.get('/app/data/numbers.txt'))).headers['etag']!);
+
+      test('with the same tag applies the range', () async {
+        expect((await range('bytes=0-0', ifRange: etag)).status, 206);
+      });
+
+      test('with another tag gives the whole file', () async {
+        expect((await range('bytes=0-0', ifRange: '"old"')).status, 200);
+      });
+
+      test('with a weak tag gives the whole file', () async {
+        expect((await range('bytes=0-0', ifRange: 'W/$etag')).status, 200);
+      });
+
+      for (final (date, status) in [('Tue, 01 Dec 2026 08:30:00 GMT', 206), ('Tue, 01 Dec 2026 08:31:00 GMT', 200)]) {
+        test('with the date $date gives $status', () async {
+          expect((await range('bytes=0-0', ifRange: date)).status, status);
+        });
+      }
     });
   });
 
   group('paths', () {
-    test('a dot segment, a separator or a control character gives 400 or 404, and the source never sees it', () async {
-      // The engine refuses a dot segment with 400 before the route. The URI removes `%2e%2e`, so the path of
-      // the result is not a route, and gives 404.
-      for (final (path, status) in [
-        ('/app/%2e%2e/index.html', 404),
-        ('/app/%2E%2E/index.html', 404),
-        ('/app/docs/.../index.html', 400),
-        ('/app/.env', 404),
-        ('/app/docs%2F..%2Findex.html', 400),
-        ('/app/docs%5C..%5Cindex.html', 400),
-        ('/app/index.html%00.txt', 404),
-      ]) {
+    // The engine refuses a dot segment with 400 before the route. The URI removes `%2e%2e`, so the path of the
+    // result is not a route, and gives 404.
+    for (final (path, status) in [
+      ('/app/%2e%2e/index.html', 404),
+      ('/app/%2E%2E/index.html', 404),
+      ('/app/docs/.../index.html', 400),
+      ('/app/.env', 404),
+      ('/app/docs%2F..%2Findex.html', 400),
+      ('/app/docs%5C..%5Cindex.html', 400),
+      ('/app/index.html%00.txt', 404),
+    ]) {
+      test('$path gives $status, and the source never sees it', () async {
         source.paths.clear();
         final response = await app.send(MkRequest.get(path));
-        expect(response.status, status, reason: path);
-        expect(source.paths, isEmpty, reason: path);
-      }
-    });
+        expect(response.status, status);
+        expect(source.paths, isEmpty);
+      });
+    }
 
-    test('the URI removes a plain dot segment before the route, so the path stays inside the root', () async {
-      for (final path in ['/app/../app/index.html', '/app/./index.html', '/app/docs/../index.html']) {
+    for (final path in ['/app/../app/index.html', '/app/./index.html', '/app/docs/../index.html']) {
+      test('the URI removes the plain dot segment of $path before the route', () async {
         final response = await app.send(MkRequest.get(path));
-        expect((response.status, utf8.decode(response.bytes)), (200, '<h1>Notes</h1>'), reason: path);
-      }
+        expect((response.status, utf8.decode(response.bytes)), (200, '<h1>Notes</h1>'));
+      });
+    }
+
+    test('a dot segment cannot go out of the root', () async {
       expect((await app.send(MkRequest.get('/app/../../secret.txt'))).status, 404);
     });
 
-    test('a missing file gives 404, a fallback serves the index of a single-page app', () async {
-      expect((await app.send(MkRequest.get('/app/missing.js'))).status, 404);
-      expect((await app.send(MkRequest.get('/app/notes/nte_1'))).status, 404);
-      final spa = _app(StaticFiles('/', source: source, fallback: 'index.html', name: 'Spa'));
-      expect(utf8.decode((await spa.send(MkRequest.get('/notes/nte_1'))).bytes), '<h1>Notes</h1>');
-      expect((await spa.send(MkRequest.get('/notes/missing.js'))).status, 404);
-      expect(utf8.decode((await spa.send(MkRequest.get('/'))).bytes), '<h1>Notes</h1>');
+    for (final path in ['/app/missing.js', '/app/notes/nte_1']) {
+      test('a missing file at $path gives 404', () async {
+        expect((await app.send(MkRequest.get(path))).status, 404);
+      });
+    }
+
+    group('a fallback', () {
+      MkApp<String> spa() => _app(StaticFiles('/', source: source, fallback: 'index.html', name: 'Spa'));
+
+      for (final path in ['/notes/nte_1', '/']) {
+        test('serves the index of a single-page app at $path', () async {
+          expect(utf8.decode((await spa().send(MkRequest.get(path))).bytes), '<h1>Notes</h1>');
+        });
+      }
+
+      test('does not serve a missing file with an extension', () async {
+        expect((await spa().send(MkRequest.get('/notes/missing.js'))).status, 404);
+      });
+    });
+
+    test('a path within maxDepth gives 200', () async {
+      final shallow = _app(StaticFiles('/app', source: source, maxDepth: 1));
+      expect((await shallow.send(MkRequest.get('/app/index.html'))).status, 200);
     });
 
     test('a path deeper than maxDepth gives 404', () async {
       final shallow = _app(StaticFiles('/app', source: source, maxDepth: 1));
-      expect((await shallow.send(MkRequest.get('/app/index.html'))).status, 200);
       expect((await shallow.send(MkRequest.get('/app/data/numbers.txt'))).status, 404);
     });
   });
@@ -194,9 +243,16 @@ void main() {
     final response = await custom.send(MkRequest.get('/app/logo.unknown'));
     expect('${response.contentType}', 'image/x-test');
     expect(response.headers['cache-control'], isNull);
-    expect(StaticFiles.cacheOf('assets/app-1a2b3c4d5e.css'), StaticFiles.immutable);
-    expect(StaticFiles.cacheOf('assets/app.css'), 'public, max-age=3600');
   });
+
+  for (final (path, rule) in [
+    ('assets/app-1a2b3c4d5e.css', StaticFiles.immutable),
+    ('assets/app.css', 'public, max-age=3600'),
+  ]) {
+    test('cacheOf gives $rule for $path', () {
+      expect(StaticFiles.cacheOf(path), rule);
+    });
+  }
 
   test('a failure of the source gives its issues', () async {
     final broken = _app(StaticFiles('/app', source: _Broken()));
@@ -215,66 +271,76 @@ void main() {
 
     setUp(() => compressed = _app(StaticFiles('/app', source: copies, precompressed: StaticFiles.brotliAndGzip)));
 
-    Future<MkResponse> get(String path, {String? accept, String? range, String? ifNoneMatch}) {
-      var request = MkRequest.get(path);
-      if (accept != null) request = request.header('accept-encoding', accept);
-      if (range != null) request = request.header('range', range);
-      if (ifNoneMatch != null) request = request.header('if-none-match', ifNoneMatch);
-      return compressed.send(request);
-    }
+    Future<MkResponse> get(String path, {String? accept, String? range, String? ifNoneMatch}) => compressed.send(
+      withHeaders(MkRequest.get(path), {'accept-encoding': accept, 'range': range, 'if-none-match': ifNoneMatch}),
+    );
 
     String vary(MkResponse response) => response.headers.values('vary').join(', ').toLowerCase();
 
-    test('Accept-Encoding chooses the copy by quality, and br before gzip for the same quality', () async {
-      final cases = <String?, (String?, String)>{
-        'gzip, deflate, br, zstd': ('br', 'brotli bytes'),
-        '*': ('br', 'brotli bytes'),
-        'gzip': ('gzip', 'gzip bytes of app'),
-        'x-gzip': ('gzip', 'gzip bytes of app'),
-        'br;q=0.5, gzip': ('gzip', 'gzip bytes of app'),
-        'gzip;q=0.5, identity;q=0': ('gzip', 'gzip bytes of app'),
-        '*;q=0, gzip': ('gzip', 'gzip bytes of app'),
-        'gzip;q=0.5': (null, 'console.log(1);'),
-        'br;q=0, gzip;q=0': (null, 'console.log(1);'),
-        'identity': (null, 'console.log(1);'),
-        null: (null, 'console.log(1);'),
-      };
-      for (final MapEntry(key: accept, value: (coding, body)) in cases.entries) {
+    for (final (accept, coding, body) in [
+      ('gzip, deflate, br, zstd', 'br', 'brotli bytes'),
+      ('*', 'br', 'brotli bytes'),
+      ('gzip', 'gzip', 'gzip bytes of app'),
+      ('x-gzip', 'gzip', 'gzip bytes of app'),
+      ('br;q=0.5, gzip', 'gzip', 'gzip bytes of app'),
+      ('gzip;q=0.5, identity;q=0', 'gzip', 'gzip bytes of app'),
+      ('*;q=0, gzip', 'gzip', 'gzip bytes of app'),
+      ('gzip;q=0.5', null, 'console.log(1);'),
+      ('br;q=0, gzip;q=0', null, 'console.log(1);'),
+      ('identity', null, 'console.log(1);'),
+      (null, null, 'console.log(1);'),
+    ]) {
+      test('Accept-Encoding: $accept chooses the copy ${coding ?? 'with no coding'}', () async {
         final response = await get('/app/app.js', accept: accept);
-        expect(response.status, 200, reason: accept);
-        expect(response.response.body.contentEncoding, coding, reason: accept);
-        expect(utf8.decode(response.bytes), body, reason: accept);
-        expect('${response.contentType}', startsWith('text/javascript'), reason: accept);
-        expect(vary(response), contains('accept-encoding'), reason: accept);
-      }
-    });
 
-    test('a file with no copy of the coding gives the file, and the other copy if the client accepts it', () async {
+        expect((response.status, response.response.body.contentEncoding), (200, coding));
+        expect(utf8.decode(response.bytes), body);
+        expect('${response.contentType}', startsWith('text/javascript'));
+        expect(vary(response), contains('accept-encoding'));
+      });
+    }
+
+    test('a file with no copy of the coding gives the file', () async {
       final plain = await get('/app/style.css', accept: 'br');
       expect((plain.response.body.contentEncoding, utf8.decode(plain.bytes)), (null, 'p {}'));
+    });
+
+    test('a file with no copy of the coding gives the other copy if the client accepts it', () async {
       final gzip = await get('/app/style.css', accept: 'br, gzip');
       expect((gzip.response.body.contentEncoding, utf8.decode(gzip.bytes)), ('gzip', 'gzip of css'));
     });
 
-    test('each copy has its own tag, and 304 applies to each variant', () async {
+    test('each copy has its own tag', () async {
       final plain = await get('/app/app.js');
       final br = await get('/app/app.js', accept: 'br');
       final gzip = await get('/app/app.js', accept: 'gzip');
-      final tags = {plain.headers['etag'], br.headers['etag'], gzip.headers['etag']};
-      expect(tags, hasLength(3));
+
+      expect({plain.headers['etag'], br.headers['etag'], gzip.headers['etag']}, hasLength(3));
       expect(br.headers['etag'], endsWith('-br"'));
+    });
+
+    test('the tag of a copy gives 304 for the same copy', () async {
+      final br = await get('/app/app.js', accept: 'br');
       final again = await get('/app/app.js', accept: 'br', ifNoneMatch: br.headers['etag']);
       expect((again.status, again.headers['etag']), (304, br.headers['etag']));
       expect(vary(again), contains('accept-encoding'));
-      expect((await get('/app/app.js', ifNoneMatch: br.headers['etag'])).status, 200);
-      expect((await get('/app/app.js', accept: 'gzip', ifNoneMatch: br.headers['etag'])).status, 200);
     });
 
-    test('a range applies to the bytes of the copy, and a list gives the whole copy', () async {
+    for (final accept in [null, 'gzip']) {
+      test('the tag of the br copy gives 200 for the copy ${accept ?? 'with no coding'}', () async {
+        final br = await get('/app/app.js', accept: 'br');
+        expect((await get('/app/app.js', accept: accept, ifNoneMatch: br.headers['etag'])).status, 200);
+      });
+    }
+
+    test('a range applies to the bytes of the copy', () async {
       final part = await get('/app/app.js', accept: 'gzip', range: 'bytes=0-3');
       expect(part.status, 206);
       expect((part.response.body.contentEncoding, utf8.decode(part.bytes)), ('gzip', 'gzip'));
       expect(part.headers['content-range'], 'bytes 0-3/17');
+    });
+
+    test('a list of ranges gives the whole copy', () async {
       final list = await get('/app/app.js', accept: 'gzip', range: 'bytes=0-1,4-5');
       expect((list.status, utf8.decode(list.bytes)), (200, 'gzip bytes of app'));
     });

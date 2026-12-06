@@ -127,7 +127,7 @@ void main() {
         route('C', HttpMethod.get, '/c'),
       ]);
       expect(
-        [for (final issue in result.issuesOrNull!) (issue.hint! as Because).reason],
+        result.issuesOrNull!.map((issue) => (issue.hint! as Because).reason),
         [
           'A: The template must start with "/".',
           'B: The parameter name "x" occurs more than one time.',
@@ -263,12 +263,9 @@ void main() {
         ),
         route('D', HttpMethod.get, '/c', versions: const Versions.from(v2)),
       ]).issuesOrNull!;
-      expect(
-        [for (final issue in issues) (issue.hint! as Because).reason],
-        [
-          'B: the route A has the same method and path, and versions that overlap.',
-        ],
-      );
+      expect(issues.map((issue) => (issue.hint! as Because).reason), [
+        'B: the route A has the same method and path, and versions that overlap.',
+      ]);
     });
   });
 
@@ -288,13 +285,20 @@ void main() {
       ]);
     });
 
-    test('byRouteKey finds the route with the same key, and nothing for another key', () {
-      expect(table.byRouteKey('PATCH /products/{productId}')?.endpoint.name, 'UpdateProduct');
-      expect(table.byRouteKey('GET /products/featured')?.endpoint.name, 'GetFeatured');
-      for (final key in ['GET /products/:productId', 'GET /products/{id}', 'get /products', r'$default', '']) {
-        expect(table.byRouteKey(key), isNull, reason: key);
-      }
-    });
+    for (final (key, name) in [
+      ('PATCH /products/{productId}', 'UpdateProduct'),
+      ('GET /products/featured', 'GetFeatured'),
+    ]) {
+      test('byRouteKey finds $name by the key $key', () {
+        expect(table.byRouteKey(key)?.endpoint.name, name);
+      });
+    }
+
+    for (final key in ['GET /products/:productId', 'GET /products/{id}', 'get /products', r'$default', '']) {
+      test('byRouteKey finds nothing for the key "$key"', () {
+        expect(table.byRouteKey(key), isNull);
+      });
+    }
 
     test('byName finds the route with the endpoint name, and nothing for another name', () {
       expect(table.byName('GetLine')?.endpoint.path, '/orders/:orderId/lines/:lineId');
@@ -332,37 +336,51 @@ void main() {
       expect(files.allowedMethods('/files/%zz'), isEmpty);
     });
 
-    test('among templates of one length, the first literal wins, in any sequence of the routes', () {
-      expect(name('/files/readme'), 'GetFile {name: readme}');
-      expect(name('/docs/readme'), 'GetReadme {folder: docs}');
-      expect(name('/files/readme/all'), 'GetFilesOf {folder: readme}');
-      expect(name('/files/x/all'), 'GetFilesOf {folder: x}');
-      for (final path in ['/files/readme', '/docs/readme', '/files/my%20docs', '/files/readme/all']) {
-        expect(describe(reversed.find(HttpMethod.get, path)), name(path), reason: path);
-      }
-    });
+    for (final (path, found) in [
+      ('/files/readme', 'GetFile {name: readme}'),
+      ('/docs/readme', 'GetReadme {folder: docs}'),
+      ('/files/readme/all', 'GetFilesOf {folder: readme}'),
+      ('/files/x/all', 'GetFilesOf {folder: x}'),
+    ]) {
+      test('among templates of one length, the first literal wins for $path', () {
+        expect(name(path), found);
+      });
+    }
+
+    for (final path in ['/files/readme', '/docs/readme', '/files/my%20docs', '/files/readme/all']) {
+      test('the reversed sequence of the routes finds the same route for $path', () {
+        expect(describe(reversed.find(HttpMethod.get, path)), name(path));
+      });
+    }
 
     test('a path that does not start with a slash matches nothing', () {
       expect(name('files/a'), '404');
       expect(files.allowedMethods('files/a'), isEmpty);
     });
 
-    test('matches gives the same answers as find, allowedMethods and availableIn', () {
-      for (final path in ['/products', '/products/featured', '/tags/new', '/nothing', '/products/%zz']) {
+    for (final path in ['/products', '/products/featured', '/tags/new', '/nothing', '/products/%zz']) {
+      test('matches of $path gives the same answers as find, allowedMethods and availableIn', () {
         final matches = table.matches(path);
-        expect(matches.allowedMethods(), table.allowedMethods(path), reason: path);
-        expect(matches.availableIn(const [.major(1)]), table.availableIn(path, const [.major(1)]), reason: path);
-        expect(describe(matches.find(HttpMethod.head)), describe(table.find(HttpMethod.head, path)), reason: path);
-      }
-    });
 
-    test('a path of 4,000 segments with 500 routes finds nothing', () {
+        expect(matches.allowedMethods(), table.allowedMethods(path));
+        expect(matches.availableIn(const [.major(1)]), table.availableIn(path, const [.major(1)]));
+        expect(describe(matches.find(HttpMethod.head)), describe(table.find(HttpMethod.head, path)));
+      });
+    }
+
+    group('500 routes', () {
       final many = RouteTable.build([
         for (var index = 0; index < 500; index++) route('Get$index', HttpMethod.get, '/res$index/:id/sub/:sub'),
       ]).valueOrNull!;
-      expect(many.find(HttpMethod.get, '/a' * 4000), isA<RouteNotFound<String>>());
-      expect(many.allowedMethods('/a' * 4000), isEmpty);
-      expect(many.find(HttpMethod.get, '/res499/%70%31/sub/%73%31'), isA<RouteMatched<String>>());
+
+      test('find nothing for a path of 4,000 segments', () {
+        expect(many.find(HttpMethod.get, '/a' * 4000), isA<RouteNotFound<String>>());
+        expect(many.allowedMethods('/a' * 4000), isEmpty);
+      });
+
+      test('find the last route by an encoded path', () {
+        expect(many.find(HttpMethod.get, '/res499/%70%31/sub/%73%31'), isA<RouteMatched<String>>());
+      });
     });
   });
 }
