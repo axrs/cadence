@@ -52,37 +52,44 @@ List<Object?> codesOf(RawResponse response) => [
   for (final issue in (jsonDecode(utf8.decode(response.body.bytes!)) as Map)['issues'] as List) (issue as Map)['code'],
 ];
 
+/// Each node that a request visits when it passes each phase, with its answer.
+const passedNodes = [
+  'is_service_available:yes',
+  'is_uri_too_long:no',
+  'are_headers_too_large:no',
+  'is_method_implemented:yes',
+  'route_matched:yes',
+  'is_method_options:no',
+  'is_method_trace:no',
+  'is_method_allowed:yes',
+  'is_authorized:skipped',
+  'is_content_too_large:no',
+  'is_content_type_accepted:skipped',
+  'from_content:pass',
+  'is_precondition_required:skipped',
+  'is_forbidden:pass',
+  'is_paid:pass',
+  'has_accept:no',
+  'accept_matches:skipped',
+  'has_accept_language:no',
+  'check_idempotency:skipped',
+  'handle:pass',
+  'is_done:yes',
+  'see_other:no',
+  'has_multiple_choices:no',
+  'to_content:pass',
+];
+
 void main() {
   test('a request that passes the SYSTEM phase visits each node, then the route', () async {
     final handled = await app().handle(get('/products/prd_1'));
     expect(handled.response.status, 204);
-    expect(visited(handled.trace), [
-      'is_service_available:yes',
-      'is_uri_too_long:no',
-      'are_headers_too_large:no',
-      'is_method_implemented:yes',
-      'route_matched:yes',
-      'is_method_options:no',
-      'is_method_trace:no',
-      'is_method_allowed:yes',
-      'is_authorized:skipped',
-      'is_content_too_large:no',
-      'is_content_type_accepted:skipped',
-      'from_content:pass',
-      'is_precondition_required:skipped',
-      'is_forbidden:pass',
-      'is_paid:pass',
-      'has_accept:no',
-      'accept_matches:skipped',
-      'has_accept_language:no',
-      'check_idempotency:skipped',
-      'handle:pass',
-      'is_done:yes',
-      'see_other:no',
-      'has_multiple_choices:no',
-      'to_content:pass',
-    ]);
+    expect(visited(handled.trace), passedNodes);
     expect((handled.trace.terminalNode, handled.trace.status), (Node.toContent, 204));
+  });
+
+  test('the trace has the request id and the trace id', () async {
+    final handled = await app().handle(get('/products/prd_1'));
     expect((handled.trace.requestId, handled.trace.traceId), ('req_1', 'trace_1'));
   });
 
@@ -121,9 +128,12 @@ void main() {
   group('is_uri_too_long', () {
     final limited = app(const SystemPolicy(), const RequestLimits.standard(uriLength: 20));
 
-    test('a path and a query longer than the limit give 414', () async {
-      // `/products/1?a=123456` has 20 characters, and one more is too long.
+    test('a path and a query at the limit pass', () async {
+      // `/products/1?a=123456` has 20 characters.
       expect((await limited.handle(get('/products/1?a=123456'))).response.status, 204);
+    });
+
+    test('a path and a query longer than the limit give 414', () async {
       final handled = await limited.handle(get('/products/1?a=1234567'));
       expect(handled.response.status, 414);
       expect(codesOf(handled.response), ['cadence.too_large']);

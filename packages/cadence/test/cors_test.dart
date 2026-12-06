@@ -76,15 +76,19 @@ void main() {
       expect(shop.allows('https://shop.example:443'), isTrue);
     });
 
-    test('refuses a different scheme, port or host, a suffix, null and a value that is not an origin', () {
-      expect(shop.allows('http://shop.example'), isFalse);
-      expect(shop.allows('https://shop.example:8443'), isFalse);
-      expect(shop.allows('https://evilshop.example'), isFalse);
-      expect(shop.allows('https://shop.example.evil.test'), isFalse);
-      expect(shop.allows('null'), isFalse);
-      expect(shop.allows('https://shop.example/path'), isFalse);
-      expect(shop.allows('not an origin'), isFalse);
-    });
+    for (final (name, origin) in [
+      ('a different scheme', 'http://shop.example'),
+      ('a different port', 'https://shop.example:8443'),
+      ('a different host', 'https://evilshop.example'),
+      ('a suffix', 'https://shop.example.evil.test'),
+      ('null', 'null'),
+      ('a path', 'https://shop.example/path'),
+      ('a value that is not an origin', 'not an origin'),
+    ]) {
+      test('refuses $name: $origin', () {
+        expect(shop.allows(origin), isFalse);
+      });
+    }
 
     test('* agrees with each origin, but not with null', () {
       const any = Cors.allow(origins: {'*'});
@@ -145,6 +149,10 @@ void main() {
       expect(headers.first('access-control-max-age'), '3600');
       expect(headers.values('vary'), containsAll(['Origin', 'Access-Control-Request-Method']));
       expect(headers.first('access-control-expose-headers'), isNull);
+    });
+
+    test('from an allowed origin records the note cors.preflight', () async {
+      final handled = await send(HttpMethod.options, requestMethod: 'PUT');
       expect(
         handled.trace.steps.whereType<NoteRecorded>().singleWhere((note) => note.key == 'cors.preflight').value,
         'allowed',
@@ -172,21 +180,28 @@ void main() {
       expect(handled.response.headers.first('access-control-allow-headers'), contains('api-version'));
     });
 
-    test('needs no version, also when the app requires one or reads it from a header', () async {
-      for (final versions in [
+    for (final (name, versions) in [
+      (
+        'requires a version in a header',
         VersionPolicy(
           scheme: .major,
           versions: [VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026))],
           sources: const [VersionSource.header('api-version')],
           whenMissing: const MissingVersion.required(),
         ),
-        majors,
-      ]) {
+      ),
+      ('has versions in the path', majors),
+    ]) {
+      test('needs no version, also when the app $name', () async {
         final handled = await send(HttpMethod.options, requestMethod: 'PUT', versions: versions);
+
         expect(handled.response.status, 204);
         expect(handled.response.headers.first('access-control-allow-origin'), 'https://shop.example');
         expect(handled.response.headers.first('allow'), 'GET, PUT, HEAD, OPTIONS');
-      }
+      });
+    }
+
+    test('needs no version in a path that has a version', () async {
       final pathed = await send(HttpMethod.options, requestMethod: 'PUT', versions: majors, path: '/v1/note');
       expect(pathed.response.headers.first('access-control-allow-origin'), 'https://shop.example');
     });
@@ -221,13 +236,13 @@ void main() {
       expect(handled.response.headers.first('access-control-allow-origin'), 'https://shop.example');
     });
 
-    test('from an origin that is not allowed, or with no origin, gets only Vary: Origin', () async {
-      for (final origin in ['https://evil.test', null]) {
+    for (final (name, origin) in [('an origin that is not allowed', 'https://evil.test'), ('no origin', null)]) {
+      test('with $name gets only Vary: Origin', () async {
         final headers = (await send(HttpMethod.get, origin: origin)).response.headers;
         expect(headers.first('access-control-allow-origin'), isNull);
         expect(headers.values('vary'), contains('Origin'));
-      }
-    });
+      });
+    }
 
     test('* with no credentials sends * and no Vary: Origin', () async {
       final headers = (await send(HttpMethod.get, cors: const Cors.allow(origins: {'*'}))).response.headers;

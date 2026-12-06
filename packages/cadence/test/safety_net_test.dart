@@ -94,12 +94,19 @@ void main() {
     expect(lines.join(), contains('content-disposition'));
   });
 
-  test('a header that is not visible ASCII, or a name that is not a token, gives a 500', () async {
-    for (final path in ['/break/latin', '/break/control', '/break/name']) {
+  for (final (name, path) in [
+    ('a value with Latin-1', '/break/latin'),
+    ('a value with a control character', '/break/control'),
+    ('a name that is not a token', '/break/name'),
+  ]) {
+    test('a header with $name gives a 500', () async {
       final handled = await app(lines).handle(get(path));
-      expect(handled.response.status, 500, reason: path);
-      expect(codesOf(handled.response), ['cadence.internal'], reason: path);
-    }
+      expect(handled.response.status, 500);
+      expect(codesOf(handled.response), ['cadence.internal']);
+    });
+  }
+
+  test('a header with an encoded value is correct', () async {
     expect((await app(lines).handle(get('/break/encoded'))).response.status, 204);
   });
 
@@ -111,23 +118,23 @@ void main() {
     expect(handled.trace.terminalNode, Node.safetyNet);
   });
 
-  test('a strict app in production shows no causes, also when the environment is not given', () async {
-    for (final security in const [
-      SecurityPolicy.strict(),
-      SecurityPolicy.strict(environment: .production),
-    ]) {
+  for (final (name, security) in const [
+    ('with no environment', SecurityPolicy.strict()),
+    ('in production', SecurityPolicy.strict(environment: .production)),
+  ]) {
+    test('a strict app $name shows no causes', () async {
       final handled = await app(lines, security: security).handle(get('/break/throws'));
       final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
       expect(issue.keys, isNot(contains('causes')));
-    }
-  });
+    });
+  }
 
   test('ProblemExposure.internal shows the internal issues as causes, but not the message of the error', () async {
     const security = SecurityPolicy.strict(problems: .internal, environment: .local);
     final handled = await app(lines, security: security).handle(get('/break/throws'));
     final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
     expect(issue['code'], 'cadence.internal');
-    expect([for (final cause in issue['causes']! as List) (cause as Map)['code']], ['cadence.unexpected']);
+    expect((issue['causes']! as List).map((cause) => (cause as Map)['code']), ['cadence.unexpected']);
     expect(utf8.decode(handled.response.body.bytes!), isNot(contains('store is down')));
   });
 

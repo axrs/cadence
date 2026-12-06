@@ -93,41 +93,37 @@ Answer? answerOf(DecisionTrace trace) => [
     if (step case NodeVisited(node: Node.isAuthorized, :final answer)) answer,
 ].singleOrNull;
 
+/// Builds an app with the one [route], and gives the result of `App.build`.
+Checked<App<Root, String>> buildWith(Route<Object?, String> route) => App.build<Root, String>(
+  routes: [route],
+  root: const Root('shop'),
+  unbound: (root) => 'deps',
+  work: const UnitOfWork.none(reason: 'a test'),
+  authenticator: FakeAuthenticator(const Anonymous()),
+);
+
 void main() {
-  test('App.build refuses scopes, credential kinds or a fresh authentication on a route that is not required', () {
-    const needs = [
+  for (final authentication in [Authentication.optional, Authentication.none]) {
+    for (final access in const [
       Access(scopes: {'orders:read'}),
       Access(credentials: {.machine}),
       Access(freshAuth: Duration(minutes: 5)),
-    ];
-    for (final authentication in [Authentication.optional, Authentication.none]) {
-      for (final access in needs) {
-        final built = App.build<Root, String>(
-          routes: [route('/loose', authentication, access: access)],
-          root: const Root('shop'),
-          unbound: (root) => 'deps',
-          work: const UnitOfWork.none(reason: 'a test'),
-          authenticator: FakeAuthenticator(const Anonymous()),
-        );
+    ]) {
+      test('App.build refuses $access on a route with $authentication', () {
+        final built = buildWith(route('/loose', authentication, access: access));
         expect(
           [...?built.issuesOrNull?.map((issue) => issue.kind)],
           [
             const Inconsistent(['access', 'authentication'], 'access_without_authentication'),
           ],
-          reason: '$authentication with $access',
         );
-      }
+      });
     }
-    final permissions = App.build<Root, String>(
-      routes: [
-        route('/loose', .optional, access: const Access(permissions: {'orders.read'})),
-      ],
-      root: const Root('shop'),
-      unbound: (root) => 'deps',
-      work: const UnitOfWork.none(reason: 'a test'),
-      authenticator: FakeAuthenticator(const Anonymous()),
-    );
-    expect(permissions, isA<Pass<Object?>>(), reason: 'the gates of the handler check the permissions');
+  }
+
+  test('App.build accepts permissions on an optional route, because the gates of the handler check them', () {
+    final built = buildWith(route('/loose', .optional, access: const Access(permissions: {'orders.read'})));
+    expect(built, isA<Pass<Object?>>());
   });
 
   test('Authentication.none does not call the authenticator', () async {
@@ -167,15 +163,17 @@ void main() {
   });
 
   group('a refused credential', () {
-    test('gives its 401 also for an optional endpoint, and the reason stays out of the response', () async {
-      final refused = FakeAuthenticator(Refused(Issues.single(const AuthenticationInvalid('signature'))));
-      for (final path in ['/optional', '/required']) {
+    for (final path in ['/optional', '/required']) {
+      test('gives its 401 at $path, and the reason stays out of the response', () async {
+        final refused = FakeAuthenticator(Refused(Issues.single(const AuthenticationInvalid('signature'))));
+
         final handled = await app(refused).handle(get(path));
-        expect(handled.response.status, 401, reason: path);
+
+        expect(handled.response.status, 401);
         expect(codesOf(handled.response), ['cadence.authentication_invalid']);
         expect(utf8.decode(handled.response.body.bytes!), isNot(contains('signature')));
-      }
-    });
+      });
+    }
 
     test('a 401 has the challenges, and the trace has the internal reason', () async {
       final refused = FakeAuthenticator(
@@ -187,10 +185,10 @@ void main() {
       final handled = await app(refused).handle(get('/required'));
       expect(handled.response.headers.values('www-authenticate'), ['Bearer error="invalid_token"']);
       expect(
-        [
-          for (final step in handled.trace.steps)
-            if (step case NoteRecorded(key: 'auth.reason', :final value)) value,
-        ],
+        handled.trace.steps
+            .whereType<NoteRecorded>()
+            .where((note) => note.key == 'auth.reason')
+            .map((note) => note.value),
         ['expired'],
       );
     });
@@ -253,17 +251,20 @@ void main() {
       expect((await app(FakeAuthenticator(Authenticated(recent))).handle(get('/fresh'))).response.status, 204);
     });
 
-    test('an old or unknown authentication is a 401 with the step-up challenge, before the scopes', () async {
-      final old = DateTime.now().toUtc().subtract(const Duration(minutes: 11));
-      for (final caller in [identity(at: old), identity()]) {
+    for (final (name, caller) in [
+      ('an old authentication', identity(at: DateTime.now().toUtc().subtract(const Duration(minutes: 11)))),
+      ('an unknown time of authentication', identity()),
+    ]) {
+      test('$name is a 401 with the step-up challenge, before the scopes', () async {
         final handled = await app(FakeAuthenticator(Authenticated(caller))).handle(get('/fresh'));
+
         expect(handled.response.status, 401);
         expect(codesOf(handled.response), ['cadence.insufficient_user_authentication']);
         expect(handled.response.headers.values('www-authenticate'), [
           'Bearer error="insufficient_user_authentication", max_age=600',
         ]);
-      }
-    });
+      });
+    }
   });
 
   test('the authenticator of the route replaces the authenticator of the app', () async {

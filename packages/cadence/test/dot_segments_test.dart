@@ -70,89 +70,92 @@ void main() {
   });
 
   group('hasDotSegment', () {
-    test('finds a segment that has only dots, also encoded and with a backslash', () {
-      for (final path in [
-        '/a/../b',
-        '/a/./b',
-        '/a/.../b',
-        '/a/..../b',
-        '/..',
-        '/a/b/.',
-        '/a/%2e%2e/b',
-        '/a/%2E%2E/b',
-        '/a/%2E./b',
-        '/a/.%2e/b',
-        r'/a\..\b',
-        '/a/%5C..%5Cb',
-        '/a/%5c...',
-        '/a/..%2Fb',
-      ]) {
-        expect(hasDotSegment(path), isTrue, reason: path);
-      }
-    });
+    for (final path in [
+      '/a/../b',
+      '/a/./b',
+      '/a/.../b',
+      '/a/..../b',
+      '/..',
+      '/a/b/.',
+      '/a/%2e%2e/b',
+      '/a/%2E%2E/b',
+      '/a/%2E./b',
+      '/a/.%2e/b',
+      r'/a\..\b',
+      '/a/%5C..%5Cb',
+      '/a/%5c...',
+      '/a/..%2Fb',
+    ]) {
+      test('finds the segment of only dots in $path, also encoded and with a backslash', () {
+        expect(hasDotSegment(path), isTrue);
+      });
+    }
 
-    test('accepts a segment with dots and other characters', () {
-      for (final path in [
-        '/',
-        '',
-        '/a..b',
-        '/file.txt',
-        '/.well-known/openid-configuration',
-        '/a/..b',
-        '/a/b../c',
-        '/v1.2/notes',
-        '/a/%252e%252e/b',
-        '/a/%2e%2ex',
-        '/a/%41',
-      ]) {
-        expect(hasDotSegment(path), isFalse, reason: path);
-      }
-    });
+    for (final path in [
+      '/',
+      '',
+      '/a..b',
+      '/file.txt',
+      '/.well-known/openid-configuration',
+      '/a/..b',
+      '/a/b../c',
+      '/v1.2/notes',
+      '/a/%252e%252e/b',
+      '/a/%2e%2ex',
+      '/a/%41',
+    ]) {
+      test('accepts "$path", whose segments have dots and other characters', () {
+        expect(hasDotSegment(path), isFalse);
+      });
+    }
   });
 
   group('has_dot_segments', () {
-    test('refuses each dot segment that the engine gets with 400 at the path, before the interceptors', () async {
-      for (final path in [
-        '/files/...',
-        '/files/%2e%2e%2e',
-        '/files/%2E.%2e',
-        '/files/..%5Cetc',
-        '/files/%5c..',
-        '/files/a%5C...%5Cb',
-        '/files/..%2Fetc',
-      ]) {
+    for (final path in [
+      '/files/...',
+      '/files/%2e%2e%2e',
+      '/files/%2E.%2e',
+      '/files/..%5Cetc',
+      '/files/%5c..',
+      '/files/a%5C...%5Cb',
+      '/files/..%2Fetc',
+    ]) {
+      test('refuses the dot segment of $path with 400 at the path', () async {
         final res = await app().send(MkRequest.get(path));
-        expect(res, hasStatus(400), reason: path);
-        expect(
-          res,
-          hasIssue(code: 'cadence.malformed', source: 'path', pointer: '/path', params: {'format': 'path'}),
-          reason: path,
-        );
-        expect(res.trace, haltedAt(.hasDotSegments), reason: path);
-        expect(dotAnswer(res), Answer.yes, reason: path);
-      }
-      expect(intercepted, isEmpty);
-      expect(handled, isEmpty);
-    });
 
-    test('Dart removes . and .. when it parses the URI, so the route of the result answers', () async {
-      // Each runtime parses the target of the request with `Uri.parse`. The engine never sees these segments.
-      for (final path in ['/files/../files/a.txt', '/files/./a.txt', '/files/%2e%2e/files/a.txt']) {
+        expect(res, hasStatus(400));
+        expect(res, hasIssue(code: 'cadence.malformed', source: 'path', pointer: '/path', params: {'format': 'path'}));
+        expect(res.trace, haltedAt(.hasDotSegments));
+        expect(dotAnswer(res), Answer.yes);
+      });
+
+      test('refuses the dot segment of $path before the interceptors and the handler', () async {
+        await app().send(MkRequest.get(path));
+        expect(intercepted, isEmpty);
+        expect(handled, isEmpty);
+      });
+    }
+
+    for (final path in ['/files/../files/a.txt', '/files/./a.txt', '/files/%2e%2e/files/a.txt']) {
+      test('Dart removes . and .. when it parses $path, so the route of the result answers', () async {
+        // Each runtime parses the target of the request with `Uri.parse`. The engine never sees these segments.
         final res = await app().send(MkRequest.get(path));
-        expect(res, hasStatus(204), reason: path);
-        expect(dotAnswer(res), isNull, reason: path);
-      }
-      expect(handled, ['a.txt', 'a.txt', 'a.txt']);
-    });
 
-    test('accepts a segment with dots and other characters, and does not show the node', () async {
-      for (final name in ['a..b', 'file.txt', '.well-known', '..b', 'b..']) {
+        expect(res, hasStatus(204));
+        expect(dotAnswer(res), isNull);
+        expect(handled, ['a.txt']);
+      });
+    }
+
+    for (final name in ['a..b', 'file.txt', '.well-known', '..b', 'b..']) {
+      test('accepts the segment $name, which has dots and other characters, and does not show the node', () async {
         final res = await app().send(MkRequest.get('/files/$name'));
-        expect(res, hasStatus(204), reason: name);
-        expect(dotAnswer(res), isNull, reason: name);
-      }
-      expect(handled, ['a..b', 'file.txt', '.well-known', '..b', 'b..']);
-    });
+
+        expect(res, hasStatus(204));
+        expect(dotAnswer(res), isNull);
+        expect(handled, [name]);
+      });
+    }
 
     test('SecurityPolicy.relaxed() refuses too', () async {
       final res = await app(
@@ -169,13 +172,14 @@ void main() {
       expect(res.trace, visited([.routeMatched, .hasDotSegments]));
     });
 
-    test('a method that the route does not allow gets 400, not 405', () async {
-      for (final method in [HttpMethod.post, HttpMethod.options, HttpMethod.trace]) {
+    for (final method in [HttpMethod.post, HttpMethod.options, HttpMethod.trace]) {
+      test('${method.value}, which the route does not allow, gets 400, not 405', () async {
         final res = await app().send(MkRequest(method, '/files/...'));
-        expect(res, hasStatus(400), reason: method.value);
-        expect(res.trace, haltedAt(.hasDotSegments), reason: method.value);
-      }
-    });
+
+        expect(res, hasStatus(400));
+        expect(res.trace, haltedAt(.hasDotSegments));
+      });
+    }
 
     test('a preflight with a dot segment gets 400', () async {
       final res =
@@ -201,24 +205,33 @@ void main() {
       expect(await shop.send(MkRequest.get('/files/...')), hasStatus(400));
     });
 
-    test('RequestLimits.allowDotSegments turns the check off, and App.build gives a warning', () async {
-      final shop = app(
-        security: const SecurityPolicy.strict(limits: RequestLimits.standard(allowDotSegments: true)),
-      );
-      final res = await shop.send(MkRequest.get('/files/...'));
-      expect(res, hasStatus(204));
-      expect(dotAnswer(res), isNull);
-      expect(handled, ['...']);
-      expect(await shop.send(MkRequest.get('/nothing/...')), hasStatus(404));
-      expect(
-        [for (final warning in shop.warnings) (warning.hint! as Because).reason],
-        contains(startsWith('security.limits: RequestLimits.allowDotSegments is true')),
-      );
+    group('RequestLimits.allowDotSegments', () {
+      MkApp<String> allowing() =>
+          app(security: const SecurityPolicy.strict(limits: RequestLimits.standard(allowDotSegments: true)));
+
+      test('turns the check off', () async {
+        final res = await allowing().send(MkRequest.get('/files/...'));
+
+        expect(res, hasStatus(204));
+        expect(dotAnswer(res), isNull);
+        expect(handled, ['...']);
+      });
+
+      test('gives 404 for a path that matches no route', () async {
+        expect(await allowing().send(MkRequest.get('/nothing/...')), hasStatus(404));
+      });
+
+      test('gives a warning from App.build', () {
+        expect(
+          allowing().warnings.map((warning) => (warning.hint! as Because).reason),
+          contains(startsWith('security.limits: RequestLimits.allowDotSegments is true')),
+        );
+      });
     });
 
     test('the default app gives no warning about dot segments', () {
       expect(
-        [for (final warning in app().warnings) (warning.hint! as Because).reason],
+        app().warnings.map((warning) => (warning.hint! as Because).reason),
         isNot(contains(contains('allowDotSegments'))),
       );
     });
