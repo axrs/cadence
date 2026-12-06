@@ -19,7 +19,7 @@ library;
 import 'cadence_cli.dart';
 
 export 'src/app_runner.dart' show AppRunner, DartAppRunner;
-export 'src/cadence_config.dart' show CadenceConfig, FunctionRef, IndexTable;
+export 'src/cadence_config.dart' show CadenceConfig, FunctionRef, IndexTable, loadCadenceConfig, parseCadenceConfig;
 export 'src/diff_command.dart' show SnapshotReader;
 export 'src/exit_codes.dart' show exitConfig, exitOk, exitProblem, exitUsage;
 export 'src/lints.dart' show LintFinding, LintRunner;

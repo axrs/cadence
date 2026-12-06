@@ -105,7 +105,7 @@ final class _Creation {
     if (infra == null) return null;
     final service = Directory('${root.path}${Platform.pathSeparator}${options.name}_service');
     final format = InfraFormat.values.byName(infra);
-    final exported = switch (await CadenceConfig.load(directory: service)) {
+    final exported = switch (await loadCadenceConfig(directory: service)) {
       Pass(value: final config) => await infraExport(
         config,
         directory: service,

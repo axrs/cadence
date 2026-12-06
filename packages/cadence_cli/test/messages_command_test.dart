@@ -107,7 +107,7 @@ void main() {
 
   test('writes the domain kinds of the example shop', tags: 'e2e', () async {
     final service = shopDirectory.absolute;
-    final config = (await CadenceConfig.load(directory: service)).valueOrNull!;
+    final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
     const path = '.dart_tool/cadence/messages_test_en.i18n.json';
     final file = File('${service.path}/$path');
     addTearDown(() async {

@@ -53,7 +53,7 @@ void main() {
 
   group('CadenceConfig.parse', () {
     test('reads the app, the roots and the environments', () {
-      final config = CadenceConfig.parse(shop).valueOrNull!;
+      final config = parseCadenceConfig(shop).valueOrNull!;
       expect(config.app.name, 'buildShopApp');
       expect(config.tooling.name, 'toolingRoot');
       expect(config.dev!.name, 'devRoot');
@@ -65,7 +65,7 @@ void main() {
     });
 
     test('the dev root and the environments are optional', () {
-      final config = CadenceConfig.parse('''
+      final config = parseCadenceConfig('''
 app: package:shop_service/app.dart#buildShopApp
 roots:
   tooling: package:shop_service/roots.dart#toolingRoot
@@ -76,7 +76,7 @@ roots:
     });
 
     test('reads the authenticator of dev, and lists the problems of auth', () {
-      final config = CadenceConfig.parse('''
+      final config = parseCadenceConfig('''
 app: package:shop_service/app.dart#buildShopApp
 roots:
   tooling: package:shop_service/roots.dart#toolingRoot
@@ -85,22 +85,22 @@ auth:
 ''').valueOrNull!;
       expect(config.devAuth, FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devAuthenticator'));
       expect(config.localAuth, isNull);
-      final local = CadenceConfig.parse(
+      final local = parseCadenceConfig(
         'app: package:shop/app.dart#build\nroots: { tooling: package:shop/roots.dart#tooling }\n'
         'auth: { local: package:shop/roots.dart#localAuthenticator }',
       ).valueOrNull!;
       expect(local.localAuth, FunctionRef(Uri.parse('package:shop/roots.dart'), 'localAuthenticator'));
-      expect(lines(CadenceConfig.parse('app: 1\nroots: {}\nauth: { prod: x, dev: y }')), [
+      expect(lines(parseCadenceConfig('app: 1\nroots: {}\nauth: { prod: x, dev: y }')), [
         '/app cadence.type_mismatch',
         '/roots/tooling cadence.required',
         '/auth/prod cadence.unknown_field',
         '/auth/dev cadence.invalid_format',
       ]);
-      expect(lines(CadenceConfig.parse('app: 1\nroots: {}\nauth: x')), contains('/auth cadence.type_mismatch'));
+      expect(lines(parseCadenceConfig('app: 1\nroots: {}\nauth: x')), contains('/auth cadence.type_mismatch'));
     });
 
     test('lists every problem at its path', () {
-      final result = CadenceConfig.parse('''
+      final result = parseCadenceConfig('''
 app: buildShopApp
 roots:
   dev: 3
@@ -123,8 +123,8 @@ extra: true
     });
 
     test('a missing app and roots are required', () {
-      expect(lines(CadenceConfig.parse('environments: {}')), ['/app cadence.required', '/roots cadence.required']);
-      expect(lines(CadenceConfig.parse('app: 1\nroots: []\nenvironments: x')), [
+      expect(lines(parseCadenceConfig('environments: {}')), ['/app cadence.required', '/roots cadence.required']);
+      expect(lines(parseCadenceConfig('app: 1\nroots: []\nenvironments: x')), [
         '/app cadence.type_mismatch',
         '/roots cadence.type_mismatch',
         '/environments cadence.type_mismatch',
@@ -132,8 +132,8 @@ extra: true
     });
 
     test('a file that is not a map, or not YAML, is one issue', () {
-      expect(lines(CadenceConfig.parse('- a\n- b')), [' cadence.type_mismatch']);
-      final issue = CadenceConfig.parse('app: [unclosed').issuesOrNull!.single;
+      expect(lines(parseCadenceConfig('- a\n- b')), [' cadence.type_mismatch']);
+      final issue = parseCadenceConfig('app: [unclosed').issuesOrNull!.single;
       expect(issue.code, 'cadence.malformed');
       expect(issue.params['format'], 'yaml');
     });
@@ -141,16 +141,16 @@ extra: true
 
   group('CadenceConfig namespace', () {
     test('without the key, the namespace is null', () {
-      expect(CadenceConfig.parse(shop).valueOrNull!.namespace, isNull);
+      expect(parseCadenceConfig(shop).valueOrNull!.namespace, isNull);
     });
 
     test('reads a lowercase name', () {
-      expect(CadenceConfig.parse('${shop}namespace: my_shop2\n').valueOrNull!.namespace, 'my_shop2');
+      expect(parseCadenceConfig('${shop}namespace: my_shop2\n').valueOrNull!.namespace, 'my_shop2');
     });
 
     test('refuses a name that is not lowercase, and a value that is not a text', () {
-      expect(lines(CadenceConfig.parse('${shop}namespace: My-Shop\n')), ['/namespace cadence.invalid_format']);
-      expect(lines(CadenceConfig.parse('${shop}namespace: 3\n')), ['/namespace cadence.type_mismatch']);
+      expect(lines(parseCadenceConfig('${shop}namespace: My-Shop\n')), ['/namespace cadence.invalid_format']);
+      expect(lines(parseCadenceConfig('${shop}namespace: 3\n')), ['/namespace cadence.type_mismatch']);
     });
   });
 
@@ -162,11 +162,11 @@ extra: true
 
     test('reads cadence.yaml in the directory', () async {
       await File('${dir.path}/cadence.yaml').writeAsString(shop);
-      expect((await CadenceConfig.load(directory: dir)).valueOrNull!.app.name, 'buildShopApp');
+      expect((await loadCadenceConfig(directory: dir)).valueOrNull!.app.name, 'buildShopApp');
     });
 
     test('a missing file is Required, with the reason', () async {
-      final issue = (await CadenceConfig.load(directory: dir)).issuesOrNull!.single;
+      final issue = (await loadCadenceConfig(directory: dir)).issuesOrNull!.single;
       expect(issue.code, 'cadence.required');
       expect((issue.hint! as Because).reason, contains('There is no cadence.yaml'));
     });

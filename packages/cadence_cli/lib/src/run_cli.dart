@@ -165,7 +165,7 @@ final class _Cli {
 
   /// Loads `cadence.yaml`. If it has problems, writes them to [err] and gives `null`.
   Future<CadenceConfig?> config() async => _valueOr(
-    await CadenceConfig.load(directory: given),
+    await loadCadenceConfig(directory: given),
     '${CadenceConfig.fileName} has problems. Issues: ',
     count: true,
   );

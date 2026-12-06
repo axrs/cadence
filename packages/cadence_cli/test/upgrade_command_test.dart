@@ -86,7 +86,7 @@ void main() {
     tearDown(() => dir.delete(recursive: true));
 
     Future<int> run({int code = 0, Map<String, String>? upgradeTo}) => upgrade(
-      CadenceConfig.parse(shop).valueOrNull!,
+      parseCadenceConfig(shop).valueOrNull!,
       directory: dir,
       runner: FakeAppRunner(const Pass({'issues': <Object?>[], 'snapshots': <Object?>[]})),
       out: out,
@@ -137,7 +137,7 @@ void main() {
       await File('${dir.path}/pubspec.lock').delete();
       final nested = await Directory('${dir.path}/service').create();
       final code = await upgrade(
-        CadenceConfig.parse(shop).valueOrNull!,
+        parseCadenceConfig(shop).valueOrNull!,
         directory: nested,
         runner: FakeAppRunner(const Pass({})),
         out: out,

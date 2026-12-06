@@ -129,7 +129,7 @@ void main() {
       final now = File('${shopDirectory.path}/test/contracts/v1.snapshot.json').readAsStringSync();
       final snapshot = jsonDecode(now) as Map<String, Object?>;
       final before = {...snapshot, 'GetProductOld': snapshot['GetProduct']};
-      final config = (await CadenceConfig.load(directory: shopDirectory) as Pass<CadenceConfig>).value;
+      final config = (await loadCadenceConfig(directory: shopDirectory) as Pass<CadenceConfig>).value;
       final code = await diff(
         config,
         'main',

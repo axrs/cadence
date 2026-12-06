@@ -165,7 +165,7 @@ int? _writeFiles(Directory directory, Map<String, String> files, {required Strin
 /// The function reads `cadence.yaml`, and then the declaration of the app function in the [package]. It knows the
 /// return types `Checked<SimpleApp<D>>` and `Checked<App<R, D>>`, also in a `Future`. This method does not throw.
 Future<String?> dependenciesType(Directory directory, String package) async {
-  if (await CadenceConfig.load(directory: directory) case Pass(value: CadenceConfig(:final app))) {
+  if (await loadCadenceConfig(directory: directory) case Pass(value: CadenceConfig(:final app))) {
     final prefix = 'package:$package/';
     final library = '${app.library}';
     if (!library.startsWith(prefix)) return null;

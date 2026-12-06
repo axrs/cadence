@@ -16,7 +16,7 @@ void main() {
   setUp(() async => dir = await Directory.systemTemp.createTemp('cadence_namespace_'));
   tearDown(() => dir.delete(recursive: true));
 
-  CadenceConfig config(String extra) => CadenceConfig.parse('$_app$extra').valueOrNull!;
+  CadenceConfig config(String extra) => parseCadenceConfig('$_app$extra').valueOrNull!;
 
   test('with no key and no record, the namespace is cadence', () async {
     expect(await namespaceOf(config(''), dir), 'cadence');

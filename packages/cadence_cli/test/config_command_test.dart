@@ -90,7 +90,7 @@ void main() {
   test(
     'lists the variables of the shop with dart run',
     () async {
-      final config = CadenceConfig.parse(_withConfig).valueOrNull!;
+      final config = parseCadenceConfig(_withConfig).valueOrNull!;
       final code = await configVariables(
         config,
         directory: shopDirectory,

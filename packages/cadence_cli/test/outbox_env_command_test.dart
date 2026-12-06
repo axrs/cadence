@@ -74,7 +74,7 @@ void main() {
   });
 
   test('the outbox of an environment is its DynamoDB table, in its region', () async {
-    final config = (await CadenceConfig.load(directory: dir)).valueOrNull!;
+    final config = (await loadCadenceConfig(directory: dir)).valueOrNull!;
     final store = environmentOutbox(config, 'prod', environment: keys).valueOrNull!;
     expect((store.table, store.client.endpoint.host), ('shop-outbox', 'dynamodb.ap-southeast-2.amazonaws.com'));
     expect(environmentOutbox(config, 'bare', environment: keys), isFail(hasIssue(code: 'cadence.required')));

@@ -124,7 +124,7 @@ void main() {
 
   group('lambda.functions in cadence.yaml', () {
     test('reads the functions', () {
-      final config = CadenceConfig.parse('$shop\nlambda:\n  functions:\n    public: [GetProduct]\n    api: "*"\n');
+      final config = parseCadenceConfig('$shop\nlambda:\n  functions:\n    public: [GetProduct]\n    api: "*"\n');
       expect(config.valueOrNull?.lambdaFunctions, {
         'public': ['GetProduct'],
         'api': ['*'],
@@ -132,7 +132,7 @@ void main() {
     });
 
     test('reports each problem', () {
-      final config = CadenceConfig.parse(
+      final config = parseCadenceConfig(
         '$shop\nlambda:\n  functions:\n    "1bad": [GetProduct]\n    a: "*"\n    b: "*"\n    c: 3\n  memory: 512\n',
       );
       expect(
@@ -208,7 +208,7 @@ void main() {
 
     test('exports the routes of the example shop', tags: 'e2e', () async {
       final service = shopDirectory.absolute;
-      final config = (await CadenceConfig.load(directory: service)).valueOrNull!;
+      final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
       final code = await infraExport(config, directory: service, runner: const DartAppRunner(), out: out, err: err);
       expect(err.toString(), isEmpty);
       expect(code, exitOk);

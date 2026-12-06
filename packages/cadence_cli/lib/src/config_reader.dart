@@ -61,7 +61,7 @@ final class _Reader {
     if (value != null) {
       issues.add(
         Issue(
-          TypeMismatch(expected: .object, received: CadenceConfig._typeOf(value)),
+          TypeMismatch(expected: .object, received: _typeOf(value)),
           at: at,
         ),
       );
@@ -78,7 +78,7 @@ final class _Reader {
     if (value is! String) {
       issues.add(
         Issue(
-          TypeMismatch(expected: .string, received: CadenceConfig._typeOf(value)),
+          TypeMismatch(expected: .string, received: _typeOf(value)),
           at: at,
         ),
       );
@@ -101,7 +101,7 @@ final class _Reader {
     final at = IssuePath.root / 'roots';
     final roots = mapAt(at, value, required: true);
     if (roots == null) return (null, null);
-    unknownKeys(roots, CadenceConfig._roots, at);
+    unknownKeys(roots, _roots, at);
     return (ref(at / 'tooling', roots['tooling'], required: true), ref(at / 'dev', roots['dev'], required: false));
   }
 
@@ -110,7 +110,7 @@ final class _Reader {
     final at = IssuePath.root / 'auth';
     final auth = mapAt(at, value, required: false);
     if (auth == null) return (null, null);
-    unknownKeys(auth, CadenceConfig._auth, at);
+    unknownKeys(auth, _auth, at);
     return (ref(at / 'dev', auth['dev'], required: false), ref(at / 'local', auth['local'], required: false));
   }
 
@@ -133,7 +133,7 @@ final class _Reader {
     if (value is! String) {
       issues.add(
         Issue(
-          TypeMismatch(expected: .string, received: CadenceConfig._typeOf(value)),
+          TypeMismatch(expected: .string, received: _typeOf(value)),
           at: at,
         ),
       );
@@ -204,7 +204,7 @@ final class _Reader {
     for (final MapEntry(key: name, value: setting) in settings.entries)
       // An empty setting is `null` in YAML. Do not write it as the text `null`.
       if (setting == null || setting is Map || setting is List)
-        ...CadenceConfig._wrong(issues, at / '$name', setting)
+        ..._wrong(issues, at / '$name', setting)
       else
         '$name': '$setting',
   };

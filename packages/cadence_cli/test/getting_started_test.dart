@@ -94,7 +94,7 @@ void main() {
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
 
       // cadence dev, on a free port in place of 8080.
-      final config = CadenceConfig.parse(File('${service.path}/cadence.yaml').readAsStringSync()).valueOrNull!;
+      final config = parseCadenceConfig(File('${service.path}/cadence.yaml').readAsStringSync()).valueOrNull!;
       final script = File('${service.path}/.dart_tool/cadence/dev.dart');
       await script.parent.create(recursive: true);
       await script.writeAsString(devRunnerSource(config, devRoot: config.dev!));

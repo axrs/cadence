@@ -180,7 +180,7 @@ void main() {
   });
 
   test('indexes in cadence.yaml needs a table, and SQL names', () {
-    final parsed = CadenceConfig.parse(
+    final parsed = parseCadenceConfig(
       '$shop\nindexes:\n  A: { columns: { id: x } }\n  B: { table: "bad name", other: 1 }\n  C: { table: t, columns: { id: "x y" } }\n',
     );
     expect(

@@ -29,7 +29,7 @@ void main() {
   late Directory dir;
   late StringBuffer out;
   late StringBuffer err;
-  final config = CadenceConfig.parse(shop).valueOrNull!;
+  final config = parseCadenceConfig(shop).valueOrNull!;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('cadence_cli_');

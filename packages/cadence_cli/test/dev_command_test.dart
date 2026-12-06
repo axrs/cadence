@@ -485,7 +485,7 @@ $marker
     tags: 'e2e',
     () async {
       final service = shopDirectory.absolute;
-      final config = (await CadenceConfig.load(directory: service)).valueOrNull!;
+      final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
       expect(await localIssuerSeed(service), isA<Pass<List<int>>>());
       final script = File('${service.path}/.dart_tool/cadence/dev_local_test.dart');
       await script.parent.create(recursive: true);

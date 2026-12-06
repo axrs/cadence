@@ -131,7 +131,7 @@ Future<int> _enqueue(
 ///
 /// These commands need no `cadence.yaml`. The namespace gives the path of the dev API.
 Future<int> _devTrace(_Cli cli, String command, List<String> rest) async {
-  final namespace = await namespaceOf((await CadenceConfig.load(directory: cli.given)).valueOrNull, cli.directory);
+  final namespace = await namespaceOf((await loadCadenceConfig(directory: cli.given)).valueOrNull, cli.directory);
   final options = TraceOptions.parse(command, rest, namespace: namespace);
   if (options == null) return cli.wrong(command, rest);
   return command == 'explain'
