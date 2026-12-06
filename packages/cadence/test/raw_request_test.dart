@@ -50,11 +50,7 @@ void main() {
     test('a stream over the limit gives PayloadTooLarge and stops the read', () async {
       var cancelled = false;
       final controller = StreamController<List<int>>(onCancel: () => cancelled = true);
-      controller.onListen = () {
-        for (var i = 0; i < 5; i++) {
-          controller.add([1, 2, 3]);
-        }
-      };
+      controller.onListen = () => List.filled(5, [1, 2, 3]).forEach(controller.add);
       final checked = await RequestBody.stream(controller.stream).bytes(limit: 4);
       expect(checked.issuesOrNull!.single.code, 'cadence.payload_too_large');
       expect(cancelled, isTrue);
@@ -153,18 +149,27 @@ void main() {
       expect(req.meta.requestId, 'req_1');
     });
 
-    test('copyWith changes the path parameters and the principal and keeps the rest', () {
+    group('copyWith with the path parameters and the principal', () {
       final req = request();
       final copy = req.copyWith(
         pathParameters: {'productId': 'prd_1'},
         principal: const Principal(subject: 'usr_1', claims: {'scope': 'read'}),
       );
-      expect(copy.pathParameters, {'productId': 'prd_1'});
-      expect(copy.principal!.subject, 'usr_1');
-      expect(copy.principal!.claims, {'scope': 'read'});
-      expect(copy.body, same(req.body));
-      expect(copy.meta, same(req.meta));
-      expect(copy.copyWith().principal, same(copy.principal));
+
+      test('changes the path parameters and the principal', () {
+        expect(copy.pathParameters, {'productId': 'prd_1'});
+        expect(copy.principal!.subject, 'usr_1');
+        expect(copy.principal!.claims, {'scope': 'read'});
+      });
+
+      test('keeps the body and the meta', () {
+        expect(copy.body, same(req.body));
+        expect(copy.meta, same(req.meta));
+      });
+
+      test('with no arguments keeps the principal', () {
+        expect(copy.copyWith().principal, same(copy.principal));
+      });
     });
   });
 

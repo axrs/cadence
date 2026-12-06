@@ -123,31 +123,39 @@ void main() {
       expect(text, isNot(contains('=')), reason: 'the text is base64url with no padding');
     });
 
-    test('a changed payload, a changed signature or a bad form is InvalidCursor', () {
+    group('InvalidCursor', () {
       final signer = cursors();
       final [payload, signature] = sign(signer).split('.');
       final other = sign(cursors(endpoint: 'Other')).split('.').first;
-      for (final text in ['$other.$signature', '$payload.${signature}A', payload, 'a.b.c', '%%.%%', '']) {
-        expect(issueOf(signer.verify(text, query: query)), 'cadence.invalid_cursor {}', reason: text);
+
+      for (final (name, text) in [
+        ('a changed payload', '$other.$signature'),
+        ('a changed signature', '$payload.${signature}A'),
+        ('no signature', payload),
+        ('three parts', 'a.b.c'),
+        ('a text that is not base64url', '%%.%%'),
+        ('an empty text', ''),
+      ]) {
+        test('is the issue of a cursor with $name', () {
+          expect(issueOf(signer.verify(text, query: query)), 'cadence.invalid_cursor {}');
+        });
       }
     });
 
-    test('a cursor of a different endpoint, version, query or subject is CursorMismatch', () {
+    group('CursorMismatch', () {
       final text = sign(cursors(subject: 'usr_1'));
-      expect(
-        issueOf(cursors(endpoint: 'ListOrders', subject: 'usr_1').verify(text, query: query)),
-        'cadence.cursor_mismatch {part: endpoint}',
-      );
-      expect(
-        issueOf(cursors(version: '2', subject: 'usr_1').verify(text, query: query)),
-        'cadence.cursor_mismatch {part: version}',
-      );
-      expect(
-        issueOf(cursors(subject: 'usr_1').verify(text, query: 'sort=name')),
-        'cadence.cursor_mismatch {part: query}',
-      );
-      expect(issueOf(cursors(subject: 'usr_2').verify(text, query: query)), 'cadence.cursor_mismatch {part: query}');
-      expect(issueOf(cursors().verify(text, query: query)), 'cadence.cursor_mismatch {part: query}');
+
+      for (final (name, signer, sentQuery, part) in [
+        ('another endpoint', cursors(endpoint: 'ListOrders', subject: 'usr_1'), query, 'endpoint'),
+        ('another version', cursors(version: '2', subject: 'usr_1'), query, 'version'),
+        ('another query', cursors(subject: 'usr_1'), 'sort=name', 'query'),
+        ('another subject', cursors(subject: 'usr_2'), query, 'query'),
+        ('no subject', cursors(), query, 'query'),
+      ]) {
+        test('is the issue of a cursor of $name, at the part $part', () {
+          expect(issueOf(signer.verify(text, query: sentQuery)), 'cadence.cursor_mismatch {part: $part}');
+        });
+      }
     });
 
     test('a cursor after its expiry is CursorExpired', () {
@@ -187,18 +195,30 @@ void main() {
       expect('${issues.single.hint}', '${const Because('paging: the key 1 has 5 bytes. Give 32 bytes or more.')}');
     });
 
-    test('the engine verifies the cursor with the endpoint, the version and the subject', () async {
-      final app = build().valueOrNull!;
+    group('the engine', () {
+      late App<String, String> app;
       // The engine uses the clock of the system. Sign with it, so that the cursors are not expired.
       const now = Clock.system();
-      final anonymous = sign(cursors(clock: now));
-      final forUser = sign(cursors(subject: 'usr_1', clock: now));
-      final response = await send(app, anonymous);
-      expect((response.status, response.headers.first('x-keys')), (200, '["2026-12-01","prd_9"]'));
-      expect((await send(app, forUser, subject: 'usr_1')).status, 200);
-      expect((await send(app, forUser, subject: 'usr_2')).status, 422);
-      expect((await send(app, sign(cursors(version: '2', clock: now)))).status, 422);
-      expect((await send(app, 'forged.cursor')).status, 422);
+      setUp(() => app = build().valueOrNull!);
+
+      test('reads the keys of a correct cursor', () async {
+        final response = await send(app, sign(cursors(clock: now)));
+        expect((response.status, response.headers.first('x-keys')), (200, '["2026-12-01","prd_9"]'));
+      });
+
+      test('verifies the cursor with the subject', () async {
+        final forUser = sign(cursors(subject: 'usr_1', clock: now));
+        expect((await send(app, forUser, subject: 'usr_1')).status, 200);
+        expect((await send(app, forUser, subject: 'usr_2')).status, 422);
+      });
+
+      test('verifies the cursor with the version', () async {
+        expect((await send(app, sign(cursors(version: '2', clock: now)))).status, 422);
+      });
+
+      test('refuses a forged cursor', () async {
+        expect((await send(app, 'forged.cursor')).status, 422);
+      });
     });
 
     test('with no keys, a route with paging is a startup issue', () {

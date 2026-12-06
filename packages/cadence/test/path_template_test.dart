@@ -113,11 +113,11 @@ void main() {
       expect(RequestPath.parse(''), isNull);
     });
 
-    test('matchPath gives the same result as match', () {
-      final line = template('/orders/:orderId/lines/:lineId');
-      for (final path in ['/orders/o%201/lines/l1', '/orders/o1/lines', '/orders/%zz/lines/l1', '/orders//lines/l1']) {
-        expect(line.matchPath(RequestPath.parse(path)!), line.match(path), reason: path);
-      }
-    });
+    for (final path in ['/orders/o%201/lines/l1', '/orders/o1/lines', '/orders/%zz/lines/l1', '/orders//lines/l1']) {
+      test('matchPath gives the same result as match for $path', () {
+        final line = template('/orders/:orderId/lines/:lineId');
+        expect(line.matchPath(RequestPath.parse(path)!), line.match(path));
+      });
+    }
   });
 }

@@ -57,6 +57,21 @@ Future<(String, String)> _encode(List<Checked<_PriceChanged>> items, {String acc
   return (body.contentType ?? '', utf8.decode(bytes));
 }
 
+/// A stream of one item, after 120 ms.
+Stream<Checked<_PriceChanged>> _slow() async* {
+  await Future<void>.delayed(const Duration(milliseconds: 120));
+  yield const Pass(_PriceChanged('evt_1', 1));
+}
+
+/// Reads the body of a slow stream with a heartbeat of 25 ms, in the media type of [accept].
+Future<String> _readSlow(String accept) async {
+  final encoded = SseWriterTest.encoder.encode(
+    Reply.ok(StreamedPayload(_PriceChanged.contract, _slow(), heartbeat: const Duration(milliseconds: 25))),
+    accept: AcceptHeader.parse(accept),
+  );
+  return utf8.decode((await encoded.response.body.stream!.toList()).expand((chunk) => chunk).toList());
+}
+
 void main() {
   test('Accept text/event-stream gives one event for each item, with its id, name and retry time', () async {
     final (type, text) = await _encode([
@@ -94,24 +109,14 @@ void main() {
     expect((problem['status'], problem['requestId'], rest), (404, 'req_1', ''));
   });
 
-  test('a comment line comes each heartbeat with no item, and not in NDJSON', () async {
-    Stream<Checked<_PriceChanged>> slow() async* {
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-      yield const Pass(_PriceChanged('evt_1', 1));
-    }
-
-    Future<String> read(String accept) async {
-      final encoded = SseWriterTest.encoder.encode(
-        Reply.ok(StreamedPayload(_PriceChanged.contract, slow(), heartbeat: const Duration(milliseconds: 25))),
-        accept: AcceptHeader.parse(accept),
-      );
-      return utf8.decode([for (final chunk in await encoded.response.body.stream!.toList()) ...chunk]);
-    }
-
-    final sse = await read('text/event-stream');
+  test('a comment line comes each heartbeat with no item', () async {
+    final sse = await _readSlow('text/event-stream');
     expect(sse, startsWith(':\n\n'));
     expect(sse, endsWith('data: {"id":"evt_1","cents":1}\n\n'));
-    expect(await read('application/x-ndjson'), isNot(contains(':\n\n')));
+  });
+
+  test('a comment line does not come in NDJSON', () async {
+    expect(await _readSlow('application/x-ndjson'), isNot(contains(':\n\n')));
   });
 
   test('Duration.zero sends no heartbeat', () async {

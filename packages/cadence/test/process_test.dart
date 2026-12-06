@@ -87,10 +87,13 @@ void main() {
   group('handle', () {
     test('a hello handler answers 200 with its Contracted payload, through App.call', () async {
       final response = await app().call(get('/hello/Ada'));
-      expect(response.status, 200);
-      expect(response.body.contentType, 'application/json');
+      expect((response.status, response.body.contentType), (200, 'application/json'));
       expect(response.headers.first('vary'), 'Accept');
       expect(bodyOf(response), {'text': 'Hello, Ada'});
+    });
+
+    test('App.call runs the handler once', () async {
+      await app().call(get('/hello/Ada'));
       expect(HelloHandler.calls, ['Ada']);
     });
 
@@ -98,22 +101,26 @@ void main() {
       final trace = (await app().handle(get('/hello/Ada'))).trace;
       expect((trace.terminalNode, trace.status), (Node.toContent, 200));
       expect(
-        [
-          for (final node in [Node.hasAccept, Node.acceptMatches, Node.handle, Node.toContent]) answerOf(trace, node),
-        ],
+        [Node.hasAccept, Node.acceptMatches, Node.handle, Node.toContent].map((node) => answerOf(trace, node)),
         [Answer.no, Answer.skipped, Answer.pass, Answer.pass],
       );
     });
 
-    test('a Reject reply gives a problem with the status of its issues, and the trace ends at handle', () async {
-      final handled = await app().handle(get('/hello/nobody'));
-      expect(handled.response.status, 404);
-      expect(handled.response.body.contentType, 'application/problem+json');
-      final problem = bodyOf(handled.response);
-      expect(problem['requestId'], 'req_1');
-      expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.not_found']);
-      expect((handled.trace.terminalNode, answerOf(handled.trace, .handle)), (Node.handle, Answer.fail));
-      expect(answerOf(handled.trace, .toContent), isNull);
+    group('a Reject reply', () {
+      late Handled handled;
+      setUp(() async => handled = await app().handle(get('/hello/nobody')));
+
+      test('gives a problem with the status of its issues', () {
+        expect((handled.response.status, handled.response.body.contentType), (404, 'application/problem+json'));
+        final problem = bodyOf(handled.response);
+        expect(problem['requestId'], 'req_1');
+        expect((problem['issues']! as List).map((issue) => (issue as Map)['code']), ['cadence.not_found']);
+      });
+
+      test('ends the trace at handle', () {
+        expect((handled.trace.terminalNode, answerOf(handled.trace, .handle)), (Node.handle, Answer.fail));
+        expect(answerOf(handled.trace, .toContent), isNull);
+      });
     });
 
     test('a payload that the contract does not accept gives a 500, and to_content fails', () async {
@@ -133,26 +140,38 @@ void main() {
       expect(lines, isEmpty);
     });
 
-    test('with logAndSend, the app sends the payload and writes the violation to the log as an error', () async {
-      final lines = <String>[];
-      final handled = await app(
-        outgoing: .logAndSend,
-        lines: lines,
-      ).handle(get('/hello/broken'));
-      expect(handled.response.status, 200);
-      expect(bodyOf(handled.response), {'text': 'Bye'});
-      expect((handled.trace.terminalNode, answerOf(handled.trace, .toContent)), (Node.toContent, Answer.pass));
-      expect(
-        handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
-        [('contract.logged', 'Greeting')],
-      );
-      final log = jsonDecode(lines.single) as Map<String, Object?>;
-      expect(log['level'], 'error');
-      expect(log, containsPair('requestId', 'req_1'));
-      expect(log, containsPair('endpoint', 'SayHello'));
-      expect(log, containsPair('contract', 'Greeting'));
-      expect(log['causes'], [startsWith('Issue(cadence.invalid_format at /body/text')]);
-      expect(lines.single, isNot(contains('Bye')));
+    group('with logAndSend', () {
+      late List<String> lines;
+      late Handled handled;
+      setUp(() async {
+        lines = <String>[];
+        handled = await app(outgoing: .logAndSend, lines: lines).handle(get('/hello/broken'));
+      });
+
+      test('the app sends the payload, and to_content passes', () {
+        expect(handled.response.status, 200);
+        expect(bodyOf(handled.response), {'text': 'Bye'});
+        expect((handled.trace.terminalNode, answerOf(handled.trace, .toContent)), (Node.toContent, Answer.pass));
+      });
+
+      test('the trace has a note with the contract', () {
+        expect(handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)), [
+          ('contract.logged', 'Greeting'),
+        ]);
+      });
+
+      test('the app writes the violation to the log as an error of the request', () {
+        final log = jsonDecode(lines.single) as Map<String, Object?>;
+        expect(log['level'], 'error');
+        expect(log, allOf(containsPair('requestId', 'req_1'), containsPair('endpoint', 'SayHello')));
+        expect(log, containsPair('contract', 'Greeting'));
+      });
+
+      test('the log line has the causes, but not the payload', () {
+        final log = jsonDecode(lines.single) as Map<String, Object?>;
+        expect(log['causes'], [startsWith('Issue(cadence.invalid_format at /body/text')]);
+        expect(lines.single, isNot(contains('Bye')));
+      });
     });
   });
 
@@ -175,15 +194,18 @@ void main() {
       );
     });
 
-    test('with strictAccept, an Accept that no codec agrees with gives 406, and handle does not run', () async {
+    test('with strictAccept, an Accept that no codec agrees with gives 406 at accept_matches', () async {
       final handled = await app(
         system: const SystemPolicy(strictAccept: true),
       ).handle(get('/hello/Ada', accept: 'text/html'));
-      expect(handled.response.status, 406);
-      expect(handled.response.body.contentType, 'application/problem+json');
+      expect((handled.response.status, handled.response.body.contentType), (406, 'application/problem+json'));
       final issue = (bodyOf(handled.response)['issues']! as List).single as Map;
       expect(issue['code'], 'cadence.not_acceptable');
       expect(handled.trace.terminalNode, Node.acceptMatches);
+    });
+
+    test('with strictAccept, an Accept that no codec agrees with does not run handle', () async {
+      await app(system: const SystemPolicy(strictAccept: true)).handle(get('/hello/Ada', accept: 'text/html'));
       expect(HelloHandler.calls, isEmpty);
     });
 

@@ -165,7 +165,7 @@ void main() {
     });
   });
 
-  test('gone: 410 with the kind, or Gone(resource) by default', () async {
+  test('gone: 410 with the kind of the handler', () async {
     final res = await get('old');
     expect(res, hasStatus(410));
     expect(
@@ -174,8 +174,15 @@ void main() {
         issues: contains(hasIssue(code: 'cadence.gone', params: containsPair('id', 'old'))),
       ),
     );
+  });
+
+  test('gone: the trace ends at gone_permanently, after missing', () async {
+    final res = await get('old');
     expect(res.trace, haltedAt(.gonePermanently));
     expect(res.trace, visited([...beforeRetrieve, .missing, .gonePermanently]));
+  });
+
+  test('gone: 410 with Gone(resource) by default', () async {
     expect((await get('old-default')).status, 410);
   });
 
@@ -196,13 +203,17 @@ void main() {
       expect(await get('renamed'), hasHeader('etag', ['"renamed.4"']));
     });
 
-    test('a failure, a missing resource and a move have no validators', () async {
-      for (final id in ['conflict', 'draft', 'nothing', 'moved']) {
+    for (final (name, id) in [
+      ('a failure', 'conflict'),
+      ('a draft', 'draft'),
+      ('a missing resource', 'nothing'),
+      ('a move', 'moved'),
+    ]) {
+      test('$name has no validators', () async {
         final res = await get(id);
-        expect(res.headers.contains('etag'), isFalse, reason: id);
-        expect(res.headers.contains('last-modified'), isFalse, reason: id);
-      }
-    });
+        expect((res.headers.contains('etag'), res.headers.contains('last-modified')), (false, false));
+      });
+    }
 
     test('formatHttpDate gives the IMF-fixdate of RFC 9110 in UTC, with no fractions', () {
       expect(formatHttpDate(DateTime.utc(1994, 11, 6, 8, 49, 37)), 'Sun, 06 Nov 1994 08:49:37 GMT');

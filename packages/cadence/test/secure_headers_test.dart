@@ -101,30 +101,39 @@ void main() {
     expect(headersOf(await get(app, '/optional/n1'))['cache-control'], ['public, max-age=600']);
   });
 
-  test('a problem and a response with no route also have the security headers', () async {
-    for (final response in [
-      await get(app, '/none/nope'),
-      await get(app, '/missing'),
-      await get(app, '/required/n1'),
-    ]) {
-      expect(headersOf(response), containsPair('x-content-type-options', ['nosniff']), reason: '${response.status}');
-      expect(headersOf(response), containsPair('referrer-policy', ['no-referrer']));
-    }
+  for (final (name, path) in [
+    ('a response with no route', '/none/nope'),
+    ('a 404 with no route', '/missing'),
+    ('a problem of the authentication', '/required/n1'),
+  ]) {
+    test('$name also has the security headers', () async {
+      final headers = headersOf(await get(app, path));
+      expect(headers, containsPair('x-content-type-options', ['nosniff']));
+      expect(headers, containsPair('referrer-policy', ['no-referrer']));
+    });
+  }
+
+  test('a problem of a request with a subject has no-store', () async {
     expect(headersOf(await get(app, '/required/nope', subject: 'ada'))['cache-control'], ['no-store']);
   });
 
   group('Strict-Transport-Security', () {
-    test('only for an HTTPS request to a host that is not local', () async {
-      const hsts = ['max-age=31536000; includeSubDomains'];
-      expect(headersOf(await get(app, 'https://api.shop.example/none/n1'))['strict-transport-security'], hsts);
-      expect(
-        headersOf(await get(app, 'http://api.shop.example/none/n1')),
-        isNot(contains('strict-transport-security')),
-      );
-      expect(headersOf(await get(app, 'https://localhost/none/n1')), isNot(contains('strict-transport-security')));
-      expect(headersOf(await get(app, 'https://127.0.0.1/none/n1')), isNot(contains('strict-transport-security')));
-      expect(headersOf(await get(app, '/none/n1')), isNot(contains('strict-transport-security')));
+    test('is in the response to an HTTPS request to a host that is not local', () async {
+      expect(headersOf(await get(app, 'https://api.shop.example/none/n1'))['strict-transport-security'], [
+        'max-age=31536000; includeSubDomains',
+      ]);
     });
+
+    for (final (name, target) in [
+      ('an HTTP request', 'http://api.shop.example/none/n1'),
+      ('a request to localhost', 'https://localhost/none/n1'),
+      ('a request to 127.0.0.1', 'https://127.0.0.1/none/n1'),
+      ('a request with no host', '/none/n1'),
+    ]) {
+      test('is not in the response to $name', () async {
+        expect(headersOf(await get(app, target)), isNot(contains('strict-transport-security')));
+      });
+    }
 
     test('the max age comes from SecureHeaders', () async {
       final short = appWith(

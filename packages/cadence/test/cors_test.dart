@@ -138,15 +138,23 @@ void main() {
   });
 
   group('a preflight', () {
-    test('from an allowed origin gets the methods of the route and the CORS headers', () async {
+    test('from an allowed origin gets the origin and the methods of the route', () async {
       final handled = await send(HttpMethod.options, requestMethod: 'PUT');
       final headers = handled.response.headers;
       expect(handled.response.status, 204);
       expect(headers.first('access-control-allow-origin'), 'https://shop.example');
       expect(headers.first('access-control-allow-methods'), 'GET, PUT, HEAD, OPTIONS');
+    });
+
+    test('from an allowed origin gets the headers, the credentials and the max age', () async {
+      final headers = (await send(HttpMethod.options, requestMethod: 'PUT')).response.headers;
       expect(headers.first('access-control-allow-headers'), contains('idempotency-key'));
       expect(headers.first('access-control-allow-credentials'), 'true');
       expect(headers.first('access-control-max-age'), '3600');
+    });
+
+    test('from an allowed origin varies on the origin and the method, and exposes no headers', () async {
+      final headers = (await send(HttpMethod.options, requestMethod: 'PUT')).response.headers;
       expect(headers.values('vary'), containsAll(['Origin', 'Access-Control-Request-Method']));
       expect(headers.first('access-control-expose-headers'), isNull);
     });
@@ -159,13 +167,15 @@ void main() {
       );
     });
 
-    test('to a route with its own OPTIONS endpoint gets the CORS headers too', () async {
+    test('to a route with its own OPTIONS endpoint gets the answer of the route and the CORS headers', () async {
       final handled = await send(HttpMethod.options, requestMethod: 'PUT', ownOptions: true);
       final headers = handled.response.headers;
-      expect(handled.response.status, 204);
-      expect(headers.first('etag'), '"n1"', reason: 'the route answered');
+      expect((handled.response.status, headers.first('etag')), (204, '"n1"'));
       expect(headers.first('access-control-allow-origin'), 'https://shop.example');
       expect(headers.first('access-control-allow-methods'), contains('PUT'));
+    });
+
+    test('from an origin that is not allowed, to a route with its own OPTIONS endpoint, gets no CORS', () async {
       final refused = await send(
         HttpMethod.options,
         origin: 'https://evil.test',
@@ -220,14 +230,17 @@ void main() {
   });
 
   group('a request that is not a preflight', () {
-    test('from an allowed origin gets the origin and the exposed headers, with the version header', () async {
+    test('from an allowed origin gets the origin and the credentials, and varies on the origin', () async {
       final handled = await send(HttpMethod.get, versions: majors);
       final headers = handled.response.headers;
-      expect(handled.response.status, 204);
-      expect(headers.first('access-control-allow-origin'), 'https://shop.example');
+      expect((handled.response.status, headers.first('access-control-allow-origin')), (204, 'https://shop.example'));
       expect(headers.first('access-control-allow-credentials'), 'true');
-      expect(headers.first('access-control-expose-headers'), allOf(contains('etag'), contains('api-version')));
       expect(headers.values('vary'), contains('Origin'));
+    });
+
+    test('from an allowed origin gets the exposed headers, with the version header', () async {
+      final headers = (await send(HttpMethod.get, versions: majors)).response.headers;
+      expect(headers.first('access-control-expose-headers'), allOf(contains('etag'), contains('api-version')));
     });
 
     test('a problem also gets the CORS headers', () async {

@@ -60,19 +60,18 @@ RawRequest request(HttpMethod method, String path) => RawRequest(
 
 void main() {
   group('X-Request-Id', () {
-    test('each response has the id of the request', () async {
-      final cases = {
-        'a 200': request(HttpMethod.get, '/notes/n1'),
-        'a 404 problem': request(HttpMethod.get, '/orders/1'),
-        'a 405 problem': request(HttpMethod.delete, '/notes/n1'),
-        'a 204 for OPTIONS': request(HttpMethod.options, '/notes/n1'),
-        'a 500 of the safety net': request(HttpMethod.get, '/notes/throws'),
-      };
-      for (final MapEntry(key: name, value: sent) in cases.entries) {
+    for (final (name, sent) in [
+      ('a 200', request(HttpMethod.get, '/notes/n1')),
+      ('a 404 problem', request(HttpMethod.get, '/orders/1')),
+      ('a 405 problem', request(HttpMethod.delete, '/notes/n1')),
+      ('a 204 for OPTIONS', request(HttpMethod.options, '/notes/n1')),
+      ('a 500 of the safety net', request(HttpMethod.get, '/notes/throws')),
+    ]) {
+      test('$name has the id of the request', () async {
         final response = await app(sent);
-        expect(response.headers.values('x-request-id'), ['req_7'], reason: name);
-      }
-    });
+        expect(response.headers.values('x-request-id'), ['req_7']);
+      });
+    }
 
     test('the id replaces an X-Request-Id of the handler', () async {
       final response = await app(request(HttpMethod.get, '/notes/n1'));
@@ -86,13 +85,16 @@ void main() {
       expect(jsonDecode(utf8.decode(response.body.bytes!)), {'text': 'n1'});
     });
 
-    test('a HEAD has the status, the headers and the length of the GET, but no body', () async {
+    test('a HEAD has the status and the length of the GET, but no body', () async {
       final get = await app(request(HttpMethod.get, '/notes/n1'));
       final response = await app(request(HttpMethod.head, '/notes/n1'));
-      expect(response.status, 200);
-      expect(response.body.bytes, isNull);
+      expect((response.status, response.body.bytes), (200, null));
       expect(await response.body.stream!.isEmpty, isTrue);
       expect(response.body.length, get.body.bytes!.length);
+    });
+
+    test('a HEAD has the headers of the GET', () async {
+      final response = await app(request(HttpMethod.head, '/notes/n1'));
       expect(response.body.contentType, 'application/json');
       expect(response.headers.first('vary'), 'Accept');
     });

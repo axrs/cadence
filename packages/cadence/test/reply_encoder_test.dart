@@ -31,14 +31,27 @@ EncodedReply encode(Reply reply, {String? accept, ReplyEncoder? using}) =>
 
 Object? bodyOf(EncodedReply encoded) => jsonDecode(utf8.decode(encoded.response.body.bytes!));
 
+/// The problem of a 500 that shows only the internal issue.
+const internalProblem = {
+  'type': 'about:blank',
+  'title': 'An internal error occurred',
+  'status': 500,
+  'requestId': 'req_1',
+  'issues': [
+    {'code': 'cadence.internal', 'source': 'internal', 'message': 'An internal error occurred'},
+  ],
+};
+
 void main() {
   group('Respond', () {
     test('a Contracted payload is JSON, with Vary: Accept', () {
-      final encoded = encode(Reply.ok(Product.contract.of(product)));
-      final response = encoded.response;
-      expect(response.status, 200);
-      expect(response.body.contentType, 'application/json');
+      final response = encode(Reply.ok(Product.contract.of(product))).response;
+      expect((response.status, response.body.contentType), (200, 'application/json'));
       expect(response.headers.first('vary'), 'Accept');
+    });
+
+    test('a Contracted payload has the Data of its contract, with no issues', () {
+      final encoded = encode(Reply.ok(Product.contract.of(product)));
       expect(bodyOf(encoded), {'id': 'prd_1', 'updatedAt': '2026-12-07T00:00:00.000Z'});
       expect(encoded.issues, isNull);
       expect(encoded.negotiation!.matched, isTrue);
@@ -88,34 +101,37 @@ void main() {
       expect(encoded.issues!.single.code, 'cadence.not_acceptable');
     });
 
-    test('a value that its contract refuses is a 500 with one internal issue, and the full issues for the logs', () {
+    group('a value that its contract refuses', () {
       final encoded = encode(Reply.ok(Product.contract.of(Product('bad', DateTime.utc(2026)))));
-      expect(encoded.response.status, 500);
-      expect(bodyOf(encoded), {
-        'type': 'about:blank',
-        'title': 'An internal error occurred',
-        'status': 500,
-        'requestId': 'req_1',
-        'issues': [
-          {'code': 'cadence.internal', 'source': 'internal', 'message': 'An internal error occurred'},
-        ],
+
+      test('is a 500 with one internal issue', () {
+        expect(encoded.response.status, 500);
+        expect(bodyOf(encoded), internalProblem);
       });
-      final issue = encoded.issues!.single;
-      expect(issue.code, 'cadence.contract_violation');
-      expect(issue.causes!.single.at.pointer, '/id');
-      expect(encoded.logged, isNull);
+
+      test('gives the full issues for the logs', () {
+        final issue = encoded.issues!.single;
+        expect((issue.code, issue.causes!.single.at.pointer), ('cadence.contract_violation', '/id'));
+        expect(encoded.logged, isNull);
+      });
     });
 
     group('with OutgoingPolicy.logAndSend', () {
       final lenient = ReplyEncoder(encoder.codecs, outgoing: .logAndSend);
 
-      test('a value that its contract refuses is sent, and the violation is in logged', () {
+      group('a value that its contract refuses', () {
         final encoded = encode(Reply.ok(Product.contract.of(Product('bad', DateTime.utc(2026)))), using: lenient);
-        expect(encoded.response.status, 200);
-        expect(bodyOf(encoded), {'id': 'bad', 'updatedAt': '2026-01-01T00:00:00.000Z'});
-        expect(encoded.issues, isNull);
-        expect(encoded.logged!.single.code, 'cadence.contract_violation');
-        expect(encoded.logged!.single.causes!.single.at.pointer, '/id');
+
+        test('is sent', () {
+          expect(encoded.response.status, 200);
+          expect(bodyOf(encoded), {'id': 'bad', 'updatedAt': '2026-01-01T00:00:00.000Z'});
+          expect(encoded.issues, isNull);
+        });
+
+        test('gives the violation in logged', () {
+          final logged = encoded.logged!.single;
+          expect((logged.code, logged.causes!.single.at.pointer), ('cadence.contract_violation', '/id'));
+        });
       });
 
       test('a value that agrees with its contract has nothing in logged', () {
@@ -132,15 +148,21 @@ void main() {
   });
 
   group('Reject', () {
-    test('is a problem with the status of the issues', () {
+    group('a NotFound', () {
       final encoded = encode(Reply.fail(const NotFound('product', id: 'prd_9')));
-      expect(encoded.response.status, 404);
-      expect(encoded.response.body.contentType, 'application/problem+json');
-      expect(encoded.response.body.fixesMediaType, isTrue);
-      expect(encoded.response.headers.first('vary'), 'Accept');
-      final body = bodyOf(encoded)! as Map<String, Object?>;
-      expect((body['status'], body['requestId']), (404, 'req_1'));
-      expect((body['issues']! as List).single, containsPair('code', 'cadence.not_found'));
+
+      test('is a problem with the status of the issues', () {
+        expect(encoded.response.status, 404);
+        final body = bodyOf(encoded)! as Map<String, Object?>;
+        expect((body['status'], body['requestId']), (404, 'req_1'));
+        expect((body['issues']! as List).single, containsPair('code', 'cadence.not_found'));
+      });
+
+      test('is a problem in a fixed media type, with Vary: Accept', () {
+        expect(encoded.response.body.contentType, 'application/problem+json');
+        expect(encoded.response.body.fixesMediaType, isTrue);
+        expect(encoded.response.headers.first('vary'), 'Accept');
+      });
     });
 
     test('a status from the handler replaces the status of the issues', () {

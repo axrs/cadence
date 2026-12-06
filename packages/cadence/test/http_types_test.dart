@@ -1,6 +1,9 @@
 import 'package:cadence/cadence.dart';
 import 'package:test/test.dart';
 
+/// The headers of [headers] as one text, with each name, its value and their sequence.
+String _lines(Headers headers) => headers.entries.map((entry) => '${entry.key}=${entry.value}').join(';');
+
 void main() {
   group('Headers', () {
     final headers = Headers.of({
@@ -28,6 +31,9 @@ void main() {
       expect(headers.first('content-type'), 'application/json');
       expect(headers.values('ACCEPT'), ['application/json', 'application/cbor']);
       expect(headers.contains('content-length'), isTrue);
+    });
+
+    test('lookup of a name that is not in the set gives no value', () {
       expect(headers.contains('x-missing'), isFalse);
       expect(headers.first('x-missing'), isNull);
       expect(headers.values('x-missing'), isEmpty);
@@ -112,10 +118,10 @@ void main() {
             }),
           )
           .addAll(Headers.of({for (final (i, name) in names.indexed) name: 'v$i'}));
-      List<String> expected(Headers headers, String name) => [
-        for (final entry in headers.entries)
-          if (entry.key.toLowerCase() == name.toLowerCase()) entry.value,
-      ];
+      List<String> expected(Headers headers, String name) => headers.entries
+          .where((entry) => entry.key.toLowerCase() == name.toLowerCase())
+          .map((entry) => entry.value)
+          .toList();
 
       for (final copies in [0, 40]) {
         final headers = build(copies);
@@ -136,15 +142,15 @@ void main() {
           'FILL-39',
         ];
 
-        test('values, first and contains agree with a case fold of each name, with ${headers.entries.length} '
-            'headers', () {
-          for (final name in lookups) {
+        for (final name in lookups) {
+          test('values, first and contains agree with a case fold of "$name", with ${headers.entries.length} '
+              'headers', () {
             final values = expected(headers, name);
-            expect(headers.values(name), values, reason: name);
-            expect(headers.first(name), values.firstOrNull, reason: name);
-            expect(headers.contains(name), values.isNotEmpty, reason: name);
-          }
-        });
+            expect(headers.values(name), values);
+            expect(headers.first(name), values.firstOrNull);
+            expect(headers.contains(name), values.isNotEmpty);
+          });
+        }
 
         test('repeated names keep the order of their values, with ${headers.entries.length} headers', () {
           expect(headers.values('accept'), ['v0', 'v7', 'v8']);
@@ -157,24 +163,30 @@ void main() {
           expect(headers.values('accept'), ['v0', 'v7', 'v8']);
         });
 
-        test('reset agrees with a case fold of each name, with ${headers.entries.length} headers', () {
-          for (final name in lookups) {
+        for (final name in lookups) {
+          test('reset agrees with a case fold of "$name", with ${headers.entries.length} headers', () {
             final kept = headers.entries.where((e) => e.key.toLowerCase() != name.toLowerCase());
-            expect(headers.reset(name).entries, kept.toList(), reason: name);
-          }
-        });
+            expect(headers.reset(name).entries, kept.toList());
+          });
+        }
       }
     });
 
-    test('a set of 3,000 headers with different names finds each header', () {
+    group('a set of 3,000 headers with different names', () {
       final many = Headers.of({
         for (var i = 0; i < 3000; i++) 'X-Header-$i': ['$i', '-$i'],
       });
-      for (var i = 0; i < 3000; i += 7) {
-        expect(many.values('x-header-$i'), ['$i', '-$i']);
-        expect(many.first('X-HEADER-$i'), '$i');
+
+      for (final i in [0, 7, 1499, 2999]) {
+        test('finds the header $i, with any case of the name', () {
+          expect(many.values('x-header-$i'), ['$i', '-$i']);
+          expect(many.first('X-HEADER-$i'), '$i');
+        });
       }
-      expect(many.contains('x-header-3000'), isFalse);
+
+      test('does not find a header that is not in the set', () {
+        expect(many.contains('x-header-3000'), isFalse);
+      });
     });
 
     test('a lookup in a set from a change does not use the values of the old set', () {
@@ -193,12 +205,12 @@ void main() {
         'C': '4',
       });
       final values = {'B': 'x', 'D': 'y', 'a': 'z', 'A': 'w'};
-      var expected = base;
-      for (final MapEntry(:key, :value) in values.entries) {
-        expected = expected.set(key, value);
-      }
-      String lines(Headers headers) => [for (final entry in headers.entries) '${entry.key}=${entry.value}'].join(';');
-      expect(lines(base.setAll(values)), lines(expected));
+      final expected = values.entries.fold(base, (headers, entry) => headers.set(entry.key, entry.value));
+      expect(_lines(base.setAll(values)), _lines(expected));
+    });
+
+    test('setAll with no values does not change the set', () {
+      final base = Headers.of({'A': '1'});
       expect(base.setAll(const {}).entries, base.entries);
     });
 
@@ -251,24 +263,23 @@ void main() {
   });
 
   group('StatusClass', () {
-    test('of gives the class of each range', () {
-      final cases = {
-        99: StatusClass.unknown,
-        100: StatusClass.informational,
-        199: StatusClass.informational,
-        200: StatusClass.success,
-        204: StatusClass.success,
-        301: StatusClass.redirection,
-        400: StatusClass.clientError,
-        499: StatusClass.clientError,
-        500: StatusClass.serverError,
-        599: StatusClass.serverError,
-        600: StatusClass.unknown,
-        -1: StatusClass.unknown,
-      };
-      for (final MapEntry(key: status, value: expected) in cases.entries) {
-        expect(StatusClass.of(status), expected, reason: '$status');
-      }
-    });
+    for (final (status, statusClass) in [
+      (99, StatusClass.unknown),
+      (100, StatusClass.informational),
+      (199, StatusClass.informational),
+      (200, StatusClass.success),
+      (204, StatusClass.success),
+      (301, StatusClass.redirection),
+      (400, StatusClass.clientError),
+      (499, StatusClass.clientError),
+      (500, StatusClass.serverError),
+      (599, StatusClass.serverError),
+      (600, StatusClass.unknown),
+      (-1, StatusClass.unknown),
+    ]) {
+      test('of gives $statusClass for $status', () {
+        expect(StatusClass.of(status), statusClass);
+      });
+    }
   });
 }

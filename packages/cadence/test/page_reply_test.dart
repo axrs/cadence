@@ -100,38 +100,65 @@ Map<String, String> linksOf(RawResponse response) => {
 };
 
 void main() {
-  test('the first page has the items, a next cursor, no prev cursor and a next link', () async {
-    final response = await send(build(), '/tags');
-    expect(response.status, 200);
-    final body = bodyOf(response);
-    expect(body['items'], ['a', 'b']);
-    final page = body['page']! as Map<String, Object?>;
-    expect((page['limit'], page['prev'], page.containsKey('total')), (2, null, false));
-    expect(page['next'], isA<String>());
-    final links = linksOf(response);
-    expect(links.keys, ['next']);
-    expect(Uri.parse(links['next']!).queryParameters, {'cursor': page['next']});
+  group('the first page', () {
+    late RawResponse response;
+    late Map<String, Object?> page;
+    setUp(() async {
+      response = await send(build(), '/tags');
+      page = bodyOf(response)['page']! as Map<String, Object?>;
+    });
+
+    test('has the items', () {
+      expect(response.status, 200);
+      expect(bodyOf(response)['items'], ['a', 'b']);
+    });
+
+    test('has the limit, a next cursor, no prev cursor and no total', () {
+      expect((page['limit'], page['prev'], page.containsKey('total')), (2, null, false));
+      expect(page['next'], isA<String>());
+    });
+
+    test('has a next link with the next cursor', () {
+      final links = linksOf(response);
+      expect(links.keys, ['next']);
+      expect(Uri.parse(links['next']!).queryParameters, {'cursor': page['next']});
+    });
   });
 
-  test('the links go forward and back, and keep the sort and the filters', () async {
-    final app = build();
-    final first = await send(app, '/tags?sort=name&filter[name][prefix]=&limit=2');
-    final next = Uri.parse(linksOf(first)['next']!);
-    expect(next.path, '/tags');
-    expect(next.queryParameters, containsPair('sort', 'name'));
-    expect(next.queryParameters, containsPair('filter[name][prefix]', ''));
-    expect(next.queryParameters, containsPair('limit', '2'));
+  group('the links of a page with a sort and a filter', () {
+    late App<String, String> app;
+    late RawResponse first;
+    setUp(() async {
+      app = build();
+      first = await send(app, '/tags?sort=name&filter[name][prefix]=&limit=2');
+    });
 
-    final second = await send(app, '$next');
-    expect(second.status, 200);
-    expect(bodyOf(second)['items'], ['c', 'd']);
-    final third = await send(app, linksOf(second)['next']!);
-    expect(bodyOf(third)['items'], ['e']);
-    expect(linksOf(third).keys, ['prev'], reason: 'the last page has no next link');
-    expect((bodyOf(third)['page']! as Map)['next'], isNull);
+    test('keep the sort, the filters and the limit', () {
+      final next = Uri.parse(linksOf(first)['next']!);
+      expect(next.path, '/tags');
+      expect(next.queryParameters, allOf(containsPair('sort', 'name'), containsPair('filter[name][prefix]', '')));
+      expect(next.queryParameters, containsPair('limit', '2'));
+    });
 
-    final back = await send(app, linksOf(third)['prev']!);
-    expect(bodyOf(back)['items'], ['c', 'd']);
+    test('go forward to the next pages', () async {
+      final second = await send(app, linksOf(first)['next']!);
+      final third = await send(app, linksOf(second)['next']!);
+      expect(second.status, 200);
+      expect(bodyOf(second)['items'], ['c', 'd']);
+      expect(bodyOf(third)['items'], ['e']);
+    });
+
+    test('of the last page have no next link and no next cursor', () async {
+      final third = await send(app, linksOf(await send(app, linksOf(first)['next']!))['next']!);
+      expect(linksOf(third).keys, ['prev']);
+      expect((bodyOf(third)['page']! as Map)['next'], isNull);
+    });
+
+    test('go back to the page before', () async {
+      final third = await send(app, linksOf(await send(app, linksOf(first)['next']!))['next']!);
+      final back = await send(app, linksOf(third)['prev']!);
+      expect(bodyOf(back)['items'], ['c', 'd']);
+    });
   });
 
   test('a link with a different sort or filter is a cursor_mismatch', () async {

@@ -86,8 +86,11 @@ void main() {
       expect(chooseLanguage(available, 'pt-br'), 'pt-BR');
     });
 
-    test('a long range and the ranges after the first 32 are ignored', () {
+    test('a long range is ignored', () {
       expect(chooseLanguage(['fr', 'en'], '${'a-' * 8000}a, fr'), 'fr');
+    });
+
+    test('the ranges after the first 32 are ignored', () {
       expect(chooseLanguage(['fr', 'en'], '${List.filled(32, 'xx').join(', ')}, fr'), isNull);
     });
 
@@ -111,13 +114,17 @@ void main() {
     });
   });
 
-  test('a problem uses the messages of the language of Accept-Language, with Content-Language', () async {
+  test('a problem uses the messages of the language of Accept-Language', () async {
     final handled = await send(language: 'de-CH, en;q=0.5');
     expect(handled.response.status, 422);
     expect(problem(handled)['title'], 'Die Anfrage kann nicht verarbeitet werden');
     expect(message(handled), 'Erforderlich');
-    expect(handled.response.headers.first('content-language'), 'de');
-    expect(handled.response.headers.values('vary'), contains('Accept-Language'));
+  });
+
+  test('a problem in a language gives Content-Language, and varies on Accept-Language', () async {
+    final headers = (await send(language: 'de-CH, en;q=0.5')).response.headers;
+    expect(headers.first('content-language'), 'de');
+    expect(headers.values('vary'), contains('Accept-Language'));
   });
 
   test('a language that the app does not have gives the default messages, not a 406', () async {

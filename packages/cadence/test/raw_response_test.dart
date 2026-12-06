@@ -59,21 +59,18 @@ void main() {
       expect(response.body.length, 0);
     });
 
-    test('the status getters follow the status class', () {
-      const cases = {
-        200: (StatusClass.success, true, false, false),
-        304: (StatusClass.redirection, false, false, false),
-        404: (StatusClass.clientError, false, true, false),
-        503: (StatusClass.serverError, false, false, true),
-      };
-      for (final MapEntry(key: status, value: (statusClass, success, client, server)) in cases.entries) {
+    for (final (status, statusClass, success, client, server) in [
+      (200, StatusClass.success, true, false, false),
+      (304, StatusClass.redirection, false, false, false),
+      (404, StatusClass.clientError, false, true, false),
+      (503, StatusClass.serverError, false, false, true),
+    ]) {
+      test('the status getters of $status follow the status class', () {
         final response = RawResponse(status: status);
-        expect(response.statusClass, statusClass, reason: '$status');
-        expect(response.isSuccess, success, reason: '$status');
-        expect(response.isClientError, client, reason: '$status');
-        expect(response.isServerError, server, reason: '$status');
-      }
-    });
+        expect(response.statusClass, statusClass);
+        expect((response.isSuccess, response.isClientError, response.isServerError), (success, client, server));
+      });
+    }
 
     test('a switch can read the status getters', () {
       String describe(RawResponse response) => switch (response) {
