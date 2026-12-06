@@ -289,7 +289,7 @@ void main() {
       expect(access.isNone, isFalse);
     });
 
-    test('put requires If-Match by default, and the other methods do not', () {
+    test('put requires If-Match by default', () {
       const put = Endpoint<String>.put(
         '/products/:productId',
         name: 'ReplaceProduct',
@@ -298,6 +298,9 @@ void main() {
         responses: {},
       );
       expect(put.preconditions, Preconditions.ifMatchRequired);
+    });
+
+    test('put keeps the preconditions that the declaration gives', () {
       const relaxed = Endpoint<String>.put(
         '/products/:productId',
         name: 'ReplaceProduct',
@@ -307,14 +310,17 @@ void main() {
         responses: {},
       );
       expect(relaxed.preconditions, Preconditions.none);
-      for (final (endpoint, _) in methodTable) {
-        if (endpoint.method != HttpMethod.put) expect(endpoint.preconditions, Preconditions.none);
-      }
     });
+
+    for (final (endpoint, method) in methodTable.where((entry) => entry.$2 != HttpMethod.put)) {
+      test('${method.value} requires no precondition by default', () {
+        expect(endpoint.preconditions, Preconditions.none);
+      });
+    }
   });
 
   group('idempotency, body limit and consumes', () {
-    test('required and optional have the default header and retention', () {
+    test('required has the default header and retention', () {
       const required = Idempotency.required();
       expect(
         (required.mode, required.header, required.retention),
@@ -325,6 +331,9 @@ void main() {
         ),
       );
       expect((required.usesKeys, required.reason), (true, null));
+    });
+
+    test('optional keeps the header and the retention that the declaration gives', () {
       const optional = Idempotency.optional(header: 'x-request-key', retention: Duration(hours: 1));
       expect(
         (optional.mode, optional.header, optional.retention),
@@ -337,12 +346,19 @@ void main() {
       expect(optional.usesKeys, isTrue);
     });
 
-    test('the key comes from the header by default, or from the source that the declaration gives', () {
+    test('the key comes from the header by default', () {
       const byHeader = Idempotency.required(header: 'X-Request-Key');
       expect(byHeader.key, isA<HeaderKeySource>().having((source) => source.name, 'name', 'X-Request-Key'));
       expect(byHeader.key.at.pointer, '/header/x-request-key');
+    });
+
+    test('the key comes from the source that the declaration gives', () {
       const byBody = Idempotency.required(key: IdempotencyKeySource.body('id'), retention: Duration(days: 7));
       expect(byBody.key.at.pointer, '/body/id');
+    });
+
+    test('toString gives the source of the key and the retention', () {
+      const byBody = Idempotency.required(key: IdempotencyKeySource.body('id'), retention: Duration(days: 7));
       expect(byBody.toString(), 'Idempotency.required(body id, 168:00:00.000000)');
       expect(const Idempotency.required().toString(), contains('idempotency-key'));
     });
@@ -351,23 +367,27 @@ void main() {
       const search = Idempotency.notApplicable(reason: 'a search');
       expect((search.mode, search.reason, search.usesKeys), (IdempotencyMode.notApplicable, 'a search', false));
       expect(search.toString(), 'Idempotency.notApplicable(a search)');
+    });
+
+    test('none uses no keys', () {
       expect((Idempotency.none.usesKeys, Idempotency.none.toString()), (false, 'Idempotency.none'));
     });
 
-    test(
-      'get, head, put and delete use no keys by default; post and patch keep their declaration; patch takes a merge patch',
-      () {
-        for (final (endpoint, method) in methodTable) {
-          final expected = switch (method) {
-            HttpMethod.post || HttpMethod.patch => IdempotencyMode.notApplicable,
-            _ => IdempotencyMode.none,
-          };
-          expect(endpoint.idempotency.mode, expected, reason: method.value);
-          final consumes = method == HttpMethod.patch ? Endpoint.mergePatch : null;
-          expect((endpoint.maxBodyBytes, endpoint.consumes), (null, consumes), reason: method.value);
-        }
-      },
-    );
+    for (final (endpoint, method) in methodTable) {
+      final (mode, consumes) = switch (method) {
+        HttpMethod.post => (IdempotencyMode.notApplicable, null),
+        HttpMethod.patch => (IdempotencyMode.notApplicable, Endpoint.mergePatch),
+        _ => (IdempotencyMode.none, null),
+      };
+
+      test('${method.value} has the idempotency ${mode.name} of its declaration or default', () {
+        expect(endpoint.idempotency.mode, mode);
+      });
+
+      test('${method.value} has no body limit, and consumes ${consumes ?? 'any media type'}', () {
+        expect((endpoint.maxBodyBytes, endpoint.consumes), (null, consumes));
+      });
+    }
 
     test('the CreateProduct endpoint keeps the body limit and the media types', () {
       const createProduct = Endpoint<String>.post(
@@ -391,10 +411,13 @@ void main() {
   group('issues', () {
     test('an endpoint declares no issues by default', () {
       expect(getProduct.issues, isEmpty);
-      for (final (endpoint, method) in methodTable) {
-        expect(endpoint.issues, isEmpty, reason: method.value);
-      }
     });
+
+    for (final (endpoint, method) in methodTable) {
+      test('${method.value} declares no issues by default', () {
+        expect(endpoint.issues, isEmpty);
+      });
+    }
 
     test('the CreateProduct endpoint lists its domain and gate kinds, with a shared set', () {
       const createProduct = Endpoint<String>.post(

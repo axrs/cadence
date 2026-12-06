@@ -12,20 +12,20 @@ void main() {
       expect(ApiVersion.parse(.dated, '2026-12-01').valueOrNull, december);
     });
 
-    test('parse gives InvalidFormat with the received text for a text that is not a version', () {
-      for (final (raw, scheme) in [
-        ('v2', VersionScheme.major),
-        ('02', VersionScheme.major),
-        ('0', VersionScheme.major),
-        ('', VersionScheme.major),
-        ('2', VersionScheme.dated),
-        ('2026-02-30', VersionScheme.dated),
-      ]) {
+    for (final (raw, scheme) in [
+      ('v2', VersionScheme.major),
+      ('02', VersionScheme.major),
+      ('0', VersionScheme.major),
+      ('', VersionScheme.major),
+      ('2', VersionScheme.dated),
+      ('2026-02-30', VersionScheme.dated),
+    ]) {
+      test('parse gives InvalidFormat with the received text for "$raw", which is not a ${scheme.name} version', () {
         final issue = ApiVersion.parse(scheme, raw).issuesOrNull!.single;
-        expect(issue.kind, const InvalidFormat(.apiVersion), reason: raw);
+        expect(issue.kind, const InvalidFormat(.apiVersion));
         expect(issue.received, isA<Recorded>().having((r) => r.value, 'value', raw));
-      }
-    });
+      });
+    }
 
     test('versions compare by number or by date, and a major version comes before a dated version', () {
       expect([v2, december, v1]..sort(), [v1, v2, december]);
@@ -93,17 +93,15 @@ void main() {
     const second = Contract<String>(name: 'Second', schema: TextRule(), toData: _same);
     const spec = ResponseSpec.byVersion([(v2, first), (ApiVersion.major(4), second)]);
 
-    test('gives the contract of the latest entry on or before the version', () {
-      expect(spec.isByVersion, isTrue);
-      expect(spec.contract, isNull);
-      expect(
-        [
-          for (final major in [1, 2, 3, 4, 5]) spec.contractFor(ApiVersion.major(major))?.name,
-        ],
-        [null, 'First', 'First', 'Second', 'Second'],
-      );
-      expect(spec.isProblem, isFalse);
+    test('is by version, has no single contract, and is not a problem', () {
+      expect((spec.isByVersion, spec.contract, spec.isProblem), (true, null, false));
     });
+
+    for (final (major, name) in [(1, null), (2, 'First'), (3, 'First'), (4, 'Second'), (5, 'Second')]) {
+      test('gives the contract ${name ?? 'null'} of the latest entry on or before the version $major', () {
+        expect(spec.contractFor(ApiVersion.major(major))?.name, name);
+      });
+    }
 
     test('a response that is not by version gives its contract for each version', () {
       expect(const ResponseSpec.of(first).contractFor(v1)?.name, 'First');
@@ -119,40 +117,44 @@ void main() {
   group('the version kinds', () {
     final retired = VersionRetired(v1, DateTime.utc(2027, 6, 30));
 
-    test('have their codes, their statuses and their params', () {
-      final kinds = <IssueKind>[
+    for (final (kind, code, status, params) in <(IssueKind, String, int, Map<String, Object?>)>[
+      (
         const VersionRequired(['path /v{version}', 'header api-version']),
+        'cadence.version_required',
+        400,
+        {
+          'sources': ['path /v{version}', 'header api-version'],
+        },
+      ),
+      (
         const UnsupportedVersion(ApiVersion.major(9), [v1, v2]),
+        'cadence.unsupported_version',
+        400,
+        {
+          'requested': '9',
+          'supported': ['1', '2'],
+        },
+      ),
+      (
         const VersionConflict({'path': '2', 'header api-version': '1'}),
-        retired,
-      ];
-      expect(
-        [for (final kind in kinds) (kind.code, kind.status)],
-        [
-          ('cadence.version_required', 400),
-          ('cadence.unsupported_version', 400),
-          ('cadence.version_conflict', 400),
-          ('cadence.version_retired', 410),
-        ],
-      );
-      expect(
-        [for (final kind in kinds) kind.params],
-        [
-          {
-            'sources': ['path /v{version}', 'header api-version'],
-          },
-          {
-            'requested': '9',
-            'supported': ['1', '2'],
-          },
-          {
-            'values': {'path': '2', 'header api-version': '1'},
-          },
-          {'version': '1', 'sunset': '2027-06-30T00:00:00.000Z'},
-        ],
-      );
-      expect(kinds.map((kind) => kind.defaultSource).toSet(), {IssueSource.header});
-    });
+        'cadence.version_conflict',
+        400,
+        {
+          'values': {'path': '2', 'header api-version': '1'},
+        },
+      ),
+      (
+        VersionRetired(v1, DateTime.utc(2027, 6, 30)),
+        'cadence.version_retired',
+        410,
+        {'version': '1', 'sunset': '2027-06-30T00:00:00.000Z'},
+      ),
+    ]) {
+      test('$code has the status $status, its params, and the source header', () {
+        expect((kind.code, kind.status, kind.defaultSource), (code, status, IssueSource.header));
+        expect(kind.params, params);
+      });
+    }
 
     test('have English messages', () {
       const english = EnglishIssueMessages();

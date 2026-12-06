@@ -260,28 +260,22 @@ void main() {
       );
     });
 
-    test('an operator that the field does not accept is NotOneOf with the accepted operators', () {
-      expect(
-        issuesOf({
-          'filter[price][eq]': ['10'],
-        }),
-        [
-          at(const NotOneOf(['gte', 'lte']), '/query/filter/price/eq'),
-        ],
-      );
-      expect(
-        issuesOf({
-          'filter[price]': ['10'],
-        }).single.$3,
-        '/query/filter/price/eq',
-        reason: 'the shorthand is eq',
-      );
-      expect(
-        issuesOf({
-          'filter[price][like]': ['1'],
-        }).single,
-        at(const NotOneOf(['gte', 'lte']), '/query/filter/price/like'),
-      );
+    for (final operator in ['eq', 'like']) {
+      test('the operator $operator, which the field does not accept, is NotOneOf with the accepted operators', () {
+        final issues = issuesOf({
+          'filter[price][$operator]': ['1'],
+        });
+        expect(issues, [
+          at(const NotOneOf(['gte', 'lte']), '/query/filter/price/$operator'),
+        ]);
+      });
+    }
+
+    test('the shorthand is eq, so the issue is at the operator eq', () {
+      final issues = issuesOf({
+        'filter[price]': ['10'],
+      });
+      expect(issues.single.$3, '/query/filter/price/eq');
     });
 
     test('an unknown filter is UnknownField with DidYouMean, and a bad key is UnknownField', () {

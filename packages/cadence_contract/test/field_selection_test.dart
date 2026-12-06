@@ -27,38 +27,48 @@ void main() {
     });
 
     test('an excluded path that the endpoint does not allow, and a - with no path, are issues', () {
-      final issues = selection.select('-cost,-,name').issuesOrNull;
-      expect([for (final issue in issues ?? const <Issue>[]) issue.kind.params['path']], ['-cost', '-']);
+      final issues = selection.select('-cost,-,name').issuesOrNull!;
+      expect(issues.map((issue) => issue.kind.params['path']), ['-cost', '-']);
     });
 
-    test('each path that the endpoint does not allow is an issue at /query/fields, with status 400', () {
+    test('each path that the endpoint does not allow is an issue at /query/fields', () {
+      final issues = selection.select('name,cost,price').issuesOrNull!;
+      expect(issues.map((issue) => (issue.code, issue.at.pointer, issue.kind.params['path'])), [
+        ('cadence.field_not_selectable', '/query/fields', 'cost'),
+        ('cadence.field_not_selectable', '/query/fields', 'price'),
+      ]);
+    });
+
+    test('each issue lists the allowed paths', () {
       final issues = selection.select('name,cost,price').issuesOrNull!;
       expect(
-        [for (final issue in issues) (issue.code, issue.at.pointer, issue.kind.params['path'])],
-        [
-          ('cadence.field_not_selectable', '/query/fields', 'cost'),
-          ('cadence.field_not_selectable', '/query/fields', 'price'),
-        ],
+        issues.map((issue) => issue.kind.params['allowed']),
+        everyElement(['name', 'price.amount', 'price.currency']),
       );
-      expect([
-        for (final issue in issues) issue.kind.params['allowed'],
-      ], everyElement(['name', 'price.amount', 'price.currency']));
-      expect({for (final issue in issues) issue.source}, {IssueSource.query});
+    });
+
+    test('the issues are of the query, with status 400', () {
+      final issues = selection.select('name,cost,price').issuesOrNull!;
+      expect(issues.map((issue) => issue.source).toSet(), {IssueSource.query});
       expect(issues.status, 400);
     });
 
-    test('a repeated unknown path gives one issue, and more than maxIssues issues stop with TooManyIssues', () {
+    test('a repeated unknown path gives one issue', () {
       expect(selection.select('cost,cost, cost,-cost').issuesOrNull, hasLength(2));
+    });
+
+    test('more than maxIssues issues stop with TooManyIssues', () {
       final query = [for (var i = 0; i < 4000; i++) 'x$i'].join(',');
       final issues = selection.select(query, maxIssues: 5).issuesOrNull!;
-      expect(
-        [for (final issue in issues) issue.code],
-        [
-          ...List.filled(5, 'cadence.field_not_selectable'),
-          'cadence.too_many_issues',
-        ],
-      );
-      expect(selection.select(query).issuesOrNull, hasLength(101), reason: 'the default maximum is 100');
+      expect(issues.map((issue) => issue.code), [
+        ...List.filled(5, 'cadence.field_not_selectable'),
+        'cadence.too_many_issues',
+      ]);
+    });
+
+    test('the default maximum of issues is 100', () {
+      final query = [for (var i = 0; i < 4000; i++) 'x$i'].join(',');
+      expect(selection.select(query).issuesOrNull, hasLength(101));
     });
 
     test('a repeated path is kept one time in each list, at its first place', () {

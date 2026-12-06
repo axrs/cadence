@@ -36,6 +36,85 @@ final class IncomingGetProduct {
   );
 }
 
+/// The description of the contract of GetProduct.
+const getProductDescription = <String, Object?>{
+  'name': 'IncomingGetProduct',
+  'type': 'request',
+  'constraints': {'body': 'none'},
+  'children': {
+    'path': {
+      'type': 'object',
+      'constraints': {
+        'required': ['productId'],
+      },
+      'children': {
+        'productId': {
+          'type': 'string',
+          'constraints': {'pattern': '^prd_', 'patternName': 'product_id'},
+        },
+      },
+    },
+    'query': {
+      'type': 'object',
+      'children': {
+        'include': {
+          'type': 'list',
+          'constraints': {'csv': true, 'unique': true},
+          'children': {
+            'item': {
+              'type': 'string',
+              'constraints': {
+                'enum': ['images', 'availability'],
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+/// The description of the query of [noteContract].
+const noteQueryDescription = <String, Object?>{
+  'type': 'object',
+  'constraints': {'strict': true},
+  'children': {
+    'q': {'type': 'string'},
+    'limit': {
+      'type': 'integer',
+      'constraints': {'default': 20},
+    },
+  },
+};
+
+/// A contract with each kind of read. The builder calls [onBuild].
+RequestContract<void> noteContract(void Function() onBuild) => RequestContract<void>(
+  name: 'IncomingNote',
+  body: .required,
+  strictQuery: true,
+  read: (r) {
+    r
+      ..query('q', const TextRule())
+      ..queryOr('limit', const Integer(), 20)
+      ..header('X-Trace', const TextRule())
+      ..cookie('session', const TextRule())
+      ..body(const TextRule());
+    return r.build(onBuild);
+  },
+);
+
+/// A contract that reads three integers from the query: `q0`, `q1` and `q2`.
+final threeIntegers = RequestContract<Object?>(
+  name: 'Many',
+  read: (r) {
+    r
+      ..query('q0', const Integer())
+      ..query('q1', const Integer())
+      ..query('q2', const Integer());
+    return r.build(() => null);
+  },
+);
+
 void main() {
   group('GetProduct', () {
     test('reads the path and the query', () {
@@ -232,23 +311,16 @@ void main() {
     });
 
     test('the issues are capped by maxIssues of the policy', () {
-      final contract = RequestContract<Object?>(
-        name: 'Many',
-        read: (r) {
-          for (var i = 0; i < 5; i++) {
-            r.query('q$i', const Integer());
-          }
-          return r.build(() => null);
+      const parts = RequestParts(
+        query: {
+          'q0': ['x'],
+          'q1': ['x'],
+          'q2': ['x'],
         },
       );
-      final result = contract.parse(
-        RequestParts(
-          query: {
-            for (var i = 0; i < 5; i++) 'q$i': const ['x'],
-          },
-        ),
-        policy: const ContractPolicy(maxIssues: 2),
-      );
+
+      final result = threeIntegers.parse(parts, policy: const ContractPolicy(maxIssues: 2));
+
       expect(result.issuesOrNull!.map((issue) => issue.code), [
         'cadence.type_mismatch',
         'cadence.type_mismatch',
@@ -256,12 +328,15 @@ void main() {
       ]);
     });
 
-    test('a builder that throws gives Unexpected, and parse does not throw', () {
+    test('build does not call the builder if a read failed', () {
       final result = readWith((r) {
         final id = r.path('id', const TextRule());
         return r.build(() => id.value);
       }, const RequestParts());
       expect(result.issuesOrNull!.single.code, 'cadence.required');
+    });
+
+    test('a read function that throws gives Unexpected, and parse does not throw', () {
       final thrown = readWith((r) {
         // The value of a field that did not pass throws.
         return Pass(r.path('id', const TextRule()).value);
@@ -274,103 +349,52 @@ void main() {
     const name = Contract<String>(name: 'Name', schema: TextRule(minLength: 1), toData: _same);
     const contract = RequestContract.body(name, name: 'IncomingName');
 
-    test('reads the body with the contract, and the body is required', () {
+    test('reads the body with the contract', () {
       expect(contract.parse(const RequestParts(body: DecodedBody('Ada'))).valueOrNull, 'Ada');
-      expect(contract.body, BodyRule.required);
-      expect(
-        [for (final issue in contract.parse(const RequestParts()).issuesOrNull ?? const <Issue>[]) issue.code],
-        ['cadence.required'],
-      );
-      expect(
-        [
-          for (final issue in contract.parse(const RequestParts(body: DecodedBody(''))).issuesOrNull ?? const <Issue>[])
-            issue.pointer,
-        ],
-        ['/body'],
-      );
     });
 
-    test('makes the body of a client request, and describes the body', () {
+    test('requires the body', () {
+      expect(contract.body, BodyRule.required);
+      expect(contract.parse(const RequestParts()).issuesOrNull!.map((issue) => issue.code), ['cadence.required']);
+    });
+
+    test('an issue of the contract is at /body', () {
+      final issues = contract.parse(const RequestParts(body: DecodedBody(''))).issuesOrNull!;
+      expect(issues.map((issue) => issue.pointer), ['/body']);
+    });
+
+    test('makes the body of a client request', () {
       expect(contract.toRequest?.call('Ada').body, 'Ada');
+    });
+
+    test('describes the body', () {
       expect(contract.describe().children.keys, ['body']);
     });
   });
 
   group('describe', () {
     test('describes the path and the query of GetProduct', () {
-      expect(IncomingGetProduct.contract.describe().toData(), {
-        'name': 'IncomingGetProduct',
-        'type': 'request',
-        'constraints': {'body': 'none'},
-        'children': {
-          'path': {
-            'type': 'object',
-            'constraints': {
-              'required': ['productId'],
-            },
-            'children': {
-              'productId': {
-                'type': 'string',
-                'constraints': {'pattern': '^prd_', 'patternName': 'product_id'},
-              },
-            },
-          },
-          'query': {
-            'type': 'object',
-            'children': {
-              'include': {
-                'type': 'list',
-                'constraints': {'csv': true, 'unique': true},
-                'children': {
-                  'item': {
-                    'type': 'string',
-                    'constraints': {
-                      'enum': ['images', 'availability'],
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      });
+      expect(IncomingGetProduct.contract.describe().toData(), getProductDescription);
     });
 
-    test('describes each kind of read, and does not call build', () {
-      var built = false;
-      final contract = RequestContract<void>(
-        name: 'IncomingNote',
-        body: .required,
-        strictQuery: true,
-        read: (r) {
-          r
-            ..query('q', const TextRule())
-            ..queryOr('limit', const Integer(), 20)
-            ..header('X-Trace', const TextRule())
-            ..cookie('session', const TextRule())
-            ..body(const TextRule());
-          return r.build(() => built = true);
-        },
-      );
-      final children = contract.describe().toData()['children']! as Map<String, Object?>;
-      expect(built, isFalse);
+    test('describes each kind of read', () {
+      final children = noteContract(() {}).describe().toData()['children']! as Map<String, Object?>;
       expect(children.keys, ['query', 'headers', 'cookies', 'body']);
-      expect(children['query'], {
-        'type': 'object',
-        'constraints': {'strict': true},
-        'children': {
-          'q': {'type': 'string'},
-          'limit': {
-            'type': 'integer',
-            'constraints': {'default': 20},
-          },
-        },
-      });
+      expect(children['query'], noteQueryDescription);
       expect((children['headers']! as Map)['children'], {
         'x-trace': {'type': 'string'},
       });
       expect(children['body'], {'type': 'string'});
-      expect(contract.describe().toData()['constraints'], {'body': 'required'});
+    });
+
+    test('describes the body rule', () {
+      expect(noteContract(() {}).describe().toData()['constraints'], {'body': 'required'});
+    });
+
+    test('describe does not call build', () {
+      var built = false;
+      noteContract(() => built = true).describe();
+      expect(built, isFalse);
     });
 
     test('keeps the reads before a value that the read function uses before build', () {
