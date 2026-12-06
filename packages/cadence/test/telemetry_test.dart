@@ -24,6 +24,16 @@ DecisionTrace trace(int status, Node node, {Duration took = const Duration(micro
   return rec.finish(status: status, terminalNode: node, endpoint: 'GetProduct', routeTemplate: '/products/{id}');
 }
 
+/// Fields with values that text and logfmt must put in quotes, a list, `null` and a `bool`.
+const quotedFields = <String, Object?>{
+  'q': 'x=1',
+  'quote': 'say "hi"',
+  'empty': '',
+  'list': [1, 'two'],
+  'none': null,
+  'ok': true,
+};
+
 void main() {
   group('Logger', () {
     test('writes one JSON object on one line, with the keys in a fixed sequence', () {
@@ -73,28 +83,31 @@ void main() {
       Logger.none().fatal('x');
     });
 
-    test('writes the Data wrappers as JSON values', () {
+    for (final (key, value, json) in [
+      ('at', DataTimestamp(_time), '2026-12-07T09:30:00.000Z'),
+      ('bytes', DataBytes([1, 2, 3]), 'AQID'),
+      ('amount', DataDecimal.parse('19.90').valueOrNull, '19.90'),
+      ('small', BigInt.from(42), 42),
+      ('big', BigInt.two.pow(64), '18446744073709551616'),
+      ('nan', double.nan, 'NaN'),
+    ]) {
+      test('writes the value of $key as the JSON value $json', () {
+        final (logger, lines) = capture();
+        logger.info('x', fields: {key: value});
+        expect(decode(lines.single), containsPair(key, json));
+      });
+    }
+
+    test('writes the Data wrappers in a list as JSON values', () {
       final (logger, lines) = capture();
       logger.info(
         'x',
         fields: {
-          'at': DataTimestamp(_time),
-          'bytes': DataBytes([1, 2, 3]),
-          'amount': DataDecimal.parse('19.90').valueOrNull,
-          'small': BigInt.from(42),
-          'big': BigInt.two.pow(64),
-          'nan': double.nan,
           'nested': [
             {'at': DataTimestamp(_time)},
           ],
         },
       );
-      expect(decode(lines.single), containsPair('at', '2026-12-07T09:30:00.000Z'));
-      expect(decode(lines.single), containsPair('bytes', 'AQID'));
-      expect(decode(lines.single), containsPair('amount', '19.90'));
-      expect(decode(lines.single), containsPair('small', 42));
-      expect(decode(lines.single), containsPair('big', '18446744073709551616'));
-      expect(decode(lines.single), containsPair('nan', 'NaN'));
       expect(decode(lines.single)['nested'], [
         {'at': '2026-12-07T09:30:00.000Z'},
       ]);
@@ -122,18 +135,23 @@ void main() {
       });
     });
 
-    test('the level depends on the status', () {
-      LogLevel levelOf(int status, {bool logBadRequests = false}) =>
-          RequestSummary.of(trace(status, .toContent)).level(logBadRequests: logBadRequests);
-      for (final status in [200, 204, 304, 400, 401, 403, 409, 422]) {
-        expect(levelOf(status), LogLevel.info, reason: '$status');
+    LogLevel levelOf(int status, {bool logBadRequests = false}) =>
+        RequestSummary.of(trace(status, .toContent)).level(logBadRequests: logBadRequests);
+
+    for (final (statuses, level) in [
+      ([200, 204, 304, 400, 401, 403, 409, 422], LogLevel.info),
+      ([402, 404, 406, 410, 412, 413, 415, 428, 429], LogLevel.warn),
+      ([500, 504], LogLevel.error),
+    ]) {
+      for (final status in statuses) {
+        test('the level of $status is ${level.name}', () {
+          expect(levelOf(status), level);
+        });
       }
-      for (final status in [402, 404, 406, 410, 412, 413, 415, 428, 429]) {
-        expect(levelOf(status), LogLevel.warn, reason: '$status');
-      }
+    }
+
+    test('the level of 400 is warn if the app logs the bad requests', () {
       expect(levelOf(400, logBadRequests: true), LogLevel.warn);
-      expect(levelOf(500), LogLevel.error);
-      expect(levelOf(504), LogLevel.error);
     });
 
     test('writes one line without the trace for a status below 500', () {
@@ -188,28 +206,25 @@ void main() {
       );
     });
 
-    test('text and logfmt put a value with a space, =, a quote or a backslash in quotes, and a list in JSON', () {
-      final (logger, lines) = formats();
-      logger.warn(
-        'a b',
-        fields: {
-          'q': 'x=1',
-          'quote': 'say "hi"',
-          'empty': '',
-          'list': [1, 'two'],
-          'none': null,
-          'ok': true,
-        },
-      );
+    group('a value with a space, =, a quote or a backslash, and a list', () {
       const pairs = r'q="x=1" quote="say \"hi\"" empty="" list="[1,\"two\"]" none=null ok=true';
-      expect(lines[LogFormat.text]!.single, '2026-12-08T10:15:00.123Z WARN  req_7 GET /products/prd_1 a b $pairs');
-      expect(
-        lines[LogFormat.logfmt]!.single,
-        endsWith(
-          'message="a b" requestId=req_7 traceId=trace_7 method=GET '
-          'path=/products/prd_1 $pairs',
-        ),
-      );
+      late Map<LogFormat, List<String>> lines;
+      setUp(() {
+        final (logger, written) = formats();
+        logger.warn('a b', fields: quotedFields);
+        lines = written;
+      });
+
+      test('are in quotes in text, and the list is JSON', () {
+        expect(lines[LogFormat.text]!.single, '2026-12-08T10:15:00.123Z WARN  req_7 GET /products/prd_1 a b $pairs');
+      });
+
+      test('are in quotes in logfmt, and the list is JSON', () {
+        expect(
+          lines[LogFormat.logfmt]!.single,
+          endsWith('message="a b" requestId=req_7 traceId=trace_7 method=GET path=/products/prd_1 $pairs'),
+        );
+      });
     });
 
     test('each output writes only the levels at its minimum or higher, and a writer that throws stops only its '
@@ -228,25 +243,28 @@ void main() {
       expect(person, ['2026-12-07T09:30:00.000Z ERROR c']);
     });
 
-    test('the redaction applies before each output gets the record: each text is bounded', () {
-      final (logger, lines) = formats();
-      logger.info('long', fields: {'note': 'a' * 300});
-      for (final format in LogFormat.values) {
-        expect(lines[format]!.single, contains('(300 characters)'), reason: format.name);
-        expect(lines[format]!.single, isNot(contains('a' * 257)), reason: format.name);
-      }
-    });
+    for (final format in LogFormat.values) {
+      test('the redaction applies before the output ${format.name} gets the record: each text is bounded', () {
+        final (logger, lines) = formats();
+        logger.info('long', fields: {'note': 'a' * 300});
+        expect(lines[format]!.single, contains('(300 characters)'));
+        expect(lines[format]!.single, isNot(contains('a' * 257)));
+      });
+    }
   });
 
   group('Observability', () {
-    test('stdout writes JSON logs with print, at the level info and higher', () {
-      for (final policy in [const Observability.stdout().logs, const Observability().logs, const LogPolicy()]) {
+    for (final (name, policy) in [
+      ('Observability.stdout', const Observability.stdout().logs),
+      ('Observability', const Observability().logs),
+      ('LogPolicy', const LogPolicy()),
+    ]) {
+      test('$name writes JSON logs with print, at the level info and higher', () {
         final output = policy.outputs.single;
         expect(output.write, same(print));
-        expect(output.format, LogFormat.jsonl);
-        expect(output.minLevel, LogLevel.info);
-      }
-    });
+        expect((output.format, output.minLevel), (LogFormat.jsonl, LogLevel.info));
+      });
+    }
 
     test('a log policy gives a logger with its writer and the context', () {
       final lines = <String>[];
