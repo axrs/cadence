@@ -21,6 +21,12 @@ String? reasonOf(AuthOutcome outcome) => switch (outcome) {
   Anonymous() || Authenticated() => null,
 };
 
+/// The two places of an API key in a request: the header x-api-key, and a Bearer credential.
+final _keyPlaces = <(String, Map<String, Object> Function(ApiKey))>[
+  ('x-api-key', (key) => {'x-api-key': '$key'}),
+  ('Bearer', (key) => {'authorization': 'Bearer $key'}),
+];
+
 void main() {
   late MkClock clock;
   late ApiKeyIssuer issuer;
@@ -47,76 +53,86 @@ void main() {
     return issued.key;
   }
 
-  test('the issuer makes a key in the format, and keeps only the hash of the secret', () {
+  test('the issuer makes a key in the format', () {
     final (:key, :stored) = issuer.issue(owner: 'acct_1', scopes: {'orders:read'});
     expect('$key', matches(RegExp(r'^sk_live_[0-9a-z]{20}_[0-9A-Za-z]{43}$')));
     expect(ApiKey.parse('$key')?.secret, key.secret);
+  });
+
+  test('the issuer keeps only the hash of the secret, with the owner, the time and the scopes', () {
+    final (:key, :stored) = issuer.issue(owner: 'acct_1', scopes: {'orders:read'});
     expect((stored.keyId, stored.owner, stored.createdAt), (key.keyId, 'acct_1', now));
     expect(stored.scopes, {'orders:read'});
     expect(stored.secretHash, ApiKey.hashOf(key.secret));
     expect('$stored', isNot(contains(key.secret)));
   });
 
-  test('ApiKey.parse refuses a text that is not a key', () {
-    for (final text in [
-      '',
-      'sk_live',
-      'pk_live_abcdefgh_${'a' * 32}',
-      'sk_live_abcdefgh_short',
-      'sk_LIVE_abcdefgh_${'a' * 32}',
-    ]) {
-      expect(ApiKey.parse(text), isNull, reason: text);
-    }
-  });
+  for (final text in [
+    '',
+    'sk_live',
+    'pk_live_abcdefgh_${'a' * 32}',
+    'sk_live_abcdefgh_short',
+    'sk_LIVE_abcdefgh_${'a' * 32}',
+  ]) {
+    test('ApiKey.parse refuses "$text", which is not a key', () {
+      expect(ApiKey.parse(text), isNull);
+    });
+  }
 
-  test('a correct key in x-api-key or in Bearer gives the identity of the key', () async {
-    final key = add(scopes: {'orders:read'});
-    for (final headers in [
-      {'x-api-key': '$key'},
-      {'authorization': 'Bearer $key'},
-    ]) {
-      final identity = (await authenticator().authenticate(request(headers), 'd') as Authenticated).identity;
+  for (final (place, headersOf) in _keyPlaces) {
+    test('a correct key in $place gives the identity of the key', () async {
+      final key = add(scopes: {'orders:read'});
+      final identity = (await authenticator().authenticate(request(headersOf(key)), 'd') as Authenticated).identity;
       expect(
         (identity.subject, identity.kind, identity.issuer),
         ('key:${key.keyId}', CredentialKind.apiKey, 'api_key'),
       );
       expect(identity.scopes, {'orders:read'});
       expect(identity.claims, {'keyId': key.keyId, 'owner': 'acct_1'});
-    }
-  });
+    });
+  }
 
-  test('a request with no key, or with a JWT, is anonymous with a challenge', () async {
-    for (final headers in [
-      <String, Object>{},
-      {'authorization': 'Bearer eyJhbGciOi.x.y'},
-    ]) {
+  for (final (name, headers) in <(String, Map<String, Object>)>[
+    ('no key', {}),
+    ('a JWT', {'authorization': 'Bearer eyJhbGciOi.x.y'}),
+  ]) {
+    test('a request with $name is anonymous with a challenge', () async {
       final outcome = await authenticator().authenticate(request(headers), 'd');
       expect((outcome as Anonymous).challenges, ['ApiKey header="x-api-key"']);
-    }
-  });
+    });
+  }
 
-  test('each bad key is the same 401, and only the reason differs', () async {
-    final key = add();
-    final expired = add(expiresAt: now);
-    final test = ApiKeyIssuer(environment: 'test', random: Random(3)).issue(owner: 'acct_1');
-    store[test.key.keyId] = test.stored;
-    final cases = {
-      'sk_live': 'malformed',
-      'sk_live_${'0' * 20}_${'A' * 43}': 'unknown_key',
-      'sk_live_${key.keyId}_${'A' * 43}': 'secret',
-      'sk_test_${key.keyId}_${key.secret}': 'environment',
-      '$expired': 'expired',
-    };
-    for (final MapEntry(key: text, value: reason) in cases.entries) {
+  for (final (reason, textOf) in <(String, String Function(ApiKey key, ApiKey expired))>[
+    ('malformed', (_, _) => 'sk_live'),
+    ('unknown_key', (_, _) => 'sk_live_${'0' * 20}_${'A' * 43}'),
+    ('secret', (key, _) => 'sk_live_${key.keyId}_${'A' * 43}'),
+    ('environment', (key, _) => 'sk_test_${key.keyId}_${key.secret}'),
+    ('expired', (_, expired) => '$expired'),
+  ]) {
+    test('a bad key with the reason $reason is the same 401 as each other bad key', () async {
+      final text = textOf(add(), add(expiresAt: now));
       final outcome = await authenticator().authenticate(request({'x-api-key': text}), 'd');
-      expect(reasonOf(outcome), reason, reason: text);
+      expect(reasonOf(outcome), reason);
       expect((outcome as Refused).issues.single.code, 'cadence.authentication_invalid');
-    }
-    expect(
-      reasonOf(await authenticator(environment: 'live').authenticate(request({'x-api-key': '${test.key}'}), 'd')),
-      'environment',
-    );
-    expect(reasonOf(await authenticator().authenticate(request({'x-api-key': '${test.key}'}), 'd')), isNull);
+    });
+  }
+
+  group('a key of the environment test', () {
+    late ApiKey testKey;
+    setUp(() {
+      final issued = ApiKeyIssuer(environment: 'test', random: Random(3)).issue(owner: 'acct_1');
+      store[issued.key.keyId] = issued.stored;
+      testKey = issued.key;
+    });
+
+    test('is refused by an authenticator of the environment live', () async {
+      final outcome = await authenticator(environment: 'live').authenticate(request({'x-api-key': '$testKey'}), 'd');
+      expect(reasonOf(outcome), 'environment');
+    });
+
+    test('passes an authenticator with no environment', () async {
+      expect(reasonOf(await authenticator().authenticate(request({'x-api-key': '$testKey'}), 'd')), isNull);
+    });
   });
 
   test('two keys in one request are malformed', () async {
@@ -141,10 +157,10 @@ void main() {
   test('the last use is written at most one time each minute for each key', () async {
     final key = add();
     final auth = authenticator();
-    for (var i = 0; i < 3; i++) {
+    await Future.forEach([1, 2, 3], (_) async {
       await auth.authenticate(request({'x-api-key': '$key'}), 'd');
       clock.advance(const Duration(seconds: 20));
-    }
+    });
     expect(touches, [(key.keyId, now)]);
     await auth.authenticate(request({'x-api-key': '$key'}), 'd');
     expect(touches.last, (key.keyId, now.add(const Duration(minutes: 1))));

@@ -50,7 +50,7 @@ void main() {
       }, []),
     );
     expect(
-      [for (final issue in checked.issuesOrNull!) (issue.code, issue.at.pointer)],
+      checked.issuesOrNull!.map((issue) => (issue.code, issue.at.pointer)),
       [
         ('cadence.not_one_of', '/issuer'),
         ('cadence.required', '/jwks_uri'),

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_contract/cadence_contract.dart';
@@ -43,15 +42,21 @@ void main() {
     edDsa = TestKey.ed25519();
   });
 
-  test('a token of each algorithm passes, and gives its claims', () {
-    for (final key in [rs256, ps256, es256, edDsa]) {
+  for (final (name, keyOf) in <(String, TestKey Function())>[
+    ('RS256', () => rs256),
+    ('PS256', () => ps256),
+    ('ES256', () => es256),
+    ('EdDSA', () => edDsa),
+  ]) {
+    test('a token of $name passes, and gives its claims', () {
+      final key = keyOf();
       final checked = verifier().verify(key.set, key.token(claims()));
-      expect(reasonOf(checked), isNull, reason: key.algorithm.id);
+      expect(reasonOf(checked), isNull);
       final jwt = checked.valueOrNull!;
       expect((jwt.algorithm, jwt.subject, jwt.header['kid']), (key.algorithm, 'stf_1', key.jwk['kid']));
       expect(jwt.expiresAt, DateTime.fromMillisecondsSinceEpoch((seconds + 300) * 1000, isUtc: true));
-    }
-  });
+    });
+  }
 
   test('a failure is a 401 authentication_invalid, and the reason is not in the params', () {
     final issue = verifier().verify(rs256.set, 'not-a-token').issuesOrNull!.single;
@@ -60,34 +65,35 @@ void main() {
     expect((issue.kind as AuthenticationInvalid).reason, 'malformed');
   });
 
-  test('a token that is not a correct compact JWS is malformed', () {
-    final good = rs256.token(claims()).split('.');
-    final tokens = [
-      '${good[0]}.${good[1]}',
-      '${good[0]}.${good[1]}.${good[2]}.x',
-      '${good[0]}.${good[1]}.',
-      '${good[0]}.${good[1]}.${good[2]}=',
-      '${good[0]}+.${good[1]}.${good[2]}',
-      '${part('text')}.${good[1]}.${good[2]}',
-      '${base64Url.encode(utf8.encode('{')).replaceAll('=', '')}.${good[1]}.${good[2]}',
-      rs256.token(
+  for (final (name, tokenOf) in <(String, String Function(List<String> good))>[
+    ('two parts', (good) => '${good[0]}.${good[1]}'),
+    ('four parts', (good) => '${good[0]}.${good[1]}.${good[2]}.x'),
+    ('an empty signature', (good) => '${good[0]}.${good[1]}.'),
+    ('padding', (good) => '${good[0]}.${good[1]}.${good[2]}='),
+    ('a character outside base64url', (good) => '${good[0]}+.${good[1]}.${good[2]}'),
+    ('a header that is not an object', (good) => '${part('text')}.${good[1]}.${good[2]}'),
+    (
+      'a header that is not JSON',
+      (good) => '${base64Url.encode(utf8.encode('{')).replaceAll('=', '')}.${good[1]}.${good[2]}',
+    ),
+    (
+      'a critical header',
+      (_) => rs256.token(
         claims(),
         header: {
           'crit': ['b64'],
         },
       ),
-      rs256.token(claims({'pad': 'x' * JwtVerifier.maxLength})),
-      'AB.AB.AB',
-      '${good[0]}.${good[1]}.AB',
-    ];
-    for (final token in tokens) {
-      expect(
-        reasonOf(verifier().verify(rs256.set, token)),
-        'malformed',
-        reason: token.substring(0, min(20, token.length)),
-      );
-    }
-  });
+    ),
+    ('a length over the limit', (_) => rs256.token(claims({'pad': 'x' * JwtVerifier.maxLength}))),
+    ('parts that are not JSON', (_) => 'AB.AB.AB'),
+    ('a short signature', (good) => '${good[0]}.${good[1]}.AB'),
+  ]) {
+    test('a token with $name is malformed', () {
+      final token = tokenOf(rs256.token(claims()).split('.'));
+      expect(reasonOf(verifier().verify(rs256.set, token)), 'malformed');
+    });
+  }
 
   test('alg none, HS256 with the public key and an algorithm outside the rules are refused', () {
     final body = part(claims());
@@ -147,18 +153,21 @@ void main() {
     );
   });
 
-  test('exp, nbf and iat are checked with a clock skew of 60 seconds', () {
-    String? check(Map<String, Object?> changes) => reasonOf(verifier().verify(edDsa.set, edDsa.token(claims(changes))));
-    expect(check({'exp': seconds - 61}), 'expired');
-    expect(check({'exp': seconds - 59}), isNull);
-    expect(check({'exp': null}), 'expired');
-    expect(check({'exp': 'tomorrow'}), 'expired');
-    expect(check({'exp': 1e20}), 'expired');
-    expect(check({'nbf': -1e20}), isNull);
-    expect(check({'nbf': seconds + 61}), 'not_yet_valid');
-    expect(check({'nbf': seconds + 59}), isNull);
-    expect(check({'iat': seconds + 61}), 'not_yet_valid');
-  });
+  for (final (changes, reason) in <(Map<String, Object?>, String?)>[
+    ({'exp': seconds - 61}, 'expired'),
+    ({'exp': seconds - 59}, null),
+    ({'exp': null}, 'expired'),
+    ({'exp': 'tomorrow'}, 'expired'),
+    ({'exp': 1e20}, 'expired'),
+    ({'nbf': -1e20}, null),
+    ({'nbf': seconds + 61}, 'not_yet_valid'),
+    ({'nbf': seconds + 59}, null),
+    ({'iat': seconds + 61}, 'not_yet_valid'),
+  ]) {
+    test('with a clock skew of 60 seconds, the claims $changes give the reason $reason', () {
+      expect(reasonOf(verifier().verify(edDsa.set, edDsa.token(claims(changes)))), reason);
+    });
+  }
 
   test('the token type is in the typ header or in a claim', () {
     const header = JwtRules(issuer: 'https://id.example', audience: 'shop-api', type: JwtType.header('at+jwt'));

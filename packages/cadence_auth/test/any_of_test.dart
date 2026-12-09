@@ -19,6 +19,12 @@ RawRequest request(Map<String, Object> headers) => RawRequest(
   meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
+/// The two places of an API key in a request: the header x-api-key, and a Bearer credential.
+final _keyPlaces = <(String, Map<String, Object> Function(ApiKey))>[
+  ('x-api-key', (key) => {'x-api-key': '$key'}),
+  ('Bearer', (key) => {'authorization': 'Bearer $key'}),
+];
+
 void main() {
   late TestKey jwtKey;
   late ApiKey apiKey;
@@ -62,17 +68,17 @@ void main() {
     ...changes,
   });
 
-  test('a JWT goes to the JWT authenticator, and an API key to the key authenticator', () async {
+  test('a JWT goes to the JWT authenticator', () async {
     final user = await anyOf.authenticate(request({'authorization': 'Bearer ${jwt()}'}), 'd');
     expect((user as Authenticated).identity.kind, CredentialKind.user);
-    for (final headers in [
-      {'x-api-key': '$apiKey'},
-      {'authorization': 'Bearer $apiKey'},
-    ]) {
-      final machine = await anyOf.authenticate(request(headers), 'd');
-      expect((machine as Authenticated).identity.kind, CredentialKind.apiKey);
-    }
   });
+
+  for (final (place, headersOf) in _keyPlaces) {
+    test('an API key in $place goes to the key authenticator', () async {
+      final machine = await anyOf.authenticate(request(headersOf(apiKey)), 'd');
+      expect((machine as Authenticated).identity.kind, CredentialKind.apiKey);
+    });
+  }
 
   test('a refused JWT does not fall through to the API keys', () async {
     final outcome = await anyOf.authenticate(
@@ -85,15 +91,18 @@ void main() {
     expect(lookups, isEmpty);
   });
 
-  test('a request with no credential that an authenticator recognises is anonymous, with all challenges', () async {
-    for (final headers in [
-      <String, Object>{},
-      {'authorization': 'Basic dXNlcjpwYXNz'},
-      {'authorization': 'Bearer x'},
-    ]) {
+  for (final (name, headers) in <(String, Map<String, Object>)>[
+    ('no credential', {}),
+    ('Basic credentials', {'authorization': 'Basic dXNlcjpwYXNz'}),
+    ('a Bearer credential that is not a JWT or a key', {'authorization': 'Bearer x'}),
+  ]) {
+    test('a request with $name is anonymous, with all challenges', () async {
       final outcome = await anyOf.authenticate(request(headers), 'd');
-      expect((outcome as Anonymous).challenges, ['Bearer', 'ApiKey header="x-api-key"'], reason: '$headers');
-    }
+      expect((outcome as Anonymous).challenges, ['Bearer', 'ApiKey header="x-api-key"']);
+    });
+  }
+
+  test('any text in x-api-key is a credential that the key authenticator recognises', () {
     expect(anyOf.recognises(request({'x-api-key': 'anything'})), isTrue);
   });
 }

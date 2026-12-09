@@ -51,21 +51,19 @@ void main() {
       expect(fast.hash('pw'), isNot(fast.hash('pw')));
     });
 
-    test('a stored hash that is not correct, or too expensive, does not verify', () {
-      final hash = fast.hash('pw');
-      final cases = [
-        '',
-        'pw',
-        hash.replaceFirst('argon2id', 'argon2i'),
-        hash.replaceFirst('v=19', 'v=16'),
-        hash.replaceFirst('m=64', 'm=9999999'),
-        hash.replaceFirst('t=1', 't=0'),
-        hash.substring(0, hash.length - 10),
-      ];
-      for (final stored in cases) {
-        expect(fast.verify('pw', stored), isFalse, reason: stored);
-      }
-    });
+    for (final (name, storedOf) in <(String, String Function(String hash))>[
+      ('an empty text', (_) => ''),
+      ('the password', (_) => 'pw'),
+      ('a hash of argon2i', (hash) => hash.replaceFirst('argon2id', 'argon2i')),
+      ('a hash of version 16', (hash) => hash.replaceFirst('v=19', 'v=16')),
+      ('a hash with too much memory', (hash) => hash.replaceFirst('m=64', 'm=9999999')),
+      ('a hash with no iterations', (hash) => hash.replaceFirst('t=1', 't=0')),
+      ('a hash that is cut', (hash) => hash.substring(0, hash.length - 10)),
+    ]) {
+      test('a stored hash that is $name does not verify', () {
+        expect(fast.verify('pw', storedOf(fast.hash('pw'))), isFalse);
+      });
+    }
   });
 
   group('BasicAuthenticator', () {
@@ -94,14 +92,17 @@ void main() {
       expect(identity.scopes, {'admin'});
     });
 
-    test('a request without Basic credentials is anonymous, with the challenge', () async {
-      for (final headers in [
-        <String>[],
-        ['Bearer a.b.c'],
-      ]) {
+    for (final (name, headers) in [
+      ('no credentials', <String>[]),
+      ('a Bearer credential', ['Bearer a.b.c']),
+    ]) {
+      test('a request with $name is anonymous, with the challenge', () async {
         final outcome = await authenticator.authenticate(request(headers), 'd');
         expect((outcome as Anonymous).challenges, ['Basic realm="shop", charset="UTF-8"']);
-      }
+      });
+    }
+
+    test('the scheme basic is recognised in lower case', () {
       expect(authenticator.recognises(request(['basic abc'])), isTrue);
     });
 
@@ -113,23 +114,25 @@ void main() {
       expect(unknown.issues.single.code, wrong.issues.single.code);
     });
 
-    test('a credential that is not correct is malformed, and the store does not get it', () async {
-      final cases = [
-        ['Basic'],
-        ['Basic ***'],
-        [basic('no-colon')],
-        [basic(':password')],
+    for (final (name, headers) in [
+      ('no credential', ['Basic']),
+      ('a credential that is not base64', ['Basic ***']),
+      ('no colon', [basic('no-colon')]),
+      ('no user', [basic(':password')]),
+      (
+        'bytes that are not UTF-8',
         [
           'Basic ${base64.encode([0xff, 0x3a, 0x61])}',
         ],
-        ['Basic ${'a' * 1028}'],
-        [basic('ada:p:ss wörd'), basic('ada:p:ss wörd')],
-      ];
-      for (final headers in cases) {
-        expect(reasonOf(await authenticator.authenticate(request(headers), 'd')), 'malformed', reason: '$headers');
-      }
-      expect(lookups, isEmpty);
-    });
+      ),
+      ('a credential that is too long', ['Basic ${'a' * 1028}']),
+      ('two headers', [basic('ada:p:ss wörd'), basic('ada:p:ss wörd')]),
+    ]) {
+      test('a credential with $name is malformed, and the store does not get it', () async {
+        expect(reasonOf(await authenticator.authenticate(request(headers), 'd')), 'malformed');
+        expect(lookups, isEmpty);
+      });
+    }
 
     test('a failed lookup gives its issues', () async {
       final failing = BasicAuthenticator<String>(

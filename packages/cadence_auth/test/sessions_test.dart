@@ -109,24 +109,32 @@ void main() {
 
   Future<MkResponse> me(String id) => app.send(MkRequest.get('/me').cookie('__Host-session', id));
 
-  test('a login sets the cookie, and the cookie authenticates the next request', () async {
-    final login = await app.send(MkRequest.post('/login'));
-    expect(login, hasStatus(204));
-    expect(login, hasHeader('cache-control', ['no-store']));
-    final id = _idOf(login);
-    expect(Session.isId(id), isTrue);
-    expect(
-      login.headers.first('set-cookie'),
-      '__Host-session=$id; Path=/; Max-Age=7200; Secure; HttpOnly; SameSite=Lax',
-    );
-    expect(store.size, 1);
-    expect(
-      (await store.find(SessionHash(id), now: clock.now())).valueOrNull,
-      isNull,
-      reason: 'the store keeps only the hash',
-    );
+  group('a login', () {
+    late MkResponse login;
+    late String id;
+    setUp(() async {
+      login = await app.send(MkRequest.post('/login'));
+      id = _idOf(login);
+    });
 
-    expect(await me(id), hasData('usr_1 upstream-1 user:usr_1'));
+    test('sets a secure cookie with a new session id, and is not cached', () {
+      expect(login, hasStatus(204));
+      expect(login, hasHeader('cache-control', ['no-store']));
+      expect(Session.isId(id), isTrue);
+      expect(
+        login.headers.first('set-cookie'),
+        '__Host-session=$id; Path=/; Max-Age=7200; Secure; HttpOnly; SameSite=Lax',
+      );
+    });
+
+    test('keeps only the hash of the id in the store', () async {
+      expect(store.size, 1);
+      expect((await store.find(SessionHash(id), now: clock.now())).valueOrNull, isNull);
+    });
+
+    test('the cookie authenticates the next request', () async {
+      expect(await me(id), hasData('usr_1 upstream-1 user:usr_1'));
+    });
   });
 
   test('a login gives a new id, and removes the session of the caller', () async {
@@ -150,10 +158,10 @@ void main() {
 
   test('a session ends at the absolute end, also with each use', () async {
     final id = _idOf(await app.send(MkRequest.post('/login')));
-    for (var i = 0; i < 5; i++) {
+    await Future.forEach([1, 2, 3, 4, 5], (_) async {
       clock.advance(const Duration(minutes: 20));
       expect(await me(id), hasStatus(200));
-    }
+    });
     clock.advance(const Duration(minutes: 20));
     expect(await me(id), hasStatus(401));
     expect((await sessions.purge()).valueOrNull, 1);

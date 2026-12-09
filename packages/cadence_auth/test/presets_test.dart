@@ -80,7 +80,7 @@ void main() {
       clock: MkClock(sampleTime),
     );
 
-    test('the sample access token gives the identity, with the groups as scopes if you ask', () async {
+    test('the sample access token gives the identity, with no groups as scopes', () async {
       final token = rsa.token(fixture('cognito_access'));
       final identity = (await cognito().authenticate(request(token), 'd') as Authenticated).identity;
       expect(identity.subject, 'aaaaaaaa-bbbb-cccc-dddd-example');
@@ -88,6 +88,10 @@ void main() {
       expect(identity.scopes, contains('openid'));
       expect(identity.scopes, isNot(contains('admin')));
       expect(identity.authenticatedAt, DateTime.utc(2026, 12, 8, 12));
+    });
+
+    test('with groupsAsScopes, the groups of the sample access token are scopes', () async {
+      final token = rsa.token(fixture('cognito_access'));
       final grouped = await cognito(groupsAsScopes: true).authenticate(request(token), 'd');
       expect((grouped as Authenticated).identity.scopes, containsAll(['admin', 'staff', 'openid']));
     });

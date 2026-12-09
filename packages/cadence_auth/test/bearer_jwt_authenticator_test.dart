@@ -26,6 +26,25 @@ RawRequest request([List<String> authorization = const []]) => RawRequest(
   meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
 );
 
+/// An app with the route GET /me, which needs an identity from the [authenticator].
+App<String, String> _appWith(Authenticator<String> authenticator) {
+  final endpoint = Endpoint<String>(
+    name: 'GetMe',
+    method: HttpMethod.get,
+    path: '/me',
+    incoming: RequestContract<String>(name: 'IncomingMe', read: (r) => r.build(() => '')),
+    authentication: .required,
+    responses: const {},
+  );
+  return App.build<String, String>(
+    routes: [Route.of(endpoint, (_) => const _NoContent())],
+    root: 'root',
+    work: const UnitOfWork.none(reason: 'no store'),
+    authenticator: authenticator,
+    observability: Observability(logs: LogPolicy.json(write: (_) {})),
+  ).valueOrNull!;
+}
+
 void main() {
   late TestKey key;
   setUpAll(() => key = TestKey.ed25519());
@@ -84,31 +103,30 @@ void main() {
     expect((outcome as Authenticated).identity.scopes, {'a', 'b'});
   });
 
-  test('a request without a Bearer credential is anonymous, with a challenge', () async {
-    for (final headers in [
-      <String>[],
-      ['Basic dXNlcjpwYXNz'],
-      ['Bearerish x'],
-    ]) {
+  for (final (name, headers) in [
+    ('no credential', <String>[]),
+    ('Basic credentials', ['Basic dXNlcjpwYXNz']),
+    ('a scheme that only starts with Bearer', ['Bearerish x']),
+  ]) {
+    test('a request with $name is anonymous, with a challenge', () async {
       final outcome = await authenticator(realm: 'shop').authenticate(request(headers), '');
-      expect((outcome as Anonymous).challenges, ['Bearer realm="shop"'], reason: '$headers');
-    }
-  });
+      expect((outcome as Anonymous).challenges, ['Bearer realm="shop"']);
+    });
+  }
 
-  test('a token that is not correct is refused with invalid_token', () async {
-    final cases = {
-      'Bearer': 'malformed',
-      'Bearer a b': 'malformed',
-      'Bearer ${key.token(claims({'aud': 'other'}))}': 'audience',
-      'Bearer ${key.token(claims({'sub': null}))}': 'malformed',
-      'Bearer ${key.token(claims({'exp': seconds - 3600}))}': 'expired',
-    };
-    for (final MapEntry(key: header, value: reason) in cases.entries) {
-      final outcome = await authenticator().authenticate(request([header]), '') as Refused;
-      expect((outcome.issues.single.kind as AuthenticationInvalid).reason, reason, reason: header);
+  for (final (name, headerOf, reason) in <(String, String Function(TestKey key), String)>[
+    ('no token', (_) => 'Bearer', 'malformed'),
+    ('two parts', (_) => 'Bearer a b', 'malformed'),
+    ('another audience', (key) => 'Bearer ${key.token(claims({'aud': 'other'}))}', 'audience'),
+    ('no subject', (key) => 'Bearer ${key.token(claims({'sub': null}))}', 'malformed'),
+    ('an end in the past', (key) => 'Bearer ${key.token(claims({'exp': seconds - 3600}))}', 'expired'),
+  ]) {
+    test('a token with $name is refused with invalid_token and the reason $reason', () async {
+      final outcome = await authenticator().authenticate(request([headerOf(key)]), '') as Refused;
+      expect((outcome.issues.single.kind as AuthenticationInvalid).reason, reason);
       expect(outcome.challenges, ['Bearer error="invalid_token"']);
-    }
-  });
+    });
+  }
 
   test('two Authorization headers are refused', () async {
     final token = key.token(claims());
@@ -122,47 +140,46 @@ void main() {
     expect((outcome as Refused).issues.single.code, 'cadence.upstream_timeout');
   });
 
-  test('resolveUser gets the subject and the dependencies, and gives the user', () async {
-    final calls = <(String, String)>[];
+  group('resolveUser', () {
+    late List<(String, String)> calls;
     Future<Checked<Object?>> resolve(String subject, String deps) async {
       calls.add((deps, subject));
       return Pass(subject == 'stf_1' ? 'Ada' : null);
     }
 
-    final found = await authenticator(
-      resolveUser: resolve,
-    ).authenticate(request(['Bearer ${key.token(claims())}']), 'd');
-    expect((found as Authenticated).identity.user, 'Ada');
-    expect(calls, [('d', 'stf_1')]);
+    setUp(() => calls = []);
 
-    final other = key.token(claims({'sub': 'stf_9'}));
-    final missing = await authenticator(resolveUser: resolve).authenticate(request(['Bearer $other']), 'd');
-    expect((missing as Refused).issues.single.code, 'cadence.identity_unresolvable');
+    test('gets the subject and the dependencies, and gives the user', () async {
+      final found = await authenticator(
+        resolveUser: resolve,
+      ).authenticate(request(['Bearer ${key.token(claims())}']), 'd');
+      expect((found as Authenticated).identity.user, 'Ada');
+      expect(calls, [('d', 'stf_1')]);
+    });
+
+    test('with no user, refuses the token', () async {
+      final other = key.token(claims({'sub': 'stf_9'}));
+      final missing = await authenticator(resolveUser: resolve).authenticate(request(['Bearer $other']), 'd');
+      expect((missing as Refused).issues.single.code, 'cadence.identity_unresolvable');
+    });
   });
 
-  test('in an app, a bad token is a 401 with the challenge and the reason in the trace only', () async {
-    final endpoint = Endpoint<String>(
-      name: 'GetMe',
-      method: HttpMethod.get,
-      path: '/me',
-      incoming: RequestContract<String>(name: 'IncomingMe', read: (r) => r.build(() => '')),
-      authentication: .required,
-      responses: const {},
-    );
-    final app = App.build<String, String>(
-      routes: [Route.of(endpoint, (_) => const _NoContent())],
-      root: 'root',
-      work: const UnitOfWork.none(reason: 'no store'),
-      authenticator: authenticator(),
-      observability: Observability(logs: LogPolicy.json(write: (_) {})),
-    ).valueOrNull!;
-    final expired = key.token(claims({'exp': seconds - 3600}));
-    final handled = await app.handle(request(['Bearer $expired']));
-    expect(handled.response.status, 401);
-    expect(handled.response.headers.values('www-authenticate'), ['Bearer error="invalid_token"']);
-    expect(handled.trace, hasNote('auth.reason', 'expired'));
-    final anonymous = await app.handle(request());
-    expect(anonymous.response.headers.values('www-authenticate'), ['Bearer']);
+  group('in an app', () {
+    late App<String, String> app;
+    setUp(() => app = _appWith(authenticator()));
+
+    test('a bad token is a 401 with the challenge and the reason in the trace only', () async {
+      final expired = key.token(claims({'exp': seconds - 3600}));
+      final handled = await app.handle(request(['Bearer $expired']));
+      expect(handled.response.status, 401);
+      expect(handled.response.headers.values('www-authenticate'), ['Bearer error="invalid_token"']);
+      expect(handled.trace, hasNote('auth.reason', 'expired'));
+    });
+
+    test('an anonymous request gets the challenge with no error', () async {
+      final anonymous = await app.handle(request());
+      expect(anonymous.response.headers.values('www-authenticate'), ['Bearer']);
+    });
   });
 }
 

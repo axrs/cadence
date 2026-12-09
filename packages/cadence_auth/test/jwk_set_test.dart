@@ -21,8 +21,8 @@ void main() {
       ],
     });
     final keys = checked.valueOrNull!.keys;
-    expect([for (final key in keys) key.runtimeType], [RsaJwk, EcJwk, OkpJwk]);
-    expect([for (final key in keys) key.keyId], ['rsa', 'ec', 'ed']);
+    expect(keys.map((key) => key.runtimeType), [RsaJwk, EcJwk, OkpJwk]);
+    expect(keys.map((key) => key.keyId), ['rsa', 'ec', 'ed']);
     expect(keys[1].algorithm, JwsAlgorithm.es256);
   });
 
@@ -40,7 +40,7 @@ void main() {
     });
     final issues = checked.issuesOrNull!;
     expect(
-      [for (final issue in issues) (issue.code, issue.at.pointer)],
+      issues.map((issue) => (issue.code, issue.at.pointer)),
       [
         ('cadence.required', '/keys/0/e'),
         ('cadence.invalid_format', '/keys/1/x'),

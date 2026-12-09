@@ -33,7 +33,7 @@ Checked<JwksResponse> document(List<TestKey> keys, {Duration? maxAge}) => Pass(
 final Checked<JwksResponse> failed = Fail(Issues.single(const UpstreamFailed('jwks', upstreamStatus: 503)));
 
 /// The ids of the keys, separated by commas.
-String kids(Checked<JwkSet> checked) => [for (final key in checked.valueOrNull!.keys) key.keyId].join(',');
+String kids(Checked<JwkSet> checked) => checked.valueOrNull!.keys.map((key) => key.keyId).join(',');
 
 void main() {
   late TestKey a;
@@ -91,14 +91,7 @@ void main() {
     final cache = cacheOf(fetch);
     final both = Future.wait([cache.keys(), cache.keys(), cache.warm()]);
     fetch.gate!.complete();
-    expect(
-      [for (final keys in await both) kids(keys)],
-      [
-        'a',
-        'a',
-        'a',
-      ],
-    );
+    expect((await both).map(kids), ['a', 'a', 'a']);
     expect(fetch.calls, 1);
   });
 
@@ -134,9 +127,7 @@ void main() {
     ]);
     final cache = cacheOf(fetch);
     await cache.keys();
-    for (var i = 0; i < 5; i++) {
-      await cache.refresh();
-    }
+    await Future.forEach(List.filled(5, cache), (cache) => cache.refresh());
     expect(fetch.calls, 1);
     clock.advance(const Duration(minutes: 1));
     await cache.refresh();
@@ -163,17 +154,18 @@ void main() {
       expect(fetch.calls, 2);
     });
 
-    test('forged kids cause at most one fetch for each interval, and are unknown_key', () async {
+    test('forged kids are unknown_key, with at most one fetch for each interval', () async {
       final fetch = FakeFetch([
         document([a]),
       ]);
       final cache = cacheOf(fetch);
       await cache.keys();
       clock.advance(const Duration(minutes: 1));
-      for (var i = 0; i < 10; i++) {
-        final checked = await verifier().verifyFrom(cache, a.token(claims, header: {'kid': 'forged-$i'}));
-        expect((checked.issuesOrNull!.single.kind as AuthenticationInvalid).reason, 'unknown_key');
-      }
+      final forged = List.generate(10, (i) => a.token(claims, header: {'kid': 'forged-$i'}));
+      final checked = <Checked<Object?>>[];
+      await Future.forEach(forged, (token) async => checked.add(await verifier().verifyFrom(cache, token)));
+      final reasons = checked.map((result) => (result.issuesOrNull!.single.kind as AuthenticationInvalid).reason);
+      expect(reasons, everyElement('unknown_key'));
       expect(fetch.calls, 2);
     });
 

@@ -65,13 +65,17 @@ void main() {
     expect(checked.issuesOrNull!.single.code, 'cadence.upstream_failed');
   });
 
-  test('maxAgeOf reads max-age, and gives zero for no-store and no-cache', () {
-    expect(maxAgeOf(null), isNull);
-    expect(maxAgeOf('public'), isNull);
-    expect(maxAgeOf('Max-Age=60'), const Duration(minutes: 1));
-    expect(maxAgeOf('s-maxage=5, max-age=30'), const Duration(seconds: 30));
-    expect(maxAgeOf('no-cache, max-age=60'), Duration.zero);
-    expect(maxAgeOf('no-store'), Duration.zero);
-    expect(maxAgeOf('max-age=99999999999999999999999'), const Duration(days: 365));
-  });
+  for (final (header, maxAge) in [
+    (null, null),
+    ('public', null),
+    ('Max-Age=60', const Duration(minutes: 1)),
+    ('s-maxage=5, max-age=30', const Duration(seconds: 30)),
+    ('no-cache, max-age=60', Duration.zero),
+    ('no-store', Duration.zero),
+    ('max-age=99999999999999999999999', const Duration(days: 365)),
+  ]) {
+    test('maxAgeOf of $header is $maxAge', () {
+      expect(maxAgeOf(header), maxAge);
+    });
+  }
 }

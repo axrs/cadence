@@ -19,10 +19,10 @@ void main() {
   test('a value with many inner spaces takes linear time', () {
     final value = 'Bearer a${' ' * 16000}b';
     final watch = Stopwatch()..start();
-    for (var i = 0; i < 10; i++) {
-      expect(credentialOf('bearer', value), startsWith('a'));
-      expect(credentialOf('basic', value.replaceFirst('Bearer', 'Basic')), endsWith('b'));
-    }
+    final bearers = List.generate(10, (_) => credentialOf('bearer', value));
+    final basics = List.generate(10, (_) => credentialOf('basic', value.replaceFirst('Bearer', 'Basic')));
+    expect(bearers, everyElement(startsWith('a')));
+    expect(basics, everyElement(endsWith('b')));
     expect(watch.elapsedMilliseconds, lessThan(200));
   });
 }

@@ -35,21 +35,33 @@ void main() {
     expect(ticket.url.host, 'uploads.mk.test');
   });
 
-  test('a test drives the state of each upload', () async {
-    final store = FakeUploadStore()
-      ..add(upload('upl_1'))
-      ..add(upload('upl_2'))
-      ..add(upload('upl_3'), state: .ready, received: true);
-    store
-      ..complete(const UploadId('upl_1'))
-      ..markReady(const UploadId('upl_2'))
-      ..reject(const UploadId('upl_3'), 'not an image')
-      ..markReady(const UploadId('upl_none'));
-    expect(await store.received(const UploadId('upl_1')), isPass(true));
-    expect(store[const UploadId('upl_1')]!.state, UploadState.pending);
-    expect(store[const UploadId('upl_2')]!.state, UploadState.ready);
-    expect(store[const UploadId('upl_3')]!.state, UploadState.rejected);
-    expect(store[const UploadId('upl_3')]!.reason, 'not an image');
-    expect(store.uploads.keys, ['upl_1', 'upl_2', 'upl_3']);
+  group('a test drives the state of each upload', () {
+    late FakeUploadStore store;
+    setUp(() {
+      store = FakeUploadStore()
+        ..add(upload('upl_1'))
+        ..add(upload('upl_2'))
+        ..add(upload('upl_3'), state: .ready, received: true);
+      store
+        ..complete(const UploadId('upl_1'))
+        ..markReady(const UploadId('upl_2'))
+        ..reject(const UploadId('upl_3'), 'not an image')
+        ..markReady(const UploadId('upl_none'));
+    });
+
+    test('complete gives the bytes, and the upload stays pending', () async {
+      expect(await store.received(const UploadId('upl_1')), isPass(true));
+      expect(store[const UploadId('upl_1')]!.state, UploadState.pending);
+    });
+
+    test('markReady makes an upload ready, and adds no unknown upload', () {
+      expect(store[const UploadId('upl_2')]!.state, UploadState.ready);
+      expect(store.uploads.keys, ['upl_1', 'upl_2', 'upl_3']);
+    });
+
+    test('reject keeps the reason', () {
+      expect(store[const UploadId('upl_3')]!.state, UploadState.rejected);
+      expect(store[const UploadId('upl_3')]!.reason, 'not an image');
+    });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
@@ -37,30 +39,44 @@ void main() {
   });
 
   group('POST /uploads', () {
-    test('gives a narrow ticket, and keeps a pending upload of the caller', () async {
-      final res = await appFor('ann').send(
-        MkRequest.post(
-          '/uploads',
-          data: {'purpose': 'product-image', 'contentType': 'image/png', 'size': 10, 'sha256': 'ab' * 32},
-        ),
-      );
-      expect(res, hasStatus(201));
-      final data = res.data! as Map<String, Object?>;
-      final id = data['uploadId']! as String;
-      expect(id, matches(RegExp(r'^upl_[0-9a-f]{24}$')));
-      expect(res, hasHeader('location', ['/uploads/$id']));
-      expect(data, containsPair('expiresAt', '2026-12-09T10:15:00.000Z'));
-      expect(data, containsPair('maxBytes', 10));
-      final upload = store.uploads[id]!;
-      expect((upload.subject, upload.state, upload.sha256), ('ann', UploadState.pending, 'ab' * 32));
-      expect(upload.expiresAt, DateTime.utc(2026, 12, 10, 10));
+    group('with a ticket for a PNG of 10 bytes', () {
+      late MkResponse res;
+      late Map<String, Object?> data;
+      late String id;
+      setUp(() async {
+        res = await appFor('ann').send(
+          MkRequest.post(
+            '/uploads',
+            data: {'purpose': 'product-image', 'contentType': 'image/png', 'size': 10, 'sha256': 'ab' * 32},
+          ),
+        );
+        data = res.data! as Map<String, Object?>;
+        id = data['uploadId']! as String;
+      });
+
+      test('gives a narrow ticket at its location', () {
+        expect(res, hasStatus(201));
+        expect(id, matches(RegExp(r'^upl_[0-9a-f]{24}$')));
+        expect(res, hasHeader('location', ['/uploads/$id']));
+        expect(data, allOf(containsPair('expiresAt', '2026-12-09T10:15:00.000Z'), containsPair('maxBytes', 10)));
+      });
+
+      test('keeps a pending upload of the caller', () {
+        final upload = store.uploads[id]!;
+        expect((upload.subject, upload.state, upload.sha256), ('ann', UploadState.pending, 'ab' * 32));
+        expect(upload.expiresAt, DateTime.utc(2026, 12, 10, 10));
+      });
     });
 
-    test('an unknown purpose, a type that the purpose does not accept and a large size give issues', () async {
+    test('an unknown purpose gives an issue, and keeps no upload', () async {
       final unknown = await appFor('ann').send(
         MkRequest.post('/uploads', data: {'purpose': 'video', 'contentType': 'video/mp4', 'size': 10}),
       );
       expect(unknown, hasIssue(code: 'cadence.not_one_of', pointer: '/body/purpose'));
+      expect(store.uploads, isEmpty);
+    });
+
+    test('a type that the purpose does not accept and a large size give both issues', () async {
       final wrong = await appFor('ann').send(
         MkRequest.post('/uploads', data: {'purpose': 'product-image', 'contentType': 'video/mp4', 'size': 5000}),
       );
@@ -81,20 +97,23 @@ void main() {
       expect(const UploadPurpose(types: {'image/svg+xml'}, maxBytes: 1000).accepts('IMAGE/SVG+XML'), isTrue);
     });
 
-    test('a list of types, a quote or a control character is not a media type', () {
-      for (final text in [
-        'image/x,text/html',
-        'image/x,image/svg+xml',
-        'image/png;a=b,text/html',
-        'image/png; a="b"',
-        'image/png\r\nx: y',
-        'image',
-        'image/',
-        '/png',
-      ]) {
-        expect(mediaTypeOf(text), isNull, reason: text);
-        expect(purposes['evidence']!.accepts(text), isFalse, reason: text);
-      }
+    for (final text in [
+      'image/x,text/html',
+      'image/x,image/svg+xml',
+      'image/png;a=b,text/html',
+      'image/png; a="b"',
+      'image/png\r\nx: y',
+      'image',
+      'image/',
+      '/png',
+    ]) {
+      test('${jsonEncode(text)} is not a media type, and no purpose accepts it', () {
+        expect(mediaTypeOf(text), isNull);
+        expect(purposes['evidence']!.accepts(text), isFalse);
+      });
+    }
+
+    test('a media type is the type and the subtype in lower case, with no parameters', () {
       expect(mediaTypeOf(' Image/PNG ; Q=1 '), 'image/png');
     });
 
@@ -135,11 +154,11 @@ void main() {
         deps: _FailingFind(store),
         authenticator: MkAuthenticator.as('ann'),
       );
-      for (final request in [MkRequest.get('/uploads/$id'), MkRequest.post('/uploads/$id/complete')]) {
-        final res = await app.send(request);
-        expect(res, hasStatus(502), reason: request.method.value);
-        expect(res, hasIssue(code: 'cadence.upstream_failed'));
-      }
+      final responses = [
+        await app.send(MkRequest.get('/uploads/$id')),
+        await app.send(MkRequest.post('/uploads/$id/complete')),
+      ];
+      expect(responses, everyElement(allOf(hasStatus(502), hasIssue(code: 'cadence.upstream_failed'))));
     });
 
     test('complete makes the upload ready only when the store has the bytes', () async {
@@ -154,18 +173,26 @@ void main() {
       );
     });
 
-    test('a held upload stays pending until the app accepts or rejects it', () async {
+    test('a held upload stays pending until the app accepts it', () async {
       final held = await ticket(purpose: 'evidence');
       store.complete(UploadId(held));
       final res = await appFor('ann').send(MkRequest.post('/uploads/$held/complete'));
       expect(res, hasData(containsPair('state', 'pending')));
       expect(await uploads.accept(UploadId(held), store), isPass());
       expect(store.uploads[held]!.state, UploadState.ready);
+    });
+
+    test('the app cannot reject an upload that it accepted', () async {
+      final held = await ticket(purpose: 'evidence');
+      store.complete(UploadId(held));
+      await uploads.accept(UploadId(held), store);
       expect(
         await uploads.reject(UploadId(held), 'too late', store),
         isFail(hasIssue(code: 'cadence.upload_not_ready')),
       );
+    });
 
+    test('a rejected upload gives its reason', () async {
       final bad = await ticket(purpose: 'evidence');
       expect(await uploads.reject(UploadId(bad), 'malware', store), isPass());
       expect(await appFor('ann').send(MkRequest.get('/uploads/$bad')), hasData(containsPair('reason', 'malware')));

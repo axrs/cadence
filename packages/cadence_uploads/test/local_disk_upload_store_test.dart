@@ -106,20 +106,21 @@ void main() {
     MkRequest(HttpMethod.put, '${url.path}?${url.query}').contentType(type).raw(bytes ?? png),
   );
 
-  test('the operator chooses the directory, and only the user of the process can open the store', () async {
-    final root = '${temporary.path}/operator/uploads';
-    for (final name in ['records', 'objects', 'tmp']) {
-      final path = '$root/$name';
-      expect(Directory(path).existsSync(), isTrue);
-      if (Platform.isWindows) {
-        final rules = rulesOf(path);
-        expect(rules, contains(Platform.environment['USERNAME']));
-        expect(rules, isNot(contains(RegExp('Everyone|BUILTIN\\\\Users|Authenticated Users'))));
-      } else {
-        expect(modeOf(path), 0x1c0, reason: '$path must be 0700');
-      }
-    }
-  });
+  for (final name in ['records', 'objects', 'tmp']) {
+    test('the operator chooses the directory of $name', () {
+      expect(Directory('${temporary.path}/operator/uploads/$name').existsSync(), isTrue);
+    });
+
+    test('only the user of the process can open the directory of $name', testOn: 'windows', () {
+      final rules = rulesOf('${temporary.path}/operator/uploads/$name');
+      expect(rules, contains(Platform.environment['USERNAME']));
+      expect(rules, isNot(contains(RegExp('Everyone|BUILTIN\\\\Users|Authenticated Users'))));
+    });
+
+    test('the directory of $name has the mode 0700', testOn: '!windows', () {
+      expect(modeOf('${temporary.path}/operator/uploads/$name'), 0x1c0);
+    });
+  }
 
   test('a record that cannot be read gives an internal issue, with no path for the client', () async {
     File('${temporary.path}/operator/uploads/records/upl_bad.json').writeAsStringSync('{not json');
@@ -153,25 +154,34 @@ void main() {
     expect(store.baseUri, Uri.parse('http://localhost:8080'));
   });
 
-  test('the ticket flow works end to end, and each file is for the user of the process only', () async {
-    final url = await ticket(sha: '${sha256.convert(png)}');
-    expect(url.path, startsWith('/_uploads/upl_'));
-    final id = url.pathSegments.last;
-    expect(await put(url), hasStatus(200));
-    expect(await app.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
-    expect(await uploads.claim(UploadId(id), store, purpose: 'image', subject: 'ann'), isPass());
+  group('after the ticket flow of one upload', () {
+    late String id;
+    late File object;
+    late File record;
+    setUp(() async {
+      final url = await ticket(sha: '${sha256.convert(png)}');
+      expect(url.path, startsWith('/_uploads/upl_'));
+      id = url.pathSegments.last;
+      expect(await put(url), hasStatus(200));
+      expect(await app.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
+      expect(await uploads.claim(UploadId(id), store, purpose: 'image', subject: 'ann'), isPass());
+      object = File('${store.directory.path}/objects/$id');
+      record = File('${store.directory.path}/records/$id.json');
+    });
 
-    final object = File('${store.directory.path}/objects/$id');
-    final record = File('${store.directory.path}/records/$id.json');
-    expect(object.readAsBytesSync(), png);
-    expect(jsonDecode(record.readAsStringSync()), containsPair('state', 'claimed'));
-    if (Platform.isWindows) {
+    test('the store keeps the bytes and a claimed record, and no temporary file', () {
+      expect(object.readAsBytesSync(), png);
+      expect(jsonDecode(record.readAsStringSync()), containsPair('state', 'claimed'));
+      expect(Directory('${store.directory.path}/tmp').listSync(), isEmpty);
+    });
+
+    test('only the user of the process can open the bytes', testOn: 'windows', () {
       expect(rulesOf(object.path), isNot(contains(RegExp('Everyone|BUILTIN\\\\Users|Authenticated Users'))));
-    } else {
-      expect(modeOf(object.path), 0x180, reason: 'the bytes must be 0600');
-      expect(modeOf(record.path), 0x180, reason: 'the record must be 0600');
-    }
-    expect(Directory('${store.directory.path}/tmp').listSync(), isEmpty);
+    });
+
+    test('the bytes and the record have the mode 0600', testOn: '!windows', () {
+      expect((modeOf(object.path), modeOf(record.path)), (0x180, 0x180));
+    });
   });
 
   test('a changed signature, an expired URL and a second PUT are refused', () async {
@@ -199,7 +209,7 @@ void main() {
     final url = await ticket();
     final other = [0x89, 0x50, 0x4e, 0x47, 9, 9, 9, 9];
     final results = await Future.wait([put(url), put(url, bytes: other)]);
-    expect([for (final res in results) res.status]..sort(), [200, 404]);
+    expect(results.map((res) => res.status).toList()..sort(), [200, 404]);
     final id = url.pathSegments.last;
     final kept = await File('${store.directory.path}/objects/$id').readAsBytes();
     expect(kept, results.first.status == 200 ? png : other);
@@ -217,22 +227,31 @@ void main() {
     expect(await put(broken), hasStatus(401));
   });
 
-  test('a content type with parameters agrees with the same type of the ticket', () async {
+  group('a ticket for text/csv; charset=utf-8', () {
+    late Uri url;
+    setUp(() async {
+      final res = await app.send(
+        MkRequest.post('/uploads', data: {'purpose': 'table', 'contentType': 'text/csv; charset=utf-8', 'size': 3}),
+      );
+      expect(res, hasStatus(201), reason: '${res.data}');
+      url = Uri.parse((res.data! as Map<String, Object?>)['url']! as String);
+    });
+
+    test('refuses another type with the same parameters', () async {
+      expect(await put(url, type: 'text/plain; charset=utf-8', bytes: utf8.encode('a,b')), hasStatus(415));
+    });
+
+    test('takes the same type in another case, with other spaces', () async {
+      final ok = await put(url, type: 'TEXT/CSV;charset=UTF-8', bytes: utf8.encode('a,b'));
+      expect(ok, hasStatus(200), reason: '${ok.data}');
+    });
+  });
+
+  test('a record with parameters in its type takes the same type with no parameters', () async {
     final res = await app.send(
-      MkRequest.post(
-        '/uploads',
-        data: {'purpose': 'table', 'contentType': 'text/csv; charset=utf-8', 'size': 3},
-      ),
-    );
-    expect(res, hasStatus(201), reason: '${res.data}');
-    final url = Uri.parse((res.data! as Map<String, Object?>)['url']! as String);
-    expect(await put(url, type: 'text/plain; charset=utf-8', bytes: utf8.encode('a,b')), hasStatus(415));
-    final ok = await put(url, type: 'TEXT/CSV;charset=UTF-8', bytes: utf8.encode('a,b'));
-    expect(ok, hasStatus(200), reason: '${ok.data}');
-    final second = await app.send(
       MkRequest.post('/uploads', data: {'purpose': 'table', 'contentType': 'text/csv', 'size': 3}),
     );
-    final id = Uri.parse((second.data! as Map<String, Object?>)['url']! as String).pathSegments.last;
+    final id = Uri.parse((res.data! as Map<String, Object?>)['url']! as String).pathSegments.last;
     final record = (await store.find(UploadId(id))).valueOrNull!;
     final withParameters = Upload(
       id: record.id,
@@ -246,21 +265,37 @@ void main() {
     expect(await store.take(withParameters, 'text/csv', utf8.encode('a,b')), isPass());
   });
 
-  test('bytes that do not agree with the ticket are refused, and the store keeps nothing', () async {
-    final url = await ticket(sha: '${sha256.convert(png)}');
-    final id = url.pathSegments.last;
-    expect(await put(url, type: 'image/jpeg'), hasStatus(415));
-    expect(await put(url, bytes: [...png, 9]), hasStatus(413));
-    expect(await put(url, bytes: png.sublist(1)), hasProblem(issues: contains(hasIssue(code: 'cadence.inconsistent'))));
-    expect(
-      await put(url, bytes: List.filled(png.length, 0)),
-      hasProblem(
-        issues: contains(hasIssue(code: 'cadence.inconsistent', params: containsPair('rule', 'ticket_sha256'))),
-      ),
-    );
-    expect(File('${store.directory.path}/objects/$id').existsSync(), isFalse);
-    expect(await store.received(UploadId(id)), isPass(false));
-  });
+  for (final (name, send, refusal)
+      in <
+        (
+          String,
+          Future<MkResponse> Function(Future<MkResponse> Function(Uri, {String type, List<int>? bytes}), Uri),
+          Matcher,
+        )
+      >[
+        ('another type', (put, url) => put(url, type: 'image/jpeg'), hasStatus(415)),
+        ('more bytes', (put, url) => put(url, bytes: [...png, 9]), hasStatus(413)),
+        (
+          'fewer bytes',
+          (put, url) => put(url, bytes: png.sublist(1)),
+          hasProblem(issues: contains(hasIssue(code: 'cadence.inconsistent'))),
+        ),
+        (
+          'other bytes of the same size',
+          (put, url) => put(url, bytes: List.filled(png.length, 0)),
+          hasProblem(
+            issues: contains(hasIssue(code: 'cadence.inconsistent', params: containsPair('rule', 'ticket_sha256'))),
+          ),
+        ),
+      ]) {
+    test('$name than the ticket are refused, and the store keeps nothing', () async {
+      final url = await ticket(sha: '${sha256.convert(png)}');
+      final id = url.pathSegments.last;
+      expect(await send(put, url), refusal);
+      expect(File('${store.directory.path}/objects/$id').existsSync(), isFalse);
+      expect(await store.received(UploadId(id)), isPass(false));
+    });
+  }
 
   test('the route is for development only', () {
     expect(store.route<Deps>().devOnly, isTrue);
