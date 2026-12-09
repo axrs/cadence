@@ -62,36 +62,48 @@ void main() {
   });
 
   group('decode', () {
-    test('takes the method, the path, the query, the headers and the cookies', () async {
+    test('takes the method, the path, the query, the headers and the cookies', () {
       final request = decoded(albEvent());
-      expect(request.method, HttpMethod.get);
-      expect(request.uri.path, '/echo/ann');
-      expect(request.uri.query, 'q=1');
+      expect((request.method, request.uri.path, request.uri.query), (HttpMethod.get, '/echo/ann', 'q=1'));
       expect(request.header('x-tag'), 'blue');
       expect(request.cookies, {'session': 's1', 'theme': 'dark'});
+    });
+
+    test('has no path parameters, no principal and no body', () async {
+      final request = decoded(albEvent());
       expect(request.pathParameters, isEmpty);
       expect(request.principal, isNull);
-      expect(request.meta.mountPath, '');
-      expect(request.meta.source, 'lambda:alb');
-      expect(request.meta.requestId, 'inv_1');
       expect((await request.body.bytes(limit: 10) as Pass).value, isEmpty);
     });
 
-    test('takes a host with a port, and keeps the relative URI for a host that is not valid', () {
-      Uri uriWith(String host) => decoded(
-        albEvent(
-          headers: {
-            'host': [host],
-          },
-        ),
-      ).uri;
-      expect(uriWith('shop.example.com').toString(), 'http://shop.example.com/echo/ann?q=1');
-      expect(uriWith('shop.example.com:8080').toString(), 'http://shop.example.com:8080/echo/ann?q=1');
-      expect(uriWith('[::1]:8443').toString(), 'http://[::1]:8443/echo/ann?q=1');
-      for (final bad in ['a@b', 'a/b', 'a:b:c', 'shop.example.com:99999', '[x']) {
-        expect(uriWith(bad).toString(), '/echo/ann?q=1', reason: bad);
-      }
+    test('gives the mount path, the source and the request id to the meta', () {
+      final meta = decoded(albEvent()).meta;
+      expect((meta.mountPath, meta.source, meta.requestId), ('', 'lambda:alb', 'inv_1'));
     });
+
+    Uri uriWith(String host) => decoded(
+      albEvent(
+        headers: {
+          'host': [host],
+        },
+      ),
+    ).uri;
+
+    for (final (host, uri) in [
+      ('shop.example.com', 'http://shop.example.com/echo/ann?q=1'),
+      ('shop.example.com:8080', 'http://shop.example.com:8080/echo/ann?q=1'),
+      ('[::1]:8443', 'http://[::1]:8443/echo/ann?q=1'),
+    ]) {
+      test('takes the host $host', () {
+        expect(uriWith(host).toString(), uri);
+      });
+    }
+
+    for (final bad in ['a@b', 'a/b', 'a:b:c', 'shop.example.com:99999', '[x']) {
+      test('keeps the relative URI for the host $bad, which is not valid', () {
+        expect(uriWith(bad).toString(), '/echo/ann?q=1');
+      });
+    }
 
     test('keeps the query as the client encoded it', () {
       final request = decoded(

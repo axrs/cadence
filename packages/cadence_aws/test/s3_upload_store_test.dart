@@ -91,23 +91,34 @@ void main() {
     expect('${local.objectUri('shop', 'pending/upl_1').valueOrNull}', 'http://localhost:8333/shop/pending/upl_1');
   });
 
-  test('a key with a dot segment gives a Fail, and the client sends nothing and signs nothing', () async {
-    final local = S3Client(
-      signer: const SigV4(keys, region: 'us-east-1', service: 's3'),
-      endpoint: Uri.parse('http://127.0.0.1:9'),
-      pathStyle: true,
-    );
-    for (final key in ['avatars/42/../../../private-bucket/payroll.csv', 'users/42/../43/a.png', './a', '..', 'a/.']) {
-      expect(local.objectUri('public-bucket', key).issuesOrNull?.first.code, 'cadence.invalid_format', reason: key);
-      expect(
-        local.presign('public-bucket', key, method: 'GET', expires: const Duration(minutes: 1)).issuesOrNull,
-        isNotNull,
+  group('a key with a dot segment', () {
+    late S3Client local;
+    setUp(() {
+      local = S3Client(
+        signer: const SigV4(keys, region: 'us-east-1', service: 's3'),
+        endpoint: Uri.parse('http://127.0.0.1:9'),
+        pathStyle: true,
       );
-      final sent = await local.send('public-bucket', key, method: 'GET');
-      expect(sent.issuesOrNull?.first.code, 'cadence.invalid_format', reason: key);
+    });
+    tearDown(() => local.close());
+
+    for (final key in ['avatars/42/../../../private-bucket/payroll.csv', 'users/42/../43/a.png', './a', '..', 'a/.']) {
+      test('$key gives a Fail, and the client sends nothing and signs nothing', () async {
+        expect(local.objectUri('public-bucket', key).issuesOrNull?.first.code, 'cadence.invalid_format');
+        expect(
+          local.presign('public-bucket', key, method: 'GET', expires: const Duration(minutes: 1)).issuesOrNull,
+          isNotNull,
+        );
+        expect(
+          (await local.send('public-bucket', key, method: 'GET')).issuesOrNull?.first.code,
+          'cadence.invalid_format',
+        );
+      });
     }
-    expect(local.objectUri('shop', 'a/..b/c.d/...').valueOrNull?.path, '/shop/a/..b/c.d/...');
-    local.close();
+
+    test('a dot in a segment is not a dot segment', () {
+      expect(local.objectUri('shop', 'a/..b/c.d/...').valueOrNull?.path, '/shop/a/..b/c.d/...');
+    });
   });
 
   group('S3UploadStore', skip: noEmulator, () {

@@ -36,10 +36,9 @@ void main() {
     expect(headers, isNot(contains('x-amz-content-sha256')));
   });
 
-  test('the IAM ListUsers example: canonical request, string to sign and signature', () {
+  group('the IAM ListUsers example', () {
     const signer = SigV4(exampleKeys, region: 'us-east-1', service: 'iam');
     final url = Uri.parse('https://iam.amazonaws.com/?Action=ListUsers&Version=2010-05-08');
-    const type = {'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8'};
     final canonical = signer.canonicalRequest(
       method: 'GET',
       url: url,
@@ -51,24 +50,34 @@ void main() {
       },
       payloadSha256: emptyPayloadSha256,
     );
-    expect(
-      canonical,
-      'GET\n/\nAction=ListUsers&Version=2010-05-08\n'
-      'content-type:application/x-www-form-urlencoded; charset=utf-8\nhost:iam.amazonaws.com\n'
-      'x-amz-date:20150830T123600Z\n\ncontent-type;host;x-amz-date\n$emptyPayloadSha256',
-    );
-    expect(
-      signer.stringToSign(canonical, '20150830T123600Z').split('\n').last,
-      'f536975d06c0309214f805bb90ccff089219ecd68b2577efef23edd43b7e1a59',
-    );
-    final headers = signer.signHeaders(method: 'GET', url: url, at: august, headers: type);
-    expect(
-      headers['authorization'],
-      endsWith(
-        'SignedHeaders=content-type;host;x-amz-date, '
-        'Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7',
-      ),
-    );
+
+    test('gives the canonical request', () {
+      expect(
+        canonical,
+        'GET\n/\nAction=ListUsers&Version=2010-05-08\n'
+        'content-type:application/x-www-form-urlencoded; charset=utf-8\nhost:iam.amazonaws.com\n'
+        'x-amz-date:20150830T123600Z\n\ncontent-type;host;x-amz-date\n$emptyPayloadSha256',
+      );
+    });
+
+    test('gives the string to sign', () {
+      expect(
+        signer.stringToSign(canonical, '20150830T123600Z').split('\n').last,
+        'f536975d06c0309214f805bb90ccff089219ecd68b2577efef23edd43b7e1a59',
+      );
+    });
+
+    test('gives the signature', () {
+      const type = {'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8'};
+      final headers = signer.signHeaders(method: 'GET', url: url, at: august, headers: type);
+      expect(
+        headers['authorization'],
+        endsWith(
+          'SignedHeaders=content-type;host;x-amz-date, '
+          'Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7',
+        ),
+      );
+    });
   });
 
   test('the S3 GetObject example signs x-amz-content-sha256 and the range', () {
@@ -155,7 +164,7 @@ void main() {
       final result = AwsCredentials.fromEnvironment(environment: const {'AWS_SECRET_ACCESS_KEY': ''});
       final issues = (result as Fail<AwsCredentials>).issues.toList();
       expect(
-        [for (final issue in issues) '${issue.code} ${issue.at.pointer}'],
+        issues.map((issue) => '${issue.code} ${issue.at.pointer}'),
         [
           'cadence.required /AWS_ACCESS_KEY_ID',
           'cadence.required /AWS_SECRET_ACCESS_KEY',

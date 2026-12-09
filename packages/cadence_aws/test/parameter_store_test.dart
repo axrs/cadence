@@ -17,7 +17,7 @@ void main() {
   test('a missing variable of the environment gives every issue at once', () async {
     final issues = (await const ParameterStoreSource.path('/app/', environment: {}).read()).issuesOrNull!;
     expect(
-      [for (final issue in issues) '${issue.pointer}'.split('/').last],
+      issues.map((issue) => '${issue.pointer}'.split('/').last),
       containsAll(['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION']),
     );
   });

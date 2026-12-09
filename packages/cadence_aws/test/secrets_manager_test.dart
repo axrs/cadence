@@ -25,13 +25,13 @@ Checked<_Config> _read(ObjectReader r) {
 String _unique(String name) => '$name-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
 
 /// Gives a token of 32 hexadecimal digits for a call that changes a secret.
-String _token() => [for (var i = 0; i < 32; i++) Random().nextInt(16).toRadixString(16)].join();
+String _token() => List.generate(32, (_) => Random().nextInt(16).toRadixString(16)).join();
 
 void main() {
   test('a missing variable of the environment gives every issue at once', () async {
     final issues = (await const SecretsManagerSource('app', environment: {}).read()).issuesOrNull!;
     expect(
-      [for (final issue in issues) '${issue.pointer}'.split('/').last],
+      issues.map((issue) => '${issue.pointer}'.split('/').last),
       containsAll(['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION']),
     );
   });
@@ -97,7 +97,7 @@ void main() {
         _contract,
         sources: [SecretsManagerSource(_unique('cadence/missing'), client: client)],
       )).issuesOrNull!;
-      expect([for (final issue in issues) issue.code], ['cadence.upstream_failed']);
+      expect(issues.map((issue) => issue.code), ['cadence.upstream_failed']);
       expect('${(issues.first.kind as UpstreamFailed).cause}', contains('ResourceNotFoundException'));
     });
   });

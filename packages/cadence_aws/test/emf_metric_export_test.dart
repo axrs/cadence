@@ -6,6 +6,30 @@ import 'package:test/test.dart';
 
 final at = DateTime.utc(2026, 12, 9, 10);
 
+/// The EMF line of a duration of 12.5 ms of GET /products/:productId at [at].
+Map<String, Object?> _durationLine(DateTime at) => {
+  '_aws': {
+    'Timestamp': at.millisecondsSinceEpoch,
+    'CloudWatchMetrics': [
+      {
+        'Namespace': 'Shop',
+        'Dimensions': [
+          ['service', 'method', 'route', 'status', 'version'],
+        ],
+        'Metrics': [
+          {'Name': 'http.server.request.duration', 'Unit': 'Milliseconds'},
+        ],
+      },
+    ],
+  },
+  'service': 'shop',
+  'method': 'GET',
+  'route': '/products/:productId',
+  'status': '200',
+  'version': '1',
+  'http.server.request.duration': 12.5,
+};
+
 void main() {
   late List<String> lines;
   late EmfMetricExport export;
@@ -30,47 +54,34 @@ void main() {
         dimensions: {'method': 'GET', 'route': '/products/:productId', 'status': '200', 'version': '1'},
       ),
     );
-    expect(lines, hasLength(1));
-    expect(jsonDecode(lines.single), {
-      '_aws': {
-        'Timestamp': at.millisecondsSinceEpoch,
-        'CloudWatchMetrics': [
-          {
-            'Namespace': 'Shop',
-            'Dimensions': [
-              ['service', 'method', 'route', 'status', 'version'],
-            ],
-            'Metrics': [
-              {'Name': 'http.server.request.duration', 'Unit': 'Milliseconds'},
-            ],
-          },
-        ],
-      },
-      'service': 'shop',
-      'method': 'GET',
-      'route': '/products/:productId',
-      'status': '200',
-      'version': '1',
-      'http.server.request.duration': 12.5,
+    expect(jsonDecode(lines.single), _durationLine(at));
+  });
+
+  for (final (kind, unit, cloudWatch) in [
+    (MetricKind.counter, null, 'Count'),
+    (MetricKind.gauge, null, 'None'),
+    (MetricKind.histogram, 's', 'Seconds'),
+    (MetricKind.gauge, 'By', 'Bytes'),
+    (MetricKind.gauge, 'furlongs', 'None'),
+  ]) {
+    test('a ${kind.name} with the unit $unit has the CloudWatch unit $cloudWatch', () {
+      expect(EmfMetricExport.unitOf(Metric('m', kind, 1, unit: unit)), cloudWatch);
     });
-  });
+  }
 
-  test('a counter with no unit counts, and the units map to CloudWatch units', () {
-    Metric of(MetricKind kind, String? unit) => Metric('m', kind, 1, unit: unit);
-    expect(EmfMetricExport.unitOf(of(.counter, null)), 'Count');
-    expect(EmfMetricExport.unitOf(of(.gauge, null)), 'None');
-    expect(EmfMetricExport.unitOf(of(.histogram, 's')), 'Seconds');
-    expect(EmfMetricExport.unitOf(of(.gauge, 'By')), 'Bytes');
-    expect(EmfMetricExport.unitOf(of(.gauge, 'furlongs')), 'None');
-  });
-
-  test('a value that is not finite, too many dimensions and a name that is a dimension are dropped', () {
-    export
-      ..record(const Metric('m', .gauge, double.nan))
-      ..record(Metric('m', .gauge, 1, dimensions: {for (var i = 0; i < 30; i++) 'd$i': 'v'}))
-      ..record(const Metric('service', .gauge, 1));
-    expect(lines, isEmpty);
-  });
+  for (final (name, metric) in [
+    ('a value that is not finite', const Metric('m', .gauge, double.nan)),
+    (
+      'too many dimensions',
+      Metric('m', .gauge, 1, dimensions: Map.fromIterables(List.generate(30, (i) => 'd$i'), List.filled(30, 'v'))),
+    ),
+    ('a name that is a dimension', const Metric('service', .gauge, 1)),
+  ]) {
+    test('a measurement with $name is dropped', () {
+      export.record(metric);
+      expect(lines, isEmpty);
+    });
+  }
 
   test('a writer that throws does not stop the request', () {
     final failing = EmfMetricExport(namespace: 'Shop', write: (_) => throw StateError('closed'));

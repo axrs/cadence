@@ -130,23 +130,25 @@ void main() {
   });
 
   group('decode', () {
-    test('takes the method, the path, the query, the headers and the cookies', () async {
+    test('takes the method, the path, the query, the headers and the cookies', () {
       final request = decoded(v2Event());
-      expect(request.method, HttpMethod.get);
-      expect(request.uri.path, '/echo/ann');
-      expect(request.uri.query, 'q=1');
+      expect((request.method, request.uri.path, request.uri.query), (HttpMethod.get, '/echo/ann', 'q=1'));
       expect(request.header('x-tag'), 'blue');
       expect(request.cookies, {'session': 's1', 'theme': 'dark'});
-      expect((await request.body.bytes(limit: 10) as Pass).value, isEmpty);
+    });
+
+    test('has no body', () async {
+      expect((await decoded(v2Event()).body.bytes(limit: 10) as Pass).value, isEmpty);
     });
 
     test('gives the deadline, the request id, the X-Ray id and the source to the meta', () {
       final meta = decoded(v2Event()).meta;
-      expect(meta.requestId, 'inv_1');
-      expect(meta.deadline, DateTime.utc(2030));
-      expect(meta.traceId, invocation.traceId);
+      expect((meta.requestId, meta.deadline, meta.traceId), ('inv_1', DateTime.utc(2030), invocation.traceId));
       expect(meta.source, 'lambda:apigw-v2');
       expect(meta.raw, isA<Map<String, Object?>>());
+    });
+
+    test('the source of an event of a function URL is lambda:function-url', () {
       expect(decoded(v2Event(domain: 'abc.lambda-url.us-east-1.on.aws')).meta.source, 'lambda:function-url');
     });
 
@@ -211,21 +213,30 @@ void main() {
       });
     });
 
-    test('gives a binary, a compressed or a stream body as base64', () async {
-      Future<Map<String, Object?>> encode(EncodedBody body) async =>
-          (await format.encode(const {}, RawResponse(status: 200, body: body)) as Pass<Map<String, Object?>>).value;
+    Future<Map<String, Object?>> encode(EncodedBody body) async =>
+        (await format.encode(const {}, RawResponse(status: 200, body: body)) as Pass<Map<String, Object?>>).value;
+
+    test('gives a binary body as base64', () async {
       final cbor = await encode(const EncodedBody.bytes([0xa1, 0x01], contentType: 'application/cbor'));
       expect(cbor['isBase64Encoded'], isTrue);
       expect(base64Decode(cbor['body']! as String), [0xa1, 0x01]);
+    });
+
+    test('gives a compressed body as base64, with its encoding', () async {
       final gzip = await encode(const EncodedBody.bytes([1], contentType: 'text/plain', contentEncoding: 'gzip'));
       expect(gzip['isBase64Encoded'], isTrue);
       expect((gzip['headers']! as Map)['content-encoding'], 'gzip');
+    });
+
+    test('gives a stream body of text as one text', () async {
       final stream = await encode(
         EncodedBody.stream(Stream.fromIterable([utf8.encode('a'), utf8.encode('b')]), contentType: 'text/plain'),
       );
       expect(stream['body'], 'ab');
-      final empty = await encode(.empty);
-      expect(empty, containsPair('body', ''));
+    });
+
+    test('gives an empty body as an empty text', () async {
+      expect(await encode(.empty), containsPair('body', ''));
     });
 
     test('a stream that fails gives a Fail', () async {

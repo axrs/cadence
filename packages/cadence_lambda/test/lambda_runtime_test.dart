@@ -138,6 +138,14 @@ void main() {
       'after: c',
       'next: none',
     ]);
+  });
+
+  test('the error of a Fail of handle has its issues, and the error of a throw has its stack trace', () async {
+    final client = ScriptedClient([
+      {'say': 'fail'},
+      {'say': 'throw'},
+    ]);
+    await LambdaRuntime(client).serveInvocations<List<String>>(init: () => Pass(client.log), handle: echo);
     expect(client.errors.first.message, 'cadence.malformed at /body: a bad event');
     expect(client.errors[1].message, contains('broken'));
     expect(client.errors[1].stackTrace, isNotEmpty);
@@ -247,11 +255,8 @@ void main() {
         traceId: xray,
       );
       final meta = invocation.meta(source: 'lambda:apigw-v2', clientIp: '10.0.0.1');
-      expect(meta.requestId, 'inv_1');
-      expect(meta.deadline, deadline);
-      expect(meta.traceId, xray);
-      expect(meta.source, 'lambda:apigw-v2');
-      expect(meta.clientIp, '10.0.0.1');
+      expect((meta.requestId, meta.deadline, meta.traceId), ('inv_1', deadline, xray));
+      expect((meta.source, meta.clientIp), ('lambda:apigw-v2', '10.0.0.1'));
       expect(meta.raw, {'a': 1});
       expect(SpanContext.traceIdOf(meta.traceId), '5759e988bd862e3fe1be46a994272793');
     });

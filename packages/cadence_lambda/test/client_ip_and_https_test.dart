@@ -52,13 +52,13 @@ Map<String, Object?> withIp(Map<String, Object?> event, String ip) {
 
 void main() {
   group('API Gateway', () {
-    test('v2 and v1 give the source IP of the request context and an HTTPS URI with the domain', () {
+    test('v2 gives the source IP of the request context and an HTTPS URI with the domain', () {
       final v2 = decode(v2Event());
       expect(v2.meta.clientIp, '192.0.2.1');
-      expect(v2.uri.scheme, 'https');
-      expect(v2.uri.host, 'id.execute-api.us-east-1.amazonaws.com');
-      expect(v2.uri.path, '/echo/ann');
-      expect(v2.uri.query, 'q=1');
+      expect('${v2.uri}', 'https://id.execute-api.us-east-1.amazonaws.com/echo/ann?q=1');
+    });
+
+    test('v1 gives the source IP of the request context and an HTTPS URI with the domain', () {
       final v1 = decode(v1Event());
       expect(v1.meta.clientIp, '192.0.2.1');
       expect('${v1.uri}', 'https://id.execute-api.us-east-1.amazonaws.com/prod/echo/ann?q=1');

@@ -42,16 +42,27 @@ void main() {
 
     tearDown(() => client.close());
 
-    test('keeps each trace, finds it by id, and gives the recent traces first', () async {
+    test('an empty store has no recent traces', () async {
       expect(await store.recent(), isPass(isEmpty));
-      for (final id in ['req_1', 'req/2', 'req <3> & more']) {
-        expect(await store.save(stored(id)), isPass());
-      }
-      expect((await store.find('req/2')).valueOrNull?.requestId, 'req/2');
-      expect(await store.find('req_9'), isPass(isNull));
-      expect(ids((await store.recent()).valueOrNull!), ['req <3> & more', 'req/2', 'req_1']);
-      expect(ids((await store.recent(limit: 2)).valueOrNull!), ['req <3> & more', 'req/2']);
-      expect(await store.recent(limit: 0), isPass(isEmpty));
+    });
+
+    group('with three traces', () {
+      setUp(() async {
+        expect(await store.save(stored('req_1')), isPass());
+        expect(await store.save(stored('req/2')), isPass());
+        expect(await store.save(stored('req <3> & more')), isPass());
+      });
+
+      test('finds a trace by id', () async {
+        expect((await store.find('req/2')).valueOrNull?.requestId, 'req/2');
+        expect(await store.find('req_9'), isPass(isNull));
+      });
+
+      test('gives the recent traces first, to the limit', () async {
+        expect(ids((await store.recent()).valueOrNull!), ['req <3> & more', 'req/2', 'req_1']);
+        expect(ids((await store.recent(limit: 2)).valueOrNull!), ['req <3> & more', 'req/2']);
+        expect(await store.recent(limit: 0), isPass(isEmpty));
+      });
     });
 
     test('a trace with the same request id replaces the earlier trace and becomes the most recent', () async {

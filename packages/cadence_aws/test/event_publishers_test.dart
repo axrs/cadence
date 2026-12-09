@@ -77,18 +77,16 @@ void main() {
       expect(await bodies(url), [_event(url).toData()]);
 
       final (fifo, _) = await queue('cadence-publish-fifo-$_suffix', fifo: true);
-      for (var attempt = 0; attempt < 2; attempt++) {
-        expect(await SqsPublisher(sqs).publish(_event(fifo, id: 'eff_9', key: 'prd_1')), isPass());
-      }
+      expect(await SqsPublisher(sqs).publish(_event(fifo, id: 'eff_9', key: 'prd_1')), isPass());
+      expect(await SqsPublisher(sqs).publish(_event(fifo, id: 'eff_9', key: 'prd_1')), isPass());
       expect(await bodies(fifo), hasLength(1));
     });
 
     test('a FIFO queue gets the same short id for each attempt of an effect with a long id', () async {
       final (fifo, _) = await queue('cadence-publish-long-$_suffix', fifo: true);
       final long = 'eff_${'x' * 200}';
-      for (var attempt = 0; attempt < 2; attempt++) {
-        expect(await SqsPublisher(sqs).publish(_event(fifo, id: long)), isPass());
-      }
+      expect(await SqsPublisher(sqs).publish(_event(fifo, id: long)), isPass());
+      expect(await SqsPublisher(sqs).publish(_event(fifo, id: long)), isPass());
       expect(await bodies(fifo), hasLength(1));
     });
   });

@@ -84,20 +84,29 @@ void main() {
       setUp(() async => underTest = await DynamoOutboxStoreUnderTest.create());
       tearDown(() => underTest.close());
 
-      test('inspect gives the open entries oldest first, or the dead entries with their issue codes', () async {
-        expect(await underTest.appendInWork([envelope('a'), envelope('b'), envelope('c')], commit: true), isPass());
-        await underTest.store.claim(limit: 1, lease: lease, eagerGrace: grace);
-        expect(
-          await underTest.store.dead(const EffectId('a'), issues: Issues.single(Unexpected(StateError('no route')))),
-          isPass(),
-        );
-        final open = (await underTest.store.inspect()).valueOrNull!;
-        expect([for (final record in open) record.effectId], unorderedEquals(['b', 'c']));
-        expect(open.first.toData(), containsPair('endpoint', 'CreateProduct'));
-        expect((await underTest.store.inspect(limit: 1)).valueOrNull, hasLength(1));
-        final dead = (await underTest.store.inspect(failed: true)).valueOrNull!.single;
-        expect((dead.effectId, dead.status, dead.attempts), ('a', 'dead', 1));
-        expect(dead.issues, ['cadence.unexpected']);
+      group('inspect of three entries, one of them dead', () {
+        setUp(() async {
+          expect(await underTest.appendInWork([envelope('a'), envelope('b'), envelope('c')], commit: true), isPass());
+          await underTest.store.claim(limit: 1, lease: lease, eagerGrace: grace);
+          final issues = Issues.single(Unexpected(StateError('no route')));
+          expect(await underTest.store.dead(const EffectId('a'), issues: issues), isPass());
+        });
+
+        test('gives the open entries', () async {
+          final open = (await underTest.store.inspect()).valueOrNull!;
+          expect(open.map((record) => record.effectId), unorderedEquals(['b', 'c']));
+          expect(open.first.toData(), containsPair('endpoint', 'CreateProduct'));
+        });
+
+        test('gives at most the limit', () async {
+          expect((await underTest.store.inspect(limit: 1)).valueOrNull, hasLength(1));
+        });
+
+        test('with failed, gives the dead entries with their issue codes', () async {
+          final dead = (await underTest.store.inspect(failed: true)).valueOrNull!.single;
+          expect((dead.effectId, dead.status, dead.attempts), ('a', 'dead', 1));
+          expect(dead.issues, ['cadence.unexpected']);
+        });
       });
 
       test('data that is not Data gives a Fail, and the store writes no entry of the batch', () async {
@@ -152,9 +161,7 @@ void main() {
         expect(updated, isPass());
         final read = (await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!;
         expect(
-          [
-            for (final issue in read.single.issues!) [issue.code, issue.kind.status, issue.params, issue.visibility],
-          ],
+          read.single.issues!.map((issue) => [issue.code, issue.kind.status, issue.params, issue.visibility]),
           [
             [
               'cadence.not_found',

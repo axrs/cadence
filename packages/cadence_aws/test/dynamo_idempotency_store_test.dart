@@ -86,18 +86,18 @@ void main() {
       expect(await underTest.claim(key, 'f1', lease: const Duration(minutes: 1)), isPass(isA<InProgress>()));
     });
 
-    test('a completion commits with the data of the request, or neither commits', () async {
+    test('a completion commits with the data of the request', () async {
       await underTest.claim(key, 'f1', lease: const Duration(minutes: 1));
       final begun = await underTest.begin();
-      final batch = begun.deps.batch;
-      batch.put(underTest.table, {
+      begun.deps.batch.put(underTest.table, {
         'pk': {'S': 'data'},
       });
       await begun.deps.complete(key, response, retention: const Duration(hours: 1));
       expect(await begun.commit(), isPass());
       expect(await underTest.claim(key, 'f1', lease: const Duration(minutes: 1)), isPass(isA<Replay>()));
+    });
 
-      // The claim of an other key is not there. The commit fails, and the data of the batch is not written.
+    test('a completion of a key with no claim does not commit, and the data of the request is not written', () async {
       const other = IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'k2');
       final second = await underTest.begin();
       second.deps.batch.put(underTest.table, {
@@ -114,24 +114,30 @@ void main() {
       expect(read.valueOrNull, isNot(contains('Item')));
     });
 
-    test('a request that lost its claim does not commit, and does not release the new claim', () async {
+    group('with a request whose lease ended, and a second request that claimed the key again', () {
       const lease = Duration(minutes: 1);
-      final first = await underTest.begin();
-      expect(await first.deps.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
-      underTest.advance(const Duration(minutes: 2));
-      final second = await underTest.begin();
-      expect(await second.deps.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
+      late Work<DynamoIdempotencyStore> first;
+      late Work<DynamoIdempotencyStore> second;
+      setUp(() async {
+        first = await underTest.begin();
+        expect(await first.deps.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
+        underTest.advance(const Duration(minutes: 2));
+        second = await underTest.begin();
+        expect(await second.deps.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
+      });
 
-      // The first request runs for longer than its lease. Its completion does not commit over the second claim.
-      await first.deps.complete(key, response, retention: const Duration(hours: 1));
-      expect(await first.commit(), isFail(hasIssue(code: 'cadence.conflict')));
-      expect(await first.deps.release(key), isPass());
-      expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<InProgress>()));
+      test('the first request does not commit, and does not release the new claim', () async {
+        await first.deps.complete(key, response, retention: const Duration(hours: 1));
+        expect(await first.commit(), isFail(hasIssue(code: 'cadence.conflict')));
+        expect(await first.deps.release(key), isPass());
+        expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<InProgress>()));
+      });
 
-      // The second request completes its own claim.
-      await second.deps.complete(key, response, retention: const Duration(hours: 1));
-      expect(await second.commit(), isPass());
-      expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<Replay>()));
+      test('the second request completes its own claim', () async {
+        await second.deps.complete(key, response, retention: const Duration(hours: 1));
+        expect(await second.commit(), isPass());
+        expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<Replay>()));
+      });
     });
 
     test('a completion after the end of the lease does not commit, and a release keeps a complete record', () async {

@@ -76,16 +76,18 @@ void main() {
   });
 
   group('decode', () {
-    test('takes the method, the path, the query, the headers and the cookies', () async {
+    test('takes the method, the path, the query, the headers and the cookies', () {
       final request = decoded(v1Event());
-      expect(request.method, HttpMethod.get);
-      expect(request.uri.path, '/prod/echo/ann');
+      expect((request.method, request.uri.path), (HttpMethod.get, '/prod/echo/ann'));
       expect(request.uri.queryParametersAll, {
         'q': ['1'],
       });
       expect(request.header('x-tag'), 'blue');
       expect(request.cookies, {'session': 's1', 'theme': 'dark'});
-      expect((await request.body.bytes(limit: 10) as Pass).value, isEmpty);
+    });
+
+    test('has no body', () async {
+      expect((await decoded(v1Event()).body.bytes(limit: 10) as Pass).value, isEmpty);
     });
 
     test('the prefix of requestContext.path is the mount path', () {
@@ -145,27 +147,34 @@ void main() {
       expect(utf8.decode((await text.body.bytes(limit: 10) as Pass).value as List<int>), 'héllo');
     });
 
-    test('takes the path parameters, and the claims of a Cognito or a JWT authorizer', () {
-      final cognito = decoded(
-        v1Event(
-          pathParameters: {'name': 'ann'},
-          authorizer: {
-            'claims': {'sub': 'user-1', 'email': 'a@example.com'},
+    test('takes the path parameters', () {
+      expect(decoded(v1Event(pathParameters: {'name': 'ann'})).pathParameters, {'name': 'ann'});
+    });
+
+    for (final (name, authorizer, subject) in [
+      (
+        'a Cognito authorizer',
+        {
+          'claims': {'sub': 'user-1', 'email': 'a@example.com'},
+        },
+        'user-1',
+      ),
+      (
+        'a JWT authorizer',
+        {
+          'jwt': {
+            'claims': {'sub': 'user-2'},
           },
-        ),
-      );
-      expect(cognito.pathParameters, {'name': 'ann'});
-      expect(cognito.principal?.subject, 'user-1');
-      final jwt = decoded(
-        v1Event(
-          authorizer: {
-            'jwt': {
-              'claims': {'sub': 'user-2'},
-            },
-          },
-        ),
-      );
-      expect(jwt.principal?.subject, 'user-2');
+        },
+        'user-2',
+      ),
+    ]) {
+      test('takes the claims of $name', () {
+        expect(decoded(v1Event(authorizer: authorizer)).principal?.subject, subject);
+      });
+    }
+
+    test('with no authorizer, has no principal', () {
       expect(decoded(v1Event()).principal, isNull);
     });
 

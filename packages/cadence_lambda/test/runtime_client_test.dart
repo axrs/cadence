@@ -58,24 +58,32 @@ void main() {
       invocation('{"rawPath": "/hello"}');
       final next = (await client.next()).valueOrNull!;
       expect(got.single, (method: 'GET', path: '/2018-06-01/runtime/invocation/next', errorType: null, body: ''));
-      expect(next.requestId, 'inv_1');
-      expect(next.deadline, DateTime.fromMillisecondsSinceEpoch(1796000000000, isUtc: true));
+      expect(
+        (next.requestId, next.deadline),
+        ('inv_1', DateTime.fromMillisecondsSinceEpoch(1796000000000, isUtc: true)),
+      );
       expect(next.functionArn, 'arn:aws:lambda:ap-southeast-2:1:function:shop');
       expect(next.traceId, startsWith('Root=1-5759e988'));
       expect(next.event, {'rawPath': '/hello'});
     });
 
-    test('an event that is not a JSON object gives no event, and keeps the invocation', () async {
+    test('an event that is a JSON list gives no event', () async {
       invocation('[1, 2]');
       expect((await client.next()).valueOrNull!.event, isNull);
+    });
+
+    test('an event that is not JSON gives no event, and keeps the invocation', () async {
       invocation('not json');
       final next = (await client.next()).valueOrNull!;
       expect((next.payload, next.event, next.requestId), (null, null, 'inv_1'));
     });
 
-    test('an answer with no request id, or a status that is not 200, gives Unavailable', () async {
+    test('an answer with no request id gives a Fail', () async {
       answer = (request) async => request.response.write('{}');
       expect(await client.next(), isA<Fail<Invocation>>());
+    });
+
+    test('a status that is not 200 gives Unavailable', () async {
       answer = (request) async => request.response.statusCode = 500;
       final failed = await client.next();
       expect(only(failed).kind, isA<Unavailable>());
@@ -99,13 +107,10 @@ void main() {
       const failure = LambdaError('Runtime.InitError', 'App.build failed', stackTrace: ['line 1']);
       expect(await client.error('inv_1', failure), isA<Pass<void>>());
       expect(await client.initError(failure), isA<Pass<void>>());
-      expect(
-        [for (final post in got) (post.path, post.errorType)],
-        [
-          ('/2018-06-01/runtime/invocation/inv_1/error', 'Runtime.InitError'),
-          ('/2018-06-01/runtime/init/error', 'Runtime.InitError'),
-        ],
-      );
+      expect(got.map((post) => (post.path, post.errorType)), [
+        ('/2018-06-01/runtime/invocation/inv_1/error', 'Runtime.InitError'),
+        ('/2018-06-01/runtime/init/error', 'Runtime.InitError'),
+      ]);
       expect(jsonDecode(got.last.body), {
         'errorType': 'Runtime.InitError',
         'errorMessage': 'App.build failed',

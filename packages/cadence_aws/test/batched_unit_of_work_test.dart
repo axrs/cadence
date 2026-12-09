@@ -28,6 +28,12 @@ Map<String, Object?> note(String id, String text) => {
   'text': {'S': text},
 };
 
+/// The keys and the region of a client, with no endpoint.
+const _keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b', 'AWS_REGION': 'eu-west-1'};
+
+/// A `Conflict` with the [reason].
+Matcher _conflict(String reason) => isA<Conflict>().having((k) => k.reason, 'reason', reason);
+
 void main() {
   group('without DynamoDB', () {
     final client = clientFor('http://127.0.0.1:9/');
@@ -42,14 +48,13 @@ void main() {
 
     test('a batch takes 100 items at most', () async {
       final batch = (await work.begin(client, requestId: 'req_2')).valueOrNull!.deps;
-      for (var i = 0; i < TransactWrite.maxItems; i++) {
-        expect(
-          batch.delete('notes', {
-            'pk': {'S': '$i'},
-          }),
-          isPass(),
-        );
-      }
+      final added = List.generate(
+        TransactWrite.maxItems,
+        (i) => batch.delete('notes', {
+          'pk': {'S': '$i'},
+        }),
+      );
+      expect(added, everyElement(isPass()));
       expect(
         batch.delete('notes', {
           'pk': {'S': 'x'},
@@ -72,64 +77,44 @@ void main() {
       expect(await begun.commit(), isFail(hasIssue(code: 'cadence.upstream_failed')));
     });
 
-    test('the errors of DynamoDB become issue kinds', () {
-      IssueKind of(String type, [List<String> reasons = const []]) => DynamoDbClient.errorOf(400, {
-        '__type': 'com.amazonaws.dynamodb.v20120810#$type',
-        'message': 'm',
-        'CancellationReasons': [
-          for (final code in reasons) {'Code': code},
-        ],
+    for (final (type, reasons, matcher) in [
+      ('TransactionConflictException', <String>[], _conflict('concurrent_update')),
+      ('TransactionCanceledException', ['None', 'TransactionConflict'], _conflict('concurrent_update')),
+      ('TransactionCanceledException', ['ConditionalCheckFailed', 'None'], _conflict('condition_failed')),
+      ('ThrottlingException', <String>[], isA<UpstreamFailed>().having((k) => k.upstreamStatus, 'upstreamStatus', 400)),
+    ]) {
+      test('the error $type with the reasons $reasons becomes an issue kind', () {
+        final kind = DynamoDbClient.errorOf(400, {
+          '__type': 'com.amazonaws.dynamodb.v20120810#$type',
+          'message': 'm',
+          'CancellationReasons': reasons.map((code) => {'Code': code}).toList(),
+        });
+        expect(kind, matcher);
       });
-      expect(
-        of('TransactionConflictException'),
-        isA<Conflict>().having((k) => k.reason, 'reason', 'concurrent_update'),
-      );
-      expect(
-        of('TransactionCanceledException', ['None', 'TransactionConflict']),
-        isA<Conflict>().having((k) => k.reason, 'reason', 'concurrent_update'),
-      );
-      expect(
-        of('TransactionCanceledException', ['ConditionalCheckFailed', 'None']),
-        isA<Conflict>().having((k) => k.reason, 'reason', 'condition_failed'),
-      );
-      expect(of('ThrottlingException'), isA<UpstreamFailed>().having((k) => k.upstreamStatus, 'upstreamStatus', 400));
+    }
+
+    for (final (name, variables, endpoint) in [
+      (
+        'the endpoint of the service',
+        {'AWS_ENDPOINT_URL_DYNAMODB': 'http://localhost:8000/'},
+        'http://localhost:8000/',
+      ),
+      ('AWS_ENDPOINT_URL', {'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297'}, 'https://127.0.0.1:9297'),
+      ('the endpoint of AWS', <String, String>{}, 'https://dynamodb.eu-west-1.amazonaws.com/'),
+    ]) {
+      test('fromEnvironment reads $name', () {
+        final client = DynamoDbClient.fromEnvironment(environment: {..._keys, ...variables});
+        expect(client.valueOrNull?.endpoint, Uri.parse(endpoint));
+      });
+    }
+
+    test('fromEnvironment with no keys gives a Fail', () {
+      expect(DynamoDbClient.fromEnvironment(environment: const {}), isFail(hasIssue(code: 'cadence.required')));
     });
 
-    test('fromEnvironment reads the endpoint of the service, then AWS_ENDPOINT_URL, then the endpoint of AWS', () {
-      final client = DynamoDbClient.fromEnvironment(
-        environment: const {
-          'AWS_ACCESS_KEY_ID': 'a',
-          'AWS_SECRET_ACCESS_KEY': 'b',
-          'AWS_REGION': 'eu-west-1',
-          'AWS_ENDPOINT_URL_DYNAMODB': 'http://localhost:8000/',
-        },
-      );
-      expect(client.valueOrNull?.endpoint, Uri.parse('http://localhost:8000/'));
-      final aws = DynamoDbClient.fromEnvironment(
-        environment: const {
-          'AWS_ACCESS_KEY_ID': 'a',
-          'AWS_SECRET_ACCESS_KEY': 'b',
-          'AWS_REGION': 'eu-west-1',
-        },
-      );
-      expect(aws.valueOrNull?.endpoint, Uri.parse('https://dynamodb.eu-west-1.amazonaws.com/'));
-      expect(DynamoDbClient.fromEnvironment(environment: const {}), isFail(hasIssue(code: 'cadence.required')));
-      final shared = DynamoDbClient.fromEnvironment(
-        environment: const {
-          'AWS_ACCESS_KEY_ID': 'a',
-          'AWS_SECRET_ACCESS_KEY': 'b',
-          'AWS_REGION': 'us-east-1',
-          'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
-        },
-      );
-      expect(shared.valueOrNull?.endpoint, Uri.parse('https://127.0.0.1:9297'));
+    test('S3 with AWS_ENDPOINT_URL uses the path style', () {
       final s3 = S3Client.fromEnvironment(
-        environment: const {
-          'AWS_ACCESS_KEY_ID': 'a',
-          'AWS_SECRET_ACCESS_KEY': 'b',
-          'AWS_REGION': 'us-east-1',
-          'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
-        },
+        environment: {..._keys, 'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297'},
       ).valueOrNull!;
       expect((s3.endpoint, s3.pathStyle), (Uri.parse('https://127.0.0.1:9297'), true));
     });

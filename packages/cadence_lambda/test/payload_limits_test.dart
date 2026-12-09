@@ -43,7 +43,7 @@ void main() {
   test('a larger limit of an endpoint and of the app each give one warning', () {
     final warnings = bodyLimitWarnings(appWith(large: 5 * 1024 * 1024, bodyBytes: 8 * 1024 * 1024));
     expect(
-      [for (final warning in warnings) (warning.code, warning.severity, warning.at.pointer)],
+      warnings.map((warning) => (warning.code, warning.severity, warning.at.pointer)),
       [
         ('cadence.inconsistent', Severity.warning, '/settings/security'),
         ('cadence.inconsistent', Severity.warning, '/routes/Large'),

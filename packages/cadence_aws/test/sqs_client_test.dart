@@ -9,6 +9,16 @@ import 'package:test/test.dart';
 
 import 'support/aws_emulator.dart';
 
+/// Adds the `WaitTimeSeconds` of the body of the [request] to [waits], and then answers with an empty JSON object.
+Future<void> _answerEmpty(HttpRequest request, List<Object?> waits) async {
+  final body = jsonDecode(await utf8.decodeStream(request)) as Map<String, Object?>;
+  waits.add(body['WaitTimeSeconds']);
+  request.response
+    ..headers.contentType = ContentType('application', 'x-amz-json-1.0')
+    ..write('{}');
+  await request.response.close();
+}
+
 void main() {
   test('fromEnvironment reads the endpoint of SQS, then AWS_ENDPOINT_URL, then the endpoint of AWS', () {
     const keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b', 'AWS_REGION': 'eu-west-1'};
@@ -44,33 +54,40 @@ void main() {
     client.close();
   });
 
-  test('receive sends the wait in seconds, from 0 to 20', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final waits = <Object?>[];
-    // The test server answers each request on its own. The stream does not wait for the answer.
-    // ignore: avoid-passing-async-when-sync-expected
-    server.listen((request) async {
-      final body = jsonDecode(await utf8.decodeStream(request)) as Map<String, Object?>;
-      waits.add(body['WaitTimeSeconds']);
-      request.response
-        ..headers.contentType = ContentType('application', 'x-amz-json-1.0')
-        ..write('{}');
-      await request.response.close();
+  group('receive', () {
+    late HttpServer server;
+    late List<Object?> waits;
+    late SqsClient client;
+    setUp(() async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      waits = [];
+      // The test server answers each request on its own. The stream does not wait for the answer.
+      // ignore: avoid-passing-async-when-sync-expected
+      server.listen((request) => _answerEmpty(request, waits));
+      client = SqsClient(
+        signer: const SigV4(
+          AwsCredentials(accessKeyId: 'a', secretAccessKey: 'b'),
+          region: 'us-east-1',
+          service: 'sqs',
+        ),
+        endpoint: Uri.parse('http://127.0.0.1:${server.port}/'),
+      );
     });
-    final client = SqsClient(
-      signer: const SigV4(
-        AwsCredentials(accessKeyId: 'a', secretAccessKey: 'b'),
-        region: 'us-east-1',
-        service: 'sqs',
-      ),
-      endpoint: Uri.parse('http://127.0.0.1:${server.port}/'),
-    );
-    for (final wait in [Duration.zero, const Duration(seconds: 1), const Duration(minutes: 1)]) {
-      expect(await client.receive('http://queue', wait: wait), isPass(isEmpty));
+    tearDown(() async {
+      client.close();
+      await server.close();
+    });
+
+    for (final (wait, seconds) in [
+      (Duration.zero, 0),
+      (const Duration(seconds: 1), 1),
+      (const Duration(minutes: 1), 20),
+    ]) {
+      test('sends the wait of $wait as $seconds seconds', () async {
+        expect(await client.receive('http://queue', wait: wait), isPass(isEmpty));
+        expect(waits, [seconds]);
+      });
     }
-    expect(waits, [0, 1, 20]);
-    client.close();
-    await server.close();
   });
 
   group('on the AWS Emulator', skip: noEmulator, () {
@@ -91,7 +108,7 @@ void main() {
     test('a message goes in, comes out with its receive count, and a delete removes it', () async {
       expect(await client.send(url, '{"jobId":"job_1"}'), isPass());
       final first = (await client.receive(url, visibility: const Duration(seconds: 30))).valueOrNull!;
-      expect([for (final message in first) (message.body, message.receiveCount)], [('{"jobId":"job_1"}', 1)]);
+      expect(first.map((message) => (message.body, message.receiveCount)), [('{"jobId":"job_1"}', 1)]);
       expect(await client.receive(url), isPass(isEmpty));
       expect(await client.release(url, first.single.receiptHandle), isPass());
       final again = (await client.receive(url)).valueOrNull!;

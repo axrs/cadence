@@ -59,79 +59,83 @@ App<Object?, Object?> securedApp() => App.build<Object?, Object?>(
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 
+/// The claims of a user of a JWT authorizer, with the groups as a list.
+const _claims = {
+  'sub': 'user-1',
+  'iss': _issuer,
+  'scope': 'products:read',
+  'cognito:groups': '[staff admin]',
+  'custom:tenant': 'shop-1',
+  'auth_time': '1583348638',
+};
+
+/// Gives the status of the secured app for a v2 event with the JWT [claims], or with no authorizer if [claims] is null.
+Future<Object?> _statusThroughApp(Map<String, Object?>? claims) async {
+  final reply = await LambdaRuntime.answer(
+    securedApp(),
+    EventFormats.auto(),
+    Invocation(
+      requestId: 'inv_1',
+      deadline: DateTime.utc(2030),
+      functionArn: 'arn:test',
+      payload: v2Event(
+        query: '',
+        authorizer: claims == null
+            ? null
+            : {
+                'jwt': {'claims': claims},
+              },
+      ),
+    ),
+  );
+  return (((reply as Pass<LambdaReply>).value as BufferedReply).payload! as Map<String, Object?>)['statusCode'];
+}
+
 void main() {
   const auth = GatewayClaimsAuthenticator<Object?>(tenantClaim: 'custom:tenant');
 
-  test('claims of a v1 Cognito, a v1 JWT and a v2 JWT authorizer give the same identity', () async {
-    final cognito = await identityOf(
-      auth,
-      decode(
-        v1Event(
-          authorizer: {
-            'claims': {
-              'sub': 'user-1',
-              'iss': _issuer,
-              'scope': 'products:read',
-              'cognito:groups': 'staff,admin',
-              'custom:tenant': 'shop-1',
-              'auth_time': '1583348638',
-            },
-          },
-        ),
+  for (final (name, event) in [
+    (
+      'a v1 Cognito authorizer',
+      v1Event(
+        authorizer: {
+          'claims': {..._claims, 'cognito:groups': 'staff,admin'},
+        },
       ),
-    );
-    final v1Jwt = await identityOf(
-      auth,
-      decode(
-        v1Event(
-          authorizer: {
-            'jwt': {
-              'claims': {
-                'sub': 'user-1',
-                'iss': _issuer,
-                'scope': 'products:read',
-                'cognito:groups': '[staff admin]',
-                'custom:tenant': 'shop-1',
-                'auth_time': '1583348638',
-              },
-            },
-          },
-        ),
+    ),
+    (
+      'a v1 JWT authorizer',
+      v1Event(
+        authorizer: {
+          'jwt': {'claims': _claims},
+        },
       ),
-    );
-    final v2Jwt = await identityOf(
-      auth,
-      decode(
-        v2Event(
-          authorizer: {
-            'jwt': {
-              'claims': {
-                'sub': 'user-1',
-                'iss': _issuer,
-                'scope': 'products:read',
-                'cognito:groups': '[staff admin]',
-                'custom:tenant': 'shop-1',
-                'auth_time': '1583348638',
-              },
-              'scopes': ['products:read'],
-            },
+    ),
+    (
+      'a v2 JWT authorizer',
+      v2Event(
+        authorizer: {
+          'jwt': {
+            'claims': _claims,
+            'scopes': ['products:read'],
           },
-        ),
+        },
       ),
-    );
-    final expected = {
-      'subject': 'user-1',
-      'issuer': _issuer,
-      'kind': CredentialKind.user,
-      'scopes': {'products:read', 'staff', 'admin'},
-      'tenant': 'shop-1',
-      'authenticatedAt': DateTime.utc(2020, 3, 4, 19, 3, 58),
-    };
-    expect(partsOf(cognito!), expected);
-    expect(partsOf(v1Jwt!), expected);
-    expect(partsOf(v2Jwt!), expected);
-    expect(v2Jwt.claims['custom:tenant'], 'shop-1');
-  });
+    ),
+  ]) {
+    test('claims of $name give the identity of the user', () async {
+      final identity = await identityOf(auth, decode(event));
+      expect(partsOf(identity!), {
+        'subject': 'user-1',
+        'issuer': _issuer,
+        'kind': CredentialKind.user,
+        'scopes': {'products:read', 'staff', 'admin'},
+        'tenant': 'shop-1',
+        'authenticatedAt': DateTime.utc(2020, 3, 4, 19, 3, 58),
+      });
+      expect(identity.claims['custom:tenant'], 'shop-1');
+    });
+  }
 
   test('a client credentials token is a machine, and claims with no iss have the default issuer', () async {
     final identity = await identityOf(
@@ -211,30 +215,13 @@ void main() {
     expect(claimValues(null), isEmpty);
   });
 
-  test('through the app: no claims give 401, a missing scope gives 403, the scope gives 204', () async {
-    Future<Object?> status(Map<String, Object?>? claims) async {
-      final reply = await LambdaRuntime.answer(
-        securedApp(),
-        EventFormats.auto(),
-        Invocation(
-          requestId: 'inv_1',
-          deadline: DateTime.utc(2030),
-          functionArn: 'arn:test',
-          payload: v2Event(
-            query: '',
-            authorizer: claims == null
-                ? null
-                : {
-                    'jwt': {'claims': claims},
-                  },
-          ),
-        ),
-      );
-      return (((reply as Pass<LambdaReply>).value as BufferedReply).payload! as Map<String, Object?>)['statusCode'];
-    }
-
-    expect(await status(null), 401);
-    expect(await status({'sub': 'user-1', 'scope': 'other'}), 403);
-    expect(await status({'sub': 'user-1', 'scope': 'products:read'}), 204);
-  });
+  for (final (name, claims, status) in [
+    ('no claims', null, 401),
+    ('a missing scope', {'sub': 'user-1', 'scope': 'other'}, 403),
+    ('the scope', {'sub': 'user-1', 'scope': 'products:read'}, 204),
+  ]) {
+    test('through the app, $name gives $status', () async {
+      expect(await _statusThroughApp(claims), status);
+    });
+  }
 }

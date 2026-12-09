@@ -28,6 +28,48 @@ Future<Object?> statusOf(Dispatch dispatch, Map<String, Object?> event, {App<Obj
 Map<String, Object?> v2With({required String routeKey, String path = '/echo/ann', Map<String, Object?>? headers}) =>
     v2Event(path: path, query: '', headers: headers ?? const {})..['routeKey'] = routeKey;
 
+/// An app with the route /items in two versions, and a route key of each version.
+App<Object?, Object?> _versionedApp() {
+  Route<Object?, Object?> items(String name, Versions versions) => Route<Object?, Object?>.of(
+    Endpoint<Map<String, Object?>>(
+      name: name,
+      method: HttpMethod.get,
+      path: '/items',
+      incoming: const RequestContract<Map<String, Object?>>(name: 'IncomingItems', read: readNothing),
+      authentication: .none,
+      responses: const {},
+      versions: versions,
+    ),
+    (_) => _Named(name),
+  );
+  return App.build<Object?, Object?>(
+    routes: [
+      items('ItemsV1', const Versions.range(from: ApiVersion.major(1), until: ApiVersion.major(2))),
+      items('Items', const Versions.from(ApiVersion.major(2))),
+    ],
+    root: null,
+    work: const UnitOfWork.none(reason: 'a test of the dispatch'),
+    versions: VersionPolicy(
+      scheme: .major,
+      versions: [
+        VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026)),
+        VersionInfo(const ApiVersion.major(2), released: DateTime.utc(2026, 6)),
+      ],
+      sources: const [VersionSource.header('api-version')],
+    ),
+    observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+  ).valueOrNull!;
+}
+
+/// A request for /bytes with the route [name] in the header x-api-handler-name.
+RawRequest _requestFor(String name) => RawRequest(
+  method: HttpMethod.get,
+  uri: Uri.parse('http://localhost/bytes'),
+  headers: Headers.of({'x-api-handler-name': name}),
+  body: RequestBody.empty(),
+  meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
+);
+
 void main() {
   group('routeKeyOf', () {
     test('gives the route key of API Gateway v2 and v1, and null for \$default and a load balancer', () {
@@ -47,41 +89,12 @@ void main() {
       expect(await statusOf(dispatch, v2With(routeKey: 'GET /bytes', path: '/echo/ann')), 404);
     });
 
-    test('serves each version of a route with the same route key', () async {
-      Route<Object?, Object?> items(String name, Versions versions) => Route<Object?, Object?>.of(
-        Endpoint<Map<String, Object?>>(
-          name: name,
-          method: HttpMethod.get,
-          path: '/items',
-          incoming: const RequestContract<Map<String, Object?>>(name: 'IncomingItems', read: readNothing),
-          authentication: .none,
-          responses: const {},
-          versions: versions,
-        ),
-        (_) => _Named(name),
-      );
-      final versioned = App.build<Object?, Object?>(
-        routes: [
-          items('ItemsV1', const Versions.range(from: ApiVersion.major(1), until: ApiVersion.major(2))),
-          items('Items', const Versions.from(ApiVersion.major(2))),
-        ],
-        root: null,
-        work: const UnitOfWork.none(reason: 'a test of the dispatch'),
-        versions: VersionPolicy(
-          scheme: .major,
-          versions: [
-            VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026)),
-            VersionInfo(const ApiVersion.major(2), released: DateTime.utc(2026, 6)),
-          ],
-          sources: const [VersionSource.header('api-version')],
-        ),
-        observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
-      ).valueOrNull!;
-      for (final version in ['1', '2']) {
+    for (final version in ['1', '2']) {
+      test('serves the version $version of a route with the same route key', () async {
         final event = v2With(routeKey: 'GET /items', path: '/items', headers: {'api-version': version});
-        expect(await statusOf(dispatch, event, served: versioned), 204, reason: 'version $version');
-      }
-    });
+        expect(await statusOf(dispatch, event, served: _versionedApp()), 204);
+      });
+    }
 
     test(r'without a known route key, finds the route by the path', () async {
       expect(await statusOf(dispatch, v2With(routeKey: r'$default')), 200);
@@ -120,27 +133,25 @@ void main() {
       expect((result! as Issues).single.kind, isA<NotFound>());
     });
 
-    test('many unknown names each give a Fail, and a known name keeps one app', () {
-      final dispatcher = dispatch.prepare(echoApp()).valueOrNull!;
-      Checked<App<Object?, Object?>> serve(String name) => dispatcher(
-        const <String, Object?>{},
-        RawRequest(
-          method: HttpMethod.get,
-          uri: Uri.parse('http://localhost/bytes'),
-          headers: Headers.of({'x-api-handler-name': name}),
-          body: RequestBody.empty(),
-          meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
-        ),
-      );
-      for (var i = 0; i < 10000; i++) {
-        final issue = serve('Nope$i').issuesOrNull!.single;
-        expect(issue.kind, isA<NotFound>());
-        expect(issue.at, IssuePath.root / 'routes' / 'Nope$i');
-      }
-      final first = serve('Bytes').valueOrNull;
-      expect(first, isNotNull);
-      expect(serve('Bytes').valueOrNull, same(first));
-      expect(serve('Echo').valueOrNull, isNot(same(first)));
+    group('a dispatcher of the echo app', () {
+      late Checked<App<Object?, Object?>> Function(String) serve;
+      setUp(() {
+        final dispatcher = dispatch.prepare(echoApp()).valueOrNull!;
+        serve = (name) => dispatcher(const <String, Object?>{}, _requestFor(name));
+      });
+
+      test('gives a Fail at its path for each of many unknown names', () {
+        final issues = List.generate(10000, (i) => serve('Nope$i').issuesOrNull!.single);
+        expect(issues.map((issue) => issue.kind), everyElement(isA<NotFound>()));
+        expect(issues.last.at, IssuePath.root / 'routes' / 'Nope9999');
+      });
+
+      test('keeps one app for a known name', () {
+        final first = serve('Bytes').valueOrNull;
+        expect(first, isNotNull);
+        expect(serve('Bytes').valueOrNull, same(first));
+        expect(serve('Echo').valueOrNull, isNot(same(first)));
+      });
     });
   });
 

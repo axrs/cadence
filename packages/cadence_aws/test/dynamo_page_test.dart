@@ -184,14 +184,15 @@ void main() {
       expect(up, down);
     });
 
-    test('a filter can give a short page with a next page, and the pages hold every match', () async {
+    test('a filter can give a short page with a next page', () async {
       final (forward, _) = await walk(filter: '#name > :letter');
       expect(forward.first, ['kiwi'], reason: 'the filter dropped three of the four items that the page read');
       expect(forward.length, greaterThan(1));
-      expect(forward.expand((page) => page), [
-        for (final name in names)
-          if (name.compareTo('g') > 0) name,
-      ]);
+    });
+
+    test('the pages of a filter hold every match', () async {
+      final (forward, _) = await walk(filter: '#name > :letter');
+      expect(forward.expand((page) => page), names.where((name) => name.compareTo('g') > 0));
     });
   });
 }

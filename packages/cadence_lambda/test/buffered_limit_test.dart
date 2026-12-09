@@ -66,18 +66,27 @@ void main() {
     expect((payload['body']! as String).length, limit - 4096);
   });
 
-  test('a buffered response larger than the limit becomes a 413 problem before a byte is sent', () async {
-    final payload = await answerOf(limit + 1);
-    expect(payload['statusCode'], 413);
-    final headers = payload['headers']! as Map<String, Object?>;
-    expect(headers['content-type'], 'application/problem+json');
-    final problem = jsonDecode(payload['body']! as String) as Map<String, Object?>;
-    expect(problem['status'], 413);
-    expect(problem['requestId'], headers['x-request-id']);
-    final issue = (problem['issues']! as List<Object?>).single! as Map<String, Object?>;
-    expect(issue['code'], 'cadence.response_too_large');
-    expect(issue['params'], {'limit': limit});
-    expect((issue['hint']! as Map<String, Object?>)['because'], contains('InvokeMode.responseStream'));
+  group('a buffered response larger than the limit', () {
+    late Map<String, Object?> payload;
+    late Map<String, Object?> headers;
+    late Map<String, Object?> problem;
+    setUp(() async {
+      payload = await answerOf(limit + 1);
+      headers = payload['headers']! as Map<String, Object?>;
+      problem = jsonDecode(payload['body']! as String) as Map<String, Object?>;
+    });
+
+    test('becomes a 413 problem before a byte is sent', () {
+      expect((payload['statusCode'], headers['content-type']), (413, 'application/problem+json'));
+      expect((problem['status'], problem['requestId']), (413, headers['x-request-id']));
+    });
+
+    test('has the issue of the limit, with a hint to stream the response', () {
+      final issue = (problem['issues']! as List<Object?>).single! as Map<String, Object?>;
+      expect(issue['code'], 'cadence.response_too_large');
+      expect(issue['params'], {'limit': limit});
+      expect((issue['hint']! as Map<String, Object?>)['because'], contains('InvokeMode.responseStream'));
+    });
   });
 
   test('with InvokeMode.responseStream, a large response streams', () async {
