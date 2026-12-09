@@ -47,28 +47,44 @@ void main() {
     FoundIssue issue(String endpoint, String kind, String code) =>
         FoundIssue(endpoint: endpoint, kind: kind, code: code, path: '${dir.absolute.path}/lib/a.dart', line: 7);
 
-    test('writes each kind that the endpoint does not document, one time, and the exit code does not change', () async {
-      final found = Pass([
-        issue('CreateProduct', 'SkuTaken', 'shop.sku_taken'),
-        issue('CreateProduct', 'SupplierInactive', 'shop.supplier_inactive'),
-        issue('CreateProduct', 'SupplierInactive', 'shop.supplier_inactive'),
-        issue('GetProduct', 'Gone', 'cadence.gone'),
-        issue('Unknown', 'Gone', 'cadence.gone'),
-      ]);
-      expect(await cli(const ['check', '--suggest-issues'], found), exitOk);
-      expect(finds.single.first, endsWith('lib'));
-      final text = out.toString();
-      expect(text, contains('--suggest-issues found 2 kind(s) that an endpoint does not document:\n'));
-      expect(
-        text,
-        contains(
-          '  - add SupplierInactive.info to CreateProduct.issues '
-          '(shop.supplier_inactive, made at ${['lib', 'a.dart'].join(Platform.pathSeparator)}:7)\n',
-        ),
-      );
-      expect(text, contains('  - add Gone.info to GetProduct.issues (cadence.gone, made at '));
-      expect(text, isNot(contains('SkuTaken')));
-      expect(text, endsWith('cadence check: no issues.\n'));
+    group('with kinds that two endpoints do not document', () {
+      late int code;
+      late String text;
+      setUp(() async {
+        final found = Pass([
+          issue('CreateProduct', 'SkuTaken', 'shop.sku_taken'),
+          issue('CreateProduct', 'SupplierInactive', 'shop.supplier_inactive'),
+          issue('CreateProduct', 'SupplierInactive', 'shop.supplier_inactive'),
+          issue('GetProduct', 'Gone', 'cadence.gone'),
+          issue('Unknown', 'Gone', 'cadence.gone'),
+        ]);
+        code = await cli(const ['check', '--suggest-issues'], found);
+        text = out.toString();
+      });
+
+      test('analyzes the lib folder, and the exit code does not change', () {
+        expect(finds.single.first, endsWith('lib'));
+        expect(code, exitOk);
+        expect(text, endsWith('cadence check: no issues.\n'));
+      });
+
+      test('writes each kind that the endpoint does not document, one time', () {
+        expect(
+          text,
+          allOf(
+            contains('--suggest-issues found 2 kind(s) that an endpoint does not document:\n'),
+            contains(
+              '  - add SupplierInactive.info to CreateProduct.issues '
+              '(shop.supplier_inactive, made at ${['lib', 'a.dart'].join(Platform.pathSeparator)}:7)\n',
+            ),
+            contains('  - add Gone.info to GetProduct.issues (cadence.gone, made at '),
+          ),
+        );
+      });
+
+      test('does not write a kind that the endpoint documents', () {
+        expect(text, isNot(contains('SkuTaken')));
+      });
     });
 
     test('says so if each kind is documented', () async {
@@ -118,14 +134,11 @@ void main() {
         );
         // The handler calls the interface of the store. The analysis follows each implementation, and gives the
         // file of one of them for each endpoint and kind.
+        Iterable<String?> storesOf(String endpoint) =>
+            all.where((line) => line.startsWith('$endpoint SkuTaken ')).map((line) => line.split(' ').lastOrNull);
         const stores = {'product_store.dart', 'pg_product_store.dart', 'sqlite_product_store.dart'};
-        for (final endpoint in ['CreateProduct', 'UpdateProduct']) {
-          expect(
-            all.where((line) => line.startsWith('$endpoint SkuTaken ')).map((line) => line.split(' ').lastOrNull),
-            allOf(isNotEmpty, everyElement(isIn(stores))),
-            reason: endpoint,
-          );
-        }
+        expect(storesOf('CreateProduct'), allOf(isNotEmpty, everyElement(isIn(stores))));
+        expect(storesOf('UpdateProduct'), allOf(isNotEmpty, everyElement(isIn(stores))));
         expect(found.where((issue) => issue.kind == 'Unexpected'), isEmpty);
         expect(found.firstWhere((issue) => issue.kind == 'SkuTaken').code, 'shop.sku_taken');
       },

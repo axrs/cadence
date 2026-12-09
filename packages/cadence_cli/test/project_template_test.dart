@@ -15,12 +15,9 @@ void main() {
     );
   });
 
-  test('the CI workflows read only, keep no token, pin each action, and fix the version of cadence', () {
+  group('the CI workflows', () {
     final pinned = RegExp(r'uses: [\w./-]+@[0-9a-f]{40} # v');
     final plain = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!['.github/workflows/ci.yaml']!;
-    expect(plain, allOf(contains('permissions:\n  contents: read'), contains('persist-credentials: false')));
-    expect(plain, contains('dart pub global activate cadence_cli $cliVersion'));
-    expect(RegExp('uses: ').allMatches(plain).length, pinned.allMatches(plain).length);
     const commit = '0123456789abcdef0123456789abcdef01234567';
     final checkout = renderTemplate(
       shelfTemplate,
@@ -28,26 +25,50 @@ void main() {
       overrides: const {'cadence': '../cadence/packages/cadence'},
       cadenceRef: commit,
     ).valueOrNull!['.github/workflows/ci.yaml']!;
-    expect(checkout, allOf(contains('ref: $commit'), contains('permissions:\n  contents: read')));
-    expect(RegExp('persist-credentials: false').allMatches(checkout), hasLength(2));
-    expect(RegExp('uses: ').allMatches(checkout).length, pinned.allMatches(checkout).length);
-    final unknown = checkoutWorkflow('my_notes', const ['cadence']);
-    expect(
-      unknown,
-      allOf(contains('# Add the commit of cadence to use'), isNot(matches(RegExp(r'^\s+ref: ', multiLine: true)))),
-    );
+
+    test('of the published packages read only, keep no token, and fix the version of cadence', () {
+      expect(
+        plain,
+        allOf(
+          contains('permissions:\n  contents: read'),
+          contains('persist-credentials: false'),
+          contains('dart pub global activate cadence_cli $cliVersion'),
+        ),
+      );
+    });
+
+    test('of a checkout read only, keep no token, and check out the commit of cadence', () {
+      expect(checkout, allOf(contains('ref: $commit'), contains('permissions:\n  contents: read')));
+      expect(RegExp('persist-credentials: false').allMatches(checkout), hasLength(2));
+    });
+
+    for (final (name, workflow) in [('the published packages', plain), ('a checkout', checkout)]) {
+      test('of $name pin each action', () {
+        expect(RegExp('uses: ').allMatches(workflow).length, pinned.allMatches(workflow).length);
+      });
+    }
+
+    test('of a checkout with no known commit tell you to add the commit', () {
+      expect(
+        checkoutWorkflow('my_notes', const ['cadence']),
+        allOf(contains('# Add the commit of cadence to use'), isNot(matches(RegExp(r'^\s+ref: ', multiLine: true)))),
+      );
+    });
   });
 
-  test('renderTemplate fills in the names, and refuses a name that is not snake case', () {
+  test('renderTemplate fills in the names', () {
     final files = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!;
     expect(files.keys, containsAll(['.gitignore', 'my_notes_service/lib/build_my_notes_app.dart']));
     expect(files['my_notes_service/lib/build_my_notes_app.dart'], contains('buildMyNotesApp('));
     expect(files['my_notes_service/test/support/my_notes_app.dart'], contains('MkApp<MyNotesDeps> myNotesApp('));
     expect(files.values.join(), isNot(contains('__')));
-    for (final name in ['MyNotes', 'my-notes', '1notes', 'notes_', '']) {
-      expect(renderTemplate(shelfTemplate, name).issuesOrNull?.single.kind, isA<InvalidFormat>(), reason: name);
-    }
   });
+
+  for (final name in ['MyNotes', 'my-notes', '1notes', 'notes_', '']) {
+    test('renderTemplate refuses the name "$name", which is not snake case', () {
+      expect(renderTemplate(shelfTemplate, name).issuesOrNull?.single.kind, isA<InvalidFormat>());
+    });
+  }
 
   test('the namespace of the starter is the name of the project, and cadence.yaml does not give it again', () {
     final files = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!;

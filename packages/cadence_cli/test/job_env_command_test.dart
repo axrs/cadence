@@ -12,6 +12,21 @@ import 'support/fake_app_runner.dart';
 
 const keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b'};
 
+/// Makes the queue `<prefix>-default` and its dead letter queue, with three dead jobs. Gives the two URLs.
+Future<(String, String)> _deadJobs(SqsClient sqs, String prefix) async {
+  Future<String> create(String name) async {
+    await sqs('CreateQueue', {'QueueName': name});
+    return (await sqs.queueUrl(name)).valueOrNull!;
+  }
+
+  final queue = await create('$prefix-default');
+  final dead = await create('$prefix-default-dead');
+  await sqs.send(dead, '{"jobId":"job_1","name":"SendReceipt"}');
+  await sqs.send(dead, '{"jobId":"job_2","name":"SendReceipt"}');
+  await sqs.send(dead, '{"jobId":"job_3","name":"SendReceipt"}');
+  return (queue, dead);
+}
+
 void main() {
   late Directory dir;
   late StringBuffer out;
@@ -27,22 +42,21 @@ void main() {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  test('--env is necessary, a discard needs a reason, and a retry takes none', () async {
-    for (final arguments in [
-      ['job'],
-      ['job', 'retry', 'job_1'],
-      ['job', 'retry', '--env', 'prod'],
-      ['job', 'retry', 'job_1', '--env', 'prod', '--reason', 'no'],
-      ['job', 'discard', 'job_1', '--env', 'prod'],
-      ['job', 'discard', 'job_1', '--env', 'prod', '--reason', ' '],
-      ['job', 'enqueue', 'Job', '--env', 'prod'],
-    ]) {
-      expect(
-        await runCli(arguments, directory: dir, out: out, err: err),
-        exitUsage,
-        reason: '$arguments',
-      );
-    }
+  for (final arguments in [
+    ['job'],
+    ['job', 'retry', 'job_1'],
+    ['job', 'retry', '--env', 'prod'],
+    ['job', 'retry', 'job_1', '--env', 'prod', '--reason', 'no'],
+    ['job', 'discard', 'job_1', '--env', 'prod'],
+    ['job', 'discard', 'job_1', '--env', 'prod', '--reason', ' '],
+    ['job', 'enqueue', 'Job', '--env', 'prod'],
+  ]) {
+    test('${arguments.join(' ')} gives 64', () async {
+      expect(await runCli(arguments, directory: dir, out: out, err: err), exitUsage);
+    });
+  }
+
+  test('parse reads a discard with its reason', () {
     final discard = JobEnvOptions.parse(['discard', 'job_1', '--reason', 'a bad input', '--env', 'prod'])!;
     expect((discard.action, discard.jobId, discard.reason), ('discard', 'job_1', 'a bad input'));
   });
@@ -80,15 +94,7 @@ void main() {
     () async {
       final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
       final prefix = 'shop${Random().nextInt(1 << 30)}';
-      final urls = <String, String>{};
-      for (final name in ['$prefix-default', '$prefix-default-dead']) {
-        await sqs('CreateQueue', {'QueueName': name});
-        urls[name] = (await sqs.queueUrl(name)).valueOrNull!;
-      }
-      final dead = urls['$prefix-default-dead']!;
-      for (final id in ['job_1', 'job_2', 'job_3']) {
-        await sqs.send(dead, '{"jobId":"$id","name":"SendReceipt"}');
-      }
+      final (queue, dead) = await _deadJobs(sqs, prefix);
       await File(
         '${dir.path}/cadence.yaml',
       ).writeAsString('$shop\nenvironments:\n  qa: { queues: $prefix, region: us-east-1 }\n');
@@ -101,13 +107,12 @@ void main() {
       expect(out.toString(), contains('Reason: the input was wrong'));
       expect(err.toString(), contains('has the job job_9'));
 
-      final queued = (await sqs.receive(urls['$prefix-default']!)).valueOrNull!;
-      expect([for (final message in queued) message.body], ['{"jobId":"job_2","name":"SendReceipt"}']);
+      final queued = (await sqs.receive(queue)).valueOrNull!;
+      expect(queued.map((message) => message.body), ['{"jobId":"job_2","name":"SendReceipt"}']);
       final left = (await sqs.receive(dead)).valueOrNull!;
-      expect([for (final message in left) message.body], ['{"jobId":"job_1","name":"SendReceipt"}']);
-      for (final url in urls.values) {
-        await sqs('DeleteQueue', {'QueueUrl': url});
-      }
+      expect(left.map((message) => message.body), ['{"jobId":"job_1","name":"SendReceipt"}']);
+      await sqs('DeleteQueue', {'QueueUrl': queue});
+      await sqs('DeleteQueue', {'QueueUrl': dead});
       sqs.close();
     },
   );

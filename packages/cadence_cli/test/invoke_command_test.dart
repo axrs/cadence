@@ -29,6 +29,13 @@ Map<String, Object?> _event(String path) => {
   'isBase64Encoded': false,
 };
 
+/// An SQS event with one message.
+const _sqsEvent = {
+  'Records': [
+    {'messageId': 'm1', 'eventSource': 'aws:sqs', 'body': '{}'},
+  ],
+};
+
 void main() {
   late Directory dir;
   late StringBuffer out;
@@ -48,20 +55,36 @@ void main() {
   Future<int> cli(List<String> arguments, FakeAppRunner runner) =>
       runCli(arguments, directory: dir, out: out, err: err, runner: runner);
 
-  test('runs the invoke runner with the path of the event, and writes the reply as JSON', () async {
-    final runner = FakeAppRunner(
-      const Pass({
-        'issues': <Object?>[],
-        'reply': {'statusCode': 404, 'body': '{}'},
-      }),
-    );
-    expect(await cli(['invoke', event.path], runner), exitOk);
-    final (name, source) = runner.runs.single;
-    expect(name, 'invoke');
-    expect(source, contains("import 'package:cadence_lambda/cadence_lambda.dart' as lambda;"));
-    expect(source, contains(jsonEncode(event.absolute.path).replaceAll(r'$', r'\$')));
-    expect(source, contains('lambda.answerJobs(JobRunner.of(app), invocation)'));
-    expect(jsonDecode(out.toString()), {'statusCode': 404, 'body': '{}'});
+  group('invoke of an event', () {
+    late FakeAppRunner runner;
+    late int code;
+    setUp(() async {
+      runner = FakeAppRunner(
+        const Pass({
+          'issues': <Object?>[],
+          'reply': {'statusCode': 404, 'body': '{}'},
+        }),
+      );
+      code = await cli(['invoke', event.path], runner);
+    });
+
+    test('runs the invoke runner with the path of the event', () {
+      final (name, source) = runner.runs.single;
+      expect(name, 'invoke');
+      expect(
+        source,
+        allOf(
+          contains("import 'package:cadence_lambda/cadence_lambda.dart' as lambda;"),
+          contains(jsonEncode(event.absolute.path).replaceAll(r'$', r'\$')),
+          contains('lambda.answerJobs(JobRunner.of(app), invocation)'),
+        ),
+      );
+    });
+
+    test('writes the reply as JSON', () {
+      expect(code, exitOk);
+      expect(jsonDecode(out.toString()), {'statusCode': 404, 'body': '{}'});
+    });
   });
 
   test('writes the issues of an event that the adapter refused', () async {
@@ -97,46 +120,26 @@ void main() {
     () async {
       final service = shopDirectory.absolute;
       final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
-      Future<Map<String, Object?>> invoked(String path) async {
-        await event.writeAsString(jsonEncode(_event(path)));
+      // Writes the [data] of an event, invokes the app with it, and gives the exit code.
+      Future<int> invoked(Object? data) async {
+        await event.writeAsString(jsonEncode(data));
         out.clear();
-        final code = await invoke(
-          config,
-          event.path,
-          directory: service,
-          runner: const DartAppRunner(),
-          out: out,
-          err: err,
-        );
-        expect(err.toString(), isEmpty);
-        expect(code, exitOk);
-        return jsonDecode(out.toString()) as Map<String, Object?>;
+        return invoke(config, event.path, directory: service, runner: const DartAppRunner(), out: out, err: err);
       }
 
-      final missing = await invoked('/products/prd_1');
-      expect(missing['statusCode'], 404);
-      expect(missing['headers'], containsPair('content-type', startsWith('application/problem+json')));
-      final wrong = await invoked('/products/lamp');
-      expect(wrong['statusCode'], 422);
-      expect(wrong['body'], contains('cadence.invalid_format'));
+      Map<String, Object?> reply() => jsonDecode(out.toString()) as Map<String, Object?>;
 
-      await event.writeAsString(
-        jsonEncode({
-          'Records': [
-            {'messageId': 'm1', 'eventSource': 'aws:sqs', 'body': '{}'},
-          ],
-        }),
+      expect((await invoked(_event('/products/prd_1')), err.toString()), (exitOk, ''));
+      expect(
+        reply(),
+        allOf(
+          containsPair('statusCode', 404),
+          containsPair('headers', containsPair('content-type', startsWith('application/problem+json'))),
+        ),
       );
-      out.clear();
-      final code = await invoke(
-        config,
-        event.path,
-        directory: service,
-        runner: const DartAppRunner(),
-        out: out,
-        err: err,
-      );
-      expect(code, exitProblem);
+      expect(await invoked(_event('/products/lamp')), exitOk);
+      expect(reply(), allOf(containsPair('statusCode', 422), containsPair('body', contains('cadence.invalid_format'))));
+      expect(await invoked(_sqsEvent), exitProblem);
       expect(err.toString(), contains('The event is for jobs, and the app has no jobs.'));
     },
     timeout: const Timeout(Duration(minutes: 3)),

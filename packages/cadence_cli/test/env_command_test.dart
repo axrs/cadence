@@ -65,6 +65,41 @@ final Map<String, String>? emulator = () {
   };
 }();
 
+/// An explorer of a store with a trace of req_1, which `explorer --env` serves on a free port.
+final class _Explorer {
+  _Explorer._(this.url, this._stop, this._served);
+
+  /// The address of the explorer.
+  final Uri url;
+  final Completer<void> _stop;
+  final Future<int> _served;
+
+  /// Starts the explorer, and waits until it listens.
+  static Future<_Explorer> start(StringBuffer out, StringBuffer err, {String namespace = 'cadence'}) async {
+    final traces = RingBufferTraceStore();
+    await traces.save(stored('req_1', status: 500));
+    final stop = Completer<void>();
+    final listening = Completer<Uri>();
+    final served = explorerFromEnvironment(
+      traces,
+      name: 'prod',
+      out: out,
+      err: err,
+      port: 0,
+      stop: stop.future,
+      listening: listening.complete,
+      namespace: namespace,
+    );
+    return _Explorer._(await listening.future, stop, served);
+  }
+
+  /// Stops the explorer, and gives its exit code.
+  Future<int> stop() {
+    if (!_stop.isCompleted) _stop.complete();
+    return _served;
+  }
+}
+
 void main() {
   late Directory dir;
   late StringBuffer out;
@@ -78,86 +113,112 @@ void main() {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  test('--env is necessary, and each command takes only its own options', () async {
-    for (final arguments in [
-      ['explorer'],
-      ['explorer', '--port', '80'],
-      ['explorer', '--env', 'prod', 'extra'],
-      ['explorer', '--env', 'prod', '--json'],
-      ['explorer', '--env', 'prod', '--port', 'x'],
-      ['trace', '--env', 'prod'],
-      ['trace', 'req_1', '--env'],
-      ['trace', 'req_1', '--env', 'prod', '--port', '1'],
-    ]) {
-      expect(
-        await runCli(arguments, directory: dir, out: out, err: err),
-        exitUsage,
-        reason: '$arguments',
-      );
-    }
+  for (final arguments in [
+    ['explorer'],
+    ['explorer', '--port', '80'],
+    ['explorer', '--env', 'prod', 'extra'],
+    ['explorer', '--env', 'prod', '--json'],
+    ['explorer', '--env', 'prod', '--port', 'x'],
+    ['trace', '--env', 'prod'],
+    ['trace', 'req_1', '--env'],
+    ['trace', 'req_1', '--env', 'prod', '--port', '1'],
+  ]) {
+    test('${arguments.join(' ')} gives 64', () async {
+      expect(await runCli(arguments, directory: dir, out: out, err: err), exitUsage);
+    });
+  }
+
+  test('explorer --env has the port 8080 if no --port is given', () {
     expect(EnvOptions.parse('explorer', ['--env', 'prod'])?.port, 8080);
+  });
+
+  test('trace --env reads the request id and --json', () {
     final options = EnvOptions.parse('trace', ['req_1', '--json', '--env', 'prod'])!;
     expect((options.environment, options.requestId, options.json), ('prod', 'req_1', true));
   });
 
-  test('the trace store of an environment is the S3 location in cadence.yaml, in its region', () async {
-    final config = (await loadCadenceConfig(directory: dir)).valueOrNull!;
-    final store = environmentTraces(config, 'prod', environment: keys).valueOrNull! as S3TraceStore;
-    expect((store.bucket, store.prefix), ('shop-traces', 'prod/'));
-    expect(store.client.endpoint.host, 's3.ap-southeast-2.amazonaws.com');
-    expect(
-      environmentTraces(config, 'qa', environment: keys),
-      isFail(hasIssue(code: 'cadence.required', pointer: '/body/environments/qa')),
-    );
-    expect(
-      environmentTraces(config, 'broken', environment: keys),
-      isFail(hasIssue(code: 'cadence.required', pointer: '/body/environments/broken/traces')),
-    );
-    expect(environmentTraces(config, 'prod', environment: const {}), isFail(hasIssue(code: 'cadence.required')));
-    expect(
-      await runCli(['trace', 'req_1', '--env', 'qa'], directory: dir, out: out, err: err, environment: keys),
-      exitConfig,
-    );
-    expect(err.toString(), contains('the environment qa has no trace store'));
+  group('the trace store of an environment', () {
+    late CadenceConfig config;
+    setUp(() async => config = (await loadCadenceConfig(directory: dir)).valueOrNull!);
+
+    test('is the S3 location in cadence.yaml, in its region', () {
+      final store = environmentTraces(config, 'prod', environment: keys).valueOrNull! as S3TraceStore;
+      expect((store.bucket, store.prefix), ('shop-traces', 'prod/'));
+      expect(store.client.endpoint.host, 's3.ap-southeast-2.amazonaws.com');
+    });
+
+    for (final (name, environment, variables, matcher) in [
+      (
+        'an environment that is not there',
+        'qa',
+        keys,
+        hasIssue(code: 'cadence.required', pointer: '/body/environments/qa'),
+      ),
+      (
+        'a location that is not S3',
+        'broken',
+        keys,
+        hasIssue(code: 'cadence.required', pointer: '/body/environments/broken/traces'),
+      ),
+      ('no AWS keys', 'prod', const <String, String>{}, hasIssue(code: 'cadence.required')),
+    ]) {
+      test('of $name is a Fail', () {
+        expect(environmentTraces(config, environment, environment: variables), isFail(matcher));
+      });
+    }
+
+    test('of an environment that is not there gives 78 to trace --env', () async {
+      expect(
+        await runCli(['trace', 'req_1', '--env', 'qa'], directory: dir, out: out, err: err, environment: keys),
+        exitConfig,
+      );
+      expect(err.toString(), contains('the environment qa has no trace store'));
+    });
   });
 
-  test('trace --env writes a trace of the store as text or JSON, and a missing trace gives 1', () async {
-    final traces = RingBufferTraceStore();
-    await traces.save(stored('req_1', status: 404));
-    expect(await traceFromEnvironment(traces, 'req_1', name: 'prod', out: out, err: err), exitOk);
-    expect(out.toString(), contains('404'));
-    final json = StringBuffer();
-    expect(await traceFromEnvironment(traces, 'req_1', name: 'prod', out: json, err: err, json: true), exitOk);
-    expect((jsonDecode(json.toString()) as Map<String, Object?>)['requestId'], 'req_1');
-    expect(await traceFromEnvironment(traces, 'req_2', name: 'prod', out: out, err: err), exitProblem);
-    expect(err.toString(), contains('the trace store of prod has no trace of the request req_2'));
+  group('trace --env with a trace of req_1', () {
+    late RingBufferTraceStore traces;
+    setUp(() async {
+      traces = RingBufferTraceStore();
+      await traces.save(stored('req_1', status: 404));
+    });
+
+    test('writes the trace as text', () async {
+      expect(await traceFromEnvironment(traces, 'req_1', name: 'prod', out: out, err: err), exitOk);
+      expect(out.toString(), contains('404'));
+    });
+
+    test('writes the trace as JSON', () async {
+      expect(await traceFromEnvironment(traces, 'req_1', name: 'prod', out: out, err: err, json: true), exitOk);
+      expect((jsonDecode(out.toString()) as Map<String, Object?>)['requestId'], 'req_1');
+    });
+
+    test('a missing trace gives 1', () async {
+      expect(await traceFromEnvironment(traces, 'req_2', name: 'prod', out: out, err: err), exitProblem);
+      expect(err.toString(), contains('the trace store of prod has no trace of the request req_2'));
+    });
   });
 
-  test('with a namespace, explorer --env serves the explorer and its API at /_<namespace>', () async {
-    final traces = RingBufferTraceStore();
-    await traces.save(stored('req_1', status: 500));
-    final stop = Completer<void>();
-    final listening = Completer<Uri>();
-    final served = explorerFromEnvironment(
-      traces,
-      name: 'prod',
-      out: out,
-      err: err,
-      port: 0,
-      stop: stop.future,
-      listening: listening.complete,
-      namespace: 'shop',
-    );
-    final explorer = await listening.future;
-    expect(explorer.path, '/_shop');
-    final (pageStatus, page) = await get(explorer.resolve('/_shop/traces/req_1'));
-    expect((pageStatus, page.contains('/_shop/explorer.js'), page.contains('/_cadence')), (200, true, false));
-    final (scriptStatus, script) = await get(explorer.resolve('/_shop/explorer.js'));
-    expect((scriptStatus, script.contains('/_shop/api/requests'), script.contains('/_cadence')), (200, true, false));
-    expect((await get(explorer.resolve('/_shop/api/requests'))).$2, contains('req_1'));
-    expect((await get(explorer.resolve('/_cadence/api/requests'))).$1, 404);
-    stop.complete();
-    expect(await served, exitOk);
+  group('explorer --env with a namespace', () {
+    late _Explorer explorer;
+    setUp(() async => explorer = await _Explorer.start(out, err, namespace: 'shop'));
+    tearDown(() => explorer.stop());
+
+    test('serves the explorer at /_<namespace>', () async {
+      expect(explorer.url.path, '/_shop');
+      final (pageStatus, page) = await get(explorer.url.resolve('/_shop/traces/req_1'));
+      expect((pageStatus, page.contains('/_shop/explorer.js'), page.contains('/_cadence')), (200, true, false));
+    });
+
+    test('serves the script with the API at /_<namespace>', () async {
+      final (scriptStatus, script) = await get(explorer.url.resolve('/_shop/explorer.js'));
+      expect((scriptStatus, script.contains('/_shop/api/requests'), script.contains('/_cadence')), (200, true, false));
+    });
+
+    test('serves the API at /_<namespace> only', () async {
+      expect((await get(explorer.url.resolve('/_shop/api/requests'))).$2, contains('req_1'));
+      expect((await get(explorer.url.resolve('/_cadence/api/requests'))).$1, 404);
+    });
   });
 
   test('explorerAssetIn changes only the paths of the explorer', () {
@@ -166,34 +227,32 @@ void main() {
     expect(explorerAssetIn(explorerHtml, 'shop'), contains('cadence explorer'));
   });
 
-  test('explorer --env serves the page, the requests and the traces of the store, and stops', () async {
-    final traces = RingBufferTraceStore();
-    await traces.save(stored('req_1', status: 500));
-    final stop = Completer<void>();
-    final listening = Completer<Uri>();
-    final served = explorerFromEnvironment(
-      traces,
-      name: 'prod',
-      out: out,
-      err: err,
-      port: 0,
-      stop: stop.future,
-      listening: listening.complete,
-    );
-    final explorer = await listening.future;
-    final (pageStatus, page) = await get(explorer.resolve('/_cadence/traces/req_1'));
-    expect(pageStatus, 200);
-    expect(page, contains('cadence explorer'));
-    expect((await get(explorer.resolve('/_cadence/explorer.js'))).$1, 200);
-    final (requestsStatus, requests) = await get(explorer.resolve('/_cadence/api/requests'));
-    expect(requestsStatus, 200);
-    expect(requests, contains('req_1'));
-    final (traceStatus, trace) = await get(explorer.resolve('/_cadence/api/traces/req_1'));
-    expect((traceStatus, (jsonDecode(trace) as Map<String, Object?>)['status']), (200, 500));
-    expect((await get(explorer.resolve('/_cadence/api/traces/req_9'))).$1, 404);
-    expect(out.toString(), contains('Explorer: $explorer'));
-    stop.complete();
-    expect(await served, exitOk);
+  group('explorer --env', () {
+    late _Explorer explorer;
+    setUp(() async => explorer = await _Explorer.start(out, err));
+    tearDown(() => explorer.stop());
+
+    test('serves the page and the script, and writes its address', () async {
+      final (pageStatus, page) = await get(explorer.url.resolve('/_cadence/traces/req_1'));
+      expect((pageStatus, page.contains('cadence explorer')), (200, true));
+      expect((await get(explorer.url.resolve('/_cadence/explorer.js'))).$1, 200);
+      expect(out.toString(), contains('Explorer: ${explorer.url}'));
+    });
+
+    test('serves the requests of the store', () async {
+      final (requestsStatus, requests) = await get(explorer.url.resolve('/_cadence/api/requests'));
+      expect((requestsStatus, requests.contains('req_1')), (200, true));
+    });
+
+    test('serves the traces of the store, and 404 for a trace that is not there', () async {
+      final (traceStatus, trace) = await get(explorer.url.resolve('/_cadence/api/traces/req_1'));
+      expect((traceStatus, (jsonDecode(trace) as Map<String, Object?>)['status']), (200, 500));
+      expect((await get(explorer.url.resolve('/_cadence/api/traces/req_9'))).$1, 404);
+    });
+
+    test('stops, and gives 0', () async {
+      expect(await explorer.stop(), exitOk);
+    });
   });
 
   test(

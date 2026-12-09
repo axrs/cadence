@@ -39,14 +39,19 @@ void main() {
   });
 
   group('codemodsFor', () {
-    test('gives a codemod if the upgrade goes past its version', () {
-      List<String> names(String before, String after) => [
-        for (final codemod in codemodsFor([_rename], {'cadence': before}, {'cadence': after})) codemod.name,
-      ];
-      expect(names('0.1.9', '0.2.0'), ['rename_reply_reject']);
-      expect(names('0.1.9', '0.3.1'), ['rename_reply_reject']);
-      expect(names('0.2.0', '0.3.0'), isEmpty);
-      expect(names('0.1.8', '0.1.9'), isEmpty);
+    for (final (before, after, names) in [
+      ('0.1.9', '0.2.0', ['rename_reply_reject']),
+      ('0.1.9', '0.3.1', ['rename_reply_reject']),
+      ('0.2.0', '0.3.0', <String>[]),
+      ('0.1.8', '0.1.9', <String>[]),
+    ]) {
+      test('an upgrade from $before to $after gives the codemods $names', () {
+        final codemods = codemodsFor([_rename], {'cadence': before}, {'cadence': after});
+        expect(codemods.map((codemod) => codemod.name), names);
+      });
+    }
+
+    test('an upgrade of another package gives no codemod of cadence', () {
       expect(codemodsFor([_rename], {'cadence_shelf': '0.1.0'}, {'cadence_shelf': '0.3.0'}), isEmpty);
     });
 

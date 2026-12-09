@@ -130,10 +130,16 @@ void main() {
       expect(err.toString(), contains('did not take the job'));
       final message = (await sqs.receive(url)).valueOrNull!.single;
       final body = jsonDecode(message.body) as Map<String, Object?>;
-      expect((body['name'], body['queue']), ('SendReceipt', 'mail'));
-      expect(body['input'], {'orderId': 'ord_1'});
-      expect(out.toString(), contains('with the id ${body['jobId']}'));
+      expect(
+        body,
+        allOf(
+          containsPair('name', 'SendReceipt'),
+          containsPair('queue', 'mail'),
+          containsPair('input', {'orderId': 'ord_1'}),
+        ),
+      );
       expect(body['jobId'], startsWith('job_cli_'));
+      expect(out.toString(), contains('with the id ${body['jobId']}'));
       await sqs('DeleteQueue', {'QueueUrl': url});
       sqs.close();
     },

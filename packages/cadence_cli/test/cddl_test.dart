@@ -9,6 +9,17 @@ enum Colour { red, blue }
 
 String cddl(SchemaDescription description) => CddlWriter().type(description);
 
+/// The description of an object with one required text field [key].
+Map<String, Object?> _bodyOf(String key) => {
+  'type': 'object',
+  'constraints': {
+    'required': [key],
+  },
+  'children': {
+    key: {'type': 'string'},
+  },
+};
+
 void main() {
   group('a type', () {
     for (final (name, description, expected) in <(String, SchemaDescription, String)>[
@@ -120,60 +131,58 @@ void main() {
   });
 
   test('two response bodies with no name get a rule each, with the status in the name', () {
-    Map<String, Object?> body(String key) => {
-      'type': 'object',
-      'constraints': {
-        'required': [key],
-      },
-      'children': {
-        key: {'type': 'string'},
-      },
-    };
     final text = cddlDocument({
       'Get': {
         'incoming': {'type': 'request'},
         'responses': {
-          '200': {'body': body('a')},
-          '201': {'body': body('b')},
+          '200': {'body': _bodyOf('a')},
+          '201': {'body': _bodyOf('b')},
         },
       },
       'One': {
         'incoming': {'type': 'request'},
         'responses': {
-          '200': {'body': body('c')},
+          '200': {'body': _bodyOf('c')},
         },
       },
     });
-    expect(text, contains('GetResponse200 = { a: tstr }\n'));
-    expect(text, contains('GetResponse201 = { b: tstr }\n'));
-    expect(text, contains('OneResponse = { c: tstr }\n'));
+    expect(
+      text,
+      allOf(
+        contains('GetResponse200 = { a: tstr }\n'),
+        contains('GetResponse201 = { b: tstr }\n'),
+        contains('OneResponse = { c: tstr }\n'),
+      ),
+    );
   });
 
-  test('the CDDL of the example shop has a rule for each body, and the rules Problem and Issue', () {
+  group('the CDDL of the example shop', () {
     final snapshot =
         jsonDecode(File('../../examples/shop/shop_service/test/contracts/v1.snapshot.json').readAsStringSync())
             as Map<String, Object?>;
     final text = cddlDocument(snapshot);
-    final rules = [
-      for (final line in text.split('\n'))
-        if (line.contains(' = ')) line.split(' = ').first,
-    ];
-    expect(rules, [
-      'CreateProductBody',
-      'OutgoingProduct',
-      'CreateRefundBody',
-      'OutgoingRefund',
-      'OutgoingProductExport',
-      'OutgoingProductPage',
-      'PatchProductBody',
-      'OutgoingProductList',
-      'UpdateProductBody',
-      'Problem',
-      'Issue',
-    ]);
-    expect(text, contains('updatedAt: tdate'));
-    expect(text, contains('scope: { type: "full" } / { type: "lines", '));
-    expect(text, isNot(contains('.default "')));
+
+    test('has a rule for each body, and the rules Problem and Issue', () {
+      final rules = text.split('\n').where((line) => line.contains(' = ')).map((line) => line.split(' = ').first);
+      expect(rules, [
+        'CreateProductBody',
+        'OutgoingProduct',
+        'CreateRefundBody',
+        'OutgoingRefund',
+        'OutgoingProductExport',
+        'OutgoingProductPage',
+        'PatchProductBody',
+        'OutgoingProductList',
+        'UpdateProductBody',
+        'Problem',
+        'Issue',
+      ]);
+    });
+
+    test('has the types of the fields, the unions and no defaults', () {
+      expect(text, allOf(contains('updatedAt: tdate'), contains('scope: { type: "full" } / { type: "lines", ')));
+      expect(text, isNot(contains('.default "')));
+    });
   });
 }
 

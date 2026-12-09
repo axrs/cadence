@@ -76,14 +76,22 @@ void main() {
     expect(source, contains("'delivery': route.delivery.name"));
   });
 
-  test(
-    '--asyncapi writes one AsyncAPI 3.0 document with a channel, an operation and a message for each event',
-    () async {
+  group('--asyncapi', () {
+    late Map<String, Object?> document;
+    late Map<String, Object?> components;
+    setUp(() async {
       expect(await cli(const ['openapi', '--asyncapi'], _export()), exitOk, reason: '$err');
-      final document = jsonDecode(out.toString()) as Map<String, Object?>;
+      document = jsonDecode(out.toString()) as Map<String, Object?>;
+      components = document['components']! as Map<String, Object?>;
+    });
+
+    test('writes one AsyncAPI 3.0 document with a channel for each event', () {
       expect(document['asyncapi'], '3.0.0');
       expect(document['info'], {'title': 'shop_service', 'version': '2'});
       expect((document['channels']! as Map).keys, ['ProductCreated', 'ProductViewed']);
+    });
+
+    test('writes an operation for each event', () {
       expect((document['operations']! as Map)['sendProductViewed'], {
         'action': 'send',
         'channel': {r'$ref': '#/channels/ProductViewed'},
@@ -91,15 +99,19 @@ void main() {
           {r'$ref': '#/channels/ProductViewed/messages/ProductViewed'},
         ],
       });
-      final components = document['components']! as Map<String, Object?>;
+    });
+
+    test('writes a message for each event, with its delivery and its analytics', () {
       final message = (components['messages']! as Map)['ProductViewed'] as Map;
       expect(message['payload'], {r'$ref': '#/components/schemas/ProductViewed'});
-      expect(message['x-cadence-delivery'], 'afterCommit');
-      expect(message['x-cadence-analytics'], isTrue);
+      expect((message['x-cadence-delivery'], message['x-cadence-analytics']), ('afterCommit', true));
+    });
+
+    test('writes the schema of each event, with the personal fields', () {
       final schema = (components['schemas']! as Map)['ProductViewed'] as Map;
       expect(jsonEncode(schema), contains('"personal":true'));
-    },
-  );
+    });
+  });
 
   test('--asyncapi with --version and --out writes the document of that version to the file', () async {
     final file = '${dir.path}/asyncapi.json';

@@ -44,6 +44,43 @@ final class _Fixed implements Clock {
   DateTime now() => time;
 }
 
+/// Verifies a delivery to [url] with the Standard Webhooks authenticator and the [secret].
+Future<AuthOutcome> _verifyStandard(Uri url, Map<String, String> headers, List<int> body, String secret) =>
+    StandardWebhookAuthenticator<List<String>>(
+      provider: 'standard',
+      secrets: (s) => s,
+      clock: _Fixed(now),
+    ).authenticate(
+      RawRequest(
+        method: HttpMethod.post,
+        uri: url,
+        headers: Headers.of(headers),
+        body: RequestBody.bytes(body),
+        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
+      ),
+      [secret],
+    );
+
+/// Verifies the [request] with the Stripe authenticator, and answers 202 if it passes or 401 if not. Gives the outcome.
+Future<AuthOutcome> _answerStripe(HttpRequest request) async {
+  final body = (await request.toList()).expand((chunk) => chunk).toList();
+  final headers = <String, String>{};
+  request.headers.forEach((name, values) => headers[name] = values.join(', '));
+  final outcome = await StripeWebhookAuthenticator<String>(secrets: (_) => ['whsec_dev_signing_key']).authenticate(
+    RawRequest(
+      method: HttpMethod.post,
+      uri: request.uri,
+      headers: Headers.of(headers),
+      body: RequestBody.bytes(body),
+      meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
+    ),
+    'deps',
+  );
+  request.response.statusCode = outcome is Authenticated ? 202 : 401;
+  await request.response.close();
+  return outcome;
+}
+
 void main() {
   late StringBuffer out;
   late StringBuffer err;
@@ -83,39 +120,56 @@ void main() {
         'evt_9',
       ),
     );
-    for (final wrong in [
-      ['send', 'stripe'],
-      ['get', 'stripe', 'x'],
-      ['send', 'stripe', 'x', '--to'],
-      ['send', 'stripe', 'x', '--to', 'a', '--to', 'b'],
-      ['send', 'stripe', 'x', '--json', 'a'],
-      ['send', '--to', 'x'],
-    ]) {
-      expect(WebhookSendOptions.parse(wrong), isNull, reason: '$wrong');
-    }
   });
 
-  test('sends the sample, signed with the secret, to /webhooks/<provider> on localhost:PORT', () async {
-    final post = FakePost();
-    final code = await send(
-      const ['send', 'stripe', 'payment_intent.succeeded', '--id', 'evt_9'],
-      post,
-      environment: {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key', 'PORT': '9090'},
-    );
-    expect(code, exitOk);
-    final (url, headers, body) = post.sent.single;
-    expect(url, Uri.parse('http://localhost:9090/webhooks/stripe'));
-    expect(headers['content-type'], 'application/json');
-    final event = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
-    expect((event['id'], event['type']), ('evt_9', 'payment_intent.succeeded'));
-    expect(await verify(headers, body, 'whsec_dev_signing_key'), isA<Authenticated>());
-    expect(out.toString(), 'POST http://localhost:9090/webhooks/stripe payment_intent.succeeded evt_9: 202\n');
+  for (final wrong in [
+    ['send', 'stripe'],
+    ['get', 'stripe', 'x'],
+    ['send', 'stripe', 'x', '--to'],
+    ['send', 'stripe', 'x', '--to', 'a', '--to', 'b'],
+    ['send', 'stripe', 'x', '--json', 'a'],
+    ['send', '--to', 'x'],
+  ]) {
+    test('parse refuses $wrong', () {
+      expect(WebhookSendOptions.parse(wrong), isNull);
+    });
+  }
+
+  group('a send of the Stripe sample with the secret of the environment', () {
+    late FakePost post;
+    late int code;
+    setUp(() async {
+      post = FakePost();
+      code = await send(
+        const ['send', 'stripe', 'payment_intent.succeeded', '--id', 'evt_9'],
+        post,
+        environment: {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key', 'PORT': '9090'},
+      );
+    });
+
+    test('sends the sample to /webhooks/<provider> on localhost:PORT', () {
+      expect(code, exitOk);
+      final (url, headers, body) = post.sent.single;
+      expect((url, headers['content-type']), (Uri.parse('http://localhost:9090/webhooks/stripe'), 'application/json'));
+      final event = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
+      expect((event['id'], event['type']), ('evt_9', 'payment_intent.succeeded'));
+    });
+
+    test('signs the sample with the secret', () async {
+      final (_, headers, body) = post.sent.single;
+      expect(await verify(headers, body, 'whsec_dev_signing_key'), isA<Authenticated>());
+    });
+
+    test('writes the delivery and its status', () {
+      expect(out.toString(), 'POST http://localhost:9090/webhooks/stripe payment_intent.succeeded evt_9: 202\n');
+    });
   });
 
-  test('--secret wins over the variable, --to can be a URL, and each send has a new id', () async {
-    final post = FakePost();
-    for (var i = 0; i < 2; i++) {
-      await send(
+  group('two sends with --secret and --to', () {
+    late FakePost post;
+    setUp(() async {
+      post = FakePost();
+      Future<int> sendOne() => send(
         const [
           'send',
           'stripe',
@@ -128,83 +182,100 @@ void main() {
         post,
         environment: {'CADENCE_WEBHOOK_SECRET': 'whsec_env_signing_key'},
       );
-    }
-    final [(url, headers, body), (_, _, second)] = post.sent;
-    expect(url, Uri.parse('https://shop.test/hooks'));
-    expect(await verify(headers, body, 'whsec_flag_signing_key'), isA<Authenticated>());
-    Object? idOf(List<int> bytes) => (jsonDecode(utf8.decode(bytes)) as Map<String, Object?>)['id'];
-    expect(idOf(body), isNot(idOf(second)));
-  });
-
-  test('a provider, a type or a secret that is not known gives 64, and sends nothing', () async {
-    final post = FakePost();
-    const secret = {'CADENCE_WEBHOOK_SECRET': 's'};
-    expect(await send(const ['send', 'github', 'push'], post, environment: secret), exitUsage);
-    expect(await send(const ['send', 'stripe', 'customer.created'], post, environment: secret), exitUsage);
-    expect(await send(const ['send', 'stripe', 'charge.refunded'], post), exitUsage);
-    expect(
-      await send(const ['send', 'stripe', 'charge.refunded', '--to', 'hooks'], post, environment: secret),
-      exitUsage,
-    );
-    expect(post.sent, isEmpty);
-    expect(err.toString(), contains('The types are: payment_intent.succeeded, charge.refunded.'));
-    expect(err.toString(), contains('give the secret with --secret, or set CADENCE_WEBHOOK_SECRET'));
-  });
-
-  test('standard sends the payload of OutgoingWebhooks, signed as Standard Webhooks', () async {
-    const secret = 'whsec_c3RhbmRhcmQgc2lnbmluZyBrZXkgb2YgdGhlIGNsaQ==';
-    final post = FakePost(204);
-    final code = await send(
-      const ['send', 'standard', 'product.changed', '--id', 'msg_9', '--data', '{"id":"prd_1"}', '--secret', secret],
-      post,
-    );
-    expect(code, exitOk);
-    final (url, headers, body) = post.sent.single;
-    expect(url, Uri.parse('http://localhost:8080/webhooks/standard'));
-    expect(jsonDecode(utf8.decode(body)), {
-      'type': 'product.changed',
-      'timestamp': '2026-12-08T12:00:00.000Z',
-      'data': {'id': 'prd_1'},
+      await sendOne();
+      await sendOne();
     });
-    expect(headers['webhook-id'], 'msg_9');
-    final receiver = StandardWebhookAuthenticator<List<String>>(
-      provider: 'standard',
-      secrets: (s) => s,
-      clock: _Fixed(now),
-    );
-    final outcome = await receiver.authenticate(
-      RawRequest(
-        method: HttpMethod.post,
-        uri: url,
-        headers: Headers.of(headers),
-        body: RequestBody.bytes(body),
-        meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
-      ),
-      const [secret],
-    );
-    expect(outcome, isA<Authenticated>());
-    expect(out.toString(), 'POST $url product.changed msg_9: 204\n');
+
+    test('--to can be a URL', () {
+      expect(post.sent.first.$1, Uri.parse('https://shop.test/hooks'));
+    });
+
+    test('--secret wins over the variable', () async {
+      final (_, headers, body) = post.sent.first;
+      expect(await verify(headers, body, 'whsec_flag_signing_key'), isA<Authenticated>());
+    });
+
+    test('each send has a new id', () {
+      Object? idOf(List<int> bytes) => (jsonDecode(utf8.decode(bytes)) as Map<String, Object?>)['id'];
+      expect(idOf(post.sent.first.$3), isNot(idOf(post.sent.last.$3)));
+    });
   });
 
-  test('standard refuses a secret that is not whsec_, and data that is not JSON', () async {
-    final post = FakePost();
-    expect(await send(const ['send', 'standard', 'a.b', '--secret', 'plain'], post), exitUsage);
-    expect(
-      await send(const [
-        'send',
-        'standard',
-        'a.b',
-        '--secret',
-        'whsec_c3RhbmRhcmQgc2lnbmluZyBrZXkgb2YgdGhlIGNsaQ==',
-        '--data',
-        '{no',
-      ], post),
-      exitUsage,
-    );
-    expect(post.sent, isEmpty);
-    expect(err.toString(), contains('must be whsec_'));
-    expect(err.toString(), contains('--data must be JSON'));
+  for (final (name, arguments, environment, message) in [
+    ('a provider that is not known', ['send', 'github', 'push'], {'CADENCE_WEBHOOK_SECRET': 's'}, ''),
+    (
+      'a type that is not known',
+      ['send', 'stripe', 'customer.created'],
+      {'CADENCE_WEBHOOK_SECRET': 's'},
+      'The types are: payment_intent.succeeded, charge.refunded.',
+    ),
+    (
+      'no secret',
+      ['send', 'stripe', 'charge.refunded'],
+      <String, String>{},
+      'give the secret with --secret, or set CADENCE_WEBHOOK_SECRET',
+    ),
+    (
+      'a --to that is not a path or a URL',
+      ['send', 'stripe', 'charge.refunded', '--to', 'hooks'],
+      {'CADENCE_WEBHOOK_SECRET': 's'},
+      '',
+    ),
+  ]) {
+    test('$name gives 64, and sends nothing', () async {
+      final post = FakePost();
+      expect(await send(arguments, post, environment: environment), exitUsage);
+      expect(post.sent, isEmpty);
+      expect(err.toString(), contains(message));
+    });
+  }
+
+  group('standard', () {
+    const secret = 'whsec_c3RhbmRhcmQgc2lnbmluZyBrZXkgb2YgdGhlIGNsaQ==';
+    late FakePost post;
+    late int code;
+    setUp(() async {
+      post = FakePost(204);
+      code = await send(
+        const ['send', 'standard', 'product.changed', '--id', 'msg_9', '--data', '{"id":"prd_1"}', '--secret', secret],
+        post,
+      );
+    });
+
+    test('sends the payload of OutgoingWebhooks with its id', () {
+      expect(code, exitOk);
+      final (url, headers, body) = post.sent.single;
+      expect(url, Uri.parse('http://localhost:8080/webhooks/standard'));
+      expect(jsonDecode(utf8.decode(body)), {
+        'type': 'product.changed',
+        'timestamp': '2026-12-08T12:00:00.000Z',
+        'data': {'id': 'prd_1'},
+      });
+      expect(headers['webhook-id'], 'msg_9');
+      expect(out.toString(), 'POST $url product.changed msg_9: 204\n');
+    });
+
+    test('signs the payload as Standard Webhooks', () async {
+      final (url, headers, body) = post.sent.single;
+      expect(await _verifyStandard(url, headers, body, secret), isA<Authenticated>());
+    });
   });
+
+  for (final (name, arguments, message) in [
+    ('a secret that is not whsec_', ['send', 'standard', 'a.b', '--secret', 'plain'], 'must be whsec_'),
+    (
+      'data that is not JSON',
+      ['send', 'standard', 'a.b', '--secret', 'whsec_c3RhbmRhcmQgc2lnbmluZyBrZXkgb2YgdGhlIGNsaQ==', '--data', '{no'],
+      '--data must be JSON',
+    ),
+  ]) {
+    test('standard refuses $name', () async {
+      final post = FakePost();
+      expect(await send(arguments, post), exitUsage);
+      expect(post.sent, isEmpty);
+      expect(err.toString(), contains(message));
+    });
+  }
 
   test('a status that is not 2xx gives 1', () async {
     expect(
@@ -213,22 +284,32 @@ void main() {
     );
   });
 
-  test('runCli runs webhook send, and a wrong use gives 64', () async {
-    final dir = await Directory.systemTemp.createTemp('cadence_cli_');
-    addTearDown(() => dir.delete(recursive: true));
-    await File('${dir.path}/cadence.yaml').writeAsString(shop);
-    final post = FakePost();
-    Future<int> cli(List<String> arguments) => runCli(
-      arguments,
-      directory: dir,
-      out: out,
-      err: err,
-      runner: FakeAppRunner(const Pass({})),
-      post: post.call,
-    );
-    expect(await cli(const ['webhook', 'send', 'stripe', 'charge.refunded', '--secret', 's']), exitOk);
-    expect(post.sent, hasLength(1));
-    expect(await cli(const ['webhook', 'send', 'stripe']), exitUsage);
+  group('runCli', () {
+    late FakePost post;
+    late Future<int> Function(List<String>) cli;
+    setUp(() async {
+      final dir = await Directory.systemTemp.createTemp('cadence_cli_');
+      addTearDown(() => dir.delete(recursive: true));
+      await File('${dir.path}/cadence.yaml').writeAsString(shop);
+      post = FakePost();
+      cli = (arguments) => runCli(
+        arguments,
+        directory: dir,
+        out: out,
+        err: err,
+        runner: FakeAppRunner(const Pass({})),
+        post: post.call,
+      );
+    });
+
+    test('runs webhook send', () async {
+      expect(await cli(const ['webhook', 'send', 'stripe', 'charge.refunded', '--secret', 's']), exitOk);
+      expect(post.sent, hasLength(1));
+    });
+
+    test('a wrong use of webhook send gives 64', () async {
+      expect(await cli(const ['webhook', 'send', 'stripe']), exitUsage);
+    });
   });
 
   test('a real delivery to a local server passes the Stripe authenticator', () async {
@@ -237,24 +318,7 @@ void main() {
     final outcomes = <AuthOutcome>[];
     // The test server answers each request on its own. The stream does not wait for the answer.
     // ignore: avoid-passing-async-when-sync-expected
-    server.listen((request) async {
-      final body = [for (final chunk in await request.toList()) ...chunk];
-      final headers = <String, String>{};
-      request.headers.forEach((name, values) => headers[name] = values.join(', '));
-      final outcome = await StripeWebhookAuthenticator<String>(secrets: (_) => ['whsec_dev_signing_key']).authenticate(
-        RawRequest(
-          method: HttpMethod.post,
-          uri: request.uri,
-          headers: Headers.of(headers),
-          body: RequestBody.bytes(body),
-          meta: const RequestMeta(requestId: RequestId('req_1'), source: 'test'),
-        ),
-        'deps',
-      );
-      outcomes.add(outcome);
-      request.response.statusCode = outcome is Authenticated ? 202 : 401;
-      await request.response.close();
-    });
+    server.listen((request) async => outcomes.add(await _answerStripe(request)));
     final code = await webhookSend(
       WebhookSendOptions.parse([
         'send',
@@ -267,8 +331,7 @@ void main() {
       err: err,
       environment: const {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key'},
     );
-    expect(err.toString(), isEmpty);
-    expect(code, exitOk);
+    expect((err.toString(), code), ('', exitOk));
     expect(outcomes.single, isA<Authenticated>());
     expect(out.toString(), contains(': 202'));
   });

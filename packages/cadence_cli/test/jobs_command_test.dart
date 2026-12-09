@@ -33,6 +33,12 @@ const _result = {
   ],
 };
 
+/// A line of a next slot, with the time in Brisbane and the time in UTC.
+final _nextSlot = RegExp(r'^    next (.+) \+10:00 Australia/Brisbane \((.+)\)$');
+
+/// A time in UTC at 17:00.
+final _utc17 = predicate<DateTime>((utc) => utc.isUtc && utc.hour == 17 && utc.minute == 0, 'a time in UTC at 17:00');
+
 void main() {
   late Directory dir;
   late StringBuffer out;
@@ -126,18 +132,17 @@ void main() {
       expect(err.toString(), isEmpty);
       expect(code, exitOk);
       final lines = out.toString().split('\n');
-      expect(lines, contains(matches(RegExp(r'^  Nightly +queue reports  timeout 1m  attempts 5$'))));
-      expect(lines, contains('  reports  concurrency 2'));
-      expect(lines, contains('    Schedule.cron(0 3 * * *, Australia/Brisbane), overlap skip, catch up latestOnly'));
-      final next = [
-        for (final line in lines) RegExp(r'^    next (.+) \+10:00 Australia/Brisbane \((.+)\)$').firstMatch(line),
-      ];
-      final slots = [for (final match in next.nonNulls) (match[1]!, DateTime.parse(match[2]!))];
-      expect(slots, hasLength(3));
-      for (final (local, utc) in slots) {
-        expect(local, endsWith(' 03:00'));
-        expect(utc.isUtc && utc.hour == 17 && utc.minute == 0, isTrue, reason: '$utc');
-      }
+      expect(
+        lines,
+        containsAll([
+          matches(RegExp(r'^  Nightly +queue reports  timeout 1m  attempts 5$')),
+          '  reports  concurrency 2',
+          '    Schedule.cron(0 3 * * *, Australia/Brisbane), overlap skip, catch up latestOnly',
+        ]),
+      );
+      final slots = lines.map(_nextSlot.firstMatch).nonNulls;
+      expect(slots.map((match) => match[1]), [endsWith(' 03:00'), endsWith(' 03:00'), endsWith(' 03:00')]);
+      expect(slots.map((match) => DateTime.parse(match[2]!)), everyElement(_utc17));
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );

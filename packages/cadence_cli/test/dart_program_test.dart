@@ -63,12 +63,18 @@ void main() {
     expect(find(const {}).valueOrNull, isA<DartProgram>().having((program) => program.shell, 'shell', isFalse));
   });
 
-  test('through the shell, an argument with a character of cmd.exe is refused', () {
-    const shell = DartProgram('dart', shell: true);
-    for (final character in DartProgram.shellCharacters) {
-      expect(shell.check(['run', 'C:\\a${character}b\\main.dart']), isA<Fail<void>>(), reason: character);
-    }
-    expect(shell.check(['run', r'C:\my notes\main.dart']), isA<Pass<void>>());
+  for (final character in DartProgram.shellCharacters) {
+    test('through the shell, an argument with the character $character of cmd.exe is refused', () {
+      const shell = DartProgram('dart', shell: true);
+      expect(shell.check(['run', 'C:\\a${character}b\\main.dart']), isA<Fail<void>>());
+    });
+  }
+
+  test('through the shell, an argument with a space passes', () {
+    expect(const DartProgram('dart', shell: true).check(['run', r'C:\my notes\main.dart']), isA<Pass<void>>());
+  });
+
+  test('without the shell, an argument with a character of cmd.exe passes', () {
     expect(const DartProgram(r'C:\dart.exe').check(['run', r'C:\a&b\main.dart']), isA<Pass<void>>());
   });
 

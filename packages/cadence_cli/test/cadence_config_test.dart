@@ -35,20 +35,20 @@ void main() {
       expect(FunctionRef.parse('package:shop_service/a.dart#A.b.c').issuesOrNull, isNotNull);
     });
 
-    test('refuses a text that is not a reference', () {
-      for (final text in [
-        'buildShopApp',
-        'lib/app.dart#buildShopApp',
-        'package:shop_service/app.dart',
-        'package:shop_service/app.dart#build-app',
-        'package:Shop/app.dart#build',
-        'package:shop_service/app#build',
-      ]) {
+    for (final text in [
+      'buildShopApp',
+      'lib/app.dart#buildShopApp',
+      'package:shop_service/app.dart',
+      'package:shop_service/app.dart#build-app',
+      'package:Shop/app.dart#build',
+      'package:shop_service/app#build',
+    ]) {
+      test('refuses $text, which is not a reference', () {
         final issue = FunctionRef.parse(text).issuesOrNull!.single;
-        expect(issue.code, 'cadence.invalid_format', reason: text);
+        expect(issue.code, 'cadence.invalid_format');
         expect(issue.params, {'format': 'pattern', 'name': 'function reference'});
-      }
-    });
+      });
+    }
   });
 
   group('CadenceConfig.parse', () {
@@ -75,7 +75,7 @@ roots:
       expect(config.environments, isEmpty);
     });
 
-    test('reads the authenticator of dev, and lists the problems of auth', () {
+    test('reads the authenticator of dev', () {
       final config = parseCadenceConfig('''
 app: package:shop_service/app.dart#buildShopApp
 roots:
@@ -85,11 +85,17 @@ auth:
 ''').valueOrNull!;
       expect(config.devAuth, FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devAuthenticator'));
       expect(config.localAuth, isNull);
+    });
+
+    test('reads the local authenticator', () {
       final local = parseCadenceConfig(
         'app: package:shop/app.dart#build\nroots: { tooling: package:shop/roots.dart#tooling }\n'
         'auth: { local: package:shop/roots.dart#localAuthenticator }',
       ).valueOrNull!;
       expect(local.localAuth, FunctionRef(Uri.parse('package:shop/roots.dart'), 'localAuthenticator'));
+    });
+
+    test('lists the problems of auth', () {
       expect(lines(parseCadenceConfig('app: 1\nroots: {}\nauth: { prod: x, dev: y }')), [
         '/app cadence.type_mismatch',
         '/roots/tooling cadence.required',

@@ -16,10 +16,10 @@ void main() {
     timeout: _kAnalysis,
     () async {
       final findings = (await runLints(['test/fixtures/lints'])).valueOrNull!;
-      expect(
-        [for (final finding in findings) (p.basename(finding.path), finding.line, finding.rule)],
-        [('app.dart', 24, 'avoid_throw_in_handler'), ('app.dart', 10, 'unsafe_methods_declare_idempotency')],
-      );
+      expect(findings.map((finding) => (p.basename(finding.path), finding.line, finding.rule)), [
+        ('app.dart', 24, 'avoid_throw_in_handler'),
+        ('app.dart', 10, 'unsafe_methods_declare_idempotency'),
+      ]);
       expect('${findings.first}', endsWith('app.dart:24:27 avoid_throw_in_handler: ${findings.first.message}'));
       expect(lintRules, hasLength(5));
     },

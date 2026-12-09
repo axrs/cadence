@@ -139,10 +139,14 @@ void main() {
         err: err,
         read: (ref, directory) async => Pass({'1': jsonEncode(before)}),
       );
-      expect(err.toString(), isEmpty);
-      expect(code, exitProblem);
-      expect(out.toString(), contains('Contract v1: changed since main. Breaking changes: 1.'));
-      expect(out.toString(), contains('  - breaking: removed /GetProductOld'));
+      expect((err.toString(), code), ('', exitProblem));
+      expect(
+        out.toString(),
+        allOf(
+          contains('Contract v1: changed since main. Breaking changes: 1.'),
+          contains('  - breaking: removed /GetProductOld'),
+        ),
+      );
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );

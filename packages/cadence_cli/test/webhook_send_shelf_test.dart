@@ -49,44 +49,58 @@ final class _Done extends JobHandler<IncomingStripeEvent> {
 }
 
 void main() {
-  test('webhook send gives a delivery that the example verifies, deduplicates and records as a job', () async {
-    final app = MkApp<String>(
-      routes: [
-        Route.of(
-          _stripeWebhook,
-          (_) => const _Handler(),
-          authenticator: WebhookAuthenticator<String>.stripe(secrets: (_) => ['whsec_dev_signing_key']),
-        ),
-      ],
-      deps: 'deps',
-      jobs: Jobs(registry: JobRegistry([_process])),
-    );
-    final server = (await startShelf(() async => Pass(app.app), port: 0, out: StringBuffer())).valueOrNull!;
-    addTearDown(server.close);
-    final out = StringBuffer();
-    final err = StringBuffer();
-    Future<int> send(List<String> options) => webhookSend(
-      WebhookSendOptions.parse([
-        'send',
-        'stripe',
-        'payment_intent.succeeded',
-        '--to',
-        '${server.uri}/webhooks/stripe',
-        ...options,
-      ])!,
-      out: out,
-      err: err,
-      environment: const {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key'},
-    );
+  group('webhook send to the Stripe-style example on shelf', () {
+    late MkApp<String> app;
+    late StringBuffer out;
+    late StringBuffer err;
+    late Future<int> Function(List<String>) send;
+    setUp(() async {
+      app = MkApp<String>(
+        routes: [
+          Route.of(
+            _stripeWebhook,
+            (_) => const _Handler(),
+            authenticator: WebhookAuthenticator<String>.stripe(secrets: (_) => ['whsec_dev_signing_key']),
+          ),
+        ],
+        deps: 'deps',
+        jobs: Jobs(registry: JobRegistry([_process])),
+      );
+      final server = (await startShelf(() async => Pass(app.app), port: 0, out: StringBuffer())).valueOrNull!;
+      addTearDown(server.close);
+      out = StringBuffer();
+      err = StringBuffer();
+      send = (options) => webhookSend(
+        WebhookSendOptions.parse([
+          'send',
+          'stripe',
+          'payment_intent.succeeded',
+          '--to',
+          '${server.uri}/webhooks/stripe',
+          ...options,
+        ])!,
+        out: out,
+        err: err,
+        environment: const {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key'},
+      );
+    });
 
-    expect(await send(const ['--id', 'evt_local_1']), exitOk);
-    expect(await send(const ['--id', 'evt_local_1']), exitOk);
-    expect(await send(const ['--secret', 'whsec_wrong_signing_key']), exitProblem);
-    await server.stop();
-    expect(err.toString(), isEmpty);
-    expect(out.toString(), contains('evt_local_1: 202'));
-    expect(out.toString(), contains(': 401'));
-    // The second delivery of evt_local_1 is a replay, so the app has one job.
-    expect(app.jobs.queued.map((job) => job.name), ['ProcessStripeEvent']);
+    test('gives a delivery that the example verifies and records as a job', () async {
+      expect(await send(const ['--id', 'evt_local_1']), exitOk);
+      expect((err.toString(), out.toString().contains('evt_local_1: 202')), ('', true));
+      expect(app.jobs.queued.map((job) => job.name), ['ProcessStripeEvent']);
+    });
+
+    test('a second delivery of the same id is a replay, so the app has one job', () async {
+      await send(const ['--id', 'evt_local_1']);
+      expect(await send(const ['--id', 'evt_local_1']), exitOk);
+      expect(app.jobs.queued.map((job) => job.name), ['ProcessStripeEvent']);
+    });
+
+    test('a delivery with the wrong secret gives 401, and records no job', () async {
+      expect(await send(const ['--secret', 'whsec_wrong_signing_key']), exitProblem);
+      expect(out.toString(), contains(': 401'));
+      expect(app.jobs.queued, isEmpty);
+    });
   });
 }

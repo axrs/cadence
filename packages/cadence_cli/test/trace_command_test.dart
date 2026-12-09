@@ -29,6 +29,12 @@ const _trace = {
   ],
 };
 
+/// A call to a dev server that does not answer.
+// The fake has the same parameters as the real call.
+// ignore: avoid-unused-parameters
+Future<Checked<(int, String)>> _down(Uri url, {String? body}) async =>
+    Fail(Issues.of(Issue(const Unavailable(), hint: const Because('refused'))));
+
 void main() {
   late StringBuffer out;
   late StringBuffer err;
@@ -81,7 +87,7 @@ void main() {
     expect(text, contains('outbound rates GET /rates/{currency} no status -'));
   });
 
-  test('parse reads the options of explain and trace, and refuses wrong options', () {
+  test('parse reads the options of explain', () {
     final options = TraceOptions.parse('explain', [
       'post',
       '/products',
@@ -95,38 +101,61 @@ void main() {
     expect((options.method, options.target, options.token), ('POST', '/products', 't'));
     expect(options.headers, [('x-a', '1')]);
     expect(options.server, Uri.parse('http://localhost:9000'));
-    final traced = TraceOptions.parse('trace', ['req_1', '--json'], environment: const {'PORT': '8181'})!;
-    expect((traced.requestId, traced.json, traced.server), ('req_1', true, Uri.parse('http://localhost:8181')));
-    final badPort = TraceOptions.parse('trace', ['req_1'], environment: const {'PORT': 'abc'})!;
-    expect(badPort.server, Uri.parse('http://localhost:8080'));
-    for (final (command, arguments) in [
-      ('explain', ['GET']),
-      ('explain', ['GET', '/', '--other']),
-      ('explain', ['GET', '/', '--header', 'no colon']),
-      ('trace', ['req_1', '--token', 't']),
-      ('trace', <String>[]),
-    ]) {
-      expect(TraceOptions.parse(command, arguments, environment: const {}), isNull, reason: '$arguments');
-    }
   });
 
-  test('explain sends the request to the dev server, and gives 1 if a step stops it', () async {
-    final options = TraceOptions.parse('explain', ['POST', '/products', '--token', 't'], environment: const {})!;
-    final code = await explain(options, out: out, err: err, api: answer(200, {'status': 422, 'trace': _trace}));
-    expect(code, exitProblem);
-    final (url, body) = calls.single;
-    expect(url, Uri.parse('http://localhost:8080/_cadence/api/explain'));
-    expect(jsonDecode(body!), {
-      'method': 'POST',
-      'target': '/products',
-      'headers': [
-        {'name': 'authorization', 'value': 'Bearer t'},
-      ],
+  test('parse reads the options of trace, and the port of the dev server from PORT', () {
+    final traced = TraceOptions.parse('trace', ['req_1', '--json'], environment: const {'PORT': '8181'})!;
+    expect((traced.requestId, traced.json, traced.server), ('req_1', true, Uri.parse('http://localhost:8181')));
+  });
+
+  test('parse uses the port 8080 if PORT is not a number', () {
+    final badPort = TraceOptions.parse('trace', ['req_1'], environment: const {'PORT': 'abc'})!;
+    expect(badPort.server, Uri.parse('http://localhost:8080'));
+  });
+
+  for (final (command, arguments) in [
+    ('explain', ['GET']),
+    ('explain', ['GET', '/', '--other']),
+    ('explain', ['GET', '/', '--header', 'no colon']),
+    ('trace', ['req_1', '--token', 't']),
+    ('trace', <String>[]),
+  ]) {
+    test('parse refuses $command $arguments', () {
+      expect(TraceOptions.parse(command, arguments, environment: const {}), isNull);
     });
-    expect(out.toString(), contains('A step stops the request before the handler.'));
-    expect(out.toString(), contains('422 at from_content · CreateProduct · 2.5 ms · request req_1'));
-    expect(out.toString(), contains('  cadence.required at /body/sku (from_content)'));
-    expect(out.toString(), contains('  work rollback wrk_1'));
+  }
+
+  group('explain of a request that a step stops', () {
+    late int code;
+    setUp(() async {
+      final options = TraceOptions.parse('explain', ['POST', '/products', '--token', 't'], environment: const {})!;
+      code = await explain(options, out: out, err: err, api: answer(200, {'status': 422, 'trace': _trace}));
+    });
+
+    test('sends the request to the dev server', () {
+      final (url, body) = calls.single;
+      expect(url, Uri.parse('http://localhost:8080/_cadence/api/explain'));
+      expect(jsonDecode(body!), {
+        'method': 'POST',
+        'target': '/products',
+        'headers': [
+          {'name': 'authorization', 'value': 'Bearer t'},
+        ],
+      });
+    });
+
+    test('writes the trace, and gives 1', () {
+      expect(code, exitProblem);
+      expect(
+        out.toString(),
+        allOf(
+          contains('A step stops the request before the handler.'),
+          contains('422 at from_content · CreateProduct · 2.5 ms · request req_1'),
+          contains('  cadence.required at /body/sku (from_content)'),
+          contains('  work rollback wrk_1'),
+        ),
+      );
+    });
   });
 
   test('explain gives 0 if the request gets to the handler, and sends the body file as JSON', () async {
@@ -150,21 +179,24 @@ void main() {
     expect(calls.single.$1.path, '/_shop/api/traces/req_1');
   });
 
-  test('trace writes the kept trace, and tells when the dev server has no trace or does not answer', () async {
+  group('trace of req_1', () {
     final options = TraceOptions.parse('trace', ['req_1'], environment: const {})!;
-    expect(await trace(options, out: out, err: err, api: answer(200, _trace)), exitOk);
-    expect(calls.single.$1.path, '/_cadence/api/traces/req_1');
-    expect(out.toString(), contains('Path:\n  system       is_service_available'));
 
-    expect(await trace(options, out: out, err: err, api: answer(404, {'title': 'Not Found'})), exitProblem);
-    expect(err.toString(), contains('the dev server has no trace of the request req_1'));
+    test('writes the kept trace', () async {
+      expect(await trace(options, out: out, err: err, api: answer(200, _trace)), exitOk);
+      expect(calls.single.$1.path, '/_cadence/api/traces/req_1');
+      expect(out.toString(), contains('Path:\n  system       is_service_available'));
+    });
 
-    // The fake has the same parameters as the real call.
-    // ignore: avoid-unused-parameters
-    Future<Checked<(int, String)>> down(Uri url, {String? body}) async =>
-        Fail(Issues.of(Issue(const Unavailable(), hint: const Because('refused'))));
-    expect(await trace(options, out: out, err: err, api: down), exitProblem);
-    expect(err.toString(), contains('did not answer. Start it with cadence dev. refused'));
+    test('tells when the dev server has no trace', () async {
+      expect(await trace(options, out: out, err: err, api: answer(404, {'title': 'Not Found'})), exitProblem);
+      expect(err.toString(), contains('the dev server has no trace of the request req_1'));
+    });
+
+    test('tells when the dev server does not answer', () async {
+      expect(await trace(options, out: out, err: err, api: _down), exitProblem);
+      expect(err.toString(), contains('did not answer. Start it with cadence dev. refused'));
+    });
   });
 
   test('runCli runs explain and trace without cadence.yaml, and a wrong option gives 64', () async {

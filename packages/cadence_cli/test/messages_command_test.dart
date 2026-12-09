@@ -39,18 +39,30 @@ void main() {
   Map<String, Object?> written([String path = messagesFilePath]) =>
       jsonDecode(File('${dir.path}/$path').readAsStringSync()) as Map<String, Object?>;
 
-  test('writes each key of cadence, and the title of the status of each domain kind', () async {
-    expect(await cli(['messages', 'init']), exitOk, reason: '$err');
-    final file = written();
-    expect(file['required'], 'Required');
-    expect(file['payloadTooLarge'], {'one': 'Must be at most {n} byte', 'other': 'Must be at most {n} bytes'});
-    expect(file['title404'], 'The resource was not found');
-    expect(file['shop'], {
-      'sku_taken': 'The request conflicts with the current state',
-      'out_of_stock': 'The request cannot be processed',
+  group('messages init', () {
+    late Map<String, Object?> file;
+    setUp(() async {
+      expect(await cli(['messages', 'init']), exitOk, reason: '$err');
+      file = written();
     });
-    expect('$out', contains('2 domain kind(s)'));
-    expect('$out', contains('namespaces: true and string_interpolation: braces'));
+
+    test('writes each key of cadence', () {
+      expect(file['required'], 'Required');
+      expect(file['payloadTooLarge'], {'one': 'Must be at most {n} byte', 'other': 'Must be at most {n} bytes'});
+      expect(file['title404'], 'The resource was not found');
+    });
+
+    test('writes the title of the status of each domain kind', () {
+      expect(file['shop'], {
+        'sku_taken': 'The request conflicts with the current state',
+        'out_of_stock': 'The request cannot be processed',
+      });
+      expect('$out', contains('2 domain kind(s)'));
+    });
+
+    test('tells the options of slang that the file needs', () {
+      expect('$out', contains('namespaces: true and string_interpolation: braces'));
+    });
   });
 
   test('does not write a file that exists, except with --force', () async {
@@ -122,7 +134,7 @@ void main() {
       path: path,
       force: true,
     );
-    expect(code, exitOk, reason: '$err');
+    expect((code, '$err'), (exitOk, ''));
     final entries = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
     expect(entries['required'], 'Required');
     expect(entries['shop'], isA<Map<String, Object?>>().having((map) => map.keys, 'keys', isNotEmpty));
@@ -157,12 +169,11 @@ void main() {
         'shop': {'sku_taken': 'That SKU be taken'},
       });
       expect(await cli(['messages', 'check']), exitProblem);
-      expect('$out', contains('en-pirate: '));
-      expect('$out', contains('fall back to en:'));
-      expect('$out', contains('  - notFound\n'));
-      expect('$out', isNot(contains('  - required\n')));
-      expect('$out', isNot(contains('  - payloadTooLarge\n')));
-      expect('$out', isNot(contains('  - shop.sku_taken\n')));
+      expect('$out', allOf(contains('en-pirate: '), contains('fall back to en:'), contains('  - notFound\n')));
+      expect(
+        '$out',
+        isNot(anyOf(contains('  - required\n'), contains('  - payloadTooLarge\n'), contains('  - shop.sku_taken\n'))),
+      );
     });
 
     test('lists the messages with no entry in the base file, and the keys that no message uses', () async {
