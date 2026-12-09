@@ -18,6 +18,66 @@ final cdkModules = Platform.environment['CADENCE_CDK_NODE_MODULES'];
 
 const _yaml = 'lambda:\n  functions:\n    public: [GetProduct]\n    api: "*"\n';
 
+/// The root module of Terraform that uses the module of the export, with fake credentials for a plan.
+const _mainTf = r'''
+provider "aws" {
+  region                      = "ap-southeast-2"
+  access_key                  = "AKIDPLAN"
+  secret_key                  = "plan"
+  skip_credentials_validation = true
+  skip_requesting_account_id  = true
+  skip_metadata_api_check     = true
+}
+module "shop" {
+  source        = "./infra"
+  name          = "shop"
+  lambda_zip    = "${path.root}/function.zip"
+  authorizer_id = "abc123"
+  secrets       = { DATABASE_SECRET = "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf" }
+  parameters    = { SHOP_PARAMETERS = "/shop/prod/" }
+}
+''';
+
+/// The CDK app that uses the construct of the export, with a secret and the parameters.
+const _appTs = r'''
+import { App, Stack } from 'aws-cdk-lib';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import { CadenceInfra } from './infra/cadence_infra';
+const app = new App({ outdir: 'cdk.out' });
+const stack = new Stack(app, 'Shop');
+const authorizer = new HttpJwtAuthorizer('Jwt', 'https://issuer.example.com', { jwtAudience: ['shop'] });
+new CadenceInfra(stack, 'Cadence', {
+  code: lambda.Code.fromAsset('code'),
+  authorizer,
+  exportFile: 'infra/cadence.infra.json',
+  secrets: {
+    DATABASE_SECRET: secretsmanager.Secret.fromSecretCompleteArn(
+      stack, 'Database', 'arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf'),
+  },
+  parameters: { SHOP_PARAMETERS: '/shop/prod/' },
+});
+app.synth();
+''';
+
+/// The bytes of an empty ZIP file.
+const _emptyZip = [0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+/// The options of the TypeScript compiler for the CDK app.
+const _tsconfig = {
+  'compilerOptions': {
+    'target': 'ES2022',
+    'module': 'commonjs',
+    'strict': true,
+    'outDir': 'out',
+    'rootDir': '.',
+    'skipLibCheck': true,
+    'types': ['node'],
+  },
+  'files': ['app.ts', 'infra/cadence_infra.ts'],
+};
+
 void main() {
   late Directory dir;
   late StringBuffer out;
@@ -51,37 +111,46 @@ void main() {
     expect(await File('$infra/cadence_infra.tf').readAsString(), startsWith('# The `cadence infra export` command'));
   });
 
-  test('each template gives each function the secrets and the parameters, and the permission to read them', () async {
-    expect(await export('cdk'), exitOk);
-    expect(await export('terraform'), exitOk);
-    final cdkTemplate = await File('${dir.path}/infra/cadence_infra.ts').readAsString();
-    final terraformTemplate = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
-    expect(
-      cdkTemplate,
-      allOf(
-        contains('readonly secrets?: Record<string, secretsmanager.ISecret>;'),
-        contains('readonly parameters?: Record<string, string>;'),
-        contains('secret.grantRead(fn)'),
-        contains("'ssm:GetParametersByPath'"),
-      ),
-    );
-    expect(
-      RegExp('grantConfig\\(').allMatches(cdkTemplate),
-      hasLength(2),
-      reason: 'the jobs function and each HTTP function',
-    );
-    expect(
-      terraformTemplate,
-      allOf(
-        contains('variable "secrets"'),
-        contains('variable "parameters"'),
-        contains('variable "kms_key_arns"'),
-        contains('"secretsmanager:GetSecretValue"'),
-        contains('"ssm:GetParametersByPath"'),
-      ),
-    );
-    expect(RegExp('merge\\(var.environment, local.config,').allMatches(terraformTemplate), hasLength(2));
-  });
+  test(
+    'the CDK template gives each function the secrets and the parameters, and the permission to read them',
+    () async {
+      expect(await export('cdk'), exitOk);
+      final template = await File('${dir.path}/infra/cadence_infra.ts').readAsString();
+      expect(
+        template,
+        allOf(
+          contains('readonly secrets?: Record<string, secretsmanager.ISecret>;'),
+          contains('readonly parameters?: Record<string, string>;'),
+          contains('secret.grantRead(fn)'),
+          contains("'ssm:GetParametersByPath'"),
+        ),
+      );
+      expect(
+        RegExp('grantConfig\\(').allMatches(template),
+        hasLength(2),
+        reason: 'the jobs function and each HTTP function',
+      );
+    },
+  );
+
+  test(
+    'the Terraform template gives each function the secrets and the parameters, and the permission to read them',
+    () async {
+      expect(await export('terraform'), exitOk);
+      final template = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+      expect(
+        template,
+        allOf(
+          contains('variable "secrets"'),
+          contains('variable "parameters"'),
+          contains('variable "kms_key_arns"'),
+          contains('"secretsmanager:GetSecretValue"'),
+          contains('"ssm:GetParametersByPath"'),
+        ),
+      );
+      expect(RegExp('merge\\(var.environment, local.config,').allMatches(template), hasLength(2));
+    },
+  );
 
   test('with --out, json writes the file and not the standard output', () async {
     final code = await runCli(
@@ -96,23 +165,35 @@ void main() {
     expect(File('${dir.path}/deploy/cadence_infra.ts').existsSync(), isFalse);
   });
 
-  test('a template refuses a schedule that EventBridge Scheduler cannot express', () async {
-    final jobs = [
-      {
-        'name': 'Odd',
-        'queue': 'reports',
-        'timeoutSeconds': 60,
-        'maxAttempts': 3,
-        'schedule': {'every': 90, 'zone': 'UTC'},
-      },
-    ];
-    expect(await export('terraform', result: {...infraResult, 'jobs': jobs}), exitProblem);
-    expect(err.toString(), contains('cannot express the schedules of these jobs: Odd'));
-    expect(await export('json', result: {...infraResult, 'jobs': jobs}), exitOk);
+  group('a schedule that EventBridge Scheduler cannot express', () {
+    final jobs = {
+      ...infraResult,
+      'jobs': [
+        {
+          'name': 'Odd',
+          'queue': 'reports',
+          'timeoutSeconds': 60,
+          'maxAttempts': 3,
+          'schedule': {'every': 90, 'zone': 'UTC'},
+        },
+      ],
+    };
+
+    test('a template refuses it', () async {
+      expect(await export('terraform', result: jobs), exitProblem);
+      expect(err.toString(), contains('cannot express the schedules of these jobs: Odd'));
+    });
+
+    test('the JSON export keeps it', () async {
+      expect(await export('json', result: jobs), exitOk);
+    });
   });
 
-  test('refuses an unknown format and an empty --out', () async {
+  test('refuses an unknown format', () async {
     expect(await export('pulumi'), exitUsage);
+  });
+
+  test('refuses an empty --out', () async {
     expect(
       await runCli(['infra', 'export', '--format', 'cdk', '--out', ''], directory: dir, out: out, err: err),
       exitUsage,
@@ -126,44 +207,28 @@ void main() {
       expect(await export('terraform'), exitOk);
       final root = dir.path;
       await File('$root/bootstrap').writeAsString('x');
-      await File('$root/function.zip').writeAsBytes(const [
-        0x50,
-        0x4b,
-        0x05,
-        0x06,
-        ...[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      ]);
-      await File('$root/main.tf').writeAsString('''
-provider "aws" {
-  region                      = "ap-southeast-2"
-  access_key                  = "AKIDPLAN"
-  secret_key                  = "plan"
-  skip_credentials_validation = true
-  skip_requesting_account_id  = true
-  skip_metadata_api_check     = true
-}
-module "shop" {
-  source        = "./infra"
-  name          = "shop"
-  lambda_zip    = "\${path.root}/function.zip"
-  authorizer_id = "abc123"
-  secrets       = { DATABASE_SECRET = "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf" }
-  parameters    = { SHOP_PARAMETERS = "/shop/prod/" }
-}
-''');
-      final init = await run(terraform!, ['init', '-backend=false', '-input=false', '-no-color'], root);
-      expect(init.exitCode, 0, reason: '${init.stdout}${init.stderr}');
-      final format = await run(terraform!, ['fmt', '-check', '-recursive'], root);
-      expect(format.exitCode, 0, reason: '${format.stdout}');
-      final validate = await run(terraform!, ['validate', '-no-color'], root);
-      expect(validate.exitCode, 0, reason: '${validate.stdout}${validate.stderr}');
+      await File('$root/function.zip').writeAsBytes(_emptyZip);
+      await File('$root/main.tf').writeAsString(_mainTf);
+      for (final arguments in [
+        ['init', '-backend=false', '-input=false', '-no-color'],
+        ['fmt', '-check', '-recursive'],
+        ['validate', '-no-color'],
+      ]) {
+        final step = await run(terraform!, arguments, root);
+        expect(step.exitCode, 0, reason: '${step.stdout}${step.stderr}');
+      }
       final plan = await run(terraform!, ['plan', '-refresh=false', '-input=false', '-no-color'], root);
       expect(plan.exitCode, 0, reason: '${plan.stdout}${plan.stderr}');
-      expect(plan.stdout, contains('Plan: 22 to add'));
       // The variables of a function include the queue URLs, so plan shows them only after apply. The policy is known.
-      expect(plan.stdout, contains('"secretsmanager:GetSecretValue"'));
-      expect(plan.stdout, contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'));
-      expect(plan.stdout, contains('cron(0 3 * * ? *)'));
+      expect(
+        plan.stdout,
+        allOf(
+          contains('Plan: 22 to add'),
+          contains('"secretsmanager:GetSecretValue"'),
+          contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'),
+          contains('cron(0 3 * * ? *)'),
+        ),
+      );
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );
@@ -181,41 +246,8 @@ module "shop" {
       addTearDown(() => link.delete());
       await Directory('$root/code').create();
       await File('$root/code/bootstrap').writeAsString('x');
-      await File('$root/app.ts').writeAsString('''
-import { App, Stack } from 'aws-cdk-lib';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
-import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
-import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
-import { CadenceInfra } from './infra/cadence_infra';
-const app = new App({ outdir: 'cdk.out' });
-const stack = new Stack(app, 'Shop');
-const authorizer = new HttpJwtAuthorizer('Jwt', 'https://issuer.example.com', { jwtAudience: ['shop'] });
-new CadenceInfra(stack, 'Cadence', {
-  code: lambda.Code.fromAsset('code'),
-  authorizer,
-  exportFile: 'infra/cadence.infra.json',
-  secrets: {
-    DATABASE_SECRET: secretsmanager.Secret.fromSecretCompleteArn(
-      stack, 'Database', 'arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf'),
-  },
-  parameters: { SHOP_PARAMETERS: '/shop/prod/' },
-});
-app.synth();
-''');
-      await File('$root/tsconfig.json').writeAsString(
-        jsonEncode({
-          'compilerOptions': {
-            'target': 'ES2022',
-            'module': 'commonjs',
-            'strict': true,
-            'outDir': 'out',
-            'rootDir': '.',
-            'skipLibCheck': true,
-            'types': ['node'],
-          },
-          'files': ['app.ts', 'infra/cadence_infra.ts'],
-        }),
-      );
+      await File('$root/app.ts').writeAsString(_appTs);
+      await File('$root/tsconfig.json').writeAsString(jsonEncode(_tsconfig));
       final compile = await run('node', ['node_modules/typescript/bin/tsc', '-p', '.'], root);
       expect(compile.exitCode, 0, reason: '${compile.stdout}${compile.stderr}');
       final synth = await run('node', ['out/app.js'], root);
@@ -223,21 +255,29 @@ app.synth();
       final template =
           jsonDecode(await File('$root/cdk.out/Shop.template.json').readAsString()) as Map<String, Object?>;
       final resources = (template['Resources']! as Map<String, Object?>).values.cast<Map<String, Object?>>();
-      List<Map<String, Object?>> of(String type) => [
-        for (final resource in resources)
-          if (resource['Type'] == type) resource['Properties']! as Map<String, Object?>,
-      ];
-      expect(of('AWS::Lambda::Function'), hasLength(3));
-      for (final function in of('AWS::Lambda::Function')) {
-        final variables = (function['Environment']! as Map)['Variables']! as Map;
-        expect(variables['SHOP_PARAMETERS'], '/shop/prod/');
-        expect(variables, contains('DATABASE_SECRET'));
-      }
-      final policies = jsonEncode(of('AWS::IAM::Policy'));
-      expect(policies, allOf(contains('secretsmanager:GetSecretValue'), contains('ssm:GetParametersByPath')));
-      expect(policies, contains(':parameter/shop/prod/*'));
+      Iterable<Map<String, Object?>> of(String type) => resources
+          .where((resource) => resource['Type'] == type)
+          .map((resource) => resource['Properties']! as Map<String, Object?>);
+      final variables = of(
+        'AWS::Lambda::Function',
+      ).map((function) => (function['Environment']! as Map)['Variables']! as Map);
+      expect(variables, hasLength(3));
       expect(
-        {for (final route in of('AWS::ApiGatewayV2::Route')) route['RouteKey']: route['AuthorizationType']},
+        variables,
+        everyElement(allOf(containsPair('SHOP_PARAMETERS', '/shop/prod/'), contains('DATABASE_SECRET'))),
+      );
+      expect(
+        jsonEncode(of('AWS::IAM::Policy').toList()),
+        allOf(
+          contains('secretsmanager:GetSecretValue'),
+          contains('ssm:GetParametersByPath'),
+          contains(':parameter/shop/prod/*'),
+        ),
+      );
+      expect(
+        Map.fromEntries(
+          of('AWS::ApiGatewayV2::Route').map((route) => MapEntry(route['RouteKey'], route['AuthorizationType'])),
+        ),
         {'GET /products/{productId}': 'NONE', 'POST /products': 'JWT', 'GET /products/export': 'JWT'},
       );
       expect(of('AWS::Scheduler::Schedule').single['ScheduleExpression'], 'cron(0 3 * * ? *)');

@@ -166,32 +166,44 @@ void main() {
       return runCli(arguments, directory: dir, out: out, err: err, runner: FakeAppRunner(Pass(infraResult)));
     }
 
-    test('writes the functions, the queues and the schedules', () async {
-      const yaml = '$shop\nlambda:\n  functions:\n    public: [GetProduct]\n    api: "*"\n';
-      expect(await cli(yaml, const ['infra', 'export', '--format', 'json']), exitOk);
-      final export = jsonDecode(out.toString()) as Map<String, Object?>;
-      expect(export['functions'], [
-        {
-          'name': 'public',
-          'routes': [_route('GetProduct', 'GET /products/{productId}', authentication: 'none')],
-        },
-        {
-          'name': 'api',
-          'routes': [_route('CreateProduct', 'POST /products'), _route('ExportProducts', 'GET /products/export')],
-        },
-      ]);
-      expect(export['queues'], [
-        {'name': 'reports', 'concurrency': 2, 'visibilityTimeoutSeconds': 900, 'maxReceiveCount': 5},
-      ]);
-      expect(export['schedules'], [
-        {
-          'job': 'Nightly',
-          'queue': 'reports',
-          'zone': 'Australia/Brisbane',
-          'expressions': ['cron(0 3 * * ? *)'],
-          'declared': {'cron': '0 3 * * *', 'zone': 'Australia/Brisbane'},
-        },
-      ]);
+    group('the JSON export of two functions', () {
+      late Map<String, Object?> export;
+      setUp(() async {
+        const yaml = '$shop\nlambda:\n  functions:\n    public: [GetProduct]\n    api: "*"\n';
+        expect(await cli(yaml, const ['infra', 'export', '--format', 'json']), exitOk);
+        export = jsonDecode(out.toString()) as Map<String, Object?>;
+      });
+
+      test('writes the functions with their routes', () {
+        expect(export['functions'], [
+          {
+            'name': 'public',
+            'routes': [_route('GetProduct', 'GET /products/{productId}', authentication: 'none')],
+          },
+          {
+            'name': 'api',
+            'routes': [_route('CreateProduct', 'POST /products'), _route('ExportProducts', 'GET /products/export')],
+          },
+        ]);
+      });
+
+      test('writes the queues', () {
+        expect(export['queues'], [
+          {'name': 'reports', 'concurrency': 2, 'visibilityTimeoutSeconds': 900, 'maxReceiveCount': 5},
+        ]);
+      });
+
+      test('writes the schedules', () {
+        expect(export['schedules'], [
+          {
+            'job': 'Nightly',
+            'queue': 'reports',
+            'zone': 'Australia/Brisbane',
+            'expressions': ['cron(0 3 * * ? *)'],
+            'declared': {'cron': '0 3 * * *', 'zone': 'Australia/Brisbane'},
+          },
+        ]);
+      });
     });
 
     test('a layout that does not agree with the routes gives 1', () async {

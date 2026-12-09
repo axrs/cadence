@@ -23,6 +23,29 @@ const _listing = {
   'warnings': <Object?>[],
 };
 
+/// A snapshot with an endpoint ListThings that sorts by `id` and `createdAt`, with the tie breaker `id`.
+const _sortsOfThings = <String, Object?>{
+  'ListThings': {
+    'incoming': {
+      'type': 'request',
+      'children': {
+        'query': {
+          'type': 'object',
+          'children': {
+            'sort': {
+              'type': 'string',
+              'constraints': {
+                'sorts': ['id', 'createdAt'],
+                'tieBreaker': 'id',
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 void main() {
   late Directory dir;
   late StringBuffer out;
@@ -104,15 +127,24 @@ void main() {
     }),
   );
 
-  test('with --uses, lists each endpoint that the contract gets to, with the versions and the parts', () async {
+  test('with --uses, the runner makes the snapshot of the contracts', () async {
     final runner = export();
     expect(await cli(const ['routes', '--uses', 'OutgoingProduct'], runner), exitOk);
     expect(runner.runs.single.$2, contains('contractSnapshot('));
+  });
+
+  test('with --uses, lists each endpoint that the contract gets to, with the versions and the parts', () async {
+    await cli(const ['routes', '--uses', 'OutgoingProduct'], export());
     final lines = out.toString().trim().split('\n');
     expect(lines.first, startsWith('OutgoingProduct gets to '));
     expect(lines[1], matches(RegExp(r'^METHOD +PATH +ENDPOINT +USES$')));
-    expect(lines, contains(matches(RegExp(r'^GET +/products/\{productId\} +GetProduct +v1 200, v2 200$'))));
-    expect(lines, contains(matches(RegExp(r'^POST +/products +CreateProduct +v1 201, v2 201$'))));
+    expect(
+      lines,
+      containsAll([
+        matches(RegExp(r'^GET +/products/\{productId\} +GetProduct +v1 200, v2 200$')),
+        matches(RegExp(r'^POST +/products +CreateProduct +v1 201, v2 201$')),
+      ]),
+    );
   });
 
   test('with --uses, lists an event that uses the contract', () async {
@@ -163,10 +195,9 @@ void main() {
     );
     final path = '${dir.path}/db/indexes.sql';
     expect(await cli(['routes', '--indexes', '--sql', path], export()), exitOk, reason: '$err');
-    final names = [
-      for (final line in File(path).readAsLinesSync())
-        if (line.startsWith('create index')) line.split(' ')[5],
-    ];
+    final names = File(
+      path,
+    ).readAsLinesSync().where((line) => line.startsWith('create index')).map((line) => line.split(' ')[5]).toList();
     expect(names, hasLength(2));
     expect(names.toSet(), hasLength(2));
     expect(names.map((name) => name.length), everyElement(63));
@@ -184,7 +215,7 @@ void main() {
       '$shop\nindexes:\n  A: { columns: { id: x } }\n  B: { table: "bad name", other: 1 }\n  C: { table: t, columns: { id: "x y" } }\n',
     );
     expect(
-      [for (final issue in parsed.issuesOrNull!) '${issue.code} ${issue.at.pointer}'],
+      parsed.issuesOrNull!.map((issue) => '${issue.code} ${issue.at.pointer}'),
       unorderedEquals([
         'cadence.required /indexes/A/table',
         'cadence.unknown_field /indexes/B/other',
@@ -192,39 +223,16 @@ void main() {
         'cadence.invalid_format /indexes/C/columns/id',
       ]),
     );
+  });
+
+  test('the column of a field of an index is in snake case', () {
     expect(const IndexTable(table: 't').columnOf('updatedAt'), 'updated_at');
   });
 
   test('sortIndexes gives only the field if the field is the tie breaker', () {
-    const snapshot = <String, Object?>{
-      'ListThings': {
-        'incoming': {
-          'type': 'request',
-          'children': {
-            'query': {
-              'type': 'object',
-              'children': {
-                'sort': {
-                  'type': 'string',
-                  'constraints': {
-                    'sorts': ['id', 'createdAt'],
-                    'tieBreaker': 'id',
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    };
     expect(
-      [
-        for (final index in sortIndexes({'1': snapshot})) '${index.endpoint} ${index.columns} ${index.versions}',
-      ],
-      [
-        'ListThings [id] [1]',
-        'ListThings [createdAt, id] [1]',
-      ],
+      sortIndexes({'1': _sortsOfThings}).map((index) => '${index.endpoint} ${index.columns} ${index.versions}'),
+      ['ListThings [id] [1]', 'ListThings [createdAt, id] [1]'],
     );
   });
 
@@ -240,19 +248,19 @@ void main() {
     expect(out.toString(), 'No endpoint declares a sort, so the app needs no index for a sort.\n');
   });
 
-  test('--uses and --indexes take no other option', () async {
-    for (final arguments in const [
-      ['routes', '--uses'],
-      ['routes', '--uses', 'A', '--json'],
-      ['routes', '--indexes', '--anonymous'],
-      ['routes', '--uses', 'A', '--indexes'],
-      ['routes', '--indexes', '--indexes'],
-      ['routes', '--sql', 'a.sql'],
-      ['routes', '--indexes', '--sql'],
-    ]) {
-      expect(await cli(arguments, export()), exitUsage, reason: arguments.join(' '));
-    }
-  });
+  for (final arguments in const [
+    ['routes', '--uses'],
+    ['routes', '--uses', 'A', '--json'],
+    ['routes', '--indexes', '--anonymous'],
+    ['routes', '--uses', 'A', '--indexes'],
+    ['routes', '--indexes', '--indexes'],
+    ['routes', '--sql', 'a.sql'],
+    ['routes', '--indexes', '--sql'],
+  ]) {
+    test('${arguments.join(' ')} gives 64', () async {
+      expect(await cli(arguments, export()), exitUsage);
+    });
+  }
 
   test(
     'cadence routes --indexes lists the indexes of ListProducts of the example shop',
@@ -295,7 +303,7 @@ void main() {
       expect(err.toString(), isEmpty);
       expect(code, exitOk);
       final routes = (jsonDecode(out.toString()) as Map<String, Object?>)['routes']! as List<Object?>;
-      final endpoints = [for (final route in routes.cast<Map<String, Object?>>()) route['endpoint']];
+      final endpoints = routes.cast<Map<String, Object?>>().map((route) => route['endpoint']);
       expect(endpoints, contains('GetProduct'));
       expect(endpoints, isNot(contains('CreateProduct')));
     },

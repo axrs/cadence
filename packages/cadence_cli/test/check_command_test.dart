@@ -8,6 +8,67 @@ import 'package:test/test.dart';
 
 import 'support/fake_app_runner.dart';
 
+/// The result of a check where the app builds with a warning, and the snapshot is current.
+const _currentResult = <String, Object?>{
+  'issues': [],
+  'warnings': [
+    {'code': 'cadence.required', 'pointer': '/settings/work', 'reason': 'work: no unit of work is set'},
+  ],
+  'snapshots': [
+    {'version': '1', 'file': 'test/contracts/v1.snapshot.json', 'state': 'current'},
+  ],
+};
+
+/// The result of a check where the app does not build, with two issues.
+const _buildIssues = <String, Object?>{
+  'issues': [
+    {'code': 'cadence.authentication_required', 'pointer': '/routes/CreateProduct', 'reason': 'CreateProduct: a'},
+    {'code': 'cadence.invalid_format', 'pointer': '/settings/paging', 'reason': 'paging: b'},
+  ],
+};
+
+/// The result of a check with a snapshot that changed, and a snapshot that is missing.
+const _oldSnapshots = <String, Object?>{
+  'issues': [],
+  'snapshots': [
+    {
+      'version': '1',
+      'file': 'test/contracts/v1.snapshot.json',
+      'state': 'changed',
+      'breaking': ['removed /GetProduct/x'],
+      'nonBreaking': ['added /GetProduct/y'],
+    },
+    {'version': '2', 'file': 'test/contracts/v2.snapshot.json', 'state': 'missing'},
+  ],
+};
+
+/// The result of a check with `--samples`, where each sample agrees with its rules.
+const _agreedSamples = <String, Object?>{
+  'issues': [],
+  'snapshots': [],
+  'samples': [
+    {'name': 'the request of GetProduct', 'problems': <String>[]},
+    {'name': 'OutgoingProduct', 'problems': <String>[]},
+  ],
+};
+
+/// The result of a check with `--samples`, with three problems in two of three samples.
+const _sampleProblems = <String, Object?>{
+  'issues': [],
+  'snapshots': [],
+  'samples': [
+    {
+      'name': 'the request of ListCodes',
+      'problems': ['no sample at "/query/code": Give examples to the rule'],
+    },
+    {
+      'name': 'OutgoingCode',
+      'problems': ['sample 0: toData failed: cadence.unexpected', 'sample 1: x'],
+    },
+    {'name': 'OutgoingTag', 'problems': <String>[]},
+  ],
+};
+
 void main() {
   late Directory dir;
   late StringBuffer out;
@@ -48,24 +109,33 @@ void main() {
       expect('$err', 'cadence: there is no command deploy. Run cadence --help to see the commands.\n');
     });
 
-    test('-h, help <command> and <command> --help write the help, and --version writes the versions', () async {
+    test('-h writes the usage', () async {
       expect(await cli(const ['-h'], const {}), exitOk);
       expect('$out', contains('Usage: cadence <command>'));
-      for (final arguments in [
-        ['help', 'create'],
-        ['create', '--help'],
-        ['create', 'my_notes', '-h'],
-      ]) {
-        out.clear();
-        expect(await cli(arguments, const {}), exitOk, reason: '$arguments');
+    });
+
+    for (final arguments in [
+      ['help', 'create'],
+      ['create', '--help'],
+      ['create', 'my_notes', '-h'],
+    ]) {
+      test('${arguments.join(' ')} writes the help of create only', () async {
+        expect(await cli(arguments, const {}), exitOk);
         expect('$out', allOf(startsWith('Usage of cadence create:\n  create <name>'), isNot(contains('  dev '))));
-      }
-      out.clear();
+      });
+    }
+
+    test('help job writes the help of the job commands', () async {
       expect(await cli(const ['help', 'job'], const {}), exitOk);
       expect('$out', allOf(contains('job enqueue'), contains('job discard'), isNot(contains('  jobs '))));
+    });
+
+    test('help of an unknown command gives 64', () async {
       expect(await cli(const ['help', 'deploy'], const {}), exitUsage);
       expect('$err', contains('there is no command deploy'));
-      out.clear();
+    });
+
+    test('--version writes the versions', () async {
       expect(await cli(const ['--version'], const {}), exitOk);
       expect('$out', startsWith('cadence_cli $cliVersion'));
       expect(
@@ -74,33 +144,30 @@ void main() {
       );
     });
 
-    test(
-      'a command with no argument gives an example, and a wrong option writes the help of its command only',
-      () async {
-        expect(await cli(const ['create'], const {}), exitUsage);
-        expect(
-          '$err',
-          startsWith(
-            'cadence create needs an argument, for example cadence create my_notes.\nUsage of cadence create:',
-          ),
-        );
-        expect('$err', isNot(contains('Usage: cadence <command>')));
-        err.clear();
-        expect(await cli(const ['routes', '--sideways'], const {}), exitUsage);
-        expect('$err', allOf(startsWith('cadence routes: the option --sideways is unknown'), contains('  routes ')));
-        expect('$err', isNot(contains('  create <name>')));
-      },
-    );
-
-    test('an unknown option, or an option two times, gives 64', () async {
-      for (final arguments in [
-        ['check', '--json'],
-        ['routes', '--all'],
-        ['routes', '--json', '--json'],
-      ]) {
-        expect(await cli(arguments, const {}), exitUsage, reason: '$arguments');
-      }
+    test('a command with no argument gives an example and the help of its command', () async {
+      expect(await cli(const ['create'], const {}), exitUsage);
+      expect(
+        '$err',
+        startsWith('cadence create needs an argument, for example cadence create my_notes.\nUsage of cadence create:'),
+      );
+      expect('$err', isNot(contains('Usage: cadence <command>')));
     });
+
+    test('a wrong option writes the help of its command only', () async {
+      expect(await cli(const ['routes', '--sideways'], const {}), exitUsage);
+      expect('$err', allOf(startsWith('cadence routes: the option --sideways is unknown'), contains('  routes ')));
+      expect('$err', isNot(contains('  create <name>')));
+    });
+
+    for (final arguments in [
+      ['check', '--json'],
+      ['routes', '--all'],
+      ['routes', '--json', '--json'],
+    ]) {
+      test('${arguments.join(' ')} gives 64', () async {
+        expect(await cli(arguments, const {}), exitUsage);
+      });
+    }
 
     test('a configuration with problems writes each issue, and gives 78', () async {
       await File('${dir.path}/cadence.yaml').writeAsString('app: x');
@@ -127,18 +194,7 @@ void main() {
     });
 
     test('if the app builds and each snapshot is current, gives 0', () async {
-      final code = await cli(
-        const ['check'],
-        {
-          'issues': const [],
-          'warnings': const [
-            {'code': 'cadence.required', 'pointer': '/settings/work', 'reason': 'work: no unit of work is set'},
-          ],
-          'snapshots': const [
-            {'version': '1', 'file': 'test/contracts/v1.snapshot.json', 'state': 'current'},
-          ],
-        },
-      );
+      final code = await cli(const ['check'], _currentResult);
       expect(code, exitOk);
       expect(out.toString().split('\n'), [
         'App.build: the app builds.',
@@ -202,19 +258,7 @@ void main() {
     });
 
     test('lists every issue of the build, and gives 1', () async {
-      final code = await cli(
-        const ['check'],
-        {
-          'issues': const [
-            {
-              'code': 'cadence.authentication_required',
-              'pointer': '/routes/CreateProduct',
-              'reason': 'CreateProduct: a',
-            },
-            {'code': 'cadence.invalid_format', 'pointer': '/settings/paging', 'reason': 'paging: b'},
-          ],
-        },
-      );
+      final code = await cli(const ['check'], _buildIssues);
       expect(code, exitProblem);
       expect(out.toString().split('\n'), [
         'App.build found 2 issue(s):',
@@ -228,43 +272,21 @@ void main() {
     });
 
     test('lists each change of a snapshot that is missing or not current, and gives 1', () async {
-      final code = await cli(
-        const ['check'],
-        {
-          'issues': const [],
-          'snapshots': const [
-            {
-              'version': '1',
-              'file': 'test/contracts/v1.snapshot.json',
-              'state': 'changed',
-              'breaking': ['removed /GetProduct/x'],
-              'nonBreaking': ['added /GetProduct/y'],
-            },
-            {'version': '2', 'file': 'test/contracts/v2.snapshot.json', 'state': 'missing'},
-          ],
-        },
-      );
+      final code = await cli(const ['check'], _oldSnapshots);
       expect(code, exitProblem);
-      expect(out.toString(), contains('v1.snapshot.json is not current. Breaking changes: 1.'));
-      expect(out.toString(), contains('  - breaking: removed /GetProduct/x\n  - added /GetProduct/y\n'));
-      expect(out.toString(), contains('there is no test/contracts/v2.snapshot.json'));
       expect(
-        out.toString(),
-        contains('cadence check: 0 build issue(s), 0 lint problem(s), 2 snapshot(s) not current.'),
+        '$out',
+        allOf(
+          contains('v1.snapshot.json is not current. Breaking changes: 1.'),
+          contains('  - breaking: removed /GetProduct/x\n  - added /GetProduct/y\n'),
+          contains('there is no test/contracts/v2.snapshot.json'),
+          contains('cadence check: 0 build issue(s), 0 lint problem(s), 2 snapshot(s) not current.'),
+        ),
       );
     });
 
     test('with --samples, the runner checks the samples, and agreed samples give 0', () async {
-      final runner = FakeAppRunner(
-        const Pass({
-          'issues': [],
-          'snapshots': [],
-          'samples': [
-            {'name': 'the request of GetProduct', 'problems': <String>[]},
-            {'name': 'OutgoingProduct', 'problems': <String>[]},
-          ],
-        }),
-      );
+      final runner = FakeAppRunner(const Pass(_agreedSamples));
       final code = await runCli(
         const ['check', '--samples'],
         directory: dir,
@@ -293,24 +315,7 @@ void main() {
     });
 
     test('with --samples, lists each problem by its request or contract, and gives 1', () async {
-      final code = await cli(
-        const ['check', '--samples'],
-        {
-          'issues': const [],
-          'snapshots': const [],
-          'samples': const [
-            {
-              'name': 'the request of ListCodes',
-              'problems': ['no sample at "/query/code": Give examples to the rule'],
-            },
-            {
-              'name': 'OutgoingCode',
-              'problems': ['sample 0: toData failed: cadence.unexpected', 'sample 1: x'],
-            },
-            {'name': 'OutgoingTag', 'problems': <String>[]},
-          ],
-        },
-      );
+      final code = await cli(const ['check', '--samples'], _sampleProblems);
       expect(code, exitProblem);
       expect(
         out.toString(),
