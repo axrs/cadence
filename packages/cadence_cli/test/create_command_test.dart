@@ -9,6 +9,29 @@ import 'package:test/test.dart';
 
 import 'support/delete_folder.dart';
 
+/// The message for a runtime with no template.
+const noTemplate =
+    'no template for the runtime vercel. The templates are: shelf, shelf with --db postgres, shelf with --db sqlite, '
+    'dart_frog, lambda, server, relic.';
+
+/// Expects that the project in [project] uses the packages of a checkout of cadence, and only the packages that it uses.
+void expectCheckoutProject(Directory project) {
+  String read(String path) => File('${project.path}/$path').readAsStringSync();
+  // The paths of this machine are in pubspec_overrides.yaml, which git ignores, and not in pubspec.yaml.
+  expect(read('pubspec.yaml'), isNot(contains('dependency_overrides')));
+  final workspace = read('pubspec_overrides.yaml');
+  expect(workspace, contains(RegExp(r'cadence_shelf:\n    path: .*/packages/cadence_shelf')));
+  expect(read('.gitignore'), contains('pubspec_overrides.yaml'));
+  // The CI checks out cadence and writes its own overrides, and the README tells a colleague to do the same.
+  expect(
+    read('.github/workflows/ci.yaml'),
+    allOf(contains('repository: axrs/cadence'), contains('path: ../cadence/packages/%s'), contains('cadence_shelf')),
+  );
+  expect(read('README.md'), contains('## The packages of cadence'));
+  // The project overrides only the packages that it uses.
+  expect(workspace, isNot(anyOf(contains('cadence_test_gen:'), contains('cadence_aws:'))));
+}
+
 void main() {
   late Directory directory;
   late StringBuffer out;
@@ -22,52 +45,69 @@ void main() {
 
   tearDown(() => deleteFolder(directory));
 
-  test('parse reads the name and the runtime, and refuses wrong options', () {
+  test('parse reads the name and the runtime', () {
     final options = CreateOptions.parse(['my_notes', '--runtime', 'shelf'])!;
     expect((options.name, options.runtime), ('my_notes', 'shelf'));
-    expect(CreateOptions.parse(['my_notes'])!.runtime, 'shelf');
-    expect(CreateOptions.parse(['--runtime=lambda', 'x'])!.runtime, 'lambda');
-    expect(CreateOptions.parse(['x', '--db', 'postgres'])!.db, 'postgres');
-    expect(CreateOptions.parse(['x', '--db=postgres'])!.db, 'postgres');
-    expect(CreateOptions.parse(['x', '--db', 'sqlite'])!.db, 'sqlite');
-    expect(CreateOptions.parse(['x'])!.db, isNull);
-    expect(CreateOptions.parse(['x', '--runtime', 'lambda', '--infra', 'cdk'])!.infra, 'cdk');
-    expect(CreateOptions.parse(['x', '--cadence-path', '../cadence'])!.cadencePath, '../cadence');
-    expect(CreateOptions.parse(['x', '--cadence-path=c'])!.cadencePath, 'c');
-    expect(CreateOptions.parse(['x'])!.cadencePath, isNull);
-    for (final arguments in [
-      <String>[],
-      ['a', 'b'],
-      ['a', '--db'],
-      ['a', '--runtime'],
-      ['a', '--runtime='],
-      ['a', '--db='],
-      ['a', '--db', 'postgres', '--db', 'postgres'],
-      ['a', '--infra', 'cdk'],
-      ['a', '--runtime', 'lambda', '--infra', 'pulumi'],
-      ['a', '--cadence-path'],
-      ['a', '--cadence-path='],
-    ]) {
-      expect(CreateOptions.parse(arguments), isNull, reason: '$arguments');
-    }
   });
 
-  test('a wrong name or a runtime with no template gives 64, and writes no file', () async {
-    Future<int> run(List<String> arguments) =>
-        runCli(['create', ...arguments], directory: directory, out: out, err: err);
-    expect(await run(['MyNotes']), exitUsage);
-    expect('$err', contains('The name MyNotes is not snake case. Use a name such as my_notes.\n'));
-    expect(await run(['notes', '--runtime', 'vercel']), exitUsage);
-    expect(
-      '$err',
-      contains(
-        'no template for the runtime vercel. The templates are: shelf, shelf with --db postgres, shelf with --db sqlite, dart_frog, lambda, server, relic.',
-      ),
-    );
-    expect(await run(['notes', '--db', 'mysql']), exitUsage);
-    expect('$err', contains('no template for the runtime shelf with --db mysql.'));
-    expect(await run(['notes', '--color']), exitUsage);
-    expect(await run(['notes', '--cadence-path', directory.path]), exitUsage);
+  for (final (arguments, read, value) in [
+    (['my_notes'], 'runtime', 'shelf'),
+    (['--runtime=lambda', 'x'], 'runtime', 'lambda'),
+    (['x', '--db', 'postgres'], 'db', 'postgres'),
+    (['x', '--db=postgres'], 'db', 'postgres'),
+    (['x', '--db', 'sqlite'], 'db', 'sqlite'),
+    (['x'], 'db', null),
+    (['x', '--runtime', 'lambda', '--infra', 'cdk'], 'infra', 'cdk'),
+    (['x', '--cadence-path', '../cadence'], 'cadencePath', '../cadence'),
+    (['x', '--cadence-path=c'], 'cadencePath', 'c'),
+    (['x'], 'cadencePath', null),
+  ]) {
+    test('parse of $arguments gives the $read $value', () {
+      final options = CreateOptions.parse(arguments)!;
+      final values = {
+        'runtime': options.runtime,
+        'db': options.db,
+        'infra': options.infra,
+        'cadencePath': options.cadencePath,
+      };
+      expect(values[read], value);
+    });
+  }
+
+  for (final arguments in [
+    <String>[],
+    ['a', 'b'],
+    ['a', '--db'],
+    ['a', '--runtime'],
+    ['a', '--runtime='],
+    ['a', '--db='],
+    ['a', '--db', 'postgres', '--db', 'postgres'],
+    ['a', '--infra', 'cdk'],
+    ['a', '--runtime', 'lambda', '--infra', 'pulumi'],
+    ['a', '--cadence-path'],
+    ['a', '--cadence-path='],
+  ]) {
+    test('parse refuses $arguments', () {
+      expect(CreateOptions.parse(arguments), isNull);
+    });
+  }
+
+  for (final (arguments, message) in [
+    (['MyNotes'], 'The name MyNotes is not snake case. Use a name such as my_notes.\n'),
+    (['notes', '--runtime', 'vercel'], noTemplate),
+    (['notes', '--db', 'mysql'], 'no template for the runtime shelf with --db mysql.'),
+    (['notes', '--color'], ''),
+  ]) {
+    test('create ${arguments.join(' ')} gives 64, and writes no file', () async {
+      expect(await runCli(['create', ...arguments], directory: directory, out: out, err: err), exitUsage);
+      expect('$err', contains(message));
+      expect(directory.listSync(), isEmpty);
+    });
+  }
+
+  test('a --cadence-path that is not a checkout gives 64, and writes no file', () async {
+    final arguments = ['create', 'notes', '--cadence-path', directory.path];
+    expect(await runCli(arguments, directory: directory, out: out, err: err), exitUsage);
     expect('$err', contains('is not a checkout of cadence. It has no packages/cadence/pubspec.yaml.\n'));
     expect(directory.listSync(), isEmpty);
   });
@@ -90,25 +130,7 @@ void main() {
         err: err,
       );
       expect(code, exitOk, reason: '$err');
-      String read(String path) => File('${directory.path}/my_notes/$path').readAsStringSync();
-      // The paths of this machine are in pubspec_overrides.yaml, which git ignores, and not in pubspec.yaml.
-      expect(read('pubspec.yaml'), isNot(contains('dependency_overrides')));
-      final workspace = read('pubspec_overrides.yaml');
-      expect(workspace, contains(RegExp(r'cadence_shelf:\n    path: .*/packages/cadence_shelf')));
-      expect(read('.gitignore'), contains('pubspec_overrides.yaml'));
-      // The CI checks out cadence and writes its own overrides, and the README tells a colleague to do the same.
-      expect(
-        read('.github/workflows/ci.yaml'),
-        allOf(
-          contains('repository: axrs/cadence'),
-          contains('path: ../cadence/packages/%s'),
-          contains('cadence_shelf'),
-        ),
-      );
-      expect(read('README.md'), contains('## The packages of cadence'));
-      // The project overrides only the packages that it uses.
-      expect(workspace, isNot(contains('cadence_test_gen:')));
-      expect(workspace, isNot(contains('cadence_aws:')));
+      expectCheckoutProject(Directory('${directory.path}/my_notes'));
       final tested = await dartStep('${directory.path}/my_notes/my_notes_service', ['test']);
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
     },
@@ -116,27 +138,42 @@ void main() {
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
-  test('neededPackages keeps the packages that the project names, and the packages that they depend on', () {
+  group('neededPackages of the shelf template', () {
     final paths = checkoutPackages('../..').valueOrNull!;
-    final files = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!;
-    final needed = neededPackages(files, paths);
-    expect(needed.keys, containsAll(['cadence', 'cadence_contract', 'cadence_shelf', 'cadence_test', 'cadence_lints']));
-    expect(needed.keys, isNot(contains('cadence_test_gen')));
-    expect(needed.keys, isNot(contains('cadence_aws')));
-    expect(needed['cadence'], paths['cadence']);
-    // The packages of a dependency are needed too: cadence_shelf needs cadence_io.
-    expect(needed.keys, contains('cadence_io'));
-    // A package that `cadence add` can add is needed too.
-    expect(needed.keys, contains('cadence_webhooks'));
+    final needed = neededPackages(renderTemplate(shelfTemplate, 'my_notes').valueOrNull!, paths);
+
+    test('keeps the packages that the project names, with their paths', () {
+      expect(
+        needed.keys,
+        containsAll(['cadence', 'cadence_contract', 'cadence_shelf', 'cadence_test', 'cadence_lints']),
+      );
+      expect(needed['cadence'], paths['cadence']);
+    });
+
+    test('keeps the packages of a dependency, and the packages that cadence add can add', () {
+      // cadence_shelf needs cadence_io.
+      expect(needed.keys, containsAll(['cadence_io', 'cadence_webhooks']));
+    });
+
+    test('leaves out the other packages', () {
+      expect(needed.keys, isNot(anyOf(contains('cadence_test_gen'), contains('cadence_aws'))));
+    });
   });
 
+  for (final (version, matcher) in [
+    ('3.10.7 (stable) (Tue Dec 2 2025) on "windows_x64"', contains('this is 3.10.7')),
+    ('3.11.0 (stable)', isNull),
+    ('3.14.2 (stable)', isNull),
+    ('4.0.0', isNull),
+    ('2.19.6', contains('needs Dart 3.11 or later')),
+    ('unknown', isNull),
+  ]) {
+    test('dartTooOld of $version', () {
+      expect(dartTooOld(version), matcher);
+    });
+  }
+
   test('cadence create on a Dart that is too old gives 1 with the versions, and writes no file', () async {
-    expect(dartTooOld('3.10.7 (stable) (Tue Dec 2 2025) on "windows_x64"'), contains('this is 3.10.7'));
-    expect(dartTooOld('3.11.0 (stable)'), isNull);
-    expect(dartTooOld('3.14.2 (stable)'), isNull);
-    expect(dartTooOld('4.0.0'), isNull);
-    expect(dartTooOld('2.19.6'), contains('needs Dart 3.11 or later'));
-    expect(dartTooOld('unknown'), isNull);
     final code = await create(
       const CreateOptions(name: 'my_notes'),
       directory: directory,
@@ -149,7 +186,7 @@ void main() {
     expect(directory.listSync(), isEmpty);
   });
 
-  test('a folder that is not empty, or a step that fails, gives 1', () async {
+  test('a folder that is not empty gives 1', () async {
     File('${directory.path}/notes/keep.txt').createSync(recursive: true);
     expect(
       await create(
@@ -161,7 +198,9 @@ void main() {
       exitProblem,
     );
     expect('$err', contains('is not empty'));
+  });
 
+  test('a step that fails gives 1, and the output of the step', () async {
     final ran = <List<String>>[];
     Future<Checked<(int, String)>> failing(String _, List<String> arguments) async {
       ran.add(arguments);

@@ -13,6 +13,115 @@ import 'package:test/test.dart';
 import 'support/delete_folder.dart';
 import 'support/fake_app_runner.dart';
 
+/// The lines of the dev runner of the shop, with the dev root and the dev authenticator.
+final _devRunnerLines = [
+  contains("import 'package:shop_service/roots.dart' as root_library;"),
+  contains('await root_library.devRoot()'),
+  contains('_serve(app_library.buildShopApp, auth: auth_library.devAuthenticator);'),
+  contains('const security = SecurityPolicy.relaxed(environment: Environment.local);'),
+  contains("registerExtension('ext.cadence.rebuild'"),
+  contains('if (build is _BuildWithLogs<R, D>) return await build('),
+  contains('For text logs, give buildShopApp the argument LogPolicy? logs.'),
+];
+
+/// The paths of the views of the explorer.
+const _explorerViews = ['/_cadence/routes', '/_cadence/contracts', '/_cadence/jobs', '/_cadence/outbox'];
+
+/// Gives a port that no server uses now.
+Future<int> _freePort() async {
+  final socket = await ServerSocket.bind('localhost', 0);
+  final port = socket.port;
+  await socket.close();
+  return port;
+}
+
+/// Waits until [done] is true.
+///
+/// If the time is more than [limit], fails the test with [what] and the output in [out].
+Future<void> _until(
+  bool Function() done, {
+  required Duration limit,
+  required String what,
+  required StringBuffer out,
+}) async {
+  final watch = Stopwatch()..start();
+  while (!done()) {
+    if (watch.elapsed > limit) fail('$what in ${limit.inSeconds} s:\n$out');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+}
+
+/// Writes [appFile] with the app of the jobs, and a dev runner of the app with a clock speed of 60. Gives the runner.
+Future<File> _writeJobsRunner(Directory service, File appFile) async {
+  final script = File('${service.path}/.dart_tool/cadence/dev_jobs_test.dart');
+  await appFile.create(recursive: true);
+  await appFile.writeAsString(_jobsApp);
+  final config = CadenceConfig(
+    app: FunctionRef(appFile.absolute.uri, 'buildJobsApp'),
+    tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
+    dev: FunctionRef(appFile.absolute.uri, 'jobsRoot'),
+  );
+  await script.parent.create(recursive: true);
+  await script.writeAsString(devRunnerSource(config, devRoot: config.dev!, clockSpeed: 60));
+  return script;
+}
+
+/// Writes a dev runner of the shop in [service] with the local issuer of `auth.local`. Gives the runner.
+Future<File> _writeLocalAuthRunner(Directory service) async {
+  final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
+  final script = File('${service.path}/.dart_tool/cadence/dev_local_test.dart');
+  await script.parent.create(recursive: true);
+  await script.writeAsString(
+    devRunnerSource(
+      config,
+      devRoot: config.dev!,
+      localAuth: (authenticator: config.localAuth!, seedFile: localIssuerFile(service)),
+    ),
+  );
+  return script;
+}
+
+/// Gives the decoded JSON body of a request to [path] of the server at [port]. Expects the status 200.
+Future<Map<String, Object?>> _json(HttpClient client, int port, String path, {String method = 'GET'}) async {
+  final response = await (await client.open(method, 'localhost', port, path)).close();
+  expect(response.statusCode, 200, reason: path);
+  return jsonDecode(await response.transform(utf8.decoder).join()) as Map<String, Object?>;
+}
+
+/// Expects that the explorer at [port] shows the job, the runs of the workers, and a run of "Run now".
+Future<void> _expectTickInExplorer(int port) async {
+  final client = HttpClient();
+  try {
+    final jobs = await _json(client, port, '/_cadence/api/jobs');
+    expect((jobs['jobs']! as List<Object?>).map((job) => (job! as Map<String, Object?>)['name']), contains('tick'));
+    final runs = (jobs['runs']! as List<Object?>).cast<Map<String, Object?>>();
+    expect(runs.where((run) => run['name'] == 'tick' && run['state'] == 'done'), isNotEmpty);
+    final now = await _json(client, port, '/_cadence/api/jobs/tick/run', method: 'POST');
+    expect((now['name'], now['state']), ('tick', 'done'));
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Gives a token of `cadence token` in [service] for [subject], with the scope products:write.
+Future<String> _tokenFor(Directory service, String subject) async {
+  final text = StringBuffer();
+  final arguments = ['token', '--sub', subject, '--scope', 'products:write'];
+  expect(await runCli(arguments, directory: service, out: text, err: text), exitOk);
+  return text.toString().trim();
+}
+
+/// Sends a POST with an empty body to /products of the server at [port], with the bearer [token]. Gives the status.
+Future<int> _createProduct(HttpClient client, int port, {String? token}) async {
+  final request = await client.post('localhost', port, '/products');
+  if (token != null) request.headers.set('authorization', 'Bearer $token');
+  request.headers.contentType = .json;
+  request.write('{}');
+  final response = await request.close();
+  await response.drain<void>();
+  return response.statusCode;
+}
+
 void main() {
   late Directory dir;
   late StringBuffer err;
@@ -31,15 +140,13 @@ void main() {
   test('serves the dev runner, and gives its exit code', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}), exitCode: 1);
     expect(await cli(shop, runner), 1);
-    final (name, source) = runner.runs.single;
-    expect(name, 'dev');
-    expect(source, contains("import 'package:shop_service/roots.dart' as root_library;"));
-    expect(source, contains('await root_library.devRoot()'));
-    expect(source, contains('_serve(app_library.buildShopApp, auth: auth_library.devAuthenticator);'));
-    expect(source, contains('const security = SecurityPolicy.relaxed(environment: Environment.local);'));
-    expect(source, contains("registerExtension('ext.cadence.rebuild'"));
-    expect(source, contains('if (build is _BuildWithLogs<R, D>) return await build('));
-    expect(source, contains('For text logs, give buildShopApp the argument LogPolicy? logs.'));
+    expect(runner.runs.single.$1, 'dev');
+  });
+
+  test('the dev runner builds the app of the shop with the dev root and the dev authenticator', () async {
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    await cli(shop, runner);
+    expect(runner.runs.single.$2, allOf(_devRunnerLines));
   });
 
   test('the runner serves the explorer at the namespace of the app', () async {
@@ -61,53 +168,65 @@ void main() {
     expect(source, isNot(contains('auth_library')));
   });
 
-  test('--clock-speed gives a fast clock to the dev root and the jobs', () async {
-    for (final arguments in [
-      ['dev', '--clock-speed', '60'],
-      ['dev', '--clock-speed=60'],
-    ]) {
+  for (final arguments in [
+    ['dev', '--clock-speed', '60'],
+    ['dev', '--clock-speed=60'],
+  ]) {
+    test('${arguments.join(' ')} gives a fast clock to the dev root and the jobs', () async {
       final runner = FakeAppRunner(const Pass(<String, Object?>{}));
       await File('${dir.path}/cadence.yaml').writeAsString(shop);
       expect(await runCli(arguments, directory: dir, out: StringBuffer(), err: err, runner: runner), exitOk);
-      final source = runner.runs.single.$2;
-      expect(source, contains('final Clock _clock = _SpeedClock(60);'));
-      expect(source, contains('Function.apply(root_library.devRoot, const [], {#clock: _clock})'));
-      expect(source, contains('maxSleep: Duration(microseconds: (60000000 / 60).round()),'));
-    }
+      expect(
+        runner.runs.single.$2,
+        allOf(
+          contains('final Clock _clock = _SpeedClock(60);'),
+          contains('Function.apply(root_library.devRoot, const [], {#clock: _clock})'),
+          contains('maxSleep: Duration(microseconds: (60000000 / 60).round()),'),
+        ),
+      );
+    });
+  }
+
+  test('with no --clock-speed, the dev root gets the clock of the system', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}));
     await cli(shop, runner);
-    expect(runner.runs.single.$2, contains('const Clock _clock = Clock.system();'));
-    expect(runner.runs.single.$2, contains('await root_library.devRoot()'));
+    expect(
+      runner.runs.single.$2,
+      allOf(contains('const Clock _clock = Clock.system();'), contains('await root_library.devRoot()')),
+    );
   });
 
-  test('--port gives the port to the runner, and PORT stays the default', () async {
-    await File('${dir.path}/cadence.yaml').writeAsString(shop);
-    for (final arguments in [
-      ['dev', '--port', '9000'],
-      ['dev', '--port=9000'],
-    ]) {
+  for (final arguments in [
+    ['dev', '--port', '9000'],
+    ['dev', '--port=9000'],
+  ]) {
+    test('${arguments.join(' ')} gives the port to the runner', () async {
+      await File('${dir.path}/cadence.yaml').writeAsString(shop);
       final runner = FakeAppRunner(const Pass(<String, Object?>{}));
       expect(await runCli(arguments, directory: dir, out: StringBuffer(), err: err, runner: runner), exitOk);
       expect(runner.environments.single, {'PORT': '9000'});
-    }
+    });
+  }
+
+  test('with no --port, PORT stays the default', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}));
     expect(await cli(shop, runner), exitOk);
     expect(runner.environments.single, isEmpty);
   });
 
-  test('a --clock-speed that is not a number larger than 0 gives 64', () async {
-    await File('${dir.path}/cadence.yaml').writeAsString(shop);
-    for (final arguments in [
-      ['dev', '--clock-speed'],
-      ['dev', '--clock-speed', 'fast'],
-      ['dev', '--clock-speed', '0'],
-      ['dev', '--clock-speed=-2'],
-      ['dev', '--clock-speed', '2', '--clock-speed', '3'],
-      ['dev', '--port', 'x'],
-      ['dev', '--port', '70000'],
-      ['dev', '--port'],
-      ['routes', '--clock-speed', '2'],
-    ]) {
+  for (final arguments in [
+    ['dev', '--clock-speed'],
+    ['dev', '--clock-speed', 'fast'],
+    ['dev', '--clock-speed', '0'],
+    ['dev', '--clock-speed=-2'],
+    ['dev', '--clock-speed', '2', '--clock-speed', '3'],
+    ['dev', '--port', 'x'],
+    ['dev', '--port', '70000'],
+    ['dev', '--port'],
+    ['routes', '--clock-speed', '2'],
+  ]) {
+    test('${arguments.join(' ')} gives 64', () async {
+      await File('${dir.path}/cadence.yaml').writeAsString(shop);
       final code = await runCli(
         arguments,
         directory: dir,
@@ -115,9 +234,9 @@ void main() {
         err: StringBuffer(),
         runner: FakeAppRunner(const Pass(<String, Object?>{})),
       );
-      expect(code, exitUsage, reason: '$arguments');
-    }
-  });
+      expect(code, exitUsage);
+    });
+  }
 
   test(
     'with --clock-speed 60, a job of each minute runs about one time in each second',
@@ -127,57 +246,28 @@ void main() {
       // The app is in a hidden folder of the shop. Thus `dart analyze` and `dart format` of the repository do not see
       // it while the test runs.
       final appFile = File('${service.path}/.dart_tool/cadence_test/dev_jobs_app.dart');
-      final script = File('${service.path}/.dart_tool/cadence/dev_jobs_test.dart');
-      await appFile.create(recursive: true);
-      await appFile.writeAsString(_jobsApp);
-      final config = CadenceConfig(
-        app: FunctionRef(appFile.absolute.uri, 'buildJobsApp'),
-        tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
-        dev: FunctionRef(appFile.absolute.uri, 'jobsRoot'),
-      );
-      await script.parent.create(recursive: true);
-      await script.writeAsString(devRunnerSource(config, devRoot: config.dev!, clockSpeed: 60));
-      final socket = await ServerSocket.bind('localhost', 0);
-      final port = socket.port;
-      await socket.close();
+      final script = await _writeJobsRunner(service, appFile);
+      final port = await _freePort();
       final out = StringBuffer();
       final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
       final running = server.run();
       try {
         // The compile of the runner is slow on a busy machine. Thus the test waits for the start of the server first,
         // and then gives the ticks their own time.
-        Future<void> until(bool Function() done, Duration limit, String what) async {
-          final watch = Stopwatch()..start();
-          while (!done()) {
-            if (watch.elapsed > limit) fail('$what in ${limit.inSeconds} s:\n$out');
-            await Future<void>.delayed(const Duration(milliseconds: 50));
-          }
-        }
-
-        await until(() => '$out'.contains('Clock: 60 seconds pass'), const Duration(minutes: 3), 'No start');
-        await until(() => 'tick '.allMatches('$out').length >= 3, const Duration(seconds: 60), 'Fewer than 3 ticks');
-        expect(out.toString(), contains('Clock: 60 seconds pass in each second'));
-        expect(out.toString(), contains('Jobs: '));
-
-        // The explorer shows the job, the runs of the workers, and a run of "Run now".
-        final client = HttpClient();
-        Future<Map<String, Object?>> json(String method, String path) async {
-          final response = await (await client.open(method, 'localhost', port, path)).close();
-          expect(response.statusCode, 200, reason: path);
-          return jsonDecode(await response.transform(utf8.decoder).join()) as Map<String, Object?>;
-        }
-
-        try {
-          final jobs = await json('GET', '/_cadence/api/jobs');
-          final names = [for (final job in jobs['jobs']! as List<Object?>) (job! as Map<String, Object?>)['name']];
-          expect(names, contains('tick'));
-          final runs = [for (final run in jobs['runs']! as List<Object?>) run! as Map<String, Object?>];
-          expect(runs.where((run) => run['name'] == 'tick' && run['state'] == 'done'), isNotEmpty);
-          final now = await json('POST', '/_cadence/api/jobs/tick/run');
-          expect((now['name'], now['state']), ('tick', 'done'));
-        } finally {
-          client.close(force: true);
-        }
+        await _until(
+          () => '$out'.contains('Clock: 60 seconds pass'),
+          limit: const Duration(minutes: 3),
+          what: 'No start',
+          out: out,
+        );
+        await _until(
+          () => 'tick '.allMatches('$out').length >= 3,
+          limit: const Duration(seconds: 60),
+          what: 'Fewer than 3 ticks',
+          out: out,
+        );
+        expect('$out', allOf(contains('Clock: 60 seconds pass in each second'), contains('Jobs: ')));
+        await _expectTickInExplorer(port);
       } finally {
         server.stop();
         await running;
@@ -187,13 +277,13 @@ void main() {
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
-  test(
-    'a runner that does not compile stops cadence dev with its exit code, and no error escapes',
-    tags: 'e2e',
-    () async {
-      final script = File('${dir.path}/broken.dart');
-      await script.writeAsString('void main() { this is not dart }');
-      for (var run = 0; run < 3; run++) {
+  for (final run in [1, 2, 3]) {
+    test(
+      'a runner that does not compile stops cadence dev with its exit code, and no error escapes (run $run)',
+      tags: 'e2e',
+      () async {
+        final script = File('${dir.path}/broken.dart');
+        await script.writeAsString('void main() { this is not dart }');
         final escaped = <Object>[];
         final code = await runZonedGuarded(
           () =>
@@ -202,12 +292,12 @@ void main() {
         );
         // Wait for the connection to the VM service, which can fail after the runner stops.
         await Future<void>.delayed(const Duration(milliseconds: 500));
-        expect(code, isNot(0), reason: 'run $run');
-        expect(escaped, isEmpty, reason: 'run $run');
-      }
-    },
-    timeout: const Timeout(Duration(minutes: 2)),
-  );
+        expect(code, isNot(0));
+        expect(escaped, isEmpty);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  }
 
   test('with no dev root, gives 78', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}));
@@ -232,22 +322,31 @@ void main() {
     expect(code, exitOk);
     final source = runner.runs.single.$2;
     final seed = (await localIssuerSeed(dir)).valueOrNull!;
-    expect(source, contains("import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;"));
-    expect(source, contains("audience: 'cadence-dev', seed: _localSeed()"));
-    expect(source, contains(jsonEncode(localIssuerFile(dir).absolute.path)));
+    expect(
+      source,
+      allOf(
+        contains("import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;"),
+        contains("audience: 'cadence-dev', seed: _localSeed()"),
+        contains(jsonEncode(localIssuerFile(dir).absolute.path)),
+        contains('auth: (root) => auth_library.localAuthenticator(root, _issuer)'),
+      ),
+    );
     expect(source, isNot(contains('$seed')), reason: 'the source of the runner does not hold the seed');
-    expect(source, contains('auth: (root) => auth_library.localAuthenticator(root, _issuer)'));
   });
 
-  test('--auth local with no auth.local gives 78, and --auth with another value gives 64', () async {
+  test('--auth local with no auth.local gives 78', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}));
-    final yaml = shop.substring(0, shop.indexOf('  local:'));
-    await File('${dir.path}/cadence.yaml').writeAsString(yaml);
+    await File('${dir.path}/cadence.yaml').writeAsString(shop.substring(0, shop.indexOf('  local:')));
     expect(
       await runCli(const ['dev', '--auth=local'], directory: dir, out: StringBuffer(), err: err, runner: runner),
       exitConfig,
     );
     expect(err.toString(), contains('cadence.required at /auth/local'));
+  });
+
+  test('--auth with another value gives 64', () async {
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    await File('${dir.path}/cadence.yaml').writeAsString(shop);
     expect(
       await runCli(const ['dev', '--auth', 'oidc'], directory: dir, out: StringBuffer(), err: err, runner: runner),
       exitUsage,
@@ -305,6 +404,68 @@ $marker
       final response = await request.close();
       await response.drain<void>();
       return response.statusCode;
+    }
+
+    // Writes the app function with [body], and waits for [line]. Gives the output after the change.
+    Future<String> change(String body, String line) async {
+      final mark = out.length;
+      await writeApp(body);
+      await until(line, from: mark);
+      return out.toString().substring(mark);
+    }
+
+    Future<(int, String, HttpHeaders)> get(String path) async {
+      final request = await client.get('localhost', port, path);
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      return (response.statusCode, body, response.headers);
+    }
+
+    Future<Map<String, Object?>> getJson(String path) async => jsonDecode((await get(path)).$2) as Map<String, Object?>;
+
+    // Sends a request that fails, and expects a link to its trace and a record of it. Gives the record and the count.
+    Future<(Map<String, Object?>, int)> expectRecordedFailure() async {
+      final mark = out.length;
+      expect(await status('GET', '/products/prd_missing'), 404);
+      await until('GET /products/prd_missing 404: http://localhost:$port/_cadence/traces/', from: mark);
+      final requests = (await getJson('/_cadence/api/requests'))['requests']! as List<Object?>;
+      final summary = requests.first! as Map<String, Object?>;
+      expect((summary['endpoint'], summary['status']), ('GetProduct', 404));
+      expect((await getJson('/_cadence/api/traces/${summary['requestId']}'))['status'], 404);
+      return (summary, requests.length);
+    }
+
+    Future<void> expectExplorerPage(String path) async {
+      final (code, page, headers) = await get(path);
+      expect(code, 200, reason: path);
+      expect(page, contains('cadence explorer'), reason: path);
+      expect(headers.contentType?.mimeType, 'text/html', reason: path);
+      expect(headers.value('content-security-policy'), isNotNull, reason: path);
+    }
+
+    Future<void> expectExplorerApi() async {
+      final (script, _, scriptHeaders) = await get('/_cadence/explorer.js');
+      expect((script, scriptHeaders.contentType?.mimeType), (200, 'text/javascript'));
+      expect((await get('/_cadence/explorer.css')).$1, 200);
+      expect((await get('/_cadence/api/routes')).$2, contains('"endpoint":"GetProduct"'));
+      expect((await getJson('/_cadence/api/contracts')).keys, contains('GetProduct'));
+      expect((await getJson('/_cadence/api/jobs')).keys, containsAll(['jobs', 'runs']));
+      expect((await getJson('/_cadence/api/outbox')).keys, ['entries']);
+    }
+
+    // cadence explain and cadence trace use the explorer of the dev server.
+    Future<void> expectCliUsesExplorer(String id) async {
+      final url = 'http://localhost:$port';
+      final text = StringBuffer();
+      expect(await runCli(['explain', 'GET', '/products/prd_1', '--url', url], out: text, err: text), exitOk);
+      expect('$text', allOf(contains('The request gets to the handler.'), contains('204 at handle · GetProduct')));
+      text.clear();
+      expect(await runCli(['explain', 'GET', '/products/prd_1?include=x', '--url', url], out: text, err: text), 1);
+      expect('$text', contains('A step stops the request before the handler.'));
+      text.clear();
+      expect(await runCli(['trace', id, '--url', url], out: text, err: text), exitOk);
+      expect('$text', allOf(contains('404 at '), contains('request $id')));
+      expect((await get('/_cadence/explain')).$1, 200);
     }
 
     setUp(() async {
@@ -369,25 +530,21 @@ $marker
       'reloads on a change, and keeps the old app when the app does not build or the code does not compile',
       () async {
         await until('Listening on');
-        var mark = out.length;
-        await writeApp('$builds // A change.');
-        await until('cadence dev: reloaded.', from: mark);
-
-        mark = out.length;
-        await writeApp("=> Fail(Issues.single(const Required(), hint: const Because('a test failure')));");
-        await until('the app did not build, so the old app continues to serve', from: mark);
-        expect(out.toString().substring(mark), contains('  - cadence.required: a test failure'));
+        await change('$builds // A change.', 'cadence dev: reloaded.');
+        const failed = "=> Fail(Issues.single(const Required(), hint: const Because('a test failure')));";
+        expect(
+          await change(failed, 'the app did not build, so the old app continues to serve'),
+          contains('  - cadence.required: a test failure'),
+        );
         expect(await status('GET', '/products/prd_1'), 200);
-
-        mark = out.length;
-        await writeApp('=> buildShopApp(root, auth: auth, security: security'); // No ');'.
-        await until('the code does not compile, so the old app continues to serve', from: mark);
-        expect(out.toString().substring(mark), contains('cadence_dev_test_app.dart'));
+        // The body has no ');'.
+        const broken = '=> buildShopApp(root, auth: auth, security: security';
+        expect(
+          await change(broken, 'the code does not compile, so the old app continues to serve'),
+          contains('cadence_dev_test_app.dart'),
+        );
         expect(await status('GET', '/products/prd_1'), 200);
-
-        mark = out.length;
-        await writeApp(builds);
-        await until('cadence dev: reloaded.', from: mark);
+        await change(builds, 'cadence dev: reloaded.');
         expect(await status('GET', '/products/prd_1'), 200);
       },
       timeout: const Timeout(Duration(minutes: 2)),
@@ -410,71 +567,17 @@ $marker
     test(
       'records each request, prints a link to the trace of a failure, and serves the explorer',
       () async {
-        Future<(int, String, HttpHeaders)> get(String path) async {
-          final request = await client.get('localhost', port, path);
-          final response = await request.close();
-          final body = await response.transform(utf8.decoder).join();
-          return (response.statusCode, body, response.headers);
-        }
-
         // The two lines can come in two parts of the output, so wait for the second line.
         await until('Explorer: http://localhost:$port/_cadence');
-        final mark = out.length;
-        expect(await status('GET', '/products/prd_missing'), 404);
-        await until('GET /products/prd_missing 404: http://localhost:$port/_cadence/traces/', from: mark);
-
-        final (listed, body, _) = await get('/_cadence/api/requests');
-        expect(listed, 200);
-        final requests = (jsonDecode(body) as Map<String, Object?>)['requests']! as List<Object?>;
-        final summary = requests.first! as Map<String, Object?>;
-        expect((summary['endpoint'], summary['status']), ('GetProduct', 404));
-
-        final (traced, trace, _) = await get('/_cadence/api/traces/${summary['requestId']}');
-        expect(traced, 200);
-        expect((jsonDecode(trace) as Map<String, Object?>)['status'], 404);
-
-        for (final path in [
-          '/_cadence',
-          '/_cadence/',
-          '/_cadence/traces/${summary['requestId']}',
-          for (final view in ['routes', 'contracts', 'jobs', 'outbox']) '/_cadence/$view',
-        ]) {
-          final (code, page, headers) = await get(path);
-          expect(code, 200, reason: path);
-          expect(page, contains('cadence explorer'), reason: path);
-          expect(headers.contentType?.mimeType, 'text/html', reason: path);
-          expect(headers.value('content-security-policy'), isNotNull, reason: path);
-        }
-        final (script, _, scriptHeaders) = await get('/_cadence/explorer.js');
-        expect((script, scriptHeaders.contentType?.mimeType), (200, 'text/javascript'));
-        expect((await get('/_cadence/explorer.css')).$1, 200);
-        final (_, routes, _) = await get('/_cadence/api/routes');
-        expect(routes, contains('"endpoint":"GetProduct"'));
-        final (_, contracts, _) = await get('/_cadence/api/contracts');
-        expect((jsonDecode(contracts) as Map<String, Object?>).keys, contains('GetProduct'));
-        final (_, jobs, _) = await get('/_cadence/api/jobs');
-        expect((jsonDecode(jobs) as Map<String, Object?>).keys, containsAll(['jobs', 'runs']));
-        final (_, outbox, _) = await get('/_cadence/api/outbox');
-        expect((jsonDecode(outbox) as Map<String, Object?>).keys, ['entries']);
-        // cadence explain and cadence trace use the explorer of the dev server.
-        final url = 'http://localhost:$port';
-        final text = StringBuffer();
-        expect(await runCli(['explain', 'GET', '/products/prd_1', '--url', url], out: text, err: text), exitOk);
-        expect(text.toString(), contains('The request gets to the handler.'));
-        expect(text.toString(), contains('204 at handle · GetProduct'));
-        text.clear();
-        expect(await runCli(['explain', 'GET', '/products/prd_1?include=x', '--url', url], out: text, err: text), 1);
-        expect(text.toString(), contains('A step stops the request before the handler.'));
-        text.clear();
+        final (summary, recorded) = await expectRecordedFailure();
         final id = '${summary['requestId']}';
-        expect(await runCli(['trace', id, '--url', url], out: text, err: text), exitOk);
-        expect(text.toString(), contains('404 at '));
-        expect(text.toString(), contains('request $id'));
-        final (explainPage, _, _) = await get('/_cadence/explain');
-        expect(explainPage, 200);
+        for (final path in ['/_cadence', '/_cadence/', '/_cadence/traces/$id', ..._explorerViews]) {
+          await expectExplorerPage(path);
+        }
+        await expectExplorerApi();
+        await expectCliUsesExplorer(id);
         // The explorer does not record its own requests.
-        final (_, again, _) = await get('/_cadence/api/requests');
-        expect((jsonDecode(again) as Map<String, Object?>)['requests'], hasLength(requests.length));
+        expect((await getJson('/_cadence/api/requests'))['requests'], hasLength(recorded));
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
@@ -485,55 +588,27 @@ $marker
     tags: 'e2e',
     () async {
       final service = shopDirectory.absolute;
-      final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
       expect(await localIssuerSeed(service), isA<Pass<List<int>>>());
-      final script = File('${service.path}/.dart_tool/cadence/dev_local_test.dart');
-      await script.parent.create(recursive: true);
-      await script.writeAsString(
-        devRunnerSource(
-          config,
-          devRoot: config.dev!,
-          localAuth: (authenticator: config.localAuth!, seedFile: localIssuerFile(service)),
-        ),
-      );
-      final socket = await ServerSocket.bind('localhost', 0);
-      final port = socket.port;
-      await socket.close();
+      final script = await _writeLocalAuthRunner(service);
+      final port = await _freePort();
       final out = StringBuffer();
       final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
       final running = server.run();
       final client = HttpClient();
-
-      Future<String> tokenFor(String subject) async {
-        final text = StringBuffer();
-        final arguments = ['token', '--sub', subject, '--scope', 'products:write'];
-        expect(await runCli(arguments, directory: service, out: text, err: text), exitOk);
-        return text.toString().trim();
-      }
-
-      Future<int> create({String? token}) async {
-        final request = await client.post('localhost', port, '/products');
-        if (token != null) request.headers.set('authorization', 'Bearer $token');
-        request.headers.contentType = .json;
-        request.write('{}');
-        final response = await request.close();
-        await response.drain<void>();
-        return response.statusCode;
-      }
-
+      Future<int> create({String? token}) => _createProduct(client, port, token: token);
       try {
-        for (var wait = 0; !out.toString().contains('Listening on'); wait++) {
-          if (wait > 1200) {
-            fail('The server did not start:\n$out');
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
+        await _until(
+          () => '$out'.contains('Listening on'),
+          limit: const Duration(minutes: 1),
+          what: 'The server did not start',
+          out: out,
+        );
         expect(out.toString(), contains('Local issuer: http://localhost:8787, audience cadence-dev.'));
         expect(await create(), 401);
         // The caller is a publisher, so the request gets to the body, and the empty body gives 400.
-        expect(await create(token: await tokenFor('usr_publisher')), 422);
+        expect(await create(token: await _tokenFor(service, 'usr_publisher')), 422);
         // The token is correct, but the subject is not a staff user.
-        expect(await create(token: await tokenFor('usr_nobody')), 403);
+        expect(await create(token: await _tokenFor(service, 'usr_nobody')), 403);
         // The old fixed tokens of auth.dev are not correct JWTs.
         expect(await create(token: 'local-publisher'), 401);
       } finally {
@@ -546,7 +621,8 @@ $marker
   );
 
   // The mock server watches the example shop, as the dev server does. The tests above write files in the shop. Thus
-  // the group is in this file: the test files run at the same time, but the tests of one file do not.
+  // the group is in this file: the test files run at the same time, but the tests of one file do not. The tests do not
+  // change a file, so they use one server.
   group('cadence mock with the example shop', tags: 'e2e', () {
     final service = shopDirectory.absolute;
     final script = File('${service.path}/.dart_tool/cadence/mock_test.dart');
@@ -580,7 +656,7 @@ $marker
       return (response.statusCode, text.isEmpty ? null : jsonDecode(text), response.headers);
     }
 
-    setUp(() async {
+    setUpAll(() async {
       final config = CadenceConfig(
         app: FunctionRef(Uri.parse('package:shop_service/build_shop_app.dart'), 'buildShopApp'),
         tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
@@ -595,43 +671,45 @@ $marker
       server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
       running = server.run();
       client = HttpClient();
+      await until('Listening on');
     });
 
-    tearDown(() async {
+    tearDownAll(() async {
       client.close(force: true);
       server.stop();
       await running;
     });
 
-    test(
-      'serves a documented response, Prefer chooses an other status, and a wrong request gets 422',
-      () async {
-        await until('Listening on');
-        final (status, body, _) = await send('GET', '/products/prd_1');
-        expect(status, 200);
-        expect((body! as Map<String, Object?>).keys, containsAll(['id', 'name', 'price']));
+    test('serves a documented response', () async {
+      final (status, body, _) = await send('GET', '/products/prd_1');
+      expect(status, 200);
+      expect((body! as Map<String, Object?>).keys, containsAll(['id', 'name', 'price']));
+    });
 
-        final (missing, problem, _) = await send('GET', '/products/prd_1', headers: {'prefer': 'code=404'});
-        expect((missing, (problem! as Map<String, Object?>)['status']), (404, 404));
+    test('Prefer chooses an other status', () async {
+      final (missing, problem, _) = await send('GET', '/products/prd_1', headers: {'prefer': 'code=404'});
+      expect((missing, (problem! as Map<String, Object?>)['status']), (404, 404));
+    });
 
-        final publisher = {'authorization': 'Bearer local-publisher', 'idempotency-key': 'key-1'};
-        final (invalid, _, _) = await send('POST', '/products', headers: publisher, body: <String, Object?>{});
-        expect(invalid, 422);
+    test('a wrong request gets 422', () async {
+      final publisher = {'authorization': 'Bearer local-publisher', 'idempotency-key': 'key-1'};
+      final (invalid, _, _) = await send('POST', '/products', headers: publisher, body: <String, Object?>{});
+      expect(invalid, 422);
+    });
 
-        final (preflight, _, headers) = await send(
-          'OPTIONS',
-          '/products/prd_1',
-          headers: {
-            'origin': 'http://localhost:3000',
-            'access-control-request-method': 'GET',
-            'access-control-request-headers': 'prefer',
-          },
-        );
-        expect(preflight, 204);
-        expect(headers.value('access-control-allow-headers'), contains('prefer'));
-      },
-      timeout: const Timeout(Duration(minutes: 2)),
-    );
+    test('a preflight from the allowed origin may send Prefer', () async {
+      final (preflight, _, headers) = await send(
+        'OPTIONS',
+        '/products/prd_1',
+        headers: {
+          'origin': 'http://localhost:3000',
+          'access-control-request-method': 'GET',
+          'access-control-request-headers': 'prefer',
+        },
+      );
+      expect(preflight, 204);
+      expect(headers.value('access-control-allow-headers'), contains('prefer'));
+    });
   });
 }
 
