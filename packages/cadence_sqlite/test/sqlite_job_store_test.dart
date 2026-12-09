@@ -28,6 +28,10 @@ final class SqliteJobStoreUnderTest implements JobStoreUnderTest {
 const kWrite = WorkOptions(readOnly: false);
 const kLease = Duration(minutes: 1);
 
+/// A job of SendEmail with the [id], due at [now].
+QueuedJob _sendEmail(String id, DateTime now) =>
+    QueuedJob(jobId: JobId(id), name: 'SendEmail', input: const <String, Object?>{}, enqueuedAt: now, dueAt: now);
+
 void main() {
   late Directory dir;
   late SqliteDatabase db;
@@ -54,25 +58,19 @@ void main() {
   test('two workers at the same time claim each job one time', () async {
     final clock = MkClock(DateTime.utc(2026, 12, 6, 12));
     final setup = SqliteJobStore(await begin(), clock: clock);
-    for (final id in ['a', 'b', 'c', 'd']) {
-      final added = await setup.enqueue(
-        QueuedJob(
-          jobId: JobId(id),
-          name: 'SendEmail',
-          input: const <String, Object?>{},
-          enqueuedAt: clock.now(),
-          dueAt: clock.now(),
-        ),
-      );
-      expect(added.isPass, isTrue);
-    }
+    await Future.forEach([
+      'a',
+      'b',
+      'c',
+      'd',
+    ], (id) async => expect(await setup.enqueue(_sendEmail(id, clock.now())), isPass()));
     await setup.tx.commit();
 
     Future<List<String>> worker() async {
       final store = SqliteJobStore(await begin(), clock: clock);
       final jobs = (await store.claim(queue: 'standard', limit: 3, lease: kLease)).valueOrNull ?? const [];
       await store.tx.commit();
-      return [for (final job in jobs) job.job.jobId];
+      return jobs.map((job) => job.job.jobId).toList();
     }
 
     final both = await Future.wait([worker(), worker()]);

@@ -171,7 +171,7 @@ void main() {
         a.execute("UPDATE stock SET count = 2 WHERE sku = 'b'"),
         b.execute("UPDATE stock SET count = 2 WHERE sku = 'a'"),
       ]);
-      final kinds = [for (final result in results) result.issuesOrNull?.single.kind];
+      final kinds = results.map((result) => result.issuesOrNull?.single.kind);
       expect(kinds.whereType<Conflict>().single.reason, 'concurrent_update');
       await a.rollback();
       await b.rollback();
@@ -193,11 +193,11 @@ void main() {
       final root = Root(pool);
       final app = appWith(root);
       final handled = await Future.wait([app.handle(post('x')), app.handle(post('y'))]);
-      expect([for (final h in handled) h.response.status], [204, 204]);
-      expect([for (final h in handled) h.trace.attempts]..sort(), [1, 2]);
+      expect(handled.map((h) => h.response.status), [204, 204]);
+      expect(handled.map((h) => h.trace.attempts).toList()..sort(), [1, 2]);
       expect(root.handled, 3);
       final rows = await pool.pool.execute('SELECT name FROM names ORDER BY name');
-      final names = [for (final row in rows) row.single! as String];
+      final names = rows.map((row) => row.single! as String);
       // The request that ran again counted the name of the other request.
       expect(names.map((name) => name.substring(1)).toList()..sort(), ['0', '1']);
     });

@@ -61,8 +61,8 @@ Future<AuthOutcome> _verifyStandard(Uri url, Map<String, String> headers, List<i
       [secret],
     );
 
-/// Verifies the [request] with the Stripe authenticator, and answers 202 if it passes or 401 if not. Gives the outcome.
-Future<AuthOutcome> _answerStripe(HttpRequest request) async {
+/// Verifies the [request] with the Stripe authenticator, and adds the outcome to [outcomes]. Then answers 202 if it passes or 401 if not.
+Future<void> _answerStripe(HttpRequest request, List<AuthOutcome> outcomes) async {
   final body = (await request.toList()).expand((chunk) => chunk).toList();
   final headers = <String, String>{};
   request.headers.forEach((name, values) => headers[name] = values.join(', '));
@@ -76,9 +76,9 @@ Future<AuthOutcome> _answerStripe(HttpRequest request) async {
     ),
     'deps',
   );
+  outcomes.add(outcome);
   request.response.statusCode = outcome is Authenticated ? 202 : 401;
   await request.response.close();
-  return outcome;
 }
 
 void main() {
@@ -318,7 +318,7 @@ void main() {
     final outcomes = <AuthOutcome>[];
     // The test server answers each request on its own. The stream does not wait for the answer.
     // ignore: avoid-passing-async-when-sync-expected
-    server.listen((request) async => outcomes.add(await _answerStripe(request)));
+    server.listen((request) => _answerStripe(request, outcomes));
     final code = await webhookSend(
       WebhookSendOptions.parse([
         'send',

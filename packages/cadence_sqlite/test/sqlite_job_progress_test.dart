@@ -40,6 +40,33 @@ const export = Job<String, JobDeps>(
   create: _create,
 );
 
+/// The app of the [export] job on [db], with the store of the [operations].
+Checked<App<SqliteDatabase, JobDeps>> _appOf(
+  SqliteDatabase db,
+  InMemoryOperationStore operations, {
+  required Duration queueTimeout,
+}) => App.build<SqliteDatabase, JobDeps>(
+  routes: const [],
+  root: db,
+  work: SqliteUnitOfWork(
+    database: (db) => db,
+    bind: (db, tx, work) => JobDeps(SqliteJobStore(tx, work: work), SqliteOutboxStore(tx, work: work)),
+    unbound: (_) => const JobDeps(null, null),
+    queueTimeout: queueTimeout,
+  ),
+  effects: EffectHandling(outbox: (deps) => deps.outbox!),
+  jobs: Jobs(registry: JobRegistry([export]), store: (deps) => deps.jobs!),
+  operations: (_) => operations,
+);
+
+/// Adds the job job_1 of [export] for 2026-11, due at [now], in a transaction of its own.
+Future<Checked<void>> _enqueueExport(SqliteDatabase db, DateTime now, {required Duration queueTimeout}) async {
+  final tx = (await SqliteTx.begin(db, const WorkOptions(), queueTimeout: queueTimeout)).valueOrNull!;
+  final queued = QueuedJob(jobId: const JobId('job_1'), name: 'Export', input: '2026-11', enqueuedAt: now, dueAt: now);
+  final enqueued = await SqliteJobStore(tx).enqueue(queued);
+  return enqueued.isPass ? tx.commit() : enqueued;
+}
+
 void main() {
   late Directory dir;
   late SqliteDatabase db;
@@ -61,38 +88,17 @@ void main() {
   test('a progress under the single write connection does not wait for the queue, and the state is final', () async {
     const queueTimeout = Duration(seconds: 2);
     final operations = InMemoryOperationStore();
-    final built = App.build<SqliteDatabase, JobDeps>(
-      routes: const [],
-      root: db,
-      work: SqliteUnitOfWork(
-        database: (db) => db,
-        bind: (db, tx, work) => JobDeps(SqliteJobStore(tx, work: work), SqliteOutboxStore(tx, work: work)),
-        unbound: (_) => const JobDeps(null, null),
-        queueTimeout: queueTimeout,
-      ),
-      effects: EffectHandling(outbox: (deps) => deps.outbox!),
-      jobs: Jobs(registry: JobRegistry([export]), store: (deps) => deps.jobs!),
-      operations: (_) => operations,
-    );
+    final built = _appOf(db, operations, queueTimeout: queueTimeout);
     expect(built.issuesOrNull, isNull);
     final app = built.valueOrNull!;
     final now = DateTime.now().toUtc();
     await operations.create(StoredOperation(OperationStatus.pending('job_1', 'Export', now)));
-    final tx = (await SqliteTx.begin(db, const WorkOptions(), queueTimeout: queueTimeout)).valueOrNull!;
-    final queued = QueuedJob(
-      jobId: const JobId('job_1'),
-      name: 'Export',
-      input: '2026-11',
-      enqueuedAt: now,
-      dueAt: now,
-    );
-    expect(await SqliteJobStore(tx).enqueue(queued), isA<Pass<void>>());
-    expect(await tx.commit(), isA<Pass<void>>());
+    expect(await _enqueueExport(db, now, queueTimeout: queueTimeout), isA<Pass<void>>());
 
     final watch = Stopwatch()..start();
     final report = (await JobRunner.of(app).runOnce()).valueOrNull!;
     expect(watch.elapsed, lessThan(queueTimeout), reason: 'the job does not wait for the write connection');
-    expect([for (final result in report.results) result.decision.next], [JobNext.done]);
+    expect(report.results.map((result) => result.decision.next), [JobNext.done]);
     expect(progressWaits.single, lessThan(const Duration(milliseconds: 500)));
     final status = operations.operations['job_1']!.status;
     expect((status.state, status.location), (OperationState.succeeded, Uri.parse('/files/2026-11.csv')));

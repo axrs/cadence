@@ -74,6 +74,32 @@ final class SqliteOutboxStoreUnderTest implements OutboxStoreUnderTest, OutboxSt
       _in((inner) => inner.dead(EffectId(effectId), issues: issues, attempt: attempt));
 }
 
+const _lease = Duration(minutes: 1);
+
+/// The effect eff_1 of the note nte_1, recorded at [at].
+EffectEnvelope _noteAdded(DateTime at) => EffectEnvelope(
+  effectId: const EffectId('eff_1'),
+  type: 'NoteAdded',
+  data: const {'id': 'nte_1'},
+  requestId: const RequestId('req_1'),
+  eager: false,
+  endpoint: 'AddNote',
+  recordedAt: at,
+);
+
+/// An outbox of [db] with the effect eff_1, which failed one time with `NotFound` and waits for a retry now.
+Future<SqliteOutboxStoreUnderTest> _retriedOnce(SqliteDatabase db) async {
+  final outbox = SqliteOutboxStoreUnderTest(db);
+  expect((await outbox.append([_noteAdded(outbox.now)])).isPass, isTrue);
+  await outbox.claim(limit: 1, lease: _lease, eagerGrace: .zero);
+  await outbox.retryLater(
+    'eff_1',
+    at: outbox.now,
+    issues: Issues.single(const NotFound('note', id: 'nte_1')),
+  );
+  return outbox;
+}
+
 void main() {
   late Directory dir;
   late SqliteDatabase db;
@@ -91,54 +117,22 @@ void main() {
 
   runOutboxStoreConformance('SqliteOutboxStore', () async => SqliteOutboxStoreUnderTest(db));
 
-  test('a record time keeps its microseconds, and the issues of an attempt come back', () async {
+  test('a record time keeps its microseconds', () async {
     final outbox = SqliteOutboxStoreUnderTest(db);
     final at = DateTime.utc(2026, 12, 6, 11, 59, 59, 123, 456);
-    final appended = await outbox.append([
-      EffectEnvelope(
-        effectId: const EffectId('eff_1'),
-        type: 'NoteAdded',
-        data: const {'id': 'nte_1'},
-        requestId: const RequestId('req_1'),
-        eager: false,
-        endpoint: 'AddNote',
-        recordedAt: at,
-      ),
-    ]);
-    expect(appended.isPass, isTrue);
-    const lease = Duration(minutes: 1);
-    final first = (await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero)).valueOrNull!;
+    expect((await outbox.append([_noteAdded(at)])).isPass, isTrue);
+    final first = (await outbox.claim(limit: 1, lease: _lease, eagerGrace: .zero)).valueOrNull!;
     expect(first.map((entry) => entry.envelope.recordedAt), [at]);
-    final now = outbox.now;
-    await outbox.retryLater(
-      'eff_1',
-      at: now,
-      issues: Issues.single(const NotFound('note', id: 'nte_1')),
-    );
-    final second = (await outbox.claim(limit: 2, lease: lease, eagerGrace: .zero)).valueOrNull!;
+  });
+
+  test('the issues of an attempt come back with the next claim', () async {
+    final outbox = await _retriedOnce(db);
+    final second = (await outbox.claim(limit: 2, lease: _lease, eagerGrace: .zero)).valueOrNull!;
     expect(second.map((entry) => (entry.attempt, entry.issues?.firstOrNull?.code)), [(2, 'cadence.not_found')]);
   });
 
   test('reads the issues of a row in the stored form of an earlier version', () async {
-    final outbox = SqliteOutboxStoreUnderTest(db);
-    final recorded = EffectEnvelope(
-      effectId: const EffectId('eff_1'),
-      type: 'NoteAdded',
-      data: const {'id': 'nte_1'},
-      requestId: const RequestId('req_1'),
-      eager: false,
-      endpoint: 'AddNote',
-      recordedAt: outbox.now,
-    );
-    expect((await outbox.append([recorded])).isPass, isTrue);
-    const lease = Duration(minutes: 1);
-    await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero);
-    final now = outbox.now;
-    await outbox.retryLater(
-      'eff_1',
-      at: now,
-      issues: Issues.single(const NotFound('note', id: 'nte_1')),
-    );
+    final outbox = await _retriedOnce(db);
     final tx = (await SqliteTx.begin(
       db,
       const WorkOptions(readOnly: false),
@@ -152,11 +146,9 @@ void main() {
       isTrue,
     );
     expect((await tx.commit()).isPass, isTrue);
-    final issues = (await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero)).valueOrNull!.single.issues!;
+    final issues = (await outbox.claim(limit: 1, lease: _lease, eagerGrace: .zero)).valueOrNull!.single.issues!;
     expect(
-      [
-        for (final issue in issues) [issue.code, issue.kind.status, issue.params, issue.visibility],
-      ],
+      issues.map((issue) => [issue.code, issue.kind.status, issue.params, issue.visibility]),
       [
         [
           'cadence.not_found',

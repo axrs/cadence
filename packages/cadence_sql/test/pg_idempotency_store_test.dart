@@ -36,6 +36,15 @@ final response = StoredResponse(
   contract: 'OutgoingRefund',
 );
 
+/// Claims [count] keys of the subject usr_1, each with the fingerprint f1.
+Future<void> _claimOld(PgIdempotencyStore store, {required int count, required Duration lease}) => Future.forEach(
+  List.generate(
+    count,
+    (i) => IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'old-$i-0123456789abcdef'),
+  ),
+  (old) => store.claim(old, 'f1', lease: lease),
+);
+
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
     late PgContainer container;
@@ -130,10 +139,7 @@ void main() {
       final tx = (await pool.begin(const WorkOptions())).valueOrNull!;
       open.add(tx);
       final store = PgIdempotencyStore(tx, clock: clock);
-      for (var i = 0; i < 5; i++) {
-        final old = IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'old-$i-0123456789abcdef');
-        await store.claim(old, 'f1', lease: lease);
-      }
+      await _claimOld(store, count: 5, lease: lease);
       await store.claim(key, 'f1', lease: lease);
       await store.complete(key, response, retention: const Duration(hours: 24));
       clock.advance(const Duration(hours: 1));

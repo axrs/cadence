@@ -152,9 +152,7 @@ void main() {
       );
       final issues = (await underTest.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!.single.issues!;
       expect(
-        [
-          for (final issue in issues) [issue.code, issue.kind.status, issue.params, issue.visibility],
-        ],
+        issues.map((issue) => [issue.code, issue.kind.status, issue.params, issue.visibility]),
         [
           [
             'cadence.not_found',

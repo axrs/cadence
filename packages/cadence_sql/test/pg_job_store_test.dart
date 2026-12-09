@@ -83,6 +83,27 @@ App<PgPool, Deps> instance(String name, PgPool pool, MkClock clock) => App.build
   ),
 ).valueOrNull!;
 
+/// Gives `true` when Postgres shows an insert into `cadence_jobs` that waits for a lock, in 5 seconds at most.
+Future<bool> _insertWaitsForLock(PgPool pool) async {
+  final until = DateTime.now().add(const Duration(seconds: 5));
+  while (DateTime.now().isBefore(until)) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final rows = await pool.pool.execute(
+      "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO cadence_jobs%'",
+    );
+    if ((rows.first[0]! as int) > 0) return true;
+  }
+  return false;
+}
+
+/// Lets each of the [runners] schedule at the same time, and then run two times. Gives the results of the schedule.
+Future<List<Checked<Object?>>> _scheduleAndRun(List<JobRunner<PgPool, Deps>> runners) async {
+  final scheduled = await Future.wait(runners.map((runner) => runner.schedule()));
+  await Future.wait(runners.map((runner) => runner.runOnce()));
+  await Future.wait(runners.map((runner) => runner.runOnce()));
+  return scheduled;
+}
+
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
     late PgContainer container;
@@ -156,7 +177,7 @@ void main() {
 
     Future<List<String>> queuedIds() async {
       final rows = await pool.pool.execute("SELECT job_id FROM cadence_jobs WHERE state = 'queued' ORDER BY job_id");
-      return [for (final row in rows) row[0]! as String];
+      return rows.map((row) => row[0]! as String).toList();
     }
 
     test('two concurrent transactions with the same dedupeKey add one job', () async {
@@ -166,15 +187,7 @@ void main() {
       // The second insert does not see the uncommitted job. It waits for the first transaction, because of the
       // unique key. Commit the first transaction only when Postgres shows the wait.
       final waiting = second.enqueue(keyed('b'));
-      var blocked = false;
-      for (var i = 0; i < 50 && !blocked; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        final rows = await pool.pool.execute(
-          "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO cadence_jobs%'",
-        );
-        blocked = (rows.first[0]! as int) > 0;
-      }
-      expect(blocked, isTrue, reason: 'the second insert waits for the first transaction');
+      expect(await _insertWaitsForLock(pool), isTrue, reason: 'the second insert waits for the first transaction');
       expect((await first.tx.commit()).isPass, isTrue);
       expect((await waiting).isPass, isTrue, reason: 'a duplicate is not an error');
       expect((await second.tx.commit()).isPass, isTrue);
@@ -241,15 +254,12 @@ void main() {
         JobRunner.of(instance('one', pool, clock), clock: clock),
         JobRunner.of(instance('two', other, clock), clock: clock),
       ];
-      for (final minute in [0, 1, 2]) {
+      await Future.forEach([0, 1, 2], (minute) async {
         clock.advance(start.add(Duration(minutes: minute, seconds: 1)).difference(clock.now()));
-        final scheduled = await Future.wait([for (final runner in runners) runner.schedule()]);
         // A scheduler that met the other's insert can fail as a concurrent update. The next call adds nothing.
-        expect(scheduled.where((result) => result.isPass), isNotEmpty);
-        await Future.wait([for (final runner in runners) runner.runOnce()]);
-        await Future.wait([for (final runner in runners) runner.runOnce()]);
-      }
-      final slots = [for (final line in ran) line.split(' ').first];
+        expect((await _scheduleAndRun(runners)).where((result) => result.isPass), isNotEmpty);
+      });
+      final slots = ran.map((line) => line.split(' ').first);
       expect(slots, ['2026-12-08T10:00:00.000Z', '2026-12-08T10:01:00.000Z', '2026-12-08T10:02:00.000Z']);
       final rows = await pool.pool.execute("SELECT count(*), count(*) FILTER (WHERE state = 'done') FROM cadence_jobs");
       expect([...rows.single], [3, 3]);

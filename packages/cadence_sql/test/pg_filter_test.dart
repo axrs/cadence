@@ -46,24 +46,28 @@ void main() {
       expect(both.params, ['draft', 'published', 150, 1000]);
     });
 
-    test('each operator on a column', () {
-      for (final (op, sql) in [
-        (FilterOp.eq, 'name = ?'),
-        (FilterOp.ne, 'name <> ?'),
-        (FilterOp.gt, 'name > ?'),
-        (FilterOp.lte, 'name <= ?'),
-        (FilterOp.prefix, r"name LIKE ? ESCAPE '\'"),
-      ]) {
+    for (final (op, sql) in [
+      (FilterOp.eq, 'name = ?'),
+      (FilterOp.ne, 'name <> ?'),
+      (FilterOp.gt, 'name > ?'),
+      (FilterOp.lte, 'name <= ?'),
+      (FilterOp.prefix, r"name LIKE ? ESCAPE '\'"),
+    ]) {
+      test('the operator ${op.name} on a column is $sql', () {
         expect(
           filter({
             'name': where(op, ['a']),
           }).sql,
           sql,
         );
-      }
-      expect(filter({'note': where<String>(.exists, [], exists: true)}).sql, 'note IS NOT NULL');
-      expect(filter({'note': where<String>(.exists, [], exists: false)}).sql, 'note IS NULL');
-    });
+      });
+    }
+
+    for (final (exists, sql) in [(true, 'note IS NOT NULL'), (false, 'note IS NULL')]) {
+      test('exists $exists on a column is $sql', () {
+        expect(filter({'note': where<String>(.exists, [], exists: exists)}).sql, sql);
+      });
+    }
 
     test('a prefix escapes %, _ and \\, and ends with %', () {
       expect(
@@ -74,56 +78,68 @@ void main() {
       );
     });
 
-    test('an array column uses ANY and &&', () {
-      expect(
-        filter({
+    for (final (name, filters, sql) in <(String, Map<String, Filter<Object?>>, String)>[
+      (
+        'eq',
+        {
           'tag': where(.eq, ['red']),
-        }).sql,
+        },
         '? = ANY(tags)',
-      );
-      expect(
-        filter({
+      ),
+      (
+        'ne',
+        {
           'tag': where(.ne, ['red']),
-        }).sql,
+        },
         'NOT (? = ANY(array_remove(tags, NULL)))',
-      );
-      expect(
-        filter({
+      ),
+      (
+        'in of texts',
+        {
           'tag': where(.in_, ['red', 'blue']),
-        }).sql,
+        },
         'tags && ARRAY[?, ?]::text[]',
-      );
-      expect(
-        filter({
+      ),
+      (
+        'in of integers',
+        {
           'size': where(.in_, [1, 2]),
-        }).sql,
+        },
         'sizes && ARRAY[?, ?]::integer[]',
-      );
-    });
+      ),
+    ]) {
+      test('$name on an array column is $sql', () {
+        expect(filter(filters).sql, sql);
+      });
+    }
 
-    test('a filter with no column, or an operator that an array cannot use, is a Fail', () {
-      expect(
-        PgFilter.of({
+    for (final (name, filters, filterColumns) in <(String, Map<String, Filter<Object?>>, Map<String, PgFilterColumn>)>[
+      (
+        'a filter with no column',
+        {
           'other': where(.eq, ['s']),
-        }, columns: columns),
-        isFail(hasIssue(code: 'cadence.unexpected')),
-      );
-      expect(
-        PgFilter.of({
+        },
+        columns,
+      ),
+      (
+        'an operator that an array cannot use',
+        {
           'tag': where(.prefix, ['re']),
-        }, columns: columns),
-        isFail(hasIssue(code: 'cadence.unexpected')),
-      );
-      expect(
-        PgFilter.of(
-          {
-            'tag': where(.in_, ['re']),
-          },
-          columns: {'tag': const PgFilterColumn.array('tags', elementType: 'text[]; DROP TABLE items')},
-        ),
-        isFail(hasIssue(code: 'cadence.unexpected')),
-      );
-    });
+        },
+        columns,
+      ),
+      (
+        'an element type that is not a type name',
+        {
+          'tag': where(.in_, ['re']),
+        },
+        {'tag': const PgFilterColumn.array('tags', elementType: 'text[]; DROP TABLE items')},
+      ),
+    ]) {
+      test('$name is a Fail', () {
+        expect(PgFilter.of(filters, columns: filterColumns), isFail(hasIssue(code: 'cadence.unexpected')));
+      });
+    }
   });
 
   group('on Postgres', skip: skipWithoutRuntime, () {
@@ -153,7 +169,7 @@ void main() {
         parameters: parts.params,
       );
 
-      expect([for (final row in rows) row[0]], ['b']);
+      expect(rows.map((row) => row[0]), ['b']);
     });
   });
 }

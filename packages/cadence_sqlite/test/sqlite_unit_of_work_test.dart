@@ -45,33 +45,46 @@ void main() {
   Future<int> count() async =>
       (await db.read('SELECT count(*) AS n FROM notes')).valueOrNull!.rows.singleOrNull?['n'] as int? ?? -1;
 
-  test('a write commits, and a rollback discards its changes', () async {
+  test('a write commits its changes, and frees the write connection', () async {
     final first = await begin(kWrite);
     expect(first.writes, isTrue);
     expect((await first.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['kept'])).isPass, isTrue);
     expect((await first.commit()).isPass, isTrue);
-    final second = (await SqliteTx.begin(db, kWrite, queueTimeout: .zero)).valueOrNull!;
-    await second.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['gone']);
-    expect((await second.rollback()).isPass, isTrue);
-    expect((await db.read('SELECT text FROM notes')).valueOrNull?.rows, [
-      {'text': 'kept'},
-    ]);
+    expect(await count(), 1);
     expect(db.writeQueue.held, isFalse);
   });
 
-  test('a read-only work does not wait for an open write, and sees the last commit', () async {
-    final writing = await begin(kWrite);
-    await writing.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['not yet']);
-    final clock = Stopwatch()..start();
-    final reading = await begin(kRead);
-    expect(reading.writes, isFalse);
-    final rows = await reading.execute('SELECT count(*) AS n FROM notes');
-    expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
-    expect(rows.valueOrNull?.rows.singleOrNull, {'n': 0});
-    expect((await reading.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['x'])).isPass, isFalse);
-    expect((await reading.commit()).isPass, isTrue);
-    await writing.commit();
-    expect(await count(), 1);
+  test('a rollback discards the changes of a write, and frees the write connection', () async {
+    final tx = await begin(kWrite);
+    await tx.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['gone']);
+    expect((await tx.rollback()).isPass, isTrue);
+    expect(await count(), 0);
+    expect(db.writeQueue.held, isFalse);
+  });
+
+  group('with an open write', () {
+    late SqliteTx writing;
+    setUp(() async {
+      writing = await begin(kWrite);
+      await writing.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['not yet']);
+    });
+    tearDown(() => writing.commit());
+
+    test('a read-only work does not wait, and sees the last commit', () async {
+      final clock = Stopwatch()..start();
+      final reading = await begin(kRead);
+      final rows = await reading.execute('SELECT count(*) AS n FROM notes');
+      expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+      expect(rows.valueOrNull?.rows.singleOrNull, {'n': 0});
+      expect((await reading.commit()).isPass, isTrue);
+    });
+
+    test('a read-only work does not write', () async {
+      final reading = await begin(kRead);
+      expect(reading.writes, isFalse);
+      expect((await reading.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['x'])).isPass, isFalse);
+      await reading.commit();
+    });
   });
 
   test('two writes go one after the other, in the order of their begin', () async {
@@ -95,25 +108,32 @@ void main() {
     await next.commit();
   });
 
-  test('a write that waits longer than its limit gives Unavailable, and leaves the queue', () async {
-    final held = await begin(kWrite);
-    final clock = Stopwatch()..start();
-    final late = await SqliteTx.begin(db, kWrite, queueTimeout: const Duration(milliseconds: 100));
-    expect(
-      late.issuesOrNull?.singleOrNull?.kind,
-      isA<Unavailable>().having((u) => u.retryAfter, 'retryAfter', SqliteTx.retryAfter),
-    );
-    // The timeout of the work is shorter than the queue timeout. The deadline of the request gives it.
-    final deadline = await SqliteTx.begin(
-      db,
-      const WorkOptions(readOnly: false, timeout: Duration(milliseconds: 50)),
-      queueTimeout: const Duration(seconds: 30),
-    );
-    expect(deadline.issuesOrNull?.singleOrNull?.kind, isA<Unavailable>());
-    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
-    expect(db.writeQueue.waiting, 0);
-    await held.commit();
-    expect((await begin(kWrite)).writes, isTrue);
+  group('a write that waits longer than its limit', () {
+    late SqliteTx held;
+    setUp(() async => held = await begin(kWrite));
+
+    test('gives Unavailable with a retry, and leaves the queue', () async {
+      final late = await SqliteTx.begin(db, kWrite, queueTimeout: const Duration(milliseconds: 100));
+      expect(
+        late.issuesOrNull?.singleOrNull?.kind,
+        isA<Unavailable>().having((u) => u.retryAfter, 'retryAfter', SqliteTx.retryAfter),
+      );
+      expect(db.writeQueue.waiting, 0);
+      await held.commit();
+      expect((await begin(kWrite)).writes, isTrue);
+    });
+
+    test('with a timeout of the work shorter than the queue timeout, gives Unavailable at the deadline', () async {
+      final clock = Stopwatch()..start();
+      final deadline = await SqliteTx.begin(
+        db,
+        const WorkOptions(readOnly: false, timeout: Duration(milliseconds: 50)),
+        queueTimeout: const Duration(seconds: 30),
+      );
+      expect(deadline.issuesOrNull?.singleOrNull?.kind, isA<Unavailable>());
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+      await held.commit();
+    });
   });
 
   test('a failed statement makes the commit roll back, and frees the write connection', () async {
@@ -123,6 +143,13 @@ void main() {
     expect((await tx.commit()).issuesOrNull?.singleOrNull?.kind, isA<Unexpected>());
     expect(await count(), 0);
     expect(db.writeQueue.held, isFalse);
+  });
+
+  test('a transaction after a failed commit refuses each call', () async {
+    final tx = await begin(kWrite);
+    await tx.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['same']);
+    await tx.execute('INSERT INTO notes (text) VALUES (?)', parameters: ['same']);
+    await tx.commit();
     expect((await tx.execute('SELECT 1')).isPass, isFalse);
     expect((await tx.rollback()).isPass, isFalse);
   });

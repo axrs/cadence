@@ -95,15 +95,21 @@ void main() {
 
     Future<PgTx> begin([WorkOptions options = const WorkOptions()]) async => (await pool.begin(options)).valueOrNull!;
 
-    test('a commit keeps the writes, and a rollback discards them', () async {
+    Future<List<Object?>> names() async =>
+        (await pool.pool.execute('SELECT name FROM names')).map((row) => row.single).toList();
+
+    test('a commit keeps the writes', () async {
       final kept = await begin();
       expect((await kept.execute("INSERT INTO names VALUES ('kept')")).isPass, isTrue);
       expect((await kept.commit()).isPass, isTrue);
+      expect(await names(), ['kept']);
+    });
+
+    test('a rollback discards the writes', () async {
       final discarded = await begin();
       await discarded.execute("INSERT INTO names VALUES ('discarded')");
       expect((await discarded.rollback()).isPass, isTrue);
-      final rows = await pool.pool.execute('SELECT name FROM names');
-      expect([for (final row in rows) row.single], ['kept']);
+      expect(await names(), isEmpty);
     });
 
     test('two open transactions do not see the uncommitted writes of each other', () async {
@@ -112,7 +118,7 @@ void main() {
       await a.execute("INSERT INTO names VALUES ('a')");
       await b.execute("INSERT INTO names VALUES ('b')");
       final seen = await b.execute('SELECT name FROM names');
-      expect([for (final row in seen.valueOrNull!) row.single], ['b']);
+      expect(seen.valueOrNull!.map((row) => row.single), ['b']);
       await a.commit();
       await b.rollback();
       expect(await count(pool), 1);
@@ -147,12 +153,18 @@ void main() {
       );
       expect((await second.commit()).issuesOrNull!.single.kind, isA<Unavailable>());
       expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
-      expect((await first.rollback()).isPass, isTrue);
-      // The pool gives the connection to the next transaction.
-      final third = (await small.begin(const WorkOptions())).valueOrNull!;
-      expect((await third.execute('SELECT 1')).isPass, isTrue);
-      await third.rollback();
+      await first.rollback();
       await small.close();
+    });
+
+    test('after a transaction ends, the pool gives its connection to the next transaction', () async {
+      final small = PgPool.endpoint(container.endpoint, maxConnections: 1, sslMode: .disable);
+      addTearDown(small.close);
+      final first = await heldTransaction(small);
+      expect((await first.rollback()).isPass, isTrue);
+      final next = (await small.begin(const WorkOptions())).valueOrNull!;
+      expect((await next.execute('SELECT 1')).isPass, isTrue);
+      await next.rollback();
     });
 
     test('a transaction that is not lazy takes its connection at begin', () async {
@@ -224,7 +236,12 @@ void main() {
         expect((await a.commit()).isPass, isTrue);
         expect((await b.rollback()).isPass, isTrue);
         expect(await count(pool), 1);
-        expect(a.id, 'req_a');
+      });
+
+      test('gives the request id to the work, and has a name and the default retry', () async {
+        final w = (await work.begin(Root(pool), requestId: 'req_a')).valueOrNull!;
+        addTearDown(w.rollback);
+        expect(w.id, 'req_a');
         expect('$work', 'PgUnitOfWork<Root, Names, PgTx>');
         expect((work.retry.attempts, work.unbound), (3, null));
       });

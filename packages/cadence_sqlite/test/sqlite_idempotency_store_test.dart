@@ -27,6 +27,14 @@ const kKey = IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', ke
 const kLease = Duration(minutes: 1);
 const kWrite = WorkOptions(readOnly: false);
 
+/// The response of a refund, with a location and a time in its data.
+StoredResponse _refund() => StoredResponse(
+  status: 201,
+  headers: const Headers.empty().add('location', '/refunds/ref_1'),
+  data: {'id': 'ref_1', 'at': DataTimestamp(DateTime.utc(2026, 12, 8))},
+  contract: 'OutgoingRefund',
+);
+
 void main() {
   late Directory dir;
   late SqliteDatabase db;
@@ -54,13 +62,7 @@ void main() {
     final first = SqliteIdempotencyStore(await begin());
     expect((await first.claim(kKey, 'f1', lease: kLease)).valueOrNull, isA<Fresh>());
     final waiting = begin();
-    final response = StoredResponse(
-      status: 201,
-      headers: const Headers.empty().add('location', '/refunds/ref_1'),
-      data: {'id': 'ref_1', 'at': DataTimestamp(DateTime.utc(2026, 12, 8))},
-      contract: 'OutgoingRefund',
-    );
-    expect((await first.complete(kKey, response, retention: const Duration(hours: 1))).isPass, isTrue);
+    expect((await first.complete(kKey, _refund(), retention: const Duration(hours: 1))).isPass, isTrue);
     expect((await first.tx.commit()).isPass, isTrue);
     final second = SqliteIdempotencyStore(await waiting);
     final replay = (await second.claim(kKey, 'f1', lease: kLease)).valueOrNull;
@@ -107,13 +109,14 @@ void main() {
   test('purge deletes the rows whose lease ended, a maximum of limit each time', () async {
     final clock = MkClock(DateTime.utc(2026, 12, 6));
     final store = SqliteIdempotencyStore(await begin(), clock: clock);
-    for (final name in ['a', 'b', 'c']) {
-      await store.claim(
+    await Future.forEach(
+      ['a', 'b', 'c'],
+      (name) => store.claim(
         IdempotencyScopedKey(subject: 'usr_1', endpoint: 'E', key: name),
         'f',
         lease: kLease,
-      );
-    }
+      ),
+    );
     expect((await store.purge(now: clock.now())).valueOrNull, 0);
     clock.advance(const Duration(minutes: 2));
     expect(

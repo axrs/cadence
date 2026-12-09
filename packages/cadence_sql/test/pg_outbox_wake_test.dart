@@ -85,25 +85,11 @@ void main() {
       await pool.pool.execute('DELETE FROM cadence_outbox');
       final publisher = FakeEventPublisher();
       final published = Completer<void>();
-      final relay = OutboxRelay<PgPool, PgOutboxStore>(
-        root: pool,
-        work: PgUnitOfWork<PgPool, PgOutboxStore, PgTx>(
-          begin: (pool, options) => pool.begin(options),
-          bind: (pool, tx, work) => PgOutboxStore(tx, work: work),
-          commit: (tx) => tx.commit(),
-          rollback: (tx) => tx.rollback(),
-        ),
-        outbox: (store) => store,
-        effects: EffectRegistry<PgOutboxStore>([
-          EffectRoute.publish<Pinged, PgOutboxStore>(
-            Pinged.contract,
-            publisher: (_) => _Notify(publisher, published),
-            topic: 'pings',
-            source: '/test',
-          ),
-        ]),
-      );
-      final worker = RelayWorker(relay, idle: const Duration(seconds: 5), wake: wake.signals)..start();
+      final worker = RelayWorker(
+        _relayOf(pool, _Notify(publisher, published)),
+        idle: const Duration(seconds: 5),
+        wake: wake.signals,
+      )..start();
       addTearDown(worker.stop);
       // Let the first claim find nothing, so the relay waits for its poll.
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -118,6 +104,27 @@ void main() {
     });
   });
 }
+
+/// A relay of the outbox of [pool] that publishes each `Pinged` to [publisher].
+OutboxRelay<PgPool, PgOutboxStore> _relayOf(PgPool pool, EventPublisher publisher) =>
+    OutboxRelay<PgPool, PgOutboxStore>(
+      root: pool,
+      work: PgUnitOfWork<PgPool, PgOutboxStore, PgTx>(
+        begin: (pool, options) => pool.begin(options),
+        bind: (pool, tx, work) => PgOutboxStore(tx, work: work),
+        commit: (tx) => tx.commit(),
+        rollback: (tx) => tx.rollback(),
+      ),
+      outbox: (store) => store,
+      effects: EffectRegistry<PgOutboxStore>([
+        EffectRoute.publish<Pinged, PgOutboxStore>(
+          Pinged.contract,
+          publisher: (_) => publisher,
+          topic: 'pings',
+          source: '/test',
+        ),
+      ]),
+    );
 
 /// A publisher that completes [done] after the first event.
 final class _Notify implements EventPublisher {

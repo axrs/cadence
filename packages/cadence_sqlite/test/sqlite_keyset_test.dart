@@ -60,40 +60,32 @@ void main() {
       expect(next.params, [5, 5, us, 5, us, 'i']);
     });
 
-    test('offset paging, a sort with no column, or a cursor with the wrong keys is a Fail', () {
-      expect(
-        SqliteKeyset.of(
-          const PageRequest(limit: 2, sort: byNewest, offset: 0),
-          columns: columns,
-          tieBreaker: tieBreaker,
-        ),
-        isFail(hasIssue(code: 'cadence.unexpected')),
+    test('offset paging is a Fail', () {
+      final keyset = SqliteKeyset.of(
+        const PageRequest(limit: 2, sort: byNewest, offset: 0),
+        columns: columns,
+        tieBreaker: tieBreaker,
       );
-      expect(
-        SqliteKeyset.of(
-          request(byNewest),
-          columns: const <KeysetSort, SqliteSortColumn<KeysetItem>>{},
-          tieBreaker: tieBreaker,
-        ),
-        isFail(hasIssue(code: 'cadence.unexpected')),
+      expect(keyset, isFail(hasIssue(code: 'cadence.unexpected')));
+    });
+
+    test('a sort with no column is a Fail', () {
+      final keyset = SqliteKeyset.of(
+        request(byNewest),
+        columns: const <KeysetSort, SqliteSortColumn<KeysetItem>>{},
+        tieBreaker: tieBreaker,
       );
-      expect(
-        SqliteKeyset.of(
-          request(byNewest, cursor: cursor(.forward, [1])),
-          columns: columns,
-          tieBreaker: tieBreaker,
-        ),
-        isFail(hasIssue(code: 'cadence.invalid_cursor', pointer: '/query/cursor')),
+      expect(keyset, isFail(hasIssue(code: 'cadence.unexpected')));
+    });
+
+    test('a cursor with the wrong keys is a Fail at the path of the query, as for DynamoPage', () {
+      final keyset = SqliteKeyset.of(
+        request(byNewest, cursor: cursor(.forward, [1])),
+        columns: columns,
+        tieBreaker: tieBreaker,
       );
-      // The path is the same as the path of `DynamoPage`: it starts at the query.
-      expect(
-        SqliteKeyset.of(
-          request(byNewest, cursor: cursor(.forward, [1])),
-          columns: columns,
-          tieBreaker: tieBreaker,
-        ),
-        isFail(predicate<Issues>((issues) => issues.single.at == IssuePath.query / 'cursor')),
-      );
+      expect(keyset, isFail(hasIssue(code: 'cadence.invalid_cursor', pointer: '/query/cursor')));
+      expect(keyset.issuesOrNull!.single.at, IssuePath.query / 'cursor');
     });
   });
 
