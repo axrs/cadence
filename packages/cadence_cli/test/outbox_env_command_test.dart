@@ -10,7 +10,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-import 'env_command_test.dart' show emulator;
+import 'support/aws_emulator.dart';
 import 'support/fake_app_runner.dart';
 
 const keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b'};
@@ -103,29 +103,32 @@ void main() {
     expect(err.toString(), contains('the environment bare has no outbox'));
   });
 
-  test(
-    'outbox --env writes the open entries with the lag, and --failed the dead entries, on the AWS Emulator',
-    skip: emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null,
-    () async {
-      final client = DynamoDbClient.fromEnvironment(environment: emulator).valueOrNull!;
-      final table = 'cadence_outbox_${Random().nextInt(1 << 30)}';
-      await createOutbox(client, table);
-      await _recordOneOpenAndOneDead(client, table);
-      await File('${dir.path}/cadence.yaml').writeAsString(
-        '$shop\nenvironments:\n  qa: { outbox: $table, region: us-east-1 }\n',
-      );
-      Future<int> run(List<String> arguments) =>
-          runCli(['outbox', '--env', 'qa', ...arguments], directory: dir, out: out, err: err, environment: emulator);
+  group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
 
-      expect(await run([]), exitOk, reason: '$err');
-      expect(out.toString(), allOf(contains('Lag: 5m'), contains('eff_2  ProductCreated  CreateProduct  pending')));
-      out.clear();
-      expect(await run(['--failed', '--json']), exitOk, reason: '$err');
-      final failed = jsonDecode(out.toString()) as Map<String, Object?>;
-      final entries = failed['entries']! as List<Object?>;
-      expect((entries.single! as Map<String, Object?>)['issues'], ['cadence.upstream_failed']);
-      await client('DeleteTable', {'TableName': table});
-      client.close();
-    },
-  );
+    test(
+      'outbox --env writes the open entries with the lag, and --failed the dead entries, on the AWS Emulator',
+      () async {
+        final client = DynamoDbClient.fromEnvironment(environment: emulator).valueOrNull!;
+        final table = 'cadence_outbox_${Random().nextInt(1 << 30)}';
+        await createOutbox(client, table);
+        await _recordOneOpenAndOneDead(client, table);
+        await File('${dir.path}/cadence.yaml').writeAsString(
+          '$shop\nenvironments:\n  qa: { outbox: $table, region: us-east-1 }\n',
+        );
+        Future<int> run(List<String> arguments) =>
+            runCli(['outbox', '--env', 'qa', ...arguments], directory: dir, out: out, err: err, environment: emulator);
+
+        expect(await run([]), exitOk, reason: '$err');
+        expect(out.toString(), allOf(contains('Lag: 5m'), contains('eff_2  ProductCreated  CreateProduct  pending')));
+        out.clear();
+        expect(await run(['--failed', '--json']), exitOk, reason: '$err');
+        final failed = jsonDecode(out.toString()) as Map<String, Object?>;
+        final entries = failed['entries']! as List<Object?>;
+        expect((entries.single! as Map<String, Object?>)['issues'], ['cadence.upstream_failed']);
+        await client('DeleteTable', {'TableName': table});
+        client.close();
+      },
+    );
+  });
 }

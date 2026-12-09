@@ -12,7 +12,7 @@ import 'package:cadence_cli/src/job_env_command.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-import 'env_command_test.dart' show emulator;
+import 'support/aws_emulator.dart';
 import 'support/fake_app_runner.dart';
 
 /// A client that cannot connect. The tests that use it never send.
@@ -103,45 +103,48 @@ void main() {
     expect(err.toString(), contains('The app has no job NoSuchJob. Its queued jobs are: none.'));
   }, skip: shopDirectory.existsSync() ? null : 'the example shop is missing');
 
-  test(
-    'a checked job goes to the queue <prefix>-<queue> as an SQS job message, on the AWS Emulator',
-    skip: emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null,
-    () async {
-      final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
-      final prefix = 'shop${Random().nextInt(1 << 30)}';
-      await sqs('CreateQueue', {'QueueName': '$prefix-mail'});
-      final url = (await sqs.queueUrl('$prefix-mail')).valueOrNull!;
-      final runner = FakeAppRunner(
-        const Pass({
-          'issues': <Object?>[],
-          'job': {
-            'name': 'SendReceipt',
-            'queue': 'mail',
-            'input': {'orderId': 'ord_1'},
-          },
-        }),
-      );
-      expect(
-        await enqueue(runner, client: sqs, prefix: prefix),
-        exitOk,
-        reason: '$err',
-      );
-      expect(await enqueue(runner, client: sqs, prefix: '$prefix-missing'), exitProblem);
-      expect(err.toString(), contains('did not take the job'));
-      final message = (await sqs.receive(url)).valueOrNull!.single;
-      final body = jsonDecode(message.body) as Map<String, Object?>;
-      expect(
-        body,
-        allOf(
-          containsPair('name', 'SendReceipt'),
-          containsPair('queue', 'mail'),
-          containsPair('input', {'orderId': 'ord_1'}),
-        ),
-      );
-      expect(body['jobId'], startsWith('job_cli_'));
-      expect(out.toString(), contains('with the id ${body['jobId']}'));
-      await sqs('DeleteQueue', {'QueueUrl': url});
-      sqs.close();
-    },
-  );
+  group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
+
+    test(
+      'a checked job goes to the queue <prefix>-<queue> as an SQS job message, on the AWS Emulator',
+      () async {
+        final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
+        final prefix = 'shop${Random().nextInt(1 << 30)}';
+        await sqs('CreateQueue', {'QueueName': '$prefix-mail'});
+        final url = (await sqs.queueUrl('$prefix-mail')).valueOrNull!;
+        final runner = FakeAppRunner(
+          const Pass({
+            'issues': <Object?>[],
+            'job': {
+              'name': 'SendReceipt',
+              'queue': 'mail',
+              'input': {'orderId': 'ord_1'},
+            },
+          }),
+        );
+        expect(
+          await enqueue(runner, client: sqs, prefix: prefix),
+          exitOk,
+          reason: '$err',
+        );
+        expect(await enqueue(runner, client: sqs, prefix: '$prefix-missing'), exitProblem);
+        expect(err.toString(), contains('did not take the job'));
+        final message = (await sqs.receive(url)).valueOrNull!.single;
+        final body = jsonDecode(message.body) as Map<String, Object?>;
+        expect(
+          body,
+          allOf(
+            containsPair('name', 'SendReceipt'),
+            containsPair('queue', 'mail'),
+            containsPair('input', {'orderId': 'ord_1'}),
+          ),
+        );
+        expect(body['jobId'], startsWith('job_cli_'));
+        expect(out.toString(), contains('with the id ${body['jobId']}'));
+        await sqs('DeleteQueue', {'QueueUrl': url});
+        sqs.close();
+      },
+    );
+  });
 }

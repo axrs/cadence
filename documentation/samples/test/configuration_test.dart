@@ -1,11 +1,11 @@
 @TestOn('vm')
 library;
 
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_aws/cadence_aws.dart';
+import 'package:cadence_aws/testing.dart';
 import 'package:cadence_doc_samples/guides/configuration.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -37,15 +37,25 @@ void main() {
   });
   // #enddocregion test
 
-  group('on the AWS Emulator', skip: _emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null, () {
+  group('on the AWS Emulator', skip: awsEmulatorSkip, () {
+    late Map<String, String> emulator;
     late Map<String, String> environment;
+    AwsEmulatorContainer? container;
+
+    setUpAll(() async {
+      final acquired = await AwsEmulatorContainer.acquire();
+      container = acquired.valueOrNull;
+      if (container == null) fail('The AWS Emulator is not available: ${acquired.issuesOrNull?.first.hint}');
+      emulator = container!.environment;
+    });
+    tearDownAll(() async => container?.release());
 
     Future<void> secret(String text) async {
       final id = 'notes/${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
-      final client = SecretsManagerClient.fromEnvironment(environment: _emulator).valueOrNull!;
+      final client = SecretsManagerClient.fromEnvironment(environment: emulator).valueOrNull!;
       final created = await client('CreateSecret', {'Name': id, 'SecretString': text, 'ClientRequestToken': _token()});
       expect(created, isPass());
-      environment = {...?_emulator, 'NOTES_SECRET_ID': id};
+      environment = {...emulator, 'NOTES_SECRET_ID': id};
     }
 
     test('init reads the secret, and the function serves the notes', () async {
@@ -65,27 +75,6 @@ void main() {
     });
   });
 }
-
-/// The environment of the AWS Emulator that `CADENCE_AWS_EMULATOR` names, or `null`.
-///
-/// The emulator writes its endpoint, its credentials and its certificate authority to that folder at each start.
-final Map<String, String>? _emulator = () {
-  final folder = Platform.environment['CADENCE_AWS_EMULATOR'];
-  if (folder == null || folder.isEmpty) return null;
-  String value(String file, String key) => File('$folder/$file')
-      .readAsLinesSync()
-      .map((line) => line.split('='))
-      .firstWhere((parts) => parts.length == 2 && parts.first.trim() == key)
-      .last
-      .trim();
-  return {
-    'AWS_ENDPOINT_URL': value('config', 'endpoint_url'),
-    'AWS_ACCESS_KEY_ID': value('emulator_credentials', 'aws_access_key_id'),
-    'AWS_SECRET_ACCESS_KEY': value('emulator_credentials', 'aws_secret_access_key'),
-    'AWS_REGION': 'us-east-1',
-    'AWS_CA_BUNDLE': '$folder/ca.pem',
-  };
-}();
 
 /// Gives a token of 32 hexadecimal digits. Secrets Manager needs it for each change of a secret.
 String _token() => [for (var i = 0; i < 32; i++) Random().nextInt(16).toRadixString(16)].join();

@@ -11,6 +11,7 @@ import 'package:cadence_cli/src/explorer_assets.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/aws_emulator.dart';
 import 'support/fake_app_runner.dart';
 
 /// The shop configuration with two environments.
@@ -45,25 +46,6 @@ Future<(int, String)> get(Uri url) async {
     http.close(force: true);
   }
 }
-
-/// The variables of the AWS SDKs for the AWS Emulator in the folder of `CADENCE_AWS_EMULATOR`, or `null`.
-final Map<String, String>? emulator = () {
-  final folder = Platform.environment['CADENCE_AWS_EMULATOR'];
-  if (folder == null || folder.isEmpty) return null;
-  String value(String file, String key) => File('$folder/$file')
-      .readAsLinesSync()
-      .map((line) => line.split('='))
-      .firstWhere((parts) => parts.length == 2 && parts.first.trim() == key)
-      .last
-      .trim();
-  return {
-    'AWS_ENDPOINT_URL': value('config', 'endpoint_url'),
-    'AWS_ACCESS_KEY_ID': value('emulator_credentials', 'aws_access_key_id'),
-    'AWS_SECRET_ACCESS_KEY': value('emulator_credentials', 'aws_secret_access_key'),
-    'AWS_REGION': 'us-east-1',
-    'AWS_CA_BUNDLE': '$folder/ca.pem',
-  };
-}();
 
 /// An explorer of a store with a trace of req_1, which `explorer --env` serves on a free port.
 final class _Explorer {
@@ -255,25 +237,30 @@ void main() {
     });
   });
 
-  test(
-    'trace --env reads a trace from S3 on the AWS Emulator',
-    skip: emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null,
-    () async {
-      final environment = emulator!;
-      final bucket = 'cadence-env-${Random().nextInt(1 << 30)}';
-      final client = S3Client.fromEnvironment(environment: environment).valueOrNull!;
-      expect(await client.send(bucket, '', method: 'PUT'), isPass());
-      await S3TraceStore(client: client, bucket: bucket, prefix: 'qa/').save(stored('req_1', status: 418));
-      await File('${dir.path}/cadence.yaml').writeAsString('$shop\nenvironments:\n  qa: { traces: s3://$bucket/qa }\n');
-      final code = await runCli(
-        ['trace', 'req_1', '--env', 'qa', '--json'],
-        directory: dir,
-        out: out,
-        err: err,
-        environment: environment,
-      );
-      expect(code, exitOk, reason: '$err');
-      expect((jsonDecode(out.toString()) as Map<String, Object?>)['status'], 418);
-    },
-  );
+  group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
+
+    test(
+      'trace --env reads a trace from S3 on the AWS Emulator',
+      () async {
+        final environment = emulator;
+        final bucket = 'cadence-env-${Random().nextInt(1 << 30)}';
+        final client = S3Client.fromEnvironment(environment: environment).valueOrNull!;
+        expect(await client.send(bucket, '', method: 'PUT'), isPass());
+        await S3TraceStore(client: client, bucket: bucket, prefix: 'qa/').save(stored('req_1', status: 418));
+        await File(
+          '${dir.path}/cadence.yaml',
+        ).writeAsString('$shop\nenvironments:\n  qa: { traces: s3://$bucket/qa }\n');
+        final code = await runCli(
+          ['trace', 'req_1', '--env', 'qa', '--json'],
+          directory: dir,
+          out: out,
+          err: err,
+          environment: environment,
+        );
+        expect(code, exitOk, reason: '$err');
+        expect((jsonDecode(out.toString()) as Map<String, Object?>)['status'], 418);
+      },
+    );
+  });
 }

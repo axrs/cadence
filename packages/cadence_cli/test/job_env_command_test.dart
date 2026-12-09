@@ -7,7 +7,7 @@ import 'package:cadence_cli/src/job_env_command.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-import 'env_command_test.dart' show emulator;
+import 'support/aws_emulator.dart';
 import 'support/fake_app_runner.dart';
 
 const keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b'};
@@ -88,32 +88,35 @@ void main() {
     expect(err.toString(), contains('the environment qa has no queues'));
   });
 
-  test(
-    'retry sends a dead job to its queue again, and discard deletes one, on the AWS Emulator',
-    skip: emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null,
-    () async {
-      final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
-      final prefix = 'shop${Random().nextInt(1 << 30)}';
-      final (queue, dead) = await _deadJobs(sqs, prefix);
-      await File(
-        '${dir.path}/cadence.yaml',
-      ).writeAsString('$shop\nenvironments:\n  qa: { queues: $prefix, region: us-east-1 }\n');
-      Future<int> run(List<String> arguments) =>
-          runCli(['job', ...arguments, '--env', 'qa'], directory: dir, out: out, err: err, environment: emulator);
+  group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
 
-      expect(await run(['retry', 'job_2']), exitOk, reason: '$err');
-      expect(await run(['discard', 'job_3', '--reason', 'the input was wrong']), exitOk, reason: '$err');
-      expect(await run(['retry', 'job_9']), exitProblem);
-      expect(out.toString(), contains('Reason: the input was wrong'));
-      expect(err.toString(), contains('has the job job_9'));
+    test(
+      'retry sends a dead job to its queue again, and discard deletes one, on the AWS Emulator',
+      () async {
+        final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
+        final prefix = 'shop${Random().nextInt(1 << 30)}';
+        final (queue, dead) = await _deadJobs(sqs, prefix);
+        await File(
+          '${dir.path}/cadence.yaml',
+        ).writeAsString('$shop\nenvironments:\n  qa: { queues: $prefix, region: us-east-1 }\n');
+        Future<int> run(List<String> arguments) =>
+            runCli(['job', ...arguments, '--env', 'qa'], directory: dir, out: out, err: err, environment: emulator);
 
-      final queued = (await sqs.receive(queue)).valueOrNull!;
-      expect(queued.map((message) => message.body), ['{"jobId":"job_2","name":"SendReceipt"}']);
-      final left = (await sqs.receive(dead)).valueOrNull!;
-      expect(left.map((message) => message.body), ['{"jobId":"job_1","name":"SendReceipt"}']);
-      await sqs('DeleteQueue', {'QueueUrl': queue});
-      await sqs('DeleteQueue', {'QueueUrl': dead});
-      sqs.close();
-    },
-  );
+        expect(await run(['retry', 'job_2']), exitOk, reason: '$err');
+        expect(await run(['discard', 'job_3', '--reason', 'the input was wrong']), exitOk, reason: '$err');
+        expect(await run(['retry', 'job_9']), exitProblem);
+        expect(out.toString(), contains('Reason: the input was wrong'));
+        expect(err.toString(), contains('has the job job_9'));
+
+        final queued = (await sqs.receive(queue)).valueOrNull!;
+        expect(queued.map((message) => message.body), ['{"jobId":"job_2","name":"SendReceipt"}']);
+        final left = (await sqs.receive(dead)).valueOrNull!;
+        expect(left.map((message) => message.body), ['{"jobId":"job_1","name":"SendReceipt"}']);
+        await sqs('DeleteQueue', {'QueueUrl': queue});
+        await sqs('DeleteQueue', {'QueueUrl': dead});
+        sqs.close();
+      },
+    );
+  });
 }

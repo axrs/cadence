@@ -193,8 +193,9 @@ test('a later source replaces a variable of an earlier source', () async {
 });
 ```
 
-The test of the Lambda sample reads a secret from the [AWS Emulator](../runtimes/aws.md) when
-`CADENCE_AWS_EMULATOR` is set.
+The test of the Lambda sample reads a secret from the [AWS Emulator](../runtimes/aws.md). The test starts the
+emulator in a container, with `AwsEmulatorContainer` of `package:cadence_aws/testing.dart`. If Docker or Podman, or the
+image `aws-emulator`, is not on the machine, the test is skipped.
 
 ## Limits
 
