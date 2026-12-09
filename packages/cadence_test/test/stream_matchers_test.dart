@@ -65,20 +65,27 @@ void main() {
     expect(csv.streamProblem.valueOrNull, containsPair('requestId', csv.headers.first('x-request-id')));
   });
 
-  test('events reads Server-Sent Events, and items and hasStreamProblem read them too', () async {
-    final sse = await app.send(MkRequest.get('/numbers/fail').header('accept', 'text/event-stream'));
-    final events = sse.events.valueOrNull!;
-    expect([for (final MkServerEvent(:event) in events) event], ['message', 'message', 'error']);
-    expect(
-      [for (final MkServerEvent(:data) in events.take(2)) data],
-      [
+  group('a stream of Server-Sent Events that ends with a problem', () {
+    late MkResponse sse;
+    setUp(() async => sse = await app.send(MkRequest.get('/numbers/fail').header('accept', 'text/event-stream')));
+
+    test('events reads the name and the data of each event', () {
+      final events = sse.events.valueOrNull!;
+      expect(events.map((event) => event.event), ['message', 'message', 'error']);
+      expect(events.take(2).map((event) => event.data), [
         {'n': 1},
         {'n': 2},
-      ],
-    );
-    expect(events.lastOrNull?.data, containsPair('status', 404));
-    expect(sse.items(item), isPass([1, 2]));
-    expect(sse, hasStreamProblem(code: 'cadence.not_found', status: 404));
+      ]);
+      expect(events.lastOrNull?.data, containsPair('status', 404));
+    });
+
+    test('items reads the items of the events', () {
+      expect(sse.items(item), isPass([1, 2]));
+    });
+
+    test('hasStreamProblem reads the problem of the last event', () {
+      expect(sse, hasStreamProblem(code: 'cadence.not_found', status: 404));
+    });
   });
 
   test('MkServerEvent.parse reads the fields, joins the data lines, and leaves out comments', () {

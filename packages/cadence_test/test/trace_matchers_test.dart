@@ -70,12 +70,19 @@ void main() {
         ..note('cache.key', null),
     );
 
-    test('matches a note by its key, and by its value if the test gives one', () {
-      expect(trace, hasNote('auth.reason'));
-      expect(trace, hasNote('auth.reason', 'expired'));
-      expect(trace, hasNote('refund.approval', 'owner'));
-      expect(trace, hasNote('refund.approval', startsWith('man')));
-      expect(trace, hasNote('cache.key', isNull));
+    for (final (name, matcher) in [
+      ('its key', hasNote('auth.reason')),
+      ('its key and its value', hasNote('auth.reason', 'expired')),
+      ('one of the values of its key', hasNote('refund.approval', 'owner')),
+      ('a matcher of its value', hasNote('refund.approval', startsWith('man'))),
+      ('a null value', hasNote('cache.key', isNull)),
+    ]) {
+      test('matches a note by $name', () {
+        expect(trace, matcher);
+      });
+    }
+
+    test('does not match a note with another value', () {
       expect(trace, isNot(hasNote('auth.reason', 'revoked')));
     });
 

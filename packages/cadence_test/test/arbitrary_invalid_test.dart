@@ -76,6 +76,31 @@ Set<String> changes(Schema<Object?> schema) {
   return {for (var i = 0; i < 2000; i++) schema.invalid(random, i % 50 + 1).value.change};
 }
 
+/// Each kind of change that the wrong inputs of an order and a line use.
+const kindsOfChange = [
+  'a value of a different type',
+  'no sku',
+  'null for quantity',
+  'a field that is not known',
+  'a text one longer than maxLength',
+  'a text one shorter than minLength',
+  'a number below the minimum',
+  'a number above the maximum',
+  'a decimal below the minimum',
+  'a decimal above the maximum',
+  'a decimal with one more digit than maxScale',
+  'a text that is not a choice',
+  'a text with no uuid format',
+  'a text with no email format',
+  'a text with no timestamp format',
+  'bytes one longer than maxLength',
+  'bytes one shorter than minLength',
+  'a list with one item fewer than minItems',
+  'a list with one item more than maxItems',
+  'a discriminator that is not a variant',
+  'an integer that is not a multiple of 5',
+];
+
 void main() {
   group('each input gives exactly its tagged issue at its pointer', () {
     test('an object with each scalar rule', () => expectInvalidInputs(line, count: 300));
@@ -91,32 +116,7 @@ void main() {
   });
 
   test('the inputs use each kind of change', () {
-    expect(
-      changes(order).union(changes(line)),
-      containsAll([
-        'a value of a different type',
-        'no sku',
-        'null for quantity',
-        'a field that is not known',
-        'a text one longer than maxLength',
-        'a text one shorter than minLength',
-        'a number below the minimum',
-        'a number above the maximum',
-        'a decimal below the minimum',
-        'a decimal above the maximum',
-        'a decimal with one more digit than maxScale',
-        'a text that is not a choice',
-        'a text with no uuid format',
-        'a text with no email format',
-        'a text with no timestamp format',
-        'bytes one longer than maxLength',
-        'bytes one shorter than minLength',
-        'a list with one item fewer than minItems',
-        'a list with one item more than maxItems',
-        'a discriminator that is not a variant',
-        'an integer that is not a multiple of 5',
-      ]),
-    );
+    expect(changes(order).union(changes(line)), containsAll(kindsOfChange));
   });
 
   test('an input shows its change, its pointer and its issue', () {

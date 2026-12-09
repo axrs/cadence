@@ -167,13 +167,14 @@ void main() {
     await expectSecureDefaults(_app());
   });
 
-  test('RequestLimits.allowDotSegments fails dotSegments on each route, and allow removes the failures', () async {
-    MkApp<String> open() => _app(
-      security: const SecurityPolicy.strict(
-        cors: _cors,
-        limits: RequestLimits.standard(allowDotSegments: true),
-      ),
-    );
+  MkApp<String> open() => _app(
+    security: const SecurityPolicy.strict(
+      cors: _cors,
+      limits: RequestLimits.standard(allowDotSegments: true),
+    ),
+  );
+
+  test('RequestLimits.allowDotSegments fails dotSegments on each route', () async {
     final message = await _failure(() => expectSecureDefaults(open(), authenticate: _caller));
     expect(message, contains('4 failure(s)'));
     expect(
@@ -184,6 +185,9 @@ void main() {
       ),
     );
     expect(message, contains('dotSegments at SaveNote: the path /notes/..%5Cx gave'));
+  });
+
+  test('allow of dotSegments removes the failures of RequestLimits.allowDotSegments', () async {
     await expectSecureDefaults(
       open(),
       authenticate: _caller,

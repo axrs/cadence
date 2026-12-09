@@ -97,15 +97,11 @@ void main() {
 
   test('one app passes many checks: each check uses new keys', () async {
     final shared = app();
-    for (var i = 0; i < 3; i++) {
-      await expectIdempotent(
-        shared,
-        _createRefund,
-        request: _refundOf(5),
-        mutated: _refundOf(6),
-        failing: _refundOf(13),
-      );
-    }
+    Future<void> check() =>
+        expectIdempotent(shared, _createRefund, request: _refundOf(5), mutated: _refundOf(6), failing: _refundOf(13));
+    await check();
+    await check();
+    await check();
     calls.clear();
     await expectIdempotent(shared, _createRefund, request: _refundOf(7), mutated: _refundOf(8));
     expect(calls.first, 7, reason: 'the handler runs for the first request of the fourth check');

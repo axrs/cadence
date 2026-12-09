@@ -45,12 +45,28 @@ final status = field('string', {
 final base = snapshot(incoming: {'title': title, 'status': status}, outgoing: {'title': title, 'status': status});
 
 /// Each change from [base] to [after], as the pointer without `/Save` and `true` if the change is breaking.
-List<(String, bool)> changes(Map<String, Object?> after) => [
-  for (final change in ContractDiff.of(base, after).changes) (change.pointer.substring(5), change.breaking),
-];
+List<(String, bool)> changes(Map<String, Object?> after) =>
+    between(base, after).map((change) => (change.$1.substring(5), change.$2)).toList();
 
 const inBody = '/incoming/children/body';
 const outBody = '/responses/200/body';
+
+/// The changes from [before] to [after], each as its pointer and whether it is breaking.
+List<(String, bool)> between(Map<String, Object?> before, Map<String, Object?> after) =>
+    ContractDiff.of(before, after).changes.map((change) => (change.pointer, change.breaking)).toList();
+
+/// A union `pet` with a discriminator `kind` and a variant for each of [kinds].
+Map<String, Object?> pet(List<String> kinds) => {
+  'type': 'union',
+  'constraints': {'discriminator': 'kind'},
+  'children': {
+    for (final kind in kinds) kind: object({'name': title}),
+  },
+};
+
+/// A snapshot with the union [pet] of [kinds] in the incoming and in the outgoing body.
+Map<String, Object?> petSnapshot(List<String> kinds) =>
+    snapshot(incoming: {'pet': pet(kinds)}, outgoing: {'pet': pet(kinds)});
 
 void main() {
   test('the same snapshot has no changes', () {
@@ -59,34 +75,42 @@ void main() {
     expect(ContractDiff.of(base, copy).isEmpty, isTrue);
   });
 
-  test('a lost field of a selection is breaking, and more fields are not', () {
+  group('the fields of a selection', () {
     Map<String, Object?> selecting(List<String> paths) => {
       'Save': {...base['Save']! as Map<String, Object?>, 'fields': paths},
     };
     final both = selecting(['name', 'price']);
     final one = selecting(['name']);
-    List<(String, bool)> between(Map<String, Object?> before, Map<String, Object?> after) => [
-      for (final change in ContractDiff.of(before, after).changes) (change.pointer, change.breaking),
-    ];
-    expect(between(base, one), [('/Save/fields', false)]);
-    expect(between(one, base), [('/Save/fields', true)]);
-    expect(between(one, both), [('/Save/fields', false)]);
-    expect(between(both, one), [('/Save/fields', true)]);
+
+    for (final (name, before, after, breaking) in [
+      ('a selection in place of no selection', base, one, false),
+      ('no selection in place of a selection', one, base, true),
+      ('more fields', one, both, false),
+      ('a lost field', both, one, true),
+    ]) {
+      test('$name is ${breaking ? '' : 'not '}breaking', () {
+        expect(between(before, after), [('/Save/fields', breaking)]);
+      });
+    }
   });
 
-  test('fewer media types are breaking, and more media types are not', () {
+  group('the media types of a body', () {
     Map<String, Object?> consuming(List<String> types) => {
       'Save': {...base['Save']! as Map<String, Object?>, 'consumes': types},
     };
     final both = consuming(['application/json', 'application/merge-patch+json']);
     final one = consuming(['application/json']);
-    List<(String, bool)> between(Map<String, Object?> before, Map<String, Object?> after) => [
-      for (final change in ContractDiff.of(before, after).changes) (change.pointer, change.breaking),
-    ];
-    expect(between(base, one), [('/Save/consumes', true)]);
-    expect(between(one, base), [('/Save/consumes', false)]);
-    expect(between(one, both), [('/Save/consumes', false)]);
-    expect(between(both, one), [('/Save/consumes', true)]);
+
+    for (final (name, before, after, breaking) in [
+      ('a list of fewer types in place of the default', base, one, true),
+      ('the default in place of a list', one, base, false),
+      ('more media types', one, both, false),
+      ('fewer media types', both, one, true),
+    ]) {
+      test('$name is ${breaking ? '' : 'not '}breaking', () {
+        expect(between(before, after), [('/Save/consumes', breaking)]);
+      });
+    }
   });
 
   group('incoming', () {
@@ -190,14 +214,13 @@ void main() {
   });
 
   group('endpoints and documentation', () {
-    test('a new endpoint is not breaking, and an endpoint that is gone is breaking', () {
-      final both = {...base, 'List': base['Save']};
-      expect(
-        [for (final change in ContractDiff.of(base, both).changes) (change.pointer, change.breaking)],
-        [
-          ('/List', false),
-        ],
-      );
+    final both = {...base, 'List': base['Save']};
+
+    test('a new endpoint is not breaking', () {
+      expect(between(base, both), [('/List', false)]);
+    });
+
+    test('an endpoint that is gone is breaking', () {
       expect(ContractDiff.of(both, base).breaking.single.pointer, '/List');
     });
 
@@ -238,25 +261,25 @@ void main() {
     };
     final event = withEvent({'title': title});
 
-    List<(String, bool)> eventChanges(Map<String, Object?> after) => [
-      for (final change in ContractDiff.of(event, after).changes) (change.pointer, change.breaking),
-    ];
+    List<(String, bool)> eventChanges(Map<String, Object?> after) => between(event, after);
 
-    test('a new event is not breaking, and an event that is gone is breaking', () {
-      expect(
-        [for (final c in ContractDiff.of(base, event).changes) (c.pointer, c.breaking)],
-        [
-          ('/@events', false),
-        ],
-      );
-      final other = {
-        ...base,
-        eventsKey: {
-          'NoteSaved': object({'title': title}),
-          'NoteDeleted': object({'title': title}),
-        },
-      };
+    final other = {
+      ...base,
+      eventsKey: {
+        'NoteSaved': object({'title': title}),
+        'NoteDeleted': object({'title': title}),
+      },
+    };
+
+    test('the first event is not breaking', () {
+      expect(between(base, event), [('/@events', false)]);
+    });
+
+    test('a new event is not breaking', () {
       expect(ContractDiff.of(event, other).changes.single.breaking, isFalse);
+    });
+
+    test('an event that is gone is breaking', () {
       expect(ContractDiff.of(other, event).changes.single.breaking, isTrue);
     });
 
@@ -275,40 +298,25 @@ void main() {
 
     test('a field that is gone is breaking: consumers of the event read it', () {
       final changes = ContractDiff.of(withEvent({'title': title, 'note': title}), event).changes;
-      expect([for (final c in changes) c.breaking], everyElement(isTrue));
+      expect(changes.map((c) => c.breaking), everyElement(isTrue));
     });
   });
 
-  test('a new variant of an outgoing union is breaking, and of an incoming union is not', () {
-    Map<String, Object?> pet(List<String> kinds) => {
-      'type': 'union',
-      'constraints': {'discriminator': 'kind'},
-      'children': {
-        for (final kind in kinds) kind: object({'name': title}),
-      },
-    };
-    final before = snapshot(
-      incoming: {
-        'pet': pet(['cat']),
-      },
-      outgoing: {
-        'pet': pet(['cat']),
-      },
-    );
-    final after = snapshot(
-      incoming: {
-        'pet': pet(['cat', 'dog']),
-      },
-      outgoing: {
-        'pet': pet(['cat', 'dog']),
-      },
-    );
-    expect(
-      [for (final change in ContractDiff.of(before, after).changes) (change.pointer.substring(5), change.breaking)],
-      unorderedEquals([
-        ('$inBody/children/pet/children/dog', false),
-        ('$outBody/children/pet/children/dog', true),
-      ]),
-    );
+  group('a new variant of a union', () {
+    final changes = ContractDiff.of(petSnapshot(['cat']), petSnapshot(['cat', 'dog'])).changes;
+    bool? breakingAt(String pointer) =>
+        changes.where((change) => change.pointer.substring(5) == pointer).singleOrNull?.breaking;
+
+    test('is breaking in an outgoing union', () {
+      expect(breakingAt('$outBody/children/pet/children/dog'), isTrue);
+    });
+
+    test('is not breaking in an incoming union', () {
+      expect(breakingAt('$inBody/children/pet/children/dog'), isFalse);
+    });
+
+    test('is the only change', () {
+      expect(changes, hasLength(2));
+    });
   });
 }

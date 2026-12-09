@@ -49,32 +49,44 @@ final class FirstHeaderAdapter extends PassThroughAdapter {
 Future<RawResponse> direct(MkRequest request) async =>
     (await conformanceApp().handle(request.toRaw().valueOrNull!)).response;
 
+/// The headers that the echo app gives for a POST with a query, a repeated header and a body.
+final echoedHeaders = {
+  'x-echo-content-type': ['text/plain'],
+  'x-echo-length': ['5'],
+  'x-echo-method': ['POST'],
+  'x-echo-path': ['/echo/plain'],
+  'x-echo-query': ['tag=a&tag=b'],
+  'x-echo-x-repeat': ['one', 'two'],
+  'x-request-id': ['req_test'],
+  ...SecureHeaders.values.map((key, value) => MapEntry(key.toLowerCase(), [value])),
+  'api-version': ['1'],
+  'vary': ['api-version', 'Origin'],
+};
+
 void main() {
   runAdapterConformance('PassThroughAdapter', PassThroughAdapter.new);
 
   group('the echo app', () {
-    test('echoes the method, the path, the query, the headers and the body', () async {
-      final request = MkRequest(
-        HttpMethod.post,
-        '/echo/plain?tag=a&tag=b',
-      ).header('x-repeat', 'one').header('x-repeat', 'two').contentType('text/plain').raw(utf8.encode('hello'));
-      final response = await comparableResponse(await direct(request));
-      expect(response['status'], 200);
-      expect(response['headers'], {
-        'x-echo-content-type': ['text/plain'],
-        'x-echo-length': ['5'],
-        'x-echo-method': ['POST'],
-        'x-echo-path': ['/echo/plain'],
-        'x-echo-query': ['tag=a&tag=b'],
-        'x-echo-x-repeat': ['one', 'two'],
-        'x-request-id': ['req_test'],
-        for (final MapEntry(:key, :value) in SecureHeaders.values.entries) key.toLowerCase(): [value],
-        'api-version': ['1'],
-        'vary': ['api-version', 'Origin'],
+    group('a POST with a query, a repeated header and a body', () {
+      late Map<String, Object?> response;
+      setUp(() async {
+        final request = MkRequest(
+          HttpMethod.post,
+          '/echo/plain?tag=a&tag=b',
+        ).header('x-repeat', 'one').header('x-repeat', 'two').contentType('text/plain').raw(utf8.encode('hello'));
+        response = await comparableResponse(await direct(request));
       });
-      // The value is bytes, not decoded JSON.
-      // ignore: prefer-correct-json-casts
-      expect((response['contentType'], utf8.decode(response['body']! as List<int>)), ('text/plain', 'hello'));
+
+      test('echoes the method, the path, the query and the headers', () {
+        expect(response['status'], 200);
+        expect(response['headers'], echoedHeaders);
+      });
+
+      test('echoes the body with its content type', () {
+        // The value is bytes, not decoded JSON.
+        // ignore: prefer-correct-json-casts
+        expect((response['contentType'], utf8.decode(response['body']! as List<int>)), ('text/plain', 'hello'));
+      });
     });
 
     test('gives two Set-Cookie headers on /echo/cookies', () async {
@@ -125,42 +137,45 @@ void main() {
   });
 
   test('the suite has the cases', () {
-    expect(conformanceCases.map((item) => item.name), [
-      'a GET with a query that repeats a key',
-      'repeated request headers',
-      'a cookie',
-      'two Set-Cookie headers in the response',
-      'a binary CBOR body',
-      'a large body of 1 MiB',
-      'an empty body',
-      'a HEAD',
-      'an OPTIONS',
-      'a unicode path and query',
-      'a path with no route (404)',
-      'a method that the path does not allow (405)',
-      'an API version in the path',
-      'an API version in a header',
-      'two API versions that do not agree (400)',
-      'a CORS preflight',
-      'a request from an allowed origin',
-      'a stream of NDJSON items',
-      'a stream of CSV rows',
-      'a stream that ends with a problem item',
-      'a static file',
-      'a HEAD of a static file',
-      'a range of a static file (206)',
-      'a range out of a static file (416)',
-      'a static file that did not change (304)',
-      'the index of the static files',
-      'a dot segment of a static file (404)',
-      'a download with Accept-Ranges',
-      'a range of a download of bytes (206)',
-      'a range of a download stream (206)',
-      'a range out of a download (416)',
-      'a range of a download with an old If-Range (200)',
-      'two ranges of a download (206 multipart)',
-      'two ranges of a static file (206 multipart)',
-      'the gzip copy of a static file',
-    ]);
+    expect(conformanceCases.map((item) => item.name), planCases);
   });
 }
+
+/// The names of the cases, in sequence.
+const planCases = [
+  'a GET with a query that repeats a key',
+  'repeated request headers',
+  'a cookie',
+  'two Set-Cookie headers in the response',
+  'a binary CBOR body',
+  'a large body of 1 MiB',
+  'an empty body',
+  'a HEAD',
+  'an OPTIONS',
+  'a unicode path and query',
+  'a path with no route (404)',
+  'a method that the path does not allow (405)',
+  'an API version in the path',
+  'an API version in a header',
+  'two API versions that do not agree (400)',
+  'a CORS preflight',
+  'a request from an allowed origin',
+  'a stream of NDJSON items',
+  'a stream of CSV rows',
+  'a stream that ends with a problem item',
+  'a static file',
+  'a HEAD of a static file',
+  'a range of a static file (206)',
+  'a range out of a static file (416)',
+  'a static file that did not change (304)',
+  'the index of the static files',
+  'a dot segment of a static file (404)',
+  'a download with Accept-Ranges',
+  'a range of a download of bytes (206)',
+  'a range of a download stream (206)',
+  'a range out of a download (416)',
+  'a range of a download with an old If-Range (200)',
+  'two ranges of a download (206 multipart)',
+  'two ranges of a static file (206 multipart)',
+  'the gzip copy of a static file',
+];

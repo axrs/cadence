@@ -82,12 +82,17 @@ void main() {
           Note('neg', at, -1),
         ]),
       );
-      expect(message, contains('expectRoundTrip(Note): 4 problem(s) in 3 of 4 sample(s)'));
-      expect(message, contains('sample 1 (Note(much too long)): does not encode: cadence.contract_violation'));
-      expect(message, contains('cadence.too_large at /body/title'));
-      expect(message, contains('sample 2 (Note( padded )): the Data changed'));
-      expect(message, contains('sample 2 (Note( padded )): application/json: the Data changed'));
-      expect(message, contains('sample 3 (Note(neg)): does not encode'));
+      expect(
+        message,
+        allOf([
+          contains('expectRoundTrip(Note): 4 problem(s) in 3 of 4 sample(s)'),
+          contains('sample 1 (Note(much too long)): does not encode: cadence.contract_violation'),
+          contains('cadence.too_large at /body/title'),
+          contains('sample 2 (Note( padded )): the Data changed'),
+          contains('sample 2 (Note( padded )): application/json: the Data changed'),
+          contains('sample 3 (Note(neg)): does not encode'),
+        ]),
+      );
       expect(message, isNot(contains('sample 0')));
     });
 

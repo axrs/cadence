@@ -174,27 +174,26 @@ void main() {
       expect((all.next, all.prev), (null, null));
     });
 
-    test('a forward cursor starts after its keys, and a backward cursor stops before its keys', () {
+    PageRequest<ProductSort> after(PageDirection direction, List<Object?> keys) => PageRequest(
+      limit: 2,
+      sort: request.sort,
+      cursor: Cursor(direction: direction, keys: keys, text: 'c'),
+    );
+
+    test('the first page gives its items and the keys of the next cursor', () {
       final first = keyset.page(items, request);
       expect(first.items.map((product) => product.id), ['p003', 'p007']);
       expect(first.next, [2, 'p007']);
-      final second = keyset.page(
-        items,
-        PageRequest(
-          limit: 2,
-          sort: request.sort,
-          cursor: Cursor(direction: .forward, keys: first.next!, text: 'c'),
-        ),
-      );
+    });
+
+    test('a forward cursor starts after its keys', () {
+      final second = keyset.page(items, after(.forward, keyset.page(items, request).next!));
       expect(second.items.map((product) => product.id), ['p002', 'p006']);
-      final back = keyset.page(
-        items,
-        PageRequest(
-          limit: 2,
-          sort: request.sort,
-          cursor: Cursor(direction: .backward, keys: second.prev!, text: 'c'),
-        ),
-      );
+    });
+
+    test('a backward cursor stops before its keys', () {
+      final second = keyset.page(items, after(.forward, keyset.page(items, request).next!));
+      final back = keyset.page(items, after(.backward, second.prev!));
       expect(back.items.map((product) => product.id), ['p003', 'p007']);
       expect(back.prev, isNull);
     });

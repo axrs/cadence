@@ -76,19 +76,22 @@ void main() {
     work: const UnitOfWork.none(reason: 'a test of the samples'),
   );
 
-  test('a sample request passes the contract of the endpoint, and the handler gets it', () async {
-    for (var seed = 0; seed < 30; seed++) {
-      final request = MkRequest.sample(SampleRequestTest.putLine, seed: seed).valueOrNull!;
-      final response = await app.send(request);
-      expect(response, hasStatus(200), reason: 'seed $seed: ${request.uri}');
+  for (final seed in List.generate(30, (seed) => seed)) {
+    test('the sample request of seed $seed passes the contract of the endpoint, and the handler gets it', () async {
+      final response = await app.send(MkRequest.sample(SampleRequestTest.putLine, seed: seed).valueOrNull!);
+      expect(response, hasStatus(200));
       expect(response, hasContract(SampleRequestTest.line, isA<SampleRequestTest>()));
-    }
+    });
+  }
+
+  String uriOf(int seed) => MkRequest.sample(SampleRequestTest.putLine, seed: seed).valueOrNull?.uri.toString() ?? '';
+
+  test('a seed gives the same request', () {
+    expect(uriOf(3), uriOf(3));
   });
 
-  test('a seed gives the same request, and other seeds give other requests', () {
-    String uriOf(int seed) => MkRequest.sample(SampleRequestTest.putLine, seed: seed).valueOrNull?.uri.toString() ?? '';
-    expect(uriOf(3), uriOf(3));
-    expect({for (var seed = 0; seed < 10; seed++) uriOf(seed)}, hasLength(greaterThan(1)));
+  test('other seeds give other requests', () {
+    expect(List.generate(10, uriOf).toSet(), hasLength(greaterThan(1)));
   });
 
   test('a rule that the sampler does not know gives NoSample at the path of the parameter', () {

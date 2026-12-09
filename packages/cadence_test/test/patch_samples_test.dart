@@ -42,32 +42,31 @@ String stateOf(Map<String, Object?> data, String key) => switch (data.containsKe
 
 void main() {
   final description = PatchSamplesTest.contract.describe();
-  final samples = [
-    for (var seed = 0; seed < 300; seed++) arbitraryData(description)(Random(seed), 10).value! as Map<String, Object?>,
-  ];
+  final samples = List.generate(
+    300,
+    (seed) => arbitraryData(description)(Random(seed), 10).value! as Map<String, Object?>,
+  );
 
-  test('the samples give each field absent, cleared and set, if the field can be cleared', () {
-    expect({for (final data in samples) stateOf(data, 'note')}, {'absent', 'cleared', 'set'});
-    expect({for (final data in samples) stateOf(data, 'amount')}, {'absent', 'cleared', 'set'});
-    expect({for (final data in samples) stateOf(data, 'name')}, {'absent', 'set'});
-  });
+  for (final (field, states) in [
+    ('note', {'absent', 'cleared', 'set'}),
+    ('amount', {'absent', 'cleared', 'set'}),
+    ('name', {'absent', 'set'}),
+  ]) {
+    test('the samples give the field $field as ${states.join(', ')}', () {
+      expect(samples.map((data) => stateOf(data, field)).toSet(), states);
+    });
+  }
 
   test('each sample keeps the group whole: both keys or none, and both null or both with values', () {
-    for (final data in samples) {
-      expect(stateOf(data, 'amount'), stateOf(data, 'currency'), reason: '$data');
-    }
+    expect(samples.where((data) => stateOf(data, 'amount') != stateOf(data, 'currency')), isEmpty);
   });
 
   test('each sample parses', () {
-    for (final data in samples) {
-      expect(PatchSamplesTest.contract.parse(data), isA<Pass<PatchSamplesTest>>(), reason: '$data');
-    }
+    expect(samples.where((data) => PatchSamplesTest.contract.parse(data).isFail), isEmpty);
   });
 
-  test('the wrong samples break the group, and each gives exactly its one issue', () {
-    final inputs = [
-      for (var seed = 0; seed < 300; seed++) PatchSamplesTest.contract.invalid(Random(seed), 10).value,
-    ];
+  test('the wrong samples break the group', () {
+    final inputs = List.generate(300, (seed) => PatchSamplesTest.contract.invalid(Random(seed), 10).value);
     expect(
       inputs.where((input) => input.kind.code == const Inconsistent([], '').code).map((input) => input.change),
       containsAll([
@@ -76,6 +75,9 @@ void main() {
         'null for amount of the group amount, currency',
       ]),
     );
+  });
+
+  test('each wrong sample gives exactly its one issue', () {
     expectInvalidInputs(PatchSamplesTest.contract.schema, count: 300);
   });
 

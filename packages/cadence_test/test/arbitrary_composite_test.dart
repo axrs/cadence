@@ -75,11 +75,16 @@ void main() {
     expect(data.map((value) => (value! as Map)['nickname']), contains(isNull));
   });
 
-  test('a list agrees with its lengths and uniqueBy', () {
-    for (final value in samples(lines.arbitrary)) {
-      expect(value.length, inInclusiveRange(1, 4));
-      expect(value.map((line) => line.sku).toSet(), hasLength(value.length));
-    }
+  test('a list agrees with its lengths and uniqueBy, a property of each sample', () {
+    final values = samples(lines.arbitrary);
+    expect(values.map((value) => value.length), everyElement(inInclusiveRange(1, 4)));
+    expect(
+      values,
+      everyElement(predicate<List<Line>>((value) => value.map((line) => line.sku).toSet().length == value.length)),
+    );
+  });
+
+  test('a unique list has no item two times, a property of each sample', () {
     final unique = samples(const Many(Integer(min: 0, max: 3), unique: true, maxItems: 4).arbitrary);
     expect(unique, everyElement(predicate<List<int>>((list) => list.toSet().length == list.length)));
   });
