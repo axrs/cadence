@@ -42,6 +42,7 @@ final class DynamoRateLimitStoreUnderTest implements RateLimitStoreUnderTest {
 
 void main() {
   group('DynamoRateLimitStore', skip: noEmulator, () {
+    useEmulator();
     runRateLimitStoreConformance('DynamoRateLimitStore', DynamoRateLimitStoreUnderTest.create);
 
     test('no checks are allowed with no call', () async {

@@ -66,6 +66,7 @@ void main() {
   });
 
   group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
     late DynamoDbClient client;
     late String table;
 

@@ -71,6 +71,7 @@ void main() {
   // The function `runUploadStoreConformance` declares the tests of the group.
   // ignore: avoid-empty-test-groups
   group('on the emulator', skip: noEmulator, () {
+    useEmulator();
     runUploadStoreConformance('S3UploadStore', S3UploadStoreUnderTest.create);
   });
 
@@ -122,6 +123,7 @@ void main() {
   });
 
   group('S3UploadStore', skip: noEmulator, () {
+    useEmulator();
     late S3Client client;
     late String bucket;
     late S3UploadStore store;

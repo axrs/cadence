@@ -76,6 +76,7 @@ final class DynamoOutboxStoreUnderTest implements OutboxStoreUnderTest {
 
 void main() {
   group('DynamoOutboxStore', skip: noEmulator, () {
+    useEmulator();
     runOutboxStoreConformance('DynamoOutboxStore', DynamoOutboxStoreUnderTest.create);
 
     group('store', () {

@@ -1,18 +1,32 @@
 import 'dart:io';
 
 import 'package:cadence_aws/cadence_aws.dart';
+import 'package:cadence_aws/testing.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
 
-/// The environment of a running AWS Emulator, or `null` if the tests do not use one.
+/// The variables of the AWS SDKs for the AWS Emulator of the tests.
 ///
-/// Set `CADENCE_AWS_EMULATOR` to the folder of the port of the emulator, for example `~/.aws/emulator/9297`. The
-/// emulator writes its endpoint, its credentials and its certificate authority to that folder at each start. The
-/// result has the AWS SDK variables: `AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
-/// and `AWS_CA_BUNDLE`.
-final Map<String, String>? emulator = _read(Platform.environment['CADENCE_AWS_EMULATOR']);
+/// [useEmulator] sets them before the first test of its group.
+late Map<String, String> emulator;
 
 /// The reason to skip a test with no emulator, or `null`.
-final String? noEmulator = emulator == null ? 'set CADENCE_AWS_EMULATOR to run' : null;
+final String? noEmulator = awsEmulatorSkip;
+
+/// Gives the AWS Emulator to the tests of the group, and sets [emulator].
+///
+/// Call this function in each group that is skipped with [noEmulator]. Before the first test, it starts the shared
+/// container of the emulator if no container runs. After the last test, it releases the container.
+void useEmulator() {
+  AwsEmulatorContainer? container;
+  setUpAll(() async {
+    final acquired = await AwsEmulatorContainer.acquire();
+    container = acquired.valueOrNull;
+    if (container == null) fail('The AWS Emulator is not available: ${acquired.issuesOrNull?.first.hint}');
+    emulator = container!.environment;
+  });
+  tearDownAll(() async => container?.release());
+}
 
 /// The credentials of the [emulator].
 AwsCredentials get emulatorKeys => AwsCredentials.fromEnvironment(environment: emulator).valueOrNull!;
@@ -20,9 +34,9 @@ AwsCredentials get emulatorKeys => AwsCredentials.fromEnvironment(environment: e
 /// Gives a DynamoDB client of the [emulator]. The [clock] signs each call.
 DynamoDbClient emulatorDynamo({DateTime Function()? clock, AwsCredentials? keys}) => DynamoDbClient(
   signer: SigV4(keys ?? emulatorKeys, region: 'us-east-1', service: 'dynamodb'),
-  endpoint: AwsEndpoint.of(emulator!, 'DYNAMODB')!,
+  endpoint: AwsEndpoint.of(emulator, 'DYNAMODB')!,
   clock: clock,
-  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+  http: AwsEndpoint.httpClient(emulator).valueOrNull,
 );
 
 /// Makes the table of the [definition], and waits until the table and each index of it is `ACTIVE`.
@@ -47,65 +61,46 @@ Future<Checked<Object?>> createTable(DynamoDbClient client, Map<String, Object?>
 /// Gives an S3 client of the [emulator]. The [clock] signs each call.
 S3Client emulatorS3({DateTime Function()? clock, AwsCredentials? keys}) => S3Client(
   signer: SigV4(keys ?? emulatorKeys, region: 'us-east-1', service: 's3'),
-  endpoint: AwsEndpoint.of(emulator!, 'S3')!,
+  endpoint: AwsEndpoint.of(emulator, 'S3')!,
   pathStyle: true,
   clock: clock,
-  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+  http: AwsEndpoint.httpClient(emulator).valueOrNull,
 );
 
 /// Gives an SQS client of the [emulator].
 SqsClient emulatorSqs() => SqsClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'sqs'),
-  endpoint: AwsEndpoint.of(emulator!, 'SQS')!,
-  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+  endpoint: AwsEndpoint.of(emulator, 'SQS')!,
+  http: AwsEndpoint.httpClient(emulator).valueOrNull,
 );
 
 /// Gives an EventBridge client of the [emulator].
 EventBridgeClient emulatorEvents() => EventBridgeClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'events'),
-  endpoint: AwsEndpoint.of(emulator!, 'EVENTBRIDGE')!,
-  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+  endpoint: AwsEndpoint.of(emulator, 'EVENTBRIDGE')!,
+  http: AwsEndpoint.httpClient(emulator).valueOrNull,
 );
 
 /// Gives an SNS client of the [emulator].
 SnsClient emulatorSns() => SnsClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'sns'),
-  endpoint: AwsEndpoint.of(emulator!, 'SNS')!,
-  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+  endpoint: AwsEndpoint.of(emulator, 'SNS')!,
+  http: AwsEndpoint.httpClient(emulator).valueOrNull,
 );
 
 /// Gives a Secrets Manager client of the [emulator].
 SecretsManagerClient emulatorSecrets() => SecretsManagerClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'secretsmanager'),
-  endpoint: AwsEndpoint.of(emulator!, 'SECRETS_MANAGER')!,
-  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+  endpoint: AwsEndpoint.of(emulator, 'SECRETS_MANAGER')!,
+  http: AwsEndpoint.httpClient(emulator).valueOrNull,
 );
 
 /// Gives a Parameter Store client of the [emulator].
 ParameterStoreClient emulatorParameters() => ParameterStoreClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'ssm'),
-  endpoint: AwsEndpoint.of(emulator!, 'SSM')!,
-  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+  endpoint: AwsEndpoint.of(emulator, 'SSM')!,
+  http: AwsEndpoint.httpClient(emulator).valueOrNull,
 );
 
 /// Gives an HTTP client that trusts the certificate authority of the [emulator], for a presigned URL.
-HttpClient emulatorHttp() => AwsEndpoint.httpClient(emulator!).valueOrNull!;
-
-Map<String, String>? _read(String? folder) {
-  if (folder == null || folder.isEmpty) return null;
-  String? value(String file, String key) {
-    for (final line in File('$folder/$file').readAsLinesSync()) {
-      final parts = line.split('=');
-      if (parts.length == 2 && parts.first.trim() == key) return parts.last.trim();
-    }
-    return null;
-  }
-
-  return {
-    'AWS_ENDPOINT_URL': value('config', 'endpoint_url')!,
-    'AWS_ACCESS_KEY_ID': value('emulator_credentials', 'aws_access_key_id')!,
-    'AWS_SECRET_ACCESS_KEY': value('emulator_credentials', 'aws_secret_access_key')!,
-    'AWS_REGION': 'us-east-1',
-    'AWS_CA_BUNDLE': '$folder/ca.pem',
-  };
-}
+HttpClient emulatorHttp() => AwsEndpoint.httpClient(emulator).valueOrNull!;

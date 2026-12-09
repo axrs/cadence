@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: start the AWS Emulator for the tests in a shared container
 - feature: move the JSON of Upload to an UploadJson codec
 - feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: give each class of core a modifier

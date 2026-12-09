@@ -25,6 +25,7 @@ CloudEvent _event(String topic, {String id = 'eff_1', String? key}) => CloudEven
 
 void main() {
   group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
     late SqsClient sqs;
 
     setUp(() => sqs = emulatorSqs());

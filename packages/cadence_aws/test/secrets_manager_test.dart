@@ -37,6 +37,7 @@ void main() {
   });
 
   group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
     late SecretsManagerClient client;
     setUp(() => client = emulatorSecrets());
 

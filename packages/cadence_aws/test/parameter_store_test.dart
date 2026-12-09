@@ -23,6 +23,7 @@ void main() {
   });
 
   group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
     late ParameterStoreClient client;
     late String root;
 

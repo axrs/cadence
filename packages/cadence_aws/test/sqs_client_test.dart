@@ -91,6 +91,7 @@ void main() {
   });
 
   group('on the AWS Emulator', skip: noEmulator, () {
+    useEmulator();
     late SqsClient client;
     late String url;
 

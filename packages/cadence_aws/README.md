@@ -110,14 +110,18 @@ emulator of the AWS APIs from AWS. It needs no AWS account, and it checks each S
 image, so build one from the Dockerfile of its guide (`docker build -t aws-emulator .`). Then:
 
 ```sh
-mkdir -p ~/.aws/emulator
-docker run -d --rm --memory=2g --memory-swap=2g -p 127.0.0.1:9297:9297   -v "$HOME/.aws/emulator:/home/emulator/.aws/emulator" aws-emulator -p 9297 -t off
-CADENCE_AWS_EMULATOR=$HOME/.aws/emulator/9297 dart test
+dart test
 ```
 
-At each start, the emulator writes its endpoint, new credentials and its certificate authority to
-`~/.aws/emulator/9297`. The tests read them from there. If `CADENCE_AWS_EMULATOR` is not set, the tests that need
-AWS are skipped.
+The tests start the emulator with `AwsEmulatorContainer` of `package:cadence_aws/testing.dart`. The emulator uses
+about 700 MiB of memory, so all the tests of a machine share one container, `cadence-aws-emulator`. The first
+`acquire` starts it, and the last `release` removes it. If Docker or Podman, or the image, is not on the machine,
+`awsEmulatorSkip` skips the tests that need AWS.
+
+To use an emulator that runs already, set `CADENCE_AWS_EMULATOR` to the folder where it writes its endpoint, its
+credentials and its certificate authority, for example `CADENCE_AWS_EMULATOR=$HOME/.aws/emulator/9297 dart test`.
+Then no container starts. If a test run stops before its last `release`, remove the container with
+`docker rm --force cadence-aws-emulator`.
 
 An app uses the emulator through the variables of the AWS SDKs: `AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and `AWS_CA_BUNDLE`. `DynamoDbClient.fromEnvironment` and

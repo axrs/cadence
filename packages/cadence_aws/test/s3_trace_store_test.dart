@@ -22,6 +22,7 @@ List<String> ids(List<StoredTrace> traces) => [for (final trace in traces) trace
 
 void main() {
   group('S3TraceStore', skip: noEmulator, () {
+    useEmulator();
     late S3Client client;
     late String bucket;
     late DateTime now;

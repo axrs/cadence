@@ -164,14 +164,18 @@ measurement with more than 30 dimensions, or with a value that is not finite, is
 
 The sample test makes the root from a map, puts a note in the batch with no network, and checks one EMF line. The
 tests of `cadence_aws` run each store on the AWS Emulator, a local emulator of the AWS APIs that checks each SigV4
-signature:
+signature. AWS publishes no image, so build one time the image `aws-emulator` from the Dockerfile of its guide. Then:
 
 ```sh
-CADENCE_AWS_EMULATOR=$HOME/.aws/emulator/9297 dart test
+dart test
 ```
 
-An app uses the emulator through `AWS_ENDPOINT_URL`, `AWS_CA_BUNDLE` and the other variables of the AWS SDKs. See
-the [`cadence_aws` README](../../packages/cadence_aws/README.md#tests-on-the-aws-emulator).
+The tests start the emulator in a container when the first test needs it, share it, and remove it after the last
+test. `AwsEmulatorContainer` of `package:cadence_aws/testing.dart` does the same for the tests of an app: call
+`acquire` in `setUpAll`, give its `environment` (`AWS_ENDPOINT_URL`, `AWS_CA_BUNDLE` and the other variables of the AWS
+SDKs) to the `fromEnvironment` constructors, and call `release` in `tearDownAll`. With no Docker or Podman, or no image,
+`awsEmulatorSkip` skips these tests. See the
+[`cadence_aws` README](../../packages/cadence_aws/README.md#tests-on-the-aws-emulator).
 
 ## Limits
 

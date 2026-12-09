@@ -50,6 +50,7 @@ void main() {
   // The function `runWebhookStoreConformance` declares the tests of the group.
   // ignore: avoid-empty-test-groups
   group('DynamoWebhookStore', skip: noEmulator, () {
+    useEmulator();
     runWebhookStoreConformance('DynamoWebhookStore', DynamoWebhookStoreUnderTest.create);
   });
 }

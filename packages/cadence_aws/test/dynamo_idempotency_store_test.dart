@@ -69,6 +69,7 @@ void main() {
   final skip = noEmulator;
 
   group('DynamoIdempotencyStore', skip: skip, () {
+    useEmulator();
     runIdempotencyStoreConformance('DynamoIdempotencyStore', DynamoIdempotencyStoreUnderTest.create);
 
     const key = IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'k1');
