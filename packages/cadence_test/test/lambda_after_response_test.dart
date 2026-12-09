@@ -47,58 +47,93 @@ const _endpoint = Endpoint<String>(
   responses: {204: ResponseSpec.empty()},
 );
 
+/// The handler of the effects. The effect `slow` waits for [release], and then completes [done].
+final class _SlowEffect {
+  _SlowEffect(this.handled, this.release, this.done);
+
+  /// The ids of the effects that the handler completed, in sequence.
+  final List<String> handled;
+
+  /// Lets the effect `slow` continue.
+  final Completer<void> release;
+
+  /// Completes when the effect `slow` is complete.
+  final Completer<void> done;
+
+  /// Handles the effect [e].
+  Future<Checked<void>> call(Created e) async {
+    if (e.id != 'slow') return _add(e.id);
+    await release.future;
+    _add(e.id);
+    done.complete();
+    return Checked.ok;
+  }
+
+  Checked<void> _add(String id) {
+    handled.add(id);
+    return Checked.ok;
+  }
+}
+
+/// Builds an app whose route records two eager effects in [outbox], with the handler [effect].
+MkApp<String> _slowApp(FakeOutboxStore outbox, _SlowEffect effect) => MkApp<String>(
+  routes: [Route<String, String>.of(_endpoint, (_) => _CreateTwo())],
+  deps: 'deps',
+  work: FakeUnitOfWork<String>(),
+  effects: EffectHandling(
+    registry: EffectRegistry<String>([
+      EffectRoute.outbox<Created, String>(Created.contract, handle: (e, ctx, _) => effect(e), eager: true),
+    ]),
+    outbox: (_) => outbox,
+  ),
+  strict: false,
+);
+
 void main() {
-  test('a slow eager effect is cut off at the deadline, and the entries stay pending for the relay', () async {
-    final handled = <String>[];
-    // The slow effect waits for `release`, and completes `done`. Thus the test does not depend on the speed of the
-    // machine.
-    final release = Completer<void>();
-    final done = Completer<void>();
-    final outbox = FakeOutboxStore();
-    final mk = MkApp<String>(
-      routes: [Route<String, String>.of(_endpoint, (_) => _CreateTwo())],
-      deps: 'deps',
-      work: FakeUnitOfWork<String>(),
-      effects: EffectHandling(
-        registry: EffectRegistry<String>([
-          EffectRoute.outbox<Created, String>(
-            Created.contract,
-            handle: (e, ctx, _) async {
-              if (e.id == 'slow') await release.future;
-              handled.add(e.id);
-              if (e.id == 'slow') done.complete();
-              return Checked.ok;
-            },
-            eager: true,
-          ),
-        ]),
-        outbox: (_) => outbox,
-      ),
-      strict: false,
-    );
-    // The deadline gives the request time to start the slow effect, also on a slow machine.
-    const timeout = Duration(milliseconds: 1500);
-    final api = MkRuntimeApi()
-      ..enqueue(await MkEvents.apiGatewayV2(MkRequest(HttpMethod.post, '/create/slow')), timeout: timeout);
-    // The slow effect does not complete before `release`. Thus `serve` returns only if the runtime stops to wait at
-    // the margin before the deadline.
-    await LambdaRuntime(api).serve(init: () => Pass(mk.app));
+  group('a slow eager effect', () {
+    late List<String> handled;
+    late Completer<void> release;
+    late Completer<void> done;
+    late FakeOutboxStore outbox;
+    late MkRuntimeApi api;
+    setUp(() async {
+      handled = <String>[];
+      // The slow effect waits for `release`, and completes `done`. Thus the test does not depend on the speed of the
+      // machine.
+      release = Completer<void>();
+      done = Completer<void>();
+      outbox = FakeOutboxStore();
+      final mk = _slowApp(outbox, _SlowEffect(handled, release, done));
+      // The deadline gives the request time to start the slow effect, also on a slow machine.
+      api = MkRuntimeApi()
+        ..enqueue(
+          await MkEvents.apiGatewayV2(MkRequest(HttpMethod.post, '/create/slow')),
+          timeout: const Duration(milliseconds: 1500),
+        );
+      // The slow effect does not complete before `release`. Thus `serve` returns only if the runtime stops to wait
+      // at the margin before the deadline.
+      await LambdaRuntime(api).serve(init: () => Pass(mk.app));
+    });
 
-    // The runtime sent the response, and stopped to wait at the margin before the deadline.
-    expect((api.takeResponse() as Pass<Map<String, Object?>>).value['statusCode'], 204);
-    expect(api.log.last, 'GET /invocation/next');
-    expect(outbox.pending, hasLength(2));
-    expect(handled, isEmpty);
+    test('does not stop the response, and the runtime stops to wait at the margin before the deadline', () {
+      expect((api.takeResponse() as Pass<Map<String, Object?>>).value['statusCode'], 204);
+      expect(api.log.last, 'GET /invocation/next');
+    });
 
-    // Lambda can continue the work in a later invocation. The slow effect then completes, but the next effect does
-    // not start after the deadline. The relay delivers it.
-    // `serve` returned at the margin before the deadline, or later. Thus after the margin, the deadline is in the past.
-    // A longer wait on a slow machine does not change the result.
-    await Future<void>.delayed(LambdaRuntime.afterResponseMargin + const Duration(milliseconds: 100));
-    release.complete();
-    await done.future;
-    await pumpEventQueue();
-    expect(handled, ['slow']);
-    expect(outbox.pending.single.envelope.data, {'id': 'second'});
+    test('leaves the entries pending for the relay at the deadline', () {
+      expect(outbox.pending, hasLength(2));
+      expect(handled, isEmpty);
+    });
+
+    test('completes in a later invocation, but the next effect does not start after the deadline', () async {
+      // `serve` returned at the margin before the deadline, or later. Thus after the margin, the deadline is in the
+      // past. A longer wait on a slow machine does not change the result.
+      await Future<void>.delayed(LambdaRuntime.afterResponseMargin + const Duration(milliseconds: 100));
+      release.complete();
+      await done.future;
+      await pumpEventQueue();
+      expect(handled, ['slow']);
+      expect(outbox.pending.single.envelope.data, {'id': 'second'});
+    });
   });
 }

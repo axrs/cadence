@@ -86,10 +86,15 @@ void main() {
     clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
   );
 
-  test('a request enqueues a job, and runQueued runs it', () async {
+  test('a request enqueues a job', () async {
     final app = shop();
     expect(await app.send(MkRequest.post('/uploads/ok')), hasStatus(204));
     expect(app.jobs.queued, orderedEquals([isJob(thumbnails).having((key) => key, 'key', 'files/ok')]));
+  });
+
+  test('runQueued runs the queued job, and gives the report', () async {
+    final app = shop();
+    await app.send(MkRequest.post('/uploads/ok'));
     final report = await app.jobs.runQueued();
     expect(report, allJobsDone);
     expect(report.ran(thumbnails).single.decision.note, 'attempt 1');
@@ -113,18 +118,21 @@ void main() {
         ),
       );
 
-  test('MkApp.of keeps the options of the relay, and gives the jobs the stores of the test', () async {
-    final store = FakeJobStore();
-    final app = MkApp.of(built(store));
-    final relays = [
-      for (final job in app.app.jobRegistry.jobs)
-        if (job.name == RelayJobOptions.name) job.create('deps'),
-    ];
+  test('MkApp.of keeps the options of the relay, and one route that enqueues jobs', () {
+    final app = MkApp.of(built(FakeJobStore()));
+    final relays = app.app.jobRegistry.jobs
+        .where((job) => job.name == RelayJobOptions.name)
+        .map((job) => job.create('deps'));
     expect(
       relays,
       orderedEquals([isA<OutboxRelayHandler<String, String>>().having((relay) => relay.options.batch, 'batch', 7)]),
     );
     expect(app.app.effectRegistry.routes.where((route) => route.name == EnqueueJob.routeName), hasLength(1));
+  });
+
+  test('MkApp.of gives the jobs the stores of the test, not the store of the app', () async {
+    final store = FakeJobStore();
+    final app = MkApp.of(built(store));
     expect(await app.send(MkRequest.post('/uploads/ok')), hasStatus(204));
     expect(app.jobs.queued, hasLength(1));
     expect(store.jobs, isEmpty);
@@ -212,16 +220,28 @@ void main() {
       return matcher.describeMismatch(item, StringDescription(), state, false).toString();
     }
 
-    test('tells the name, the input that does not parse, or the feature', () {
-      final matcher = isJob(thumbnails).having((key) => key, 'key', 'files/1');
+    final matcher = isJob(thumbnails).having((key) => key, 'key', 'files/1');
+
+    test('agrees with the job of the name and the feature', () {
       expect(queued('GenerateThumbnails', 'files/1'), matcher);
-      expect(mismatch(matcher, queued('Other', 'files/1')), 'has the name Other');
-      expect(
-        mismatch(matcher, queued('GenerateThumbnails', '')),
+    });
+
+    for (final (name, item, text) in [
+      ('another name', queued('Other', 'files/1'), 'has the name Other'),
+      (
+        'an input that does not parse',
+        queued('GenerateThumbnails', ''),
         'has an input that does not parse: [cadence.too_small]',
-      );
-      expect(mismatch(matcher, queued('GenerateThumbnails', 'files/2')), "has key 'files/2'");
-      expect(mismatch(matcher, 'text'), 'is not a QueuedJob');
+      ),
+      ('another feature', queued('GenerateThumbnails', 'files/2'), "has key 'files/2'"),
+      ('a value that is not a job', 'text', 'is not a QueuedJob'),
+    ]) {
+      test('tells $name', () {
+        expect(mismatch(matcher, item), text);
+      });
+    }
+
+    test('describes the job and the feature', () {
       expect(
         StringDescription().addDescriptionOf(matcher).toString(),
         "a queued job GenerateThumbnails with key 'files/1'",
@@ -236,6 +256,11 @@ void main() {
       expect(probe.lastContext!.attempt, 3);
       expect(probe.notes, {'key': 'files/flaky'});
       expect(probe.effects, isEmpty);
+    });
+
+    test('gives the Fail of the handler at the next attempt', () async {
+      final probe = JobProbe(const ThumbnailsHandler());
+      await probe.run('files/flaky', attempt: 3);
       expect((await probe.run('files/flaky')).issuesOrNull!.single.code, 'cadence.upstream_timeout');
       expect('$probe', 'JobProbe(Probe)');
     });
@@ -251,23 +276,33 @@ void main() {
   });
 
   group('FakeJobStore', () {
+    final job = QueuedJob(
+      jobId: const JobId('a'),
+      name: 'A',
+      input: 1,
+      enqueuedAt: DateTime.utc(2026),
+      dueAt: DateTime.utc(2026),
+    );
+
     test('failNext fails the next call, and the call does not change the store', () async {
-      final store = FakeJobStore();
-      store.failNext(Issues.single(const Unavailable()));
-      final job = QueuedJob(
-        jobId: const JobId('a'),
-        name: 'A',
-        input: 1,
-        enqueuedAt: DateTime.utc(2026),
-        dueAt: DateTime.utc(2026),
-      );
+      final store = FakeJobStore()..failNext(Issues.single(const Unavailable()));
       expect((await store.enqueue(job)).isFail, isTrue);
       expect(store.jobs, isEmpty);
+    });
+
+    test('the call after failNext passes', () async {
+      final store = FakeJobStore()..failNext(Issues.single(const Unavailable()));
+      await store.enqueue(job);
       expect((await store.enqueue(job)).isPass, isTrue);
       expect(store.log, ['enqueue a']);
-      expect((await store.finish(const JobId('missing'), state: .done)).issuesOrNull!.single.code, 'cadence.not_found');
-      expect('$store', 'FakeJobStore(1 jobs)');
-      expect('${store.jobs['a']}', 'FakeJob(A, a, queued)');
+      expect(('$store', '${store.jobs['a']}'), ('FakeJobStore(1 jobs)', 'FakeJob(A, a, queued)'));
+    });
+
+    test('finish of a job that is not there is NotFound', () async {
+      expect(
+        (await FakeJobStore().finish(const JobId('missing'), state: .done)).issuesOrNull!.single.code,
+        'cadence.not_found',
+      );
     });
   });
 }

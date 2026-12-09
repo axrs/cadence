@@ -66,13 +66,15 @@ void main() {
 
   test('SqsJobMessage gives back the job that it encoded', () {
     final back = (SqsJobMessage.decode(SqsJobMessage.encode(job('ok'))) as Pass<QueuedJob>).value;
-    expect(back.jobId, 'job_ok');
-    expect(back.input, 'ok');
-    expect(back.requestId, 'req_1');
+    expect((back.jobId, back.input, back.requestId), ('job_ok', 'ok', 'req_1'));
     expect(back.scheduledFor, DateTime.utc(2026, 12, 9, 3));
-    expect(SqsJobMessage.decode('not json'), isA<Fail<QueuedJob>>());
-    expect(SqsJobMessage.decode('{"jobId": "j"}'), isA<Fail<QueuedJob>>());
   });
+
+  for (final (name, text) in [('a text that is not JSON', 'not json'), ('a job with no name', '{"jobId": "j"}')]) {
+    test('SqsJobMessage gives a Fail for $name', () {
+      expect(SqsJobMessage.decode(text), isA<Fail<QueuedJob>>());
+    });
+  }
 
   group('answerSqsBatch', () {
     late JobRunner<String, String> runner;

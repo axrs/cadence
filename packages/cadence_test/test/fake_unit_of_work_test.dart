@@ -63,16 +63,24 @@ void main() {
     app = MkApp(routes: [route], deps: deps, work: work);
   });
 
-  test('each request begins one work, which commits below 400 and rolls back for a problem', () async {
-    deps.products
-      ..next(MkReply.pass('Lamp'))
-      ..next(MkReply.fail(const NotFound('product', id: 'p2')));
-    expect(await app.send(MkRequest.get('/products/p1')), hasStatus(204));
-    expect(await app.send(MkRequest.get('/products/p2')), hasStatus(404));
-    expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
-    expect([for (final w in work.works) w.id], ['req_1', 'req_2']);
-    expect(work.verify(), isPass());
-    expect(deps.products, allAnswersUsed);
+  group('a request that passes and a request with a problem', () {
+    setUp(() async {
+      deps.products
+        ..next(MkReply.pass('Lamp'))
+        ..next(MkReply.fail(const NotFound('product', id: 'p2')));
+      expect(await app.send(MkRequest.get('/products/p1')), hasStatus(204));
+      expect(await app.send(MkRequest.get('/products/p2')), hasStatus(404));
+    });
+
+    test('each begin one work, which commits below 400 and rolls back for a problem', () {
+      expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
+      expect(work.works.map((w) => w.id), ['req_1', 'req_2']);
+    });
+
+    test('use each work and each answer', () {
+      expect(work.verify(), isPass());
+      expect(deps.products, allAnswersUsed);
+    });
   });
 
   test('sendConcurrently interleaves the requests, and each request has its own work', () async {
@@ -81,7 +89,7 @@ void main() {
     expect(responses, everyElement(hasStatus(204)));
     expect(work.log.take(2), ['begin#1', 'begin#2']);
     expect(work.log, unorderedEquals(['begin#1', 'begin#2', 'commit#1', 'commit#2']));
-    expect([for (final w in work.works) w.id], ['req_1', 'req_2']);
+    expect(work.works.map((w) => w.id), ['req_1', 'req_2']);
     expect(work.verify(), isPass());
   });
 

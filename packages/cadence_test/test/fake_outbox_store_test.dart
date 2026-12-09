@@ -35,15 +35,22 @@ void main() {
     return [for (final entry in claimed) (entry.envelope.effectId, entry.attempt)];
   }
 
-  test('append adds pending entries, and refuses an effect id that is already there', () async {
+  test('append adds pending entries', () async {
     expect(await outbox.append([_envelope('a'), _envelope('b')]), isPass());
     expect(outbox.pending.map((record) => record.envelope.effectId), ['a', 'b']);
     expect(outbox.log, ['append ProductCreated a', 'append ProductCreated b']);
-
-    expect(await outbox.append([_envelope('c'), _envelope('a')]), isFail(hasIssue(code: 'cadence.conflict')));
-    expect(await outbox.append([_envelope('d'), _envelope('d')]), isFail(hasIssue(code: 'cadence.conflict')));
-    expect(outbox.records, hasLength(2), reason: 'a refused append adds no entry');
   });
+
+  for (final (name, ids) in [
+    ('an effect id that is already there', ['c', 'a']),
+    ('an effect id two times in one call', ['d', 'd']),
+  ]) {
+    test('append refuses $name, and adds no entry', () async {
+      await outbox.append([_envelope('a'), _envelope('b')]);
+      expect(await outbox.append(ids.map(_envelope).toList()), isFail(hasIssue(code: 'cadence.conflict')));
+      expect(outbox.records, hasLength(2));
+    });
+  }
 
   test('claim gives the entries in the sequence of their record time, with a maximum of limit', () async {
     await outbox.append([
@@ -91,16 +98,24 @@ void main() {
     expect((again.attempt, again.issues), (2, failure), reason: 'the eager grace applies only before the first claim');
   });
 
-  test('a delivered entry and a dead entry are not claimed again; a dead entry keeps its issues', () async {
-    await outbox.append([_envelope('a'), _envelope('b')]);
-    await claim();
-    expect(await outbox.delivered(const EffectId('a')), isPass());
-    expect(await outbox.dead(const EffectId('b'), issues: Issues.single(const NotFound('product'))), isPass());
-    clock.advance(_lease);
-    expect(await claim(), isEmpty);
-    expect(outbox.withStatus(.delivered).single.envelope.effectId, 'a');
-    expect(outbox.withStatus(.dead).single.issues, isNotNull);
-    expect(outbox.log.skip(2), ['claim 2', 'delivered a', 'dead b', 'claim 0']);
+  group('a delivered entry and a dead entry', () {
+    setUp(() async {
+      await outbox.append([_envelope('a'), _envelope('b')]);
+      await claim();
+      expect(await outbox.delivered(const EffectId('a')), isPass());
+      expect(await outbox.dead(const EffectId('b'), issues: Issues.single(const NotFound('product'))), isPass());
+      clock.advance(_lease);
+    });
+
+    test('are not claimed again', () async {
+      expect(await claim(), isEmpty);
+      expect(outbox.log.skip(2), ['claim 2', 'delivered a', 'dead b', 'claim 0']);
+    });
+
+    test('keep their status, and a dead entry keeps its issues', () {
+      expect(outbox.withStatus(.delivered).single.envelope.effectId, 'a');
+      expect(outbox.withStatus(.dead).single.issues, isNotNull);
+    });
   });
 
   test('failNext makes the next call fail, and the call does not change the store', () async {

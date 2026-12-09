@@ -82,9 +82,10 @@ void main() {
 
   test('expectBoundedCardinality fails for a dimension with more values than the maximum', () {
     final telemetry = MkTelemetry();
-    for (var i = 0; i < 3; i++) {
-      telemetry.export.record(Metric('jobs.run', .counter, 1, dimensions: {'job': 'job_$i'}));
-    }
+    List.generate(
+      3,
+      (i) => Metric('jobs.run', .counter, 1, dimensions: {'job': 'job_$i'}),
+    ).forEach(telemetry.export.record);
     expectBoundedCardinality(telemetry, maxValues: 3);
     expect(
       () => expectBoundedCardinality(telemetry, maxValues: 2),

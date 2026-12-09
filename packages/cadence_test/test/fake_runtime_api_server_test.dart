@@ -38,35 +38,44 @@ void main() {
   });
   tearDown(() => server.stop());
 
-  test('the runtime gets each event over HTTP, waits for the next, and stops when the server stops', () async {
-    final client = HttpLambdaRuntimeClient(server.api!);
-    addTearDown(client.close);
-    final serving = LambdaRuntime(client).serve(init: () => Pass(helloApp()));
+  group('a runtime over HTTP', () {
+    late Future<Checked<void>> serving;
+    setUp(() {
+      final client = HttpLambdaRuntimeClient(server.api!);
+      addTearDown(client.close);
+      serving = LambdaRuntime(client).serve(init: () => Pass(helloApp()));
+    });
 
-    final ok = server.enqueue(
-      await MkEvents.apiGatewayV2(MkRequest.get('/hello')),
-      traceId: 'Root=1-5759e988-bd862e3fe1be46a994272793',
-    );
-    final answer = (await server.result(ok) as Pass<MkInvocationResult>).value;
-    expect((answer.payload! as Map<String, Object?>)['statusCode'], 204);
-    expect(answer.failed, isFalse);
+    test('gets an event and sends the answer of the app', () async {
+      final ok = server.enqueue(
+        await MkEvents.apiGatewayV2(MkRequest.get('/hello')),
+        traceId: 'Root=1-5759e988-bd862e3fe1be46a994272793',
+      );
+      final answer = (await server.result(ok) as Pass<MkInvocationResult>).value;
+      expect(((answer.payload! as Map<String, Object?>)['statusCode'], answer.failed), (204, false));
+    });
 
-    // The runtime waits in `next` until there is an event.
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    final bad = server.enqueue({'Records': <Object?>[]});
-    final error = (await server.result(bad) as Pass<MkInvocationResult>).value.error!;
-    expect(error.type, 'Runtime.InvocationError');
-    expect(error.message, contains('No event format'));
+    test('waits in next for an event, and sends the error of a bad event', () async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final bad = server.enqueue({'Records': <Object?>[]});
+      final error = (await server.result(bad) as Pass<MkInvocationResult>).value.error!;
+      expect(error.type, 'Runtime.InvocationError');
+      expect(error.message, contains('No event format'));
+    });
 
-    await server.stop();
-    expect(await serving, isA<Fail<void>>());
-    // The last `next` can come before or after the stop.
-    expect(server.log.take(4), [
-      'GET /invocation/next',
-      'POST /invocation/request-1/response',
-      'GET /invocation/next',
-      'POST /invocation/request-2/error',
-    ]);
+    test('stops with a Fail when the server stops', () async {
+      await server.result(server.enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/hello'))));
+      await server.result(server.enqueue({'Records': <Object?>[]}));
+      await server.stop();
+      expect(await serving, isA<Fail<void>>());
+      // The last `next` can come before or after the stop.
+      expect(server.log.take(4), [
+        'GET /invocation/next',
+        'POST /invocation/request-1/response',
+        'GET /invocation/next',
+        'POST /invocation/request-2/error',
+      ]);
+    });
   });
 
   test('an init error comes to initError', () async {

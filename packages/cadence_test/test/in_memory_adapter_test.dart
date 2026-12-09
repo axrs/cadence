@@ -48,6 +48,21 @@ Route<Object?, Object?> route(HttpMethod method) => Route.of(
 
 RawRequest raw(MkRequest request) => request.toRaw().valueOrNull!;
 
+/// Builds an app with the route of a purge, whose handler and effect write to [log].
+App<Object?, Object?> _purgeApp(List<String> log) => App.build<Object?, Object?>(
+  routes: [Route<Object?, Object?>.of(purgeRoute.endpoint, (_) => PurgeHandler(log))],
+  root: log,
+  work: const UnitOfWork.none(reason: 'a test of the adapter'),
+  effects: EffectHandling(
+    registry: EffectRegistry<Object?>([
+      EffectRoute.afterCommit<Purged, Object?>(
+        handle: (effect, ctx, _) => purgeEffects.routes.single.handle(effect, ctx, log),
+      ),
+    ]),
+  ),
+  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+).valueOrNull!;
+
 void main() {
   runAdapterConformance('InMemoryAdapter', InMemoryAdapter.new);
 
@@ -96,21 +111,7 @@ void main() {
     test('gives the response first, then does the after-response work in a later event', () async {
       final log = <String>[];
       final effects = InMemoryAdapter();
-      await effects.start(
-        App.build<Object?, Object?>(
-          routes: [Route<Object?, Object?>.of(purgeRoute.endpoint, (_) => PurgeHandler(log))],
-          root: log,
-          work: const UnitOfWork.none(reason: 'a test of the adapter'),
-          effects: EffectHandling(
-            registry: EffectRegistry<Object?>([
-              EffectRoute.afterCommit<Purged, Object?>(
-                handle: (effect, ctx, _) => purgeEffects.routes.single.handle(effect, ctx, log),
-              ),
-            ]),
-          ),
-          observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
-        ).valueOrNull!,
-      );
+      await effects.start(_purgeApp(log));
       final response = await effects.send(raw(MkRequest.get('/purge/home')));
       expect(response.status, 204);
       expect(log, ['handle home']);

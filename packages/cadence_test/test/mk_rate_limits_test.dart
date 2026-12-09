@@ -36,6 +36,15 @@ MkApp<String> appWith(
   authenticator: authenticator,
 );
 
+/// Sends the [request] [count] times to [app], one after the other, and gives the statuses.
+Future<List<int>> statuses(MkApp<String> app, int count, MkRequest request) async {
+  final sent = <int>[];
+  for (var i = 0; i < count; i++) {
+    sent.add((await app.send(request)).status);
+  }
+  return sent;
+}
+
 void main() {
   test('the limits of the app count each MkRequest by its client address, and strict mode accepts the 429', () async {
     final app = appWith([get('/a')], rateLimits: MkRateLimits(defaults: const [perIp]));
@@ -48,38 +57,38 @@ void main() {
     expectRateLimitHeaders(app);
   });
 
-  test('the windows use the clock of the app, and reset removes all counts', () async {
-    final app = appWith([
-      get('/a', limits: const [perIp]),
-    ]);
-    for (var i = 0; i < 2; i++) {
-      await app.send(MkRequest.get('/a'));
-    }
-    expect(await app.send(MkRequest.get('/a')), hasStatus(429));
-    app.clock.advance(const Duration(minutes: 1));
-    expect(await app.send(MkRequest.get('/a')), hasStatus(204));
-    await app.send(MkRequest.get('/a'));
-    app.rateLimits.reset();
-    expect(await app.send(MkRequest.get('/a')), hasStatus(204));
+  group('a limit of 2 by IP', () {
+    late MkApp<String> app;
+    setUp(() async {
+      app = appWith([
+        get('/a', limits: const [perIp]),
+      ]);
+      expect(await statuses(app, 3, MkRequest.get('/a')), [204, 204, 429]);
+    });
+
+    test('the window uses the clock of the app', () async {
+      app.clock.advance(const Duration(minutes: 1));
+      expect(await app.send(MkRequest.get('/a')), hasStatus(204));
+    });
+
+    test('reset removes all counts', () async {
+      app.rateLimits.reset();
+      expect(await app.send(MkRequest.get('/a')), hasStatus(204));
+    });
   });
 
   test('MkRateLimits.none turns off the limits of each endpoint', () async {
     final app = appWith([
       get('/a', limits: const [perIp]),
     ], rateLimits: MkRateLimits.none(reason: 'a test'));
-    for (var i = 0; i < 4; i++) {
-      expect(await app.send(MkRequest.get('/a')), hasStatus(204));
-    }
+    expect(await statuses(app, 4, MkRequest.get('/a')), List.filled(4, 204));
   });
 
   test('requests with no client address share one counter of a limit by IP', () async {
     final app = appWith([
       get('/a', limits: const [perIp]),
     ]);
-    final statuses = [
-      for (var i = 0; i < 4; i++) (await app.send(MkRequest.get('/a').from(null))).status,
-    ];
-    expect(statuses, contains(429));
+    expect(await statuses(app, 4, MkRequest.get('/a').from(null)), contains(429));
   });
 
   test('expectRateLimitHeaders fails if the app sent no response for an endpoint with limits', () async {

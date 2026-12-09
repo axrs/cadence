@@ -99,27 +99,37 @@ void main() {
   });
 
   group('MkRequest.multipart', () {
-    test('encodes files, texts, numbers, lists and JSON, and skips null', () async {
-      final raw = MkRequest.multipart(HttpMethod.post, '/forms', {
-        'file': MkFile.text('a,b\n', filename: 'my "list".csv', type: 'text/csv'),
-        'count': 2,
-        'tags': ['a', 'b'],
-        'json': {'note': 'hi'},
-        'none': null,
-      }, boundary: 'b0').toRaw().valueOrNull!;
-      expect(raw.headers.first('content-type'), 'multipart/form-data; boundary=b0');
-      final bytes = (await raw.body.bytes(limit: 1 << 20)).valueOrNull!;
-      final decoded = const MultipartCodec().decode(
-        bytes,
-        parameters: const {'boundary': 'b0'},
-      );
-      final data = decoded.valueOrNull! as Map<String, Object?>;
-      expect(data['count'], '2');
-      expect(data['tags'], ['a', 'b']);
-      expect(data['note'], 'hi');
-      expect(data.containsKey('none'), isFalse);
-      final file = data['file']! as DataFile;
-      expect((file.filename, file.declaredType, utf8.decode(file.bytes!)), ('my "list".csv', 'text/csv', 'a,b\n'));
+    group('with files, texts, numbers, lists, JSON and null', () {
+      late RawRequest raw;
+      late Map<String, Object?> data;
+      setUp(() async {
+        raw = MkRequest.multipart(HttpMethod.post, '/forms', {
+          'file': MkFile.text('a,b\n', filename: 'my "list".csv', type: 'text/csv'),
+          'count': 2,
+          'tags': ['a', 'b'],
+          'json': {'note': 'hi'},
+          'none': null,
+        }, boundary: 'b0').toRaw().valueOrNull!;
+        final bytes = (await raw.body.bytes(limit: 1 << 20)).valueOrNull!;
+        data =
+            const MultipartCodec().decode(bytes, parameters: const {'boundary': 'b0'}).valueOrNull!
+                as Map<String, Object?>;
+      });
+
+      test('gives the content type with the boundary', () {
+        expect(raw.headers.first('content-type'), 'multipart/form-data; boundary=b0');
+      });
+
+      test('encodes a number, a list and JSON, and skips null', () {
+        expect((data['count'], data['note']), ('2', 'hi'));
+        expect(data['tags'], ['a', 'b']);
+        expect(data.containsKey('none'), isFalse);
+      });
+
+      test('encodes a file with its name, its type and its bytes', () {
+        final file = data['file']! as DataFile;
+        expect((file.filename, file.declaredType, utf8.decode(file.bytes!)), ('my "list".csv', 'text/csv', 'a,b\n'));
+      });
     });
   });
 
@@ -137,14 +147,21 @@ void main() {
       expect(zlib.decode(_chunk(png, 'IDAT')), hasLength(200 * (1 + 200 * 3)));
     });
 
-    test('each sample sniffs as its type', () {
-      for (final type in ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'application/zip']) {
-        expect(sniffMediaType(MkFile.sample(type)), type, reason: type);
-      }
-      expect(sniffMediaType(MkFile.sample('application/gzip')), 'application/gzip');
-      expect(sniffMediaType(MkFile.sample('text/csv')), 'text/plain');
-      expect(sniffMediaType(MkFile.sample('application/x-unknown')), 'application/octet-stream');
-    });
+    for (final (type, sniffed) in [
+      ('image/png', 'image/png'),
+      ('image/jpeg', 'image/jpeg'),
+      ('image/gif', 'image/gif'),
+      ('image/webp', 'image/webp'),
+      ('application/pdf', 'application/pdf'),
+      ('application/zip', 'application/zip'),
+      ('application/gzip', 'application/gzip'),
+      ('text/csv', 'text/plain'),
+      ('application/x-unknown', 'application/octet-stream'),
+    ]) {
+      test('the sample of $type sniffs as $sniffed', () {
+        expect(sniffMediaType(MkFile.sample(type)), sniffed);
+      });
+    }
 
     test('disguised declares one type and has the bytes of another', () {
       final file = MkFile.disguised(as: 'image/png', actually: 'application/pdf');

@@ -22,6 +22,52 @@ final class Save extends StoreCall {
 
 Matcher findOf(String id) => isA<Find>().having((c) => c.id, 'id', id);
 
+/// Gives the answers of [count] calls of [mk], one after the other.
+Future<List<String>> replies(MkQueue<StoreCall, String> mk, int count) async {
+  final answers = <String>[];
+  for (var i = 0; i < count; i++) {
+    answers.add(await mk.reply(Find('$i')));
+  }
+  return answers;
+}
+
+/// The report of a queue with an answer of each state, and a call with a condition that throws.
+const describedScenario = '''
+MkQueue<StoreCall, String> scenario: 6 answers (4 not used), 3 calls (1 with no match)
+Answers:
+  #1 [USED 1/1] value(used)
+     when: <Instance of 'Save'>
+  #2 [PARTLY USED 1/3] value(partly)
+     when: <Instance of 'Find'>
+  #3 [NOT USED 0/1] value(not used)
+     when: <Instance of 'Find'> with `id`: '9'
+  #4 [NEVER 0/0] value(never)
+     when: anything
+  #5 [NOT USED 0/any] value(any)
+     when: <Instance of 'Find'> with `id`: 'x'
+  #6 [NOT USED 0/1] value(broken)
+     when: broken
+Calls:
+  1. Save(1) -> #1
+  2. Find(2) -> #2
+  3. Save(3) -> CONDITION FAILED: Bad state: boom''';
+
+/// The steps that the verbose log writes, with no name of the queue.
+const verboseSteps = [
+  'added answer #1: value(save), count 1',
+  "  when: <Instance of 'Save'>",
+  'added answer #2: value(find), count 0 (from -1)',
+  '  when: anything',
+  'call #1: Save(1)',
+  '  answer #1 matches: value(save), used 1/1',
+  'call #2: Find(2)',
+  '  answer #1 skipped: used 1/1',
+  '  answer #2 skipped: count is 0',
+  '  no answer matches',
+  'take: Save(1), 0 left',
+  'takeAll: no call got an answer that is anything',
+];
+
 void main() {
   group('MkQueue', () {
     test('gives the answers in the sequence of next', () async {
@@ -46,12 +92,12 @@ void main() {
       final mk = MkQueue<StoreCall, String>()
         ..next(const MkReply.value('twice'), count: 2)
         ..next(const MkReply.value('then'));
-      expect([for (var i = 0; i < 3; i++) await mk.reply(Find('$i'))], ['twice', 'twice', 'then']);
+      expect(await replies(mk, 3), ['twice', 'twice', 'then']);
     });
 
     test('a null count agrees each time', () async {
       final mk = MkQueue<StoreCall, String>()..next(const MkReply.value('always'), count: null);
-      expect([for (var i = 0; i < 5; i++) await mk.reply(Find('$i'))], List.filled(5, 'always'));
+      expect(await replies(mk, 5), List.filled(5, 'always'));
     });
 
     test('a count of 0 or less never agrees', () async {
@@ -167,9 +213,9 @@ void main() {
       final mk = MkQueue<StoreCall, String>()
         ..next(const MkReply.value('a'), condition: isA<Find>(), count: null)
         ..next(const MkReply.value('b'), condition: isA<Save>(), count: null);
-      for (final call in [Find('1'), Save('2'), Find('3')]) {
-        await mk.reply(call);
-      }
+      await mk.reply(Find('1'));
+      await mk.reply(Save('2'));
+      await mk.reply(Find('3'));
       expect(mk.takeAll(answer: equals('a')).valueOrNull?.toString(), '[Find(1), Find(3)]');
       expect(mk.takeAll(answer: equals('a')).isFail, isTrue);
       expect(mk.takeAll().valueOrNull?.toString(), '[Save(2)]');
@@ -216,25 +262,7 @@ Calls:
       await mk.reply(Save('1'));
       await mk.reply(Find('2'));
       await expectLater(mk.reply(Save('3')), throwsStateError);
-      expect(mk.describe(), '''
-MkQueue<StoreCall, String> scenario: 6 answers (4 not used), 3 calls (1 with no match)
-Answers:
-  #1 [USED 1/1] value(used)
-     when: <Instance of 'Save'>
-  #2 [PARTLY USED 1/3] value(partly)
-     when: <Instance of 'Find'>
-  #3 [NOT USED 0/1] value(not used)
-     when: <Instance of 'Find'> with `id`: '9'
-  #4 [NEVER 0/0] value(never)
-     when: anything
-  #5 [NOT USED 0/any] value(any)
-     when: <Instance of 'Find'> with `id`: 'x'
-  #6 [NOT USED 0/1] value(broken)
-     when: broken
-Calls:
-  1. Save(1) -> #1
-  2. Find(2) -> #2
-  3. Save(3) -> CONDITION FAILED: Bad state: boom''');
+      expect(mk.describe(), describedScenario);
     });
 
     test('debugPrint writes the report to the log', () {
@@ -255,20 +283,7 @@ Calls:
       mk
         ..take()
         ..takeAll();
-      expect(lines.map((line) => line.replaceFirst('[MkQueue<StoreCall, String>] ', '')), [
-        'added answer #1: value(save), count 1',
-        "  when: <Instance of 'Save'>",
-        'added answer #2: value(find), count 0 (from -1)',
-        '  when: anything',
-        'call #1: Save(1)',
-        '  answer #1 matches: value(save), used 1/1',
-        'call #2: Find(2)',
-        '  answer #1 skipped: used 1/1',
-        '  answer #2 skipped: count is 0',
-        '  no answer matches',
-        'take: Save(1), 0 left',
-        'takeAll: no call got an answer that is anything',
-      ]);
+      expect(lines.map((line) => line.replaceFirst('[MkQueue<StoreCall, String>] ', '')), verboseSteps);
       expect(lines.every((line) => line.startsWith('[MkQueue<StoreCall, String>] ')), isTrue);
     });
 

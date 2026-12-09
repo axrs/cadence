@@ -8,11 +8,15 @@ import 'package:test/test.dart';
 import 'support/products_app.dart';
 
 void main() {
-  test('a 200 has the status, the headers, the media type and the decoded Data', () async {
+  test('a 200 has the status, the headers and the media type', () async {
     final res = await send(MkRequest.get('/products/prd_1'));
     expect(res.status, 200);
     expect(res.headers.first('x-request-id'), 'req_test');
     expect(res.contentType?.essence, 'application/json');
+  });
+
+  test('a 200 has the decoded Data, no issues, and the trace', () async {
+    final res = await send(MkRequest.get('/products/prd_1'));
     expect(res.data, {'id': 'prd_1', 'name': 'Lamp'});
     expect(res.issues, isNull);
     expect(res.trace.terminalNode, Node.toContent);
@@ -44,29 +48,31 @@ void main() {
     expect((product.id, product.name), ('prd_1', 'Lamp'));
   });
 
-  test('a 404 problem has its Data, and the typed issues of the node that ended the request', () async {
+  test('a 404 problem has its Data', () async {
     final res = await send(MkRequest.get('/products/prd_404'));
-    expect(res.status, 404);
-    expect(res.contentType?.essence, 'application/problem+json');
+    expect((res.status, res.contentType?.essence), (404, 'application/problem+json'));
     expect((res.data! as Map)['status'], 404);
-    final issue = res.issues!.single;
+    expect(res.as(Product.contract).isFail, isTrue);
+  });
+
+  test('a 404 problem has the typed issues of the node that ended the request', () async {
+    final issue = (await send(MkRequest.get('/products/prd_404'))).issues!.single;
     expect(issue.kind, isA<NotFound>());
     expect((issue.kind as NotFound).id, 'prd_404');
-    expect(res.as(Product.contract).isFail, isTrue);
   });
 
   test('a 422 has every issue, and the issues agree with the problem body', () async {
     final res = await send(MkRequest.get('/products/nope?limit=99'));
     expect(res.status, 422);
-    expect([for (final issue in res.issues!) issue.pointer], ['/path/id', '/query/limit']);
-    final body = [for (final issue in (res.data! as Map)['issues'] as List) (issue as Map)['code']];
-    expect([for (final issue in res.issues!) issue.code], body);
+    expect(res.issues!.map((issue) => issue.pointer), ['/path/id', '/query/limit']);
+    final body = ((res.data! as Map)['issues'] as List).map((issue) => (issue as Map)['code']);
+    expect(res.issues!.map((issue) => issue.code), body);
   });
 
   test('an internal issue is cadence.internal, as the client sees it', () async {
     final res = await send(MkRequest.get('/products/prd_500'));
     expect(res.status, 500);
-    expect([for (final issue in res.issues!) issue.code], ['cadence.internal']);
+    expect(res.issues!.map((issue) => issue.code), ['cadence.internal']);
     final full = res.trace.steps.whereType<NodeVisited>().last.issues!;
     expect(full.single.code, 'cadence.contract_violation');
   });

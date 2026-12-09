@@ -47,18 +47,30 @@ void main() {
     expect(app.logs, contains(hasLog(message: startsWith('204 at'))));
   });
 
-  test('hasLog fails for another level, another message or a field with another value or no value', () {
+  group('a record of a warning', () {
     final logs = MkLogger(clock: () => DateTime.utc(2026, 12, 8));
     logs.logger.warn('note.slow', fields: {'ms': 900});
     final record = logs.records.single;
-    expect(record, hasLog(level: LogLevel.warn, message: 'note.slow', fields: {'ms': greaterThan(500)}));
-    expect(record, isNot(hasLog(level: LogLevel.info)));
-    expect(record, isNot(hasLog(message: 'note.read')));
-    expect(record, isNot(hasLog(fields: {'ms': 100})));
-    expect(record, isNot(hasLog(fields: {'missing': null})));
-    expect(record.time, '2026-12-08T00:00:00.000Z');
-    expect(record['ms'], 900);
-    expect('$record', record.line);
+
+    test('agrees with hasLog of its level, its message and a matcher of a field', () {
+      expect(record, hasLog(level: LogLevel.warn, message: 'note.slow', fields: {'ms': greaterThan(500)}));
+    });
+
+    for (final (name, matcher) in [
+      ('another level', hasLog(level: LogLevel.info)),
+      ('another message', hasLog(message: 'note.read')),
+      ('a field with another value', hasLog(fields: {'ms': 100})),
+      ('a field with no value', hasLog(fields: {'missing': null})),
+    ]) {
+      test('does not agree with hasLog of $name', () {
+        expect(record, isNot(matcher));
+      });
+    }
+
+    test('gives the time, the fields and the line', () {
+      expect((record.time, record['ms']), ('2026-12-08T00:00:00.000Z', 900));
+      expect('$record', record.line);
+    });
   });
 
   test('hasLog describes what it expects and the line that it got', () {

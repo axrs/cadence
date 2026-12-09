@@ -24,23 +24,37 @@ final class _Read extends ActionHandler<String> {
 }
 
 void main() {
-  test('MkMetrics gets the standard metrics of the app, and the matchers sum each entry of a name', () async {
-    final metrics = MkMetrics();
-    final app = MkApp<String>(
-      routes: [Route.of(_getNote, (_) => const _Read())],
-      deps: 'deps',
-      observability: Observability(metrics: metrics),
-    );
-    await app.send(MkRequest.get('/notes/n_1'));
-    await app.send(MkRequest.get('/notes/n_2'));
-    await app.send(MkRequest.get('/other'));
+  group('MkMetrics of an app after three requests', () {
+    late MkMetrics metrics;
+    setUp(() async {
+      metrics = MkMetrics();
+      final app = MkApp<String>(
+        routes: [Route.of(_getNote, (_) => const _Read())],
+        deps: 'deps',
+        observability: Observability(metrics: metrics),
+      );
+      await app.send(MkRequest.get('/notes/n_1'));
+      await app.send(MkRequest.get('/notes/n_2'));
+      await app.send(MkRequest.get('/other'));
+    });
 
-    expect(metrics, hasTimer(StandardMetrics.duration, count: 3));
-    expect(metrics, hasTimer(StandardMetrics.duration, count: 2, dimensions: {'route': '/notes/:id', 'status': '2xx'}));
-    expect(metrics, hasTimer(StandardMetrics.duration, count: greaterThan(0), dimensions: {'status': '4xx'}));
-    expect(metrics, isNot(hasTimer(StandardMetrics.duration, dimensions: {'status': '5xx'})));
-    expect(metrics, hasMeter(StandardMetrics.versionUsed, count: 2, dimensions: {'endpoint': 'GetNote'}));
-    expect(metrics, isNot(hasMeter('notes.read')));
+    test('hasTimer sums each entry of a name', () {
+      expect(metrics, hasTimer(StandardMetrics.duration, count: 3));
+    });
+
+    test('hasTimer sums the entries with the dimensions', () {
+      expect(
+        metrics,
+        hasTimer(StandardMetrics.duration, count: 2, dimensions: {'route': '/notes/:id', 'status': '2xx'}),
+      );
+      expect(metrics, hasTimer(StandardMetrics.duration, count: greaterThan(0), dimensions: {'status': '4xx'}));
+      expect(metrics, isNot(hasTimer(StandardMetrics.duration, dimensions: {'status': '5xx'})));
+    });
+
+    test('hasMeter reads the meters of the standard metrics', () {
+      expect(metrics, hasMeter(StandardMetrics.versionUsed, count: 2, dimensions: {'endpoint': 'GetNote'}));
+      expect(metrics, isNot(hasMeter('notes.read')));
+    });
   });
 
   test('the matchers read counters, histograms and gauges, and MkMetrics moves the rates with its clock', () {

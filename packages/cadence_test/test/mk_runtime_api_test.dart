@@ -13,34 +13,50 @@ Future<Checked<LambdaReply>> echo(List<String> after, Invocation invocation) asy
 
 void main() {
   group('the sequence diagram of the loop (07)', () {
-    test('init runs one time, then each invocation is next, response and the work after the response', () async {
-      final api = MkRuntimeApi()
-        ..enqueue({'say': 'a'})
-        ..enqueue({'say': 'b'});
-      final after = <String>[];
-      var inits = 0;
-      final result = await LambdaRuntime(api).serveInvocations<List<String>>(
-        init: () {
-          inits++;
-          return Pass(after);
-        },
-        handle: echo,
-      );
+    group('with two invocations', () {
+      late MkRuntimeApi api;
+      late List<String> after;
+      late int inits;
+      late Checked<void> result;
+      setUp(() async {
+        api = MkRuntimeApi()
+          ..enqueue({'say': 'a'})
+          ..enqueue({'say': 'b'});
+        after = <String>[];
+        inits = 0;
+        result = await LambdaRuntime(api).serveInvocations<List<String>>(
+          init: () {
+            inits++;
+            return Pass(after);
+          },
+          handle: echo,
+        );
+      });
 
-      expect(inits, 1);
-      expect(api.log, [
-        'GET /invocation/next',
-        'POST /invocation/request-1/response',
-        'GET /invocation/next',
-        'POST /invocation/request-2/response',
-        'GET /invocation/next',
-      ]);
-      expect(after, ['after request-1', 'after request-2']);
-      expect(api.takeResponse(), isA<Pass<Map<String, Object?>>>().having((p) => p.value, 'value', {'said': 'a'}));
-      expect((api.takeResponse() as Pass<Map<String, Object?>>).value, {'said': 'b'});
-      expect(api.takeResponse(), isA<Fail<Map<String, Object?>>>());
-      expect(api.pending, 0);
-      expect(result, isA<Fail<void>>());
+      test('init runs one time, and the loop ends with a Fail when no event is left', () {
+        expect((inits, api.pending), (1, 0));
+        expect(result, isA<Fail<void>>());
+      });
+
+      test('each invocation is next, then response', () {
+        expect(api.log, [
+          'GET /invocation/next',
+          'POST /invocation/request-1/response',
+          'GET /invocation/next',
+          'POST /invocation/request-2/response',
+          'GET /invocation/next',
+        ]);
+      });
+
+      test('the work after the response runs for each invocation', () {
+        expect(after, ['after request-1', 'after request-2']);
+      });
+
+      test('the responses come in the sequence of the invocations', () {
+        expect(api.takeResponse(), isA<Pass<Map<String, Object?>>>().having((p) => p.value, 'value', {'said': 'a'}));
+        expect((api.takeResponse() as Pass<Map<String, Object?>>).value, {'said': 'b'});
+        expect(api.takeResponse(), isA<Fail<Map<String, Object?>>>());
+      });
     });
 
     test('an event that the handle cannot decode goes to /invocation/{id}/error, and the loop goes on', () async {
@@ -129,7 +145,7 @@ void main() {
       expect(api.takeInitError(), isA<Fail<LambdaError>>());
     });
 
-    test('a streamed response keeps its content type and every byte, and a failed body gives a Fail', () async {
+    test('a streamed response keeps its content type and every byte', () async {
       final api = MkRuntimeApi();
       await api.stream(
         'request-1',
@@ -141,16 +157,17 @@ void main() {
       );
       expect(api.log, ['POST /invocation/request-1/response']);
       final (:requestId, :contentType, :bytes) = (api.takeStream() as Pass<StreamedResponse>).value;
-      expect(
-        [requestId, contentType, bytes],
-        [
-          'request-1',
-          'text/plain',
-          [1, 2, 3],
-        ],
-      );
+      expect((requestId, contentType), ('request-1', 'text/plain'));
+      expect(bytes, [1, 2, 3]);
       expect(api.takeStream(), isA<Fail<StreamedResponse>>());
-      final failed = await api.stream('request-2', Stream.error(StateError('broken')), contentType: 'text/plain');
+    });
+
+    test('a streamed response with a failed body gives a Fail', () async {
+      final failed = await MkRuntimeApi().stream(
+        'request-2',
+        Stream.error(StateError('broken')),
+        contentType: 'text/plain',
+      );
       expect((failed as Fail<void>).issues.single.kind, isA<Unavailable>());
     });
   });

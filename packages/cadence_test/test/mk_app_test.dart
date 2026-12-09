@@ -153,17 +153,31 @@ void main() {
     expect(MkApp.of(built).app.maxEffects, 5);
   });
 
-  test('MkApp.of tests an app whose root is not its dependencies', () async {
-    final work = RootWork(unbound: Deps.new);
-    final tenant = Root('b');
-    final built = rootApp(work, tenant: tenant);
-    final app = MkApp.of(built);
-    expect(app.deps.root, same(built.root));
-    expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
-    expect((await app.send(MkRequest.get('/products/prd_1').header('x-tenant', 'b'))).status, 200);
-    expect(work.roots, ['a', 'b']);
-    expect(built.root.log, ['GetProduct', 'GetProduct']);
-    expect(work.inner.works.map((work) => work.options.isolation), everyElement(Isolation.serializable));
+  group('MkApp.of with an app whose root is not its dependencies', () {
+    late RootWork work;
+    late App<Root, Deps> built;
+    late MkApp<Deps> app;
+    setUp(() {
+      work = RootWork(unbound: Deps.new);
+      built = rootApp(work, tenant: Root('b'));
+      app = MkApp.of(built);
+    });
+
+    test('keeps the root of the app', () {
+      expect(app.deps.root, same(built.root));
+    });
+
+    test('runs each request with the root of its tenant', () async {
+      expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
+      expect((await app.send(MkRequest.get('/products/prd_1').header('x-tenant', 'b'))).status, 200);
+      expect(work.roots, ['a', 'b']);
+      expect(built.root.log, ['GetProduct', 'GetProduct']);
+    });
+
+    test('keeps the options of the work of the app', () async {
+      await app.send(MkRequest.get('/products/prd_1'));
+      expect(work.inner.works.map((work) => work.options.isolation), everyElement(Isolation.serializable));
+    });
   });
 
   test('MkApp.of needs an unbound function if the root of the app is not its dependencies', () async {
@@ -186,24 +200,38 @@ void main() {
     expect(log, ['handle home', 'purge home']);
   });
 
-  test('in the deferred mode, send returns first, and settle runs the work in the sequence of the requests', () async {
-    final log = <String>[];
-    final app = MkApp<List<String>>(
-      routes: [purgeRoute],
-      deps: log,
-      work: const UnitOfWork.none(reason: 'a test of the effects'),
-      effects: EffectHandling(registry: purgeEffects),
-      afterResponse: .deferred,
-    );
-    expect(await app.send(MkRequest.get('/purge/home')), hasStatus(204));
-    expect(await app.send(MkRequest.get('/purge/about')), hasStatus(204));
-    expect(log, ['handle home', 'handle about']);
-    expect(app.pending, 2);
-    await app.settle();
-    expect(log, ['handle home', 'handle about', 'purge home', 'purge about']);
-    expect(app.pending, 0);
-    await app.settle();
-    expect(log, hasLength(4));
+  group('in the deferred mode', () {
+    late List<String> log;
+    late MkApp<List<String>> app;
+    setUp(() async {
+      log = <String>[];
+      app = MkApp<List<String>>(
+        routes: [purgeRoute],
+        deps: log,
+        work: const UnitOfWork.none(reason: 'a test of the effects'),
+        effects: EffectHandling(registry: purgeEffects),
+        afterResponse: .deferred,
+      );
+      expect(await app.send(MkRequest.get('/purge/home')), hasStatus(204));
+      expect(await app.send(MkRequest.get('/purge/about')), hasStatus(204));
+    });
+
+    test('send returns first, and the work waits', () {
+      expect(log, ['handle home', 'handle about']);
+      expect(app.pending, 2);
+    });
+
+    test('settle runs the work in the sequence of the requests', () async {
+      await app.settle();
+      expect(log, ['handle home', 'handle about', 'purge home', 'purge about']);
+      expect(app.pending, 0);
+    });
+
+    test('a second settle does nothing', () async {
+      await app.settle();
+      await app.settle();
+      expect(log, hasLength(4));
+    });
   });
 
   test('in the default mode, no work waits, and settle does nothing', () async {
@@ -222,7 +250,11 @@ void main() {
 
   test('each request gets the next request id', () async {
     final app = MkApp<Object?>(routes: [productRoute], deps: null);
-    final ids = [for (var i = 0; i < 3; i++) (await app.send(MkRequest.get('/products/prd_1'))).trace.requestId];
+    final ids = [
+      (await app.send(MkRequest.get('/products/prd_1'))).trace.requestId,
+      (await app.send(MkRequest.get('/products/prd_1'))).trace.requestId,
+      (await app.send(MkRequest.get('/products/prd_1'))).trace.requestId,
+    ];
     expect(ids, ['req_1', 'req_2', 'req_3']);
   });
 
