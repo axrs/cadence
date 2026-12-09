@@ -101,12 +101,12 @@ Checked<AwsEmulatorContainer> _running(String folder) {
   return Pass(AwsEmulatorContainer._(_environmentOf(endpoint, credentials, '$folder/ca.pem'), () async {}));
 }
 
-/// The shared container of one [runtime], with its lock and its leases in a temporary folder.
+/// The shared container of one [runtime], with its lock and its leases in the folder `.cadence/aws_emulator` of the user.
 final class _Shared {
   _Shared(this.runtime);
 
   final String runtime;
-  final Directory home = Directory('${Directory.systemTemp.path}/cadence_aws_emulator');
+  final Directory home = _homeOf(Platform.environment);
 
   /// A lock that no user holds for longer than this is a lock of a test that stopped.
   static const _staleLock = Duration(minutes: 10);
@@ -242,6 +242,16 @@ final class _Shared {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
   }
+}
+
+/// Gives the folder of the lock and the leases, in the home folder of the user.
+///
+/// The folder is not in the temporary folder. Some runs of the tests give each package its own temporary folder, and
+/// all the packages must see the same leases.
+Directory _homeOf(Map<String, String> environment) {
+  final user = environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'];
+  final base = user == null || user.isEmpty ? Directory.systemTemp.path : user;
+  return Directory('$base/.cadence/aws_emulator');
 }
 
 Future<bool> _create(File file) async {

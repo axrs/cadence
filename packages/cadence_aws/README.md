@@ -115,7 +115,8 @@ dart test
 
 The tests start the emulator with `AwsEmulatorContainer` of `package:cadence_aws/testing.dart`. The emulator uses
 about 700 MiB of memory, so all the tests of a machine share one container, `cadence-aws-emulator`. The first
-`acquire` starts it, and the last `release` removes it. If Docker or Podman, or the image, is not on the machine,
+`acquire` starts it, and the last `release` removes it. The lock and the leases of the users are in
+`~/.cadence/aws_emulator`. If Docker or Podman, or the image, is not on the machine,
 `awsEmulatorSkip` skips the tests that need AWS.
 
 To use an emulator that runs already, set `CADENCE_AWS_EMULATOR` to the folder where it writes its endpoint, its
