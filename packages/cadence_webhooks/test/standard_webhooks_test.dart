@@ -104,8 +104,15 @@ void main() {
 
   test('a secret that is not whsec_ and a key of 16 bytes is an issue, each at its index', () {
     final issues = StandardWebhookSigner.of(const ['nope', 'whsec_c2hvcnQ=', 'whsec_!!', _secret]).issuesOrNull!;
-    expect([for (final issue in issues) issue.at.pointer], ['/secrets/0', '/secrets/1', '/secrets/2']);
+    expect(issues.map((issue) => issue.at.pointer), ['/secrets/0', '/secrets/1', '/secrets/2']);
+  });
+
+  test('an issue of a secret does not show the secret', () {
+    final issues = StandardWebhookSigner.of(const ['nope']).issuesOrNull!;
     expect('$issues', isNot(contains('nope')));
+  });
+
+  test('a list with no secret is an issue', () {
     expect(StandardWebhookSigner.of(const []).issuesOrNull!.single.code, 'cadence.required');
   });
 

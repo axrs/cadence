@@ -17,6 +17,29 @@ final class _FailingWire implements treble.Wire {
   Future<treble.Result<treble.Response>> send(treble.Request request) async => treble.Err(failure);
 }
 
+/// A 409 problem with a body issue and a query warning.
+final _conflict = MkAnswer(
+  status: 409,
+  headers: treble.Headers.of({'content-type': 'application/problem+json', 'retry-after': '3'}),
+  body: utf8.encode(
+    jsonEncode({
+      'type': 'about:blank',
+      'title': 'Conflict',
+      'status': 409,
+      'requestId': 'req_9',
+      'issues': [
+        {
+          'code': 'shop.sku_taken',
+          'source': 'body',
+          'pointer': '/body/lines/0/sku',
+          'params': {'sku': 'A-1'},
+        },
+        {'code': 'cadence.deprecated_field', 'source': 'query', 'pointer': '/query/a~1b', 'severity': 'warning'},
+      ],
+    }),
+  ),
+);
+
 void main() {
   late MkWire wire;
   late CadenceClient client;
@@ -33,42 +56,55 @@ void main() {
     );
   });
 
-  test('a call sends the parts of toRequest, and the contract reads the body of a 200', () async {
-    wire.next(
-      MkAnswer.json(200, {'id': 'prd 1', 'name': 'Lamp'}).copyWith(
-        headers: treble.Headers.of({
-          'content-type': 'application/json',
-          'etag': '"v1"',
-          'x-request-id': 'req_1',
-          'location': '/v1/products/prd%201',
-        }),
-      ),
-    );
-    final result = await getProduct(
-      client,
-      const IncomingProduct('prd 1', include: ['images', 'prices']),
-      ifNoneMatch: '"v0"',
-      fields: ['id', 'name'],
-      excludeFields: ['name.short'],
-    );
+  group('a call of GetProduct with every part', () {
+    late Answered<Object?> answered;
+    late MkQuery query;
+    setUp(() async {
+      wire.next(
+        MkAnswer.json(200, {'id': 'prd 1', 'name': 'Lamp'}).copyWith(
+          headers: treble.Headers.of({
+            'content-type': 'application/json',
+            'etag': '"v1"',
+            'x-request-id': 'req_1',
+            'location': '/v1/products/prd%201',
+          }),
+        ),
+      );
+      final result = await getProduct(
+        client,
+        const IncomingProduct('prd 1', include: ['images', 'prices']),
+        ifNoneMatch: '"v0"',
+        fields: ['id', 'name'],
+        excludeFields: ['name.short'],
+      );
+      answered = (result as treble.Ok<EndpointResponse>).value as Answered<Object?>;
+      query = wire.take().valueOrNull!;
+    });
 
-    final answered = (result as treble.Ok<EndpointResponse>).value as Answered<Object?>;
-    final product = answered.body as OutgoingProduct;
-    expect((answered.status, product.id, product.name), (200, 'prd 1', 'Lamp'));
-    expect((answered.meta.etag, answered.meta.requestId), ('"v1"', 'req_1'));
-    expect(answered.meta.location, Uri.parse('https://shop.test/v1/products/prd%201'));
+    test('the contract reads the body of a 200', () {
+      final product = answered.body! as OutgoingProduct;
+      expect((answered.status, product.id, product.name), (200, 'prd 1', 'Lamp'));
+    });
 
-    final query = wire.take().valueOrNull!;
-    expect(query.method, treble.HttpMethod.get);
-    expect(query.uri.path, '/v1/products/prd%201');
-    expect(query.uri.queryParametersAll['include'], ['images', 'prices']);
-    expect(query.uri.queryParameters['fields'], 'id,name,-name.short');
-    final headers = query.headers;
-    expect(
-      (headers.first('x-tenant'), headers.first('if-none-match'), headers.first('api-version')),
-      ('shop_1', '"v0"', '2'),
-    );
-    expect(headers.first('accept'), 'application/json, application/problem+json');
+    test('the meta has the etag, the request id and the location against the base', () {
+      expect((answered.meta.etag, answered.meta.requestId), ('"v1"', 'req_1'));
+      expect(answered.meta.location, Uri.parse('https://shop.test/v1/products/prd%201'));
+    });
+
+    test('sends the method, the path and the query of toRequest', () {
+      expect((query.method, query.uri.path), (treble.HttpMethod.get, '/v1/products/prd%201'));
+      expect(query.uri.queryParametersAll['include'], ['images', 'prices']);
+      expect(query.uri.queryParameters['fields'], 'id,name,-name.short');
+    });
+
+    test('sends the headers of the client and of the call', () {
+      final headers = query.headers;
+      expect(
+        (headers.first('x-tenant'), headers.first('if-none-match'), headers.first('api-version')),
+        ('shop_1', '"v0"', '2'),
+      );
+      expect(headers.first('accept'), 'application/json, application/problem+json');
+    });
   });
 
   test('a field that the contract does not read is ignored, so a newer server does not break the client', () async {
@@ -98,42 +134,33 @@ void main() {
     expect(notModified.valueOrNull, isA<NoBody>().having((r) => r.meta.etag, 'etag', '"v1"'));
   });
 
-  test('a problem body gives its issues, with the source, the pointer and the params', () async {
-    wire.next(
-      MkAnswer(
-        status: 409,
-        headers: treble.Headers.of({'content-type': 'application/problem+json', 'retry-after': '3'}),
-        body: utf8.encode(
-          jsonEncode({
-            'type': 'about:blank',
-            'title': 'Conflict',
-            'status': 409,
-            'requestId': 'req_9',
-            'issues': [
-              {
-                'code': 'shop.sku_taken',
-                'source': 'body',
-                'pointer': '/body/lines/0/sku',
-                'params': {'sku': 'A-1'},
-              },
-              {'code': 'cadence.deprecated_field', 'source': 'query', 'pointer': '/query/a~1b', 'severity': 'warning'},
-            ],
-          }),
-        ),
-      ),
-    );
-    final problem = (await getProduct(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
-    expect(
-      (problem.status, problem.meta.requestId, problem.meta.retryAfter),
-      (409, 'req_9', const Duration(seconds: 3)),
-    );
-    final [taken, warning] = problem.issues.toList();
-    expect((taken.code, taken.source, taken.pointer), ('shop.sku_taken', IssueSource.body, '/body/lines/0/sku'));
-    expect(taken.params, {'sku': 'A-1'});
-    expect(taken.at, IssuePath.body / 'lines' / 0 / 'sku');
-    expect(taken.kind, isA<UnknownIssue>().having((k) => k.status, 'status', 409));
-    expect((warning.pointer, warning.severity), ('/query/a~1b', Severity.warning));
-    expect(problem.data!['title'], 'Conflict');
+  group('a problem body', () {
+    late ProblemResponse problem;
+    setUp(() async {
+      wire.next(_conflict);
+      problem = (await getProduct(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
+    });
+
+    test('gives the status, the request id, the wait and the data', () {
+      expect(
+        (problem.status, problem.meta.requestId, problem.meta.retryAfter),
+        (409, 'req_9', const Duration(seconds: 3)),
+      );
+      expect(problem.data!['title'], 'Conflict');
+    });
+
+    test('gives an issue with the source, the pointer and the params', () {
+      final taken = problem.issues.first;
+      expect((taken.code, taken.source, taken.pointer), ('shop.sku_taken', IssueSource.body, '/body/lines/0/sku'));
+      expect(taken.params, {'sku': 'A-1'});
+      expect(taken.at, IssuePath.body / 'lines' / 0 / 'sku');
+      expect(taken.kind, isA<UnknownIssue>().having((k) => k.status, 'status', 409));
+    });
+
+    test('gives a warning with an escaped pointer', () {
+      final warning = problem.issues.last;
+      expect((warning.pointer, warning.severity), ('/query/a~1b', Severity.warning));
+    });
   });
 
   test('a status of 400 or more with a body that is not a problem gives UnreadableProblem', () async {
@@ -177,13 +204,15 @@ void main() {
     expect(deprecated, ['GetProduct Sat, 01 Jan 2028 00:00:00 GMT']);
   });
 
-  test('a path value that is empty or has a dot segment gives InvalidRequestFailure, and sends no request', () async {
-    for (final id in ['', '.', '..', '../orders', 'a/../b', r'..\orders', '..;x', '.;x/y']) {
+  for (final id in ['', '.', '..', '../orders', 'a/../b', r'..\orders', '..;x', '.;x/y']) {
+    test("the path value '$id' gives InvalidRequestFailure, and sends no request", () async {
       final result = await getProduct(client, IncomingProduct(id));
-      expect((result as treble.Err).failure, isA<treble.InvalidRequestFailure>(), reason: "id '$id'");
-    }
-    expect(wire.take(), isA<treble.Err<MkQuery>>(), reason: 'no request was sent');
-    // A value with a slash and no dot segment stays in one segment.
+      expect((result as treble.Err).failure, isA<treble.InvalidRequestFailure>());
+      expect(wire.take(), isA<treble.Err<MkQuery>>());
+    });
+  }
+
+  test('a path value with a slash and no dot segment stays in one segment', () async {
     wire.next(MkAnswer.json(200, {'id': 'a/b', 'name': 'Lamp'}));
     expect(await getProduct(client, const IncomingProduct('a/b')), isA<treble.Ok<EndpointResponse>>());
     expect(wire.take().valueOrNull!.uri.path, '/v1/products/a%2Fb');

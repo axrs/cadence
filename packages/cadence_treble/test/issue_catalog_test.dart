@@ -80,22 +80,35 @@ final _samples = <IssueKind>[
   const Internal(),
 ];
 
+/// The params of the issue [data], or no params.
+Map<String, Object?> _paramsOf(Map<String, Object?> data) => (data['params'] as Map<String, Object?>?) ?? const {};
+
 void main() {
   final catalog = IssueCatalog.standard();
 
-  test('each public kind comes back with the same type, code and params after a problem', () {
-    for (final kind in _samples) {
+  for (final kind in _samples) {
+    test('${kind.code} comes back with the same type and params after a problem', () {
       final data = Problem.issueToData(Issue(kind), forClient: true);
-      final params = (data['params'] as Map<String, Object?>?) ?? const {};
-      final back = catalog.kindOf(data['code']! as String, params, status: kind.status);
-      expect(back.runtimeType, kind.runtimeType, reason: kind.code);
-      expect(back.params, kind.params, reason: kind.code);
-    }
+      final back = catalog.kindOf(data['code']! as String, _paramsOf(data), status: kind.status);
+      expect(back.runtimeType, kind.runtimeType);
+      expect(back.params, kind.params);
+    });
+
+    test('${kind.code} comes back from the code of a namespace', () {
+      final data = Problem.issueToData(Issue(kind), forClient: true, namespace: 'acme');
+      final code = data['code']! as String;
+      expect(code, startsWith('acme.'));
+      final back = IssueCatalog.standard(namespace: 'acme').kindOf(code, _paramsOf(data), status: kind.status);
+      expect((back.runtimeType, back.code), (kind.runtimeType, kind.code));
+    });
+  }
+
+  test('a kind with no params comes back from its code', () {
     expect(catalog.kindOf('cadence.authentication_invalid', const {}, status: 401), isA<AuthenticationInvalid>());
   });
 
   test('the standard catalog knows each public code of cadence', () {
-    expect(catalog.codes, containsAll({for (final kind in _samples) kind.code}));
+    expect(catalog.codes, containsAll(_samples.map((kind) => kind.code).toSet()));
     expect(
       catalog.codes,
       isNot(contains(ContractViolation.info.code)),
@@ -103,40 +116,54 @@ void main() {
     );
   });
 
-  test('with a namespace, each public kind comes back from the codes of the namespace', () {
+  group('with a namespace', () {
     final named = IssueCatalog.standard(namespace: 'acme');
-    expect(named.namespace, 'acme');
-    for (final kind in _samples) {
-      final data = Problem.issueToData(Issue(kind), forClient: true, namespace: 'acme');
-      final code = data['code']! as String;
-      expect(code, startsWith('acme.'), reason: kind.code);
-      final params = (data['params'] as Map<String, Object?>?) ?? const {};
-      final back = named.kindOf(code, params, status: kind.status);
-      expect(back.runtimeType, kind.runtimeType, reason: code);
-      expect(back.code, kind.code, reason: 'the typed kind keeps its own code');
-    }
-    expect(named.kindOf('cadence.required', const {}, status: 422), isA<UnknownIssue>());
-    final shop = named.withDomain([SkuTaken.info]);
-    expect(shop.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 409), isA<SkuTaken>());
+
+    test('the catalog has the namespace', () {
+      expect(named.namespace, 'acme');
+    });
+
+    test('a code of cadence is unknown', () {
+      expect(named.kindOf('cadence.required', const {}, status: 422), isA<UnknownIssue>());
+    });
+
+    test('a domain kind keeps its own code', () {
+      final shop = named.withDomain([SkuTaken.info]);
+      expect(shop.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 409), isA<SkuTaken>());
+    });
   });
 
-  test('a domain kind comes from its fromParams; an unknown code or wrong params give UnknownIssue', () {
+  group('a catalog with a domain', () {
     final shop = catalog.withDomain([SkuTaken.info, Required.info]);
-    expect(
-      shop.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 409),
-      isA<SkuTaken>().having((k) => k.sku, 'sku', 'A-1'),
-    );
-    expect(shop.kindOf('shop.sku_taken', const {'sku': 7}, status: 409), isA<UnknownIssue>());
-    expect(
-      shop.kindOf('shop.new_code', const {'a': 1}, status: 400),
-      UnknownIssue('shop.new_code', const {'a': 1}, status: 400),
-    );
-    expect(
-      shop.kindOf('cadence.required', const {}, status: 422),
-      isA<Required>(),
-      reason: 'an info with no fromParams keeps the decoder',
-    );
+
+    test('makes a domain kind with its fromParams', () {
+      expect(
+        shop.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 409),
+        isA<SkuTaken>().having((k) => k.sku, 'sku', 'A-1'),
+      );
+    });
+
+    test('gives UnknownIssue for wrong params', () {
+      expect(shop.kindOf('shop.sku_taken', const {'sku': 7}, status: 409), isA<UnknownIssue>());
+    });
+
+    test('gives UnknownIssue with the code, the params and the status for an unknown code', () {
+      expect(
+        shop.kindOf('shop.new_code', const {'a': 1}, status: 400),
+        UnknownIssue('shop.new_code', const {'a': 1}, status: 400),
+      );
+    });
+
+    test('keeps the decoder of an info with no fromParams', () {
+      expect(shop.kindOf('cadence.required', const {}, status: 422), isA<Required>());
+    });
+  });
+
+  test('the standard catalog gives UnknownIssue with the code for a domain code', () {
     expect(catalog.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 409).code, 'shop.sku_taken');
+  });
+
+  test('the standard catalog gives UnknownIssue for params that the kind does not read', () {
     expect(catalog.kindOf('cadence.not_found', const {'id': 'prd_1'}, status: 404), isA<UnknownIssue>());
   });
 
@@ -157,15 +184,18 @@ void main() {
       expect(issues.firstOf<NotFound>(), isNull);
     });
 
-    test('find the issues by field', () {
-      expect(
-        [for (final issue in issues.within('/body/lines')) issue.pointer],
-        ['/body/lines/0/quantity', '/body/lines/1/sku'],
-      );
+    test('find the issues within a pointer', () {
+      expect(issues.within('/body/lines').map((issue) => issue.pointer), [
+        '/body/lines/0/quantity',
+        '/body/lines/1/sku',
+      ]);
       expect(issues.within('/body/line'), isEmpty);
+    });
+
+    test('group the issues by field, and give the issues of no field', () {
       final fields = issues.byField();
       expect(fields.keys, ['/body/sku', '/body/lines/0/quantity', '/body/lines/1/sku']);
-      expect([for (final issue in issues.unclaimed(fields.keys)) issue.code], ['cadence.forbidden']);
+      expect(issues.unclaimed(fields.keys).map((issue) => issue.code), ['cadence.forbidden']);
     });
   });
 }

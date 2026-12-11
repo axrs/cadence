@@ -71,17 +71,23 @@ void main() {
     waits = [];
   });
 
-  test('Backoff.after doubles to the maximum, and a large attempt does not overflow', () {
+  group('Backoff.exponential from 1 second to 30 seconds', () {
     const backoff = Backoff.exponential(first: Duration(seconds: 1), max: Duration(seconds: 30));
-    expect(
-      [
-        for (final attempt in [1, 2, 3, 5, 6]) backoff.after(attempt).inSeconds,
-      ],
-      [1, 2, 4, 16, 30],
-    );
-    for (final attempt in [44, 45, 64, 1000, 1 << 40]) {
-      expect(backoff.after(attempt), const Duration(seconds: 30), reason: 'attempt $attempt');
+
+    for (final (attempt, seconds) in [(1, 1), (2, 2), (3, 4), (5, 16), (6, 30)]) {
+      test('waits $seconds seconds after the attempt $attempt', () {
+        expect(backoff.after(attempt), Duration(seconds: seconds));
+      });
     }
+
+    for (final attempt in [44, 45, 64, 1000, 1 << 40]) {
+      test('waits the maximum after the attempt $attempt, with no overflow', () {
+        expect(backoff.after(attempt), const Duration(seconds: 30));
+      });
+    }
+  });
+
+  test('a backoff of zero stays zero after a large attempt', () {
     expect(const Backoff.exponential(first: .zero).after(1 << 40), Duration.zero);
   });
 
@@ -116,22 +122,25 @@ void main() {
       idempotencyKey: 'key-0123456789abcdef',
     );
     expect(result.valueOrNull, isA<Answered<Object?>>());
-    expect([
-      for (final query in wire.takeAll(answer: anything).valueOrNull!) query.headers.first('idempotency-key'),
-    ], List.filled(3, 'key-0123456789abcdef'));
+    final keys = wire.takeAll(answer: anything).valueOrNull!.map((query) => query.headers.first('idempotency-key'));
+    expect(keys, List.filled(3, 'key-0123456789abcdef'));
     expect(waits, [const Duration(seconds: 2), const Duration(milliseconds: 400)]);
   });
 
-  test('a POST with no key is not sent again, and a 4xx is not sent again', () async {
-    wire
-      ..next(_problem(503, 'cadence.unavailable'))
-      ..next(_problem(404, 'cadence.not_found', params: {'resource': 'product'}));
+  test('a POST with no key is not sent again', () async {
+    wire.next(_problem(503, 'cadence.unavailable'));
     final unsafe = await _archive(client(), const IncomingProduct('prd_1'));
     expect((unsafe.valueOrNull! as ProblemResponse).status, 503);
+    expect(wire.queries, 1);
+    expect(waits, isEmpty);
+  });
+
+  test('a 4xx is not sent again', () async {
+    wire.next(_problem(404, 'cadence.not_found', params: {'resource': 'product'}));
     final notFound = await getProduct(client(), const IncomingProduct('prd_1'));
     final problem = notFound.valueOrNull! as ProblemResponse;
     expect(problem.issues.firstOf<NotFound>()?.resource, 'product');
-    expect(wire.queries, 2);
+    expect(wire.queries, 1);
     expect(waits, isEmpty);
   });
 

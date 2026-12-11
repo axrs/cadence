@@ -79,12 +79,12 @@ void main() {
       expect(kind.reason, 'timestamp');
     });
 
-    test('a t out of the range of a DateTime is refused, and does not throw', () async {
-      for (final huge in ['99999999999999', '-1']) {
+    for (final huge in ['99999999999999', '-1']) {
+      test('a t of $huge, out of the range of a DateTime, is refused, and does not throw', () async {
         final outcome = await stripe.authenticate(request(body, 't=$huge,v1=${v1(body)}'), [secret]);
-        expect(outcome, isA<Refused>(), reason: huge);
-      }
-    });
+        expect(outcome, isA<Refused>());
+      });
+    }
 
     test('WebhookAuthenticator.stripe makes the same preset, with a tolerance of 300 seconds', () {
       final preset = WebhookAuthenticator<List<String>>.stripe(secrets: (secrets) => secrets);
@@ -138,7 +138,7 @@ void main() {
       final data = event('payment_intent.succeeded', {'id': 'pi_1', 'currency': 'aud'});
       final value = (parse(data) as Pass).value as UnreadableStripeEvent;
       expect(value.type, 'payment_intent.succeeded');
-      expect([for (final issue in value.issues) issue.at.pointer], ['/data/object/amount']);
+      expect(value.issues.map((issue) => issue.at.pointer), ['/data/object/amount']);
       expect(value.toData(), data);
     });
 

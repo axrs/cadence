@@ -76,6 +76,20 @@ Object? kindOf(AuthOutcome outcome) => switch (outcome) {
   Anonymous() || Authenticated() => outcome,
 };
 
+/// Sets the [clock] to each of the [times], and gives the outcome of [authenticate] at each time.
+Future<List<AuthOutcome>> _outcomesAt(
+  FixedClock clock,
+  List<DateTime> times,
+  Future<AuthOutcome> Function() authenticate,
+) async {
+  final outcomes = <AuthOutcome>[];
+  await Future.forEach(times, (time) async {
+    clock.time = time;
+    outcomes.add(await authenticate());
+  });
+  return outcomes;
+}
+
 void main() {
   const body = '{"id":"evt_1","type":"thing.done"}';
 
@@ -96,31 +110,31 @@ void main() {
     expect(kindOf(outcome), isA<AuthenticationRequired>().having((kind) => kind.scheme, 'scheme', 'x-test-signature'));
   });
 
-  test('a signature in a wrong form, a wrong secret or a changed body is an invalid signature', () async {
-    for (final (name, req) in [
-      ('wrong form', request(body, signature: 'nonsense')),
-      ('wrong secret', request(body, signature: signed('whsec_other_signing_key', body))),
-      ('changed body', request('$body ', signature: signed('whsec_1_signing_key', body))),
-    ]) {
-      final kind = kindOf(await authenticator().authenticate(req, ['whsec_1_signing_key']));
-      expect(kind, isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'signature'), reason: name);
-    }
-  });
+  for (final (name, requestOf) in <(String, RawRequest Function())>[
+    ('a wrong form', () => request(body, signature: 'nonsense')),
+    ('a wrong secret', () => request(body, signature: signed('whsec_other_signing_key', body))),
+    ('a changed body', () => request('$body ', signature: signed('whsec_1_signing_key', body))),
+  ]) {
+    test('a signature with $name is an invalid signature', () async {
+      final kind = kindOf(await authenticator().authenticate(requestOf(), ['whsec_1_signing_key']));
+      expect(kind, isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'signature'));
+    });
+  }
 
-  test('a signed time out of the tolerance, before or after, is an invalid timestamp', () async {
-    for (final at in [now.subtract(const Duration(minutes: 6)), now.add(const Duration(minutes: 6))]) {
+  for (final (name, offset) in [('before', const Duration(minutes: -6)), ('after', const Duration(minutes: 6))]) {
+    test('a signed time 6 minutes $name the arrival is an invalid timestamp', () async {
+      final header = signed('whsec_w_signing_key', body, at: now.add(offset));
       final kind = kindOf(
-        await authenticator().authenticate(request(body, signature: signed('whsec_w_signing_key', body, at: at)), [
-          'whsec_w_signing_key',
-        ]),
+        await authenticator().authenticate(request(body, signature: header), ['whsec_w_signing_key']),
       );
       expect(kind, isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'timestamp'));
-    }
-    final edge = now.subtract(const Duration(minutes: 5));
+    });
+  }
+
+  test('a signed time at the edge of the tolerance is correct', () async {
+    final header = signed('whsec_w_signing_key', body, at: now.subtract(const Duration(minutes: 5)));
     expect(
-      await authenticator().authenticate(request(body, signature: signed('whsec_w_signing_key', body, at: edge)), [
-        'whsec_w_signing_key',
-      ]),
+      await authenticator().authenticate(request(body, signature: header), ['whsec_w_signing_key']),
       isA<Authenticated>(),
     );
   });
@@ -134,15 +148,18 @@ void main() {
     expect(outcome, isA<Authenticated>());
   });
 
-  test('a secret with fewer than 16 bytes is ignored; with no secret left, the outcome is Unavailable', () async {
-    for (final secrets in [
-      <String>[],
-      [''],
-      ['short'],
-    ]) {
+  for (final secrets in [
+    <String>[],
+    [''],
+    ['short'],
+  ]) {
+    test('with the secrets $secrets, no secret is left, and the outcome is Unavailable', () async {
       final req = request(body, signature: signed(secrets.firstOrNull ?? '', body));
-      expect(kindOf(await authenticator().authenticate(req, secrets)), isA<Unavailable>(), reason: '$secrets');
-    }
+      expect(kindOf(await authenticator().authenticate(req, secrets)), isA<Unavailable>());
+    });
+  }
+
+  test('a secret with fewer than 16 bytes is ignored, and the other secrets verify', () async {
     final req = request(body, signature: signed('whsec_new_signing_key', body));
     expect(await authenticator().authenticate(req, ['', 'whsec_new_signing_key']), isA<Authenticated>());
   });
@@ -169,16 +186,27 @@ void main() {
     expect(utf8.decode((await req.body.bytes(limit: 1024)).valueOrNull!), body);
   });
 
-  test('constantTimeEquals and hexBytes', () {
-    expect(constantTimeEquals([1, 2], [1, 2]), isTrue);
-    expect(constantTimeEquals([1, 2], [1, 3]), isFalse);
-    expect(constantTimeEquals([1, 2], [1, 2, 0]), isFalse);
-    expect(constantTimeEquals([], []), isTrue);
-    expect(hexBytes('0aFf'), [10, 255]);
-    expect(hexBytes('abc'), isEmpty);
-    expect(hexBytes('zz'), isEmpty);
-    expect(Uint8List.fromList(hexBytes('')), isEmpty);
-  });
+  for (final (a, b, equal) in [
+    ([1, 2], [1, 2], true),
+    ([1, 2], [1, 3], false),
+    ([1, 2], [1, 2, 0], false),
+    (<int>[], <int>[], true),
+  ]) {
+    test('constantTimeEquals of $a and $b is $equal', () {
+      expect(constantTimeEquals(a, b), equal);
+    });
+  }
+
+  for (final (text, bytes) in [
+    ('0aFf', [10, 255]),
+    ('abc', <int>[]),
+    ('zz', <int>[]),
+    ('', <int>[]),
+  ]) {
+    test('hexBytes of "$text" is $bytes', () {
+      expect(Uint8List.fromList(hexBytes(text)), bytes);
+    });
+  }
 
   group('ReplayWindow', () {
     test('refuses a copy of an accepted delivery as an invalid replay', () async {
@@ -204,11 +232,9 @@ void main() {
       final clock = FixedClock(now);
       final auth = authenticator(tolerance: null, replay: ReplayWindow(const Duration(minutes: 5)), clock: clock);
       final header = signed('whsec_w_signing_key', body);
-      final outcomes = <AuthOutcome>[];
-      for (final at in [now, now.add(const Duration(minutes: 5))]) {
-        clock.time = at;
-        outcomes.add(await auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']));
-      }
+      final outcomes = await _outcomesAt(clock, [now, now.add(const Duration(minutes: 5))], () {
+        return auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']);
+      });
       expect(outcomes, everyElement(isA<Authenticated>()));
     });
 
@@ -217,15 +243,15 @@ void main() {
       final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5)), clock: clock);
       // The provider clock is 1 minute ahead. The tolerance accepts the time until 6 minutes after the arrival.
       final header = signed('whsec_w_signing_key', body, at: now.add(const Duration(minutes: 1)));
-      final outcomes = <AuthOutcome>[];
-      for (final at in [now, now.add(const Duration(minutes: 5)), now.add(const Duration(minutes: 6))]) {
-        clock.time = at;
-        outcomes.add(await auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']));
-      }
+      final times = [now, now.add(const Duration(minutes: 5)), now.add(const Duration(minutes: 6))];
+      final outcomes = await _outcomesAt(clock, times, () {
+        return auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']);
+      });
       expect(outcomes.first, isA<Authenticated>());
-      for (final copy in outcomes.skip(1)) {
-        expect(kindOf(copy), isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'replay'));
-      }
+      expect(
+        outcomes.skip(1).map(kindOf),
+        everyElement(isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'replay')),
+      );
     });
 
     test('does not record a delivery with a wrong signature', () async {
@@ -250,9 +276,8 @@ void main() {
 
     test('the in-memory log removes the keys that expired', () async {
       final log = InMemoryDeliveryLog();
-      for (var i = 0; i < 255; i++) {
-        await log.record('k$i', now: now, expiresAt: now.add(const Duration(seconds: 1)));
-      }
+      final keys = List.generate(255, (i) => 'k$i');
+      await Future.forEach(keys, (key) => log.record(key, now: now, expiresAt: now.add(const Duration(seconds: 1))));
       expect(log.size, 255);
       final later = now.add(const Duration(seconds: 2));
       expect(await log.record('new', now: later, expiresAt: later.add(const Duration(seconds: 1))), const Pass(true));

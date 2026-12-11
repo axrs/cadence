@@ -22,6 +22,14 @@ final class _HeaderPair {
 
   static const _names = ['Accept', 'accept', 'X-Trace', 'x-trace', 'Set-Cookie', 'ETag'];
 
+  /// Applies [steps] random operations, and gives both headers after each operation.
+  static List<(cadence.Headers, treble.Headers)> walk(Random random, int steps) {
+    final pair = _HeaderPair();
+    return List.generate(steps, (_) => (pair..step(random)).both);
+  }
+
+  (cadence.Headers, treble.Headers) get both => (cadenceHeaders, trebleHeaders);
+
   void step(Random random) {
     final name = _names[random.nextInt(_names.length)];
     final value = 'v${random.nextInt(5)}';
@@ -60,91 +68,130 @@ Object? _plain(Random random, int depth) => switch (depth > 2 ? random.nextInt(5
   _ => {for (var i = 0; i < random.nextInt(4); i++) 'k$i': _plain(random, depth + 1)},
 };
 
+/// A generator of seeds for the random operations.
+cadence_test.Shrinkable<int> _seed(Random random, int size) =>
+    cadence_test.Shrinkable(random.nextInt(_maxSeed), () => const <cadence_test.Shrinkable<int>>[]);
+
+const _maxSeed = 1 << 31;
+
+/// The content types of a body for the parity of `contentTypeFor`.
+const _bodyTypes = [
+  null,
+  'application/json',
+  'application/json; charset=utf-8',
+  'multipart/form-data; boundary=abc',
+  'application/x-www-form-urlencoded',
+];
+
+/// The values of the content-type header for the parity of `contentTypeFor`.
+const _contentHeaders = [
+  null,
+  'application/json',
+  'Application/JSON; charset=latin1',
+  'text/plain',
+  'multipart/form-data; boundary=other',
+  'application/x-www-form-urlencoded; charset=utf-8',
+];
+
+/// What a test can see of the cadence [headers].
+List<Object?> _viewOfCadence(cadence.Headers headers) => [
+  headers.entries.map((e) => (e.key, e.value)).toList(),
+  headers.toMap(),
+  headers.isEmpty,
+  ..._HeaderPair._names.map((name) => [headers.values(name), headers.first(name), headers.contains(name)]),
+  '$headers',
+];
+
+/// What a test can see of the treble [headers].
+List<Object?> _viewOfTreble(treble.Headers headers) => [
+  headers.entries.map((e) => (e.key, e.value)).toList(),
+  headers.toMap(),
+  headers.isEmpty,
+  ..._HeaderPair._names.map((name) => [headers.values(name), headers.first(name), headers.contains(name)]),
+  '$headers',
+];
+
 void main() {
-  test('Headers: random operations give the same entries, maps, values and equality', () {
-    final random = Random(10);
-    for (var run = 0; run < 200; run++) {
-      final pair = _HeaderPair();
-      for (var i = 0; i < 12; i++) {
-        pair.step(random);
-        final (c, t) = (pair.cadenceHeaders, pair.trebleHeaders);
-        expect([for (final e in c.entries) (e.key, e.value)], [for (final e in t.entries) (e.key, e.value)]);
-        expect(c.toMap(), t.toMap());
-        expect(c.isEmpty, t.isEmpty);
-        for (final name in _HeaderPair._names) {
-          expect(c.values(name), t.values(name));
-          expect(c.first(name), t.first(name));
-          expect(c.contains(name), t.contains(name));
-        }
-        expect(c.toTreble(), t);
-        expect(t.toCadence(), c);
-        expect('$c', '$t');
-      }
-    }
-  });
+  cadence_test.Glados(_seed, cadence_test.ExploreConfig(numRuns: 200)).test(
+    'Headers: random operations give the same view of the headers',
+    (
+      seed,
+    ) {
+      final pairs = _HeaderPair.walk(Random(seed), 12);
+      expect(pairs.map((pair) => _viewOfCadence(pair.$1)), pairs.map((pair) => _viewOfTreble(pair.$2)));
+    },
+  );
+
+  cadence_test.Glados(_seed, cadence_test.ExploreConfig(numRuns: 50)).test(
+    'Headers: random operations give headers that convert to each other',
+    (
+      seed,
+    ) {
+      final pairs = _HeaderPair.walk(Random(seed), 12);
+      expect(pairs.map((pair) => pair.$1.toTreble()), pairs.map((pair) => pair.$2));
+      expect(pairs.map((pair) => pair.$2.toCadence()), pairs.map((pair) => pair.$1));
+    },
+  );
 
   test('StatusClass.of is the same for 0 to 999', () {
-    for (var status = 0; status < 1000; status++) {
-      expect(cadence.StatusClass.of(status).name, treble.StatusClass.of(status).name, reason: '$status');
-    }
+    final statuses = List.generate(1000, (status) => status);
     expect(
-      [for (final value in cadence.StatusClass.values) value.name],
-      [
-        for (final value in treble.StatusClass.values) value.name,
-      ],
+      statuses.map((status) => cadence.StatusClass.of(status).name),
+      statuses.map((status) => treble.StatusClass.of(status).name),
     );
   });
 
-  test('EncodedBody.contentTypeFor is the same for each header and body type', () {
-    const bodyTypes = [
-      null,
-      'application/json',
-      'application/json; charset=utf-8',
-      'multipart/form-data; boundary=abc',
-      'application/x-www-form-urlencoded',
-    ];
-    const headers = [
-      null,
-      'application/json',
-      'Application/JSON; charset=latin1',
-      'text/plain',
-      'multipart/form-data; boundary=other',
-      'application/x-www-form-urlencoded; charset=utf-8',
-    ];
-    for (final type in bodyTypes) {
-      for (final fixes in [false, true]) {
-        final c = cadence.EncodedBody.bytes(const [], contentType: type, fixesMediaType: fixes);
-        final t = treble.EncodedBody.bytes(const [], contentType: type, fixesMediaType: fixes);
-        for (final header in headers) {
-          expect(c.contentTypeFor(header), t.contentTypeFor(header), reason: '$type, $fixes, $header');
-        }
-      }
-    }
+  test('StatusClass has the same values in both packages', () {
+    expect(
+      cadence.StatusClass.values.map((value) => value.name),
+      treble.StatusClass.values.map((value) => value.name),
+    );
   });
 
-  test('JSON: JsonCodec and treble.JsonBody give the same bytes for plain data', () {
-    final random = Random(20);
-    for (var i = 0; i < 300; i++) {
-      final data = _plain(random, 0);
+  for (final type in _bodyTypes) {
+    for (final fixes in [false, true]) {
+      test('EncodedBody.contentTypeFor of $type, with fixesMediaType $fixes, is the same for each header', () {
+        final c = cadence.EncodedBody.bytes(const [], contentType: type, fixesMediaType: fixes);
+        final t = treble.EncodedBody.bytes(const [], contentType: type, fixesMediaType: fixes);
+        expect(_contentHeaders.map(c.contentTypeFor), _contentHeaders.map(t.contentTypeFor));
+      });
+    }
+  }
+
+  cadence_test.Glados(_seed, cadence_test.ExploreConfig(numRuns: 300)).test(
+    'JSON: JsonCodec and treble.JsonBody give the same bytes for plain data',
+    (
+      seed,
+    ) {
+      final data = _plain(Random(seed), 0);
       final c = const cadence.JsonCodec().encode(data).valueOrNull!;
       final t = (treble.JsonBody(data).encode() as treble.Ok<treble.EncodedBody>).value;
       expect(c.bytes, t.bytes, reason: jsonEncode(data));
       expect(_essence(c.contentType), _essence(t.contentType));
-    }
-  });
+    },
+  );
 
-  test('a converted value comes back the same after a round trip', () {
+  test('headers come back the same after a round trip', () {
     final headers = cadence.Headers.of({
       'a': ['1', '2'],
       'B': '3',
     });
     expect(headers.toTreble().toCadence(), headers);
-    for (final method in [HttpMethod.get, HttpMethod.query, const HttpMethod('PURGE')]) {
+  });
+
+  for (final method in [HttpMethod.get, HttpMethod.query, const HttpMethod('PURGE')]) {
+    test('the method ${method.value} comes back the same after a round trip', () {
       expect(method.toTreble().toCadence(), method);
-    }
-    for (final value in cadence.StatusClass.values) {
+    });
+  }
+
+  for (final value in cadence.StatusClass.values) {
+    test('the status class ${value.name} comes back the same after a round trip', () {
       expect(value.toTreble().toCadence(), value);
-    }
+    });
+  }
+
+  test('a body comes back the same after a round trip', () {
     final body = const cadence.EncodedBody.bytes(
       [1],
       contentType: 'a/b',

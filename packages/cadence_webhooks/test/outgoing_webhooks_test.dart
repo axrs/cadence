@@ -54,6 +54,24 @@ WebhookSubscription _subscription(String id, String host, {Set<String> types = c
       eventTypes: types,
     );
 
+/// The request of the receiver for the [sent] message.
+RawRequest _requestOf(_Sent sent) => RawRequest(
+  method: HttpMethod.post,
+  uri: sent.url,
+  headers: Headers.of(sent.headers),
+  body: RequestBody.bytes(utf8.encode(sent.body)),
+  meta: const RequestMeta(requestId: RequestId('req_9'), source: 'test'),
+);
+
+/// Answers /moved with a redirect, and /slow after 2 seconds with 204.
+Future<void> _answerMovedOrSlow(HttpRequest request) async {
+  if (request.uri.path == '/slow') await Future<void>.delayed(const Duration(seconds: 2));
+  request.response
+    ..statusCode = request.uri.path == '/moved' ? 302 : 204
+    ..headers.set('location', '/elsewhere');
+  await request.response.close();
+}
+
 void main() {
   late MkClock clock;
   late List<_Sent> sent;
@@ -92,58 +110,72 @@ void main() {
     app = build();
   });
 
-  test('each enabled subscription of the type gets the payload, signed as Standard Webhooks', () async {
-    await deps.store.save(_subscription('sub_1', 'a.example.com'));
-    await deps.store.save(_subscription('sub_2', 'b.example.com', types: const {'*'}));
-    await deps.store.save(_subscription('sub_3', 'c.example.com', types: const {'order.paid'}));
-    expect(await app.send(MkRequest.post('/products/prd_1')), hasStatus(204));
-    await app.jobs.runUntilSettled();
-
-    expect([for (final s in sent) s.url.host]..sort(), ['a.example.com', 'b.example.com']);
-    final first = sent.first;
-    expect(jsonDecode(first.body), {
-      'type': 'product.changed',
-      'timestamp': '2026-12-13T09:00:00.000Z',
-      'data': {'id': 'prd_1', 'price': 1999},
+  group('with three subscriptions, two of them for the type', () {
+    setUp(() async {
+      await deps.store.save(_subscription('sub_1', 'a.example.com'));
+      await deps.store.save(_subscription('sub_2', 'b.example.com', types: const {'*'}));
+      await deps.store.save(_subscription('sub_3', 'c.example.com', types: const {'order.paid'}));
+      expect(await app.send(MkRequest.post('/products/prd_1')), hasStatus(204));
+      await app.jobs.runUntilSettled();
     });
-    expect(sent.map((s) => s.headers['webhook-id']).toSet(), hasLength(1), reason: 'one message has one id');
-    final receiver = StandardWebhookAuthenticator<List<String>>(provider: 'shop', secrets: (s) => s, clock: clock);
-    final outcome = await receiver.authenticate(
-      RawRequest(
-        method: HttpMethod.post,
-        uri: first.url,
-        headers: Headers.of(first.headers),
-        body: RequestBody.bytes(utf8.encode(first.body)),
-        meta: const RequestMeta(requestId: RequestId('req_9'), source: 'test'),
-      ),
-      const [_secret],
-    );
-    expect(outcome, isA<Authenticated>());
-    final log = (await deps.store.attempts(const SubscriptionId('sub_1'))).valueOrNull!;
-    expect([for (final a in log) (a.outcome, a.status, a.attempt)], [(AttemptOutcome.delivered, 204, 1)]);
+
+    test('each enabled subscription of the type gets the payload', () {
+      expect(sent.map((s) => s.url.host).toList()..sort(), ['a.example.com', 'b.example.com']);
+      expect(jsonDecode(sent.first.body), {
+        'type': 'product.changed',
+        'timestamp': '2026-12-13T09:00:00.000Z',
+        'data': {'id': 'prd_1', 'price': 1999},
+      });
+    });
+
+    test('one message has one id', () {
+      expect(sent.map((s) => s.headers['webhook-id']).toSet(), hasLength(1));
+    });
+
+    test('the payload is signed as Standard Webhooks', () async {
+      final receiver = StandardWebhookAuthenticator<List<String>>(provider: 'shop', secrets: (s) => s, clock: clock);
+      expect(await receiver.authenticate(_requestOf(sent.first), const [_secret]), isA<Authenticated>());
+    });
+
+    test('the log of the subscription has the delivered attempt', () async {
+      final log = (await deps.store.attempts(const SubscriptionId('sub_1'))).valueOrNull!;
+      expect(log.map((a) => (a.outcome, a.status, a.attempt)), [(AttemptOutcome.delivered, 204, 1)]);
+    });
   });
 
-  test('a failing endpoint gets the same message again, then is disabled after 5 days', () async {
-    statuses['down.example.com'] = 500;
-    await deps.store.save(_subscription('sub_1', 'down.example.com'));
-    await app.send(MkRequest.post('/products/prd_1'));
-    await app.jobs.runUntilSettled(maxRounds: 200);
+  group('a failing endpoint', () {
+    setUp(() async {
+      statuses['down.example.com'] = 500;
+      await deps.store.save(_subscription('sub_1', 'down.example.com'));
+      await app.send(MkRequest.post('/products/prd_1'));
+      await app.jobs.runUntilSettled(maxRounds: 200);
+    });
 
-    expect(sent.map((s) => (s.headers['webhook-id'], s.body)).toSet(), hasLength(1), reason: 'each retry is the same');
-    expect(sent.length, greaterThan(5));
-    final after = (await deps.store.find(const SubscriptionId('sub_1'))).valueOrNull!;
-    expect(after.state, SubscriptionState.disabled);
-    expect(after.disabledAt!.difference(after.failingSince!), greaterThanOrEqualTo(const Duration(days: 5)));
-    expect([for (final notice in deps.disabled) notice.subscription.id], ['sub_1']);
-    expect((await deps.store.attempts(const SubscriptionId('sub_1'), limit: 100)).valueOrNull, hasLength(sent.length));
+    test('gets the same message again, and each attempt is in the log', () async {
+      expect(sent.map((s) => (s.headers['webhook-id'], s.body)).toSet(), hasLength(1));
+      expect(sent.length, greaterThan(5));
+      expect(
+        (await deps.store.attempts(const SubscriptionId('sub_1'), limit: 100)).valueOrNull,
+        hasLength(sent.length),
+      );
+    });
 
-    sent.clear();
-    await app.send(MkRequest.post('/products/prd_1'));
-    await app.jobs.runUntilSettled();
-    expect(sent, isEmpty, reason: 'a disabled subscription gets nothing');
+    test('is disabled after 5 days, with a notice', () async {
+      final after = (await deps.store.find(const SubscriptionId('sub_1'))).valueOrNull!;
+      expect(after.state, SubscriptionState.disabled);
+      expect(after.disabledAt!.difference(after.failingSince!), greaterThanOrEqualTo(const Duration(days: 5)));
+      expect(deps.disabled.map((notice) => notice.subscription.id), ['sub_1']);
+    });
+
+    test('gets nothing when it is disabled', () async {
+      sent.clear();
+      await app.send(MkRequest.post('/products/prd_1'));
+      await app.jobs.runUntilSettled();
+      expect(sent, isEmpty);
+    });
   });
 
-  test('a private address gets no request, unless the app allows it', () async {
+  test('a private address gets no request, and the log has the reason', () async {
     await deps.store.save(_subscription('sub_1', 'private.example.com'));
     await app.send(MkRequest.post('/products/prd_1'));
     await app.jobs.runQueued();
@@ -151,7 +183,9 @@ void main() {
     expect(sent, isEmpty);
     final log = (await deps.store.attempts(const SubscriptionId('sub_1'))).valueOrNull!;
     expect(log.single.error, contains('private address'));
+  });
 
+  test('a private address gets the request if the app allows it', () async {
     app = build(allowPrivate: true);
     await deps.store.save(_subscription('sub_1', 'private.example.com'));
     await app.send(MkRequest.post('/products/prd_1'));
@@ -159,45 +193,45 @@ void main() {
     expect(sent, hasLength(1));
   });
 
-  test('a public address is not private, loopback, link-local, shared or unique local', () {
-    final cases = {
-      '8.8.8.8': true,
-      '2606:4700::1111': true,
-      '10.1.2.3': false,
-      '172.20.0.1': false,
-      '192.168.0.1': false,
-      '100.64.0.1': false,
-      '169.254.169.254': false,
-      '127.0.0.1': false,
-      '0.0.0.0': false,
-      '::1': false,
-      'fd00::1': false,
-      'fe80::1': false,
-      '::ffff:10.0.0.1': false,
-    };
-    for (final MapEntry(key: text, value: public) in cases.entries) {
-      expect(isPublicAddress(InternetAddress(text)), public, reason: text);
-    }
-  });
-
-  test('the HTTP client does not follow a redirect, and stops at the timeout', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(server.close);
-    // The test server answers each request on its own. The stream does not wait for the answer.
-    // ignore: avoid-passing-async-when-sync-expected
-    server.listen((request) async {
-      if (request.uri.path == '/slow') await Future<void>.delayed(const Duration(seconds: 2));
-      request.response
-        ..statusCode = request.uri.path == '/moved' ? 302 : 204
-        ..headers.set('location', '/elsewhere');
-      await request.response.close();
+  for (final (text, public) in [
+    ('8.8.8.8', true),
+    ('2606:4700::1111', true),
+    ('10.1.2.3', false),
+    ('172.20.0.1', false),
+    ('192.168.0.1', false),
+    ('100.64.0.1', false),
+    ('169.254.169.254', false),
+    ('127.0.0.1', false),
+    ('0.0.0.0', false),
+    ('::1', false),
+    ('fd00::1', false),
+    ('fe80::1', false),
+    ('::ffff:10.0.0.1', false),
+  ]) {
+    test('$text is ${public ? '' : 'not '}a public address', () {
+      expect(isPublicAddress(InternetAddress(text)), public);
     });
+  }
+
+  group('the HTTP client', () {
+    late HttpServer server;
     Uri at(String path) => Uri.parse('http://127.0.0.1:${server.port}$path');
-    expect(
-      (await httpWebhookPost(at('/moved'), const {}, const [], timeout: const Duration(seconds: 5))).valueOrNull,
-      302,
-    );
-    final slow = await httpWebhookPost(at('/slow'), const {}, const [], timeout: const Duration(milliseconds: 200));
-    expect(slow.issuesOrNull?.first.code, 'cadence.upstream_timeout');
+    setUp(() async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      // The test server answers each request on its own. The stream does not wait for the answer.
+      // ignore: avoid-passing-async-when-sync-expected
+      server.listen(_answerMovedOrSlow);
+    });
+    tearDown(() => server.close(force: true));
+
+    test('does not follow a redirect', () async {
+      final moved = await httpWebhookPost(at('/moved'), const {}, const [], timeout: const Duration(seconds: 5));
+      expect(moved.valueOrNull, 302);
+    });
+
+    test('stops at the timeout', () async {
+      final slow = await httpWebhookPost(at('/slow'), const {}, const [], timeout: const Duration(milliseconds: 200));
+      expect(slow.issuesOrNull?.first.code, 'cadence.upstream_timeout');
+    });
   });
 }

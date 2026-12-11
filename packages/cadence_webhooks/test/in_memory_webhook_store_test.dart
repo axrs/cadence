@@ -21,9 +21,17 @@ WebhookSubscription subscription(int id) => WebhookSubscription(
   eventTypes: const {'product.changed'},
 );
 
-Future<List<int>> minutesOf(InMemoryWebhookStore store, int subscription, {int limit = 50}) async => [
-  for (final a in (await store.attempts(SubscriptionId('sub_$subscription'), limit: limit)).valueOrNull!) a.attempt,
-];
+Future<List<int>> minutesOf(InMemoryWebhookStore store, int subscription, {int limit = 50}) async =>
+    (await store.attempts(
+      SubscriptionId('sub_$subscription'),
+      limit: limit,
+    )).valueOrNull!.map((a) => a.attempt).toList();
+
+/// Records an attempt at each of the [minutes] for each subscription of the [ids], minute after minute.
+Future<void> _recordAll(InMemoryWebhookStore store, List<int> ids, {required List<int> minutes}) => Future.forEach(
+  minutes,
+  (minute) => Future.forEach(ids, (id) => store.record(attempt(id, minute))),
+);
 
 void main() {
   runWebhookStoreConformance('InMemoryWebhookStore', () async => InMemoryWebhookStoreUnderTest());
@@ -31,43 +39,45 @@ void main() {
   late InMemoryWebhookStore store;
   setUp(() => store = InMemoryWebhookStore());
 
-  test('the attempts of many subscriptions, in any sequence, come back newest first for each subscription', () async {
-    // Record the minutes of 20 subscriptions out of sequence: 7, 2, 9, 4, 1, 6, 3, 8, 5.
-    for (final minute in [7, 2, 9, 4, 1, 6, 3, 8, 5]) {
-      for (var id = 0; id < 20; id++) {
-        await store.record(attempt(id, minute));
-      }
-    }
-    for (var id = 0; id < 20; id++) {
-      expect(await minutesOf(store, id), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
-    }
-    expect(await minutesOf(store, 3, limit: 2), [9, 8]);
-    expect(await minutesOf(store, 20), isEmpty);
+  group('with the attempts of 20 subscriptions, recorded out of sequence', () {
+    setUp(() => _recordAll(store, List.generate(20, (id) => id), minutes: [7, 2, 9, 4, 1, 6, 3, 8, 5]));
+
+    test('the attempts come back newest first for each subscription', () async {
+      final minutes = await Future.wait(List.generate(20, (id) => minutesOf(store, id)));
+      expect(minutes, everyElement([9, 8, 7, 6, 5, 4, 3, 2, 1]));
+    });
+
+    test('the attempts stop at the limit', () async {
+      expect(await minutesOf(store, 3, limit: 2), [9, 8]);
+    });
+
+    test('a subscription with no attempts has none', () async {
+      expect(await minutesOf(store, 20), isEmpty);
+    });
   });
 
-  test('purge removes the old attempts of each subscription, and keeps the sequence of the others', () async {
-    for (var id = 0; id < 5; id++) {
-      for (final minute in [3, 1, 4, 2]) {
-        await store.record(attempt(id, minute));
-      }
-    }
-    expect((await store.purge(before: t0.add(const Duration(minutes: 3)))).valueOrNull, 10);
-    for (var id = 0; id < 5; id++) {
-      expect(await minutesOf(store, id), [4, 3]);
-    }
-    expect((await store.purge(before: t0.add(const Duration(hours: 1)))).valueOrNull, 10);
-    expect(await minutesOf(store, 0), isEmpty);
-    await store.record(attempt(0, 1));
-    expect(await minutesOf(store, 0), [1]);
+  group('purge of 5 subscriptions with 4 attempts each', () {
+    setUp(() => _recordAll(store, List.generate(5, (id) => id), minutes: [3, 1, 4, 2]));
+
+    test('removes the old attempts of each subscription, and keeps the sequence of the others', () async {
+      expect((await store.purge(before: t0.add(const Duration(minutes: 3)))).valueOrNull, 10);
+      final minutes = await Future.wait(List.generate(5, (id) => minutesOf(store, id)));
+      expect(minutes, everyElement([4, 3]));
+    });
+
+    test('of all the attempts, lets a subscription record again', () async {
+      expect((await store.purge(before: t0.add(const Duration(hours: 1)))).valueOrNull, 20);
+      expect(await minutesOf(store, 0), isEmpty);
+      await store.record(attempt(0, 1));
+      expect(await minutesOf(store, 0), [1]);
+    });
   });
 
   test('enabledFor gives the subscriptions in the sequence of the ids, whatever the sequence of save', () async {
-    for (final id in [5, 12, 1, 30, 7, 2]) {
-      await store.save(subscription(id));
-    }
+    await Future.forEach([5, 12, 1, 30, 7, 2], (id) => store.save(subscription(id)));
     await store.disable(const SubscriptionId('sub_7'), at: t0, reason: 'failing');
     await store.delete(const SubscriptionId('sub_2'));
-    final ids = [for (final s in (await store.enabledFor('product.changed')).valueOrNull!) s.id];
+    final ids = (await store.enabledFor('product.changed')).valueOrNull!.map((s) => s.id);
     expect(ids, ['sub_1', 'sub_12', 'sub_30', 'sub_5']);
     expect(await store.enabledFor('other.type'), isA<Pass<List<WebhookSubscription>>>());
   });

@@ -71,9 +71,7 @@ void main() {
 
   test('the wait stops with TimeoutFailure after the timeout', () async {
     final running = OperationWaitTest.started.to(.running, at);
-    for (var i = 0; i < 3; i++) {
-      wire.next(OperationWaitTest.answer(running));
-    }
+    List.generate(3, (_) => OperationWaitTest.answer(running)).forEach(wire.next);
     final result = await client.waitFor(OperationWaitTest.started, pause: pause, timeout: const Duration(seconds: 5));
     expect((result as treble.Err<OperationStatus>).failure, isA<treble.TimeoutFailure>());
     expect(waits, const [Duration(seconds: 1), Duration(seconds: 2)]);
