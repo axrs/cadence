@@ -80,6 +80,11 @@ tasks:
     cmds:
       - dart run tool/check_dcm.dart {{.CLI_ARGS}}
 
+  clones:
+    desc: Find duplicate code in the workspace with clonescope, for example "task clones -- --top 20 --include-tests" or "task clones -- --json". Runs only when you call it; "task check" and CI do not run it, because clonescope has no exit code for a gate and no baseline. Install it first with "dart pub global activate clonescope".
+    cmds:
+      - dart pub global run clonescope . {{.CLI_ARGS}}
+
   workflows:
     desc: Fail if a GitHub workflow does more than call task.
     cmds:

@@ -105,6 +105,7 @@ task test                                   # the tests of each package, and a s
 task test:package PACKAGE=packages/cadence  # the tests of one package
 task --list                                 # each task
 task lint                                   # DCM, only when you ask for it; needs a license; never on CI
+task clones                                 # the duplicate code that clonescope finds, only when you ask for it; never on CI
 ```
 
 Commit messages use only `feature`, `fix`, `chore`, `doc` and `test`.

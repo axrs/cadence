@@ -21,7 +21,8 @@ const kTaskFlags = {'-p', '--parallel', '-v', '--verbose', '-s', '--silent', '-f
 /// The tasks that run only on a local machine, when a person asks for them. A workflow must not call them.
 ///
 /// `lint` runs DCM, which needs a license. CI has no license, so CI never runs DCM.
-const kLocalOnlyTasks = {'lint'};
+/// `clones` runs clonescope. It has no exit code for a gate and no baseline, so CI never runs it.
+const kLocalOnlyTasks = {'lint', 'clones'};
 
 /// Gives the names of the tasks of the [taskfile] text that a person can call: the tasks that are not internal.
 Set<String> publicTasks(String taskfile) {
