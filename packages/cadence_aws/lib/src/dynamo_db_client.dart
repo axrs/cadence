@@ -8,7 +8,7 @@ import 'dart:math';
 import 'package:cadence/cadence.dart' show UnitOfWork;
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'aws_credentials.dart';
+import 'aws_client_parts.dart';
 import 'aws_endpoint.dart';
 import 'aws_json_client.dart';
 import 'sig_v4.dart';
@@ -31,25 +31,12 @@ final class DynamoDbClient {
   /// `https://dynamodb.<region>.amazonaws.com/`. Thus a test can use the AWS Emulator. The client also trusts the
   /// certificates of `AWS_CA_BUNDLE` (see [AwsEndpoint]). If a variable is missing or the bundle cannot be read, the
   /// result is a `Fail` with each issue.
-  static Checked<DynamoDbClient> fromEnvironment({Map<String, String>? environment}) {
-    final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(environment: values);
-    final region = AwsCredentials.regionFromEnvironment(environment: values);
-    final http = AwsEndpoint.httpClient(values);
-    switch ((credentials, region, http)) {
-      case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
-        return Pass(
-          DynamoDbClient(
-            signer: SigV4(keys, region: name, service: 'dynamodb'),
-            endpoint: AwsEndpoint.of(values, 'DYNAMODB') ?? Uri.parse('https://dynamodb.$name.amazonaws.com/'),
-            http: client,
-          ),
-        );
-      case _:
-        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
-        return Fail(Issues.of(issues.first, rest: issues.skip(1)));
-    }
-  }
+  static Checked<DynamoDbClient> fromEnvironment({Map<String, String>? environment}) => awsClientParts(
+    environment ?? Platform.environment,
+    service: 'dynamodb',
+    variable: 'DYNAMODB',
+    aws: (region) => Uri.parse('https://dynamodb.$region.amazonaws.com/'),
+  ).map((parts) => DynamoDbClient(signer: parts.signer, endpoint: parts.endpoint, http: parts.http));
 
   /// The signer of each call.
   final SigV4 signer;

@@ -4,7 +4,8 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show group, test, setUp, tearDown;
+import 'package:test_api/scaffolding.dart' show test;
+import 'store_conformance_group.dart';
 
 /// A session store in a conformance test.
 abstract interface class SessionStoreUnderTest {
@@ -29,18 +30,17 @@ abstract interface class SessionStoreUnderTest {
 /// ```dart
 /// runSessionStoreConformance('InMemorySessionStore', () async => InMemorySessionStoreUnderTest());
 /// ```
-void runSessionStoreConformance(String name, Future<SessionStoreUnderTest> Function() build) {
-  group('$name session store conformance', () {
-    late SessionStoreUnderTest underTest;
-    setUp(() async => underTest = await build());
-    tearDown(() => underTest.close());
-
-    final suite = _SessionSuite(() => underTest);
+void runSessionStoreConformance(String name, Future<SessionStoreUnderTest> Function() build) => storeConformanceGroup(
+  '$name session store conformance',
+  build,
+  close: (underTest) => underTest.close(),
+  tests: (current) {
+    final suite = _SessionSuite(current);
     _lifeTests(suite);
     _rotationTests(suite);
     _removalTests(suite);
-  });
-}
+  },
+);
 
 /// The tests of the creation and of the ends of a session.
 void _lifeTests(_SessionSuite suite) {

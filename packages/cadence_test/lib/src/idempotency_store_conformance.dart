@@ -4,10 +4,11 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show group, test, setUp, tearDown;
+import 'package:test_api/scaffolding.dart' show test;
 
 import 'fake_idempotency_store.dart';
 import 'mk_clock.dart';
+import 'store_conformance_group.dart';
 
 /// A store in a conformance test, with control of its time.
 abstract interface class IdempotencyStoreUnderTest {
@@ -34,18 +35,17 @@ abstract interface class IdempotencyStoreUnderTest {
 /// ```dart
 /// runIdempotencyStoreConformance('FakeIdempotencyStore', () async => FakeIdempotencyStoreUnderTest());
 /// ```
-void runIdempotencyStoreConformance(String name, Future<IdempotencyStoreUnderTest> Function() build) {
-  group('$name idempotency store conformance', () {
-    late IdempotencyStoreUnderTest underTest;
-
-    setUp(() async => underTest = await build());
-    tearDown(() => underTest.close());
-
-    final suite = _IdempotencySuite(() => underTest);
-    _claimTests(suite);
-    _endTests(suite);
-  });
-}
+void runIdempotencyStoreConformance(String name, Future<IdempotencyStoreUnderTest> Function() build) =>
+    storeConformanceGroup(
+      '$name idempotency store conformance',
+      build,
+      close: (underTest) => underTest.close(),
+      tests: (current) {
+        final suite = _IdempotencySuite(current);
+        _claimTests(suite);
+        _endTests(suite);
+      },
+    );
 
 /// The tests of the claims: `Fresh`, `InProgress`, `KeyReused`, `Replay` and the scope.
 void _claimTests(_IdempotencySuite suite) {

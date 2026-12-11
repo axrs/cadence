@@ -7,8 +7,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'aws_credentials.dart';
-import 'aws_endpoint.dart';
+import 'aws_client_parts.dart';
 import 'aws_json_client.dart';
 import 'sig_v4.dart';
 
@@ -28,28 +27,12 @@ final class SecretsManagerClient {
   /// The endpoint is `AWS_ENDPOINT_URL_SECRETS_MANAGER` or `AWS_ENDPOINT_URL`, else
   /// `https://secretsmanager.<region>.amazonaws.com/`. On AWS Lambda, the environment has the credentials of the role
   /// of the function. If a variable is missing, the result is a `Fail` with each issue.
-  static Checked<SecretsManagerClient> fromEnvironment({Map<String, String>? environment}) {
-    final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(environment: values);
-    final region = AwsCredentials.regionFromEnvironment(environment: values);
-    final http = AwsEndpoint.httpClient(values);
-    switch ((credentials, region, http)) {
-      case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
-        return Pass(
-          SecretsManagerClient(
-            signer: SigV4(keys, region: name, service: 'secretsmanager'),
-            endpoint:
-                AwsEndpoint.of(values, 'SECRETS_MANAGER') ?? Uri.parse('https://secretsmanager.$name.amazonaws.com/'),
-            http: client,
-          ),
-        );
-      case _:
-        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
-        // This case runs only after a `Fail`, so the list is not empty.
-        // ignore: avoid-unsafe-collection-methods
-        return Fail(Issues.of(issues.first, rest: issues.skip(1)));
-    }
-  }
+  static Checked<SecretsManagerClient> fromEnvironment({Map<String, String>? environment}) => awsClientParts(
+    environment ?? Platform.environment,
+    service: 'secretsmanager',
+    variable: 'SECRETS_MANAGER',
+    aws: (region) => Uri.parse('https://secretsmanager.$region.amazonaws.com/'),
+  ).map((parts) => SecretsManagerClient(signer: parts.signer, endpoint: parts.endpoint, http: parts.http));
 
   /// The signer of each call.
   final SigV4 signer;

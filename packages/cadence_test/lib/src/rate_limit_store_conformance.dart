@@ -4,7 +4,8 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show group, test, setUp, tearDown;
+import 'package:test_api/scaffolding.dart' show group, test;
+import 'store_conformance_group.dart';
 
 /// A store in a conformance test.
 abstract interface class RateLimitStoreUnderTest {
@@ -32,21 +33,20 @@ abstract interface class RateLimitStoreUnderTest {
 /// ```dart
 /// runRateLimitStoreConformance('InMemoryRateLimitStore', () async => InMemoryRateLimitStoreUnderTest());
 /// ```
-void runRateLimitStoreConformance(String name, Future<RateLimitStoreUnderTest> Function() build) {
-  group('$name rate-limit store conformance', () {
-    late RateLimitStoreUnderTest underTest;
-
-    setUp(() async => underTest = await build());
-    tearDown(() => underTest.close());
-
-    final suite = _RateLimitSuite(() => underTest);
-    for (final algorithm in RateLimitAlgorithm.values) {
-      group(algorithm.name, () => _algorithmTests(suite, algorithm));
-    }
-    test('a calendar window and a cost get the same decisions as the memory store', suite.calendarWindow);
-    test('requests at the same time never pass more than the limit', suite.sameTimeStaysInLimit);
-  });
-}
+void runRateLimitStoreConformance(String name, Future<RateLimitStoreUnderTest> Function() build) =>
+    storeConformanceGroup(
+      '$name rate-limit store conformance',
+      build,
+      close: (underTest) => underTest.close(),
+      tests: (current) {
+        final suite = _RateLimitSuite(current);
+        for (final algorithm in RateLimitAlgorithm.values) {
+          group(algorithm.name, () => _algorithmTests(suite, algorithm));
+        }
+        test('a calendar window and a cost get the same decisions as the memory store', suite.calendarWindow);
+        test('requests at the same time never pass more than the limit', suite.sameTimeStaysInLimit);
+      },
+    );
 
 /// The tests that run one time for each [algorithm].
 void _algorithmTests(_RateLimitSuite suite, RateLimitAlgorithm algorithm) {

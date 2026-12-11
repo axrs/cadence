@@ -6,34 +6,9 @@ import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'aws_credentials.dart';
-import 'aws_endpoint.dart';
+import 'aws_client_parts.dart';
 import 'aws_json_client.dart';
 import 'sig_v4.dart';
-
-/// Gives the signer, the endpoint and the HTTP client of the AWS [service] from the [environment].
-///
-/// The endpoint is `AWS_ENDPOINT_URL_<variable>` or `AWS_ENDPOINT_URL`, else `https://<host>.<region>.amazonaws.com/`.
-Checked<(SigV4, Uri, HttpClient)> _fromEnvironment(
-  Map<String, String> environment, {
-  required String service,
-  required String variable,
-  required String host,
-}) {
-  final credentials = AwsCredentials.fromEnvironment(environment: environment);
-  final region = AwsCredentials.regionFromEnvironment(environment: environment);
-  final http = AwsEndpoint.httpClient(environment);
-  switch ((credentials, region, http)) {
-    case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
-      final endpoint = AwsEndpoint.of(environment, variable) ?? Uri.parse('https://$host.$name.amazonaws.com/');
-      return Pass((SigV4(keys, region: name, service: service), endpoint, client));
-    case _:
-      final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
-      // This case runs only after a `Fail`, so the list is not empty.
-      // ignore: avoid-unsafe-collection-methods
-      return Fail(Issues.of(issues.first, rest: issues.skip(1)));
-  }
-}
 
 /// Calls the EventBridge API. It is not an SDK: it has only the operations that cadence uses.
 ///
@@ -50,12 +25,12 @@ final class EventBridgeClient {
   ///
   /// The endpoint is `AWS_ENDPOINT_URL_EVENTBRIDGE` or `AWS_ENDPOINT_URL`, else
   /// `https://events.<region>.amazonaws.com/`. If a variable is missing, the result is a `Fail` with each issue.
-  static Checked<EventBridgeClient> fromEnvironment({Map<String, String>? environment}) => _fromEnvironment(
+  static Checked<EventBridgeClient> fromEnvironment({Map<String, String>? environment}) => awsClientParts(
     environment ?? Platform.environment,
     service: 'events',
     variable: 'EVENTBRIDGE',
-    host: 'events',
-  ).map((parts) => EventBridgeClient(signer: parts.$1, endpoint: parts.$2, http: parts.$3));
+    aws: (region) => Uri.parse('https://events.$region.amazonaws.com/'),
+  ).map((parts) => EventBridgeClient(signer: parts.signer, endpoint: parts.endpoint, http: parts.http));
 
   /// The signer of each call.
   final SigV4 signer;
@@ -99,10 +74,12 @@ final class SnsClient {
   ///
   /// The endpoint is `AWS_ENDPOINT_URL_SNS` or `AWS_ENDPOINT_URL`, else `https://sns.<region>.amazonaws.com/`. If a
   /// variable is missing, the result is a `Fail` with each issue.
-  static Checked<SnsClient> fromEnvironment({Map<String, String>? environment}) =>
-      _fromEnvironment(environment ?? Platform.environment, service: 'sns', variable: 'SNS', host: 'sns').map(
-        (parts) => SnsClient(signer: parts.$1, endpoint: parts.$2, http: parts.$3),
-      );
+  static Checked<SnsClient> fromEnvironment({Map<String, String>? environment}) => awsClientParts(
+    environment ?? Platform.environment,
+    service: 'sns',
+    variable: 'SNS',
+    aws: (region) => Uri.parse('https://sns.$region.amazonaws.com/'),
+  ).map((parts) => SnsClient(signer: parts.signer, endpoint: parts.endpoint, http: parts.http));
 
   /// The signer of each call.
   final SigV4 signer;

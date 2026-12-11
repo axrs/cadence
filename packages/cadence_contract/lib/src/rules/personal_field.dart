@@ -25,15 +25,5 @@ final class PersonalField<T> extends Schema<T> {
 
   /// Returns the description of [schema] with the constraint `personal: true`.
   @override
-  SchemaDescription describe() {
-    final inner = schema.describe();
-    return SchemaDescription(
-      inner.type,
-      constraints: {...inner.constraints, 'personal': true},
-      children: inner.children,
-      description: inner.description,
-      examples: inner.examples,
-      name: inner.name,
-    );
-  }
+  SchemaDescription describe() => schema.describe().constrained(const {'personal': true});
 }

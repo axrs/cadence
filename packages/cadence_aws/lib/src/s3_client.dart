@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'aws_credentials.dart';
+import 'aws_client_parts.dart';
 import 'aws_endpoint.dart';
 import 'sig_v4.dart';
 
@@ -49,20 +49,14 @@ final class S3Client {
   /// [AwsEndpoint]). If a variable is missing or the bundle cannot be read, the result is a `Fail` with each issue.
   static Checked<S3Client> fromEnvironment({Map<String, String>? environment}) {
     final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(environment: values);
-    final region = AwsCredentials.regionFromEnvironment(environment: values);
-    final http = AwsEndpoint.httpClient(values);
-    switch ((credentials, region, http)) {
-      case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
-        final signer = SigV4(keys, region: name, service: 's3');
-        return switch (AwsEndpoint.of(values, 'S3')) {
-          final url? => Pass(S3Client(signer: signer, endpoint: url, pathStyle: true, http: client)),
-          _ => Pass(S3Client(signer: signer, endpoint: Uri.parse('https://s3.$name.amazonaws.com'), http: client)),
-        };
-      case _:
-        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
-        return Fail(Issues.of(issues.first, rest: issues.skip(1)));
-    }
+    // A local endpoint, for example the AWS Emulator, has the bucket in the path.
+    final pathStyle = AwsEndpoint.of(values, 'S3') != null;
+    return awsClientParts(
+      values,
+      service: 's3',
+      variable: 'S3',
+      aws: (region) => Uri.parse('https://s3.$region.amazonaws.com'),
+    ).map((parts) => S3Client(signer: parts.signer, endpoint: parts.endpoint, pathStyle: pathStyle, http: parts.http));
   }
 
   /// The signer of each call.

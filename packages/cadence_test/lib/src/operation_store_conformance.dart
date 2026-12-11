@@ -4,7 +4,8 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show group, setUp, tearDown, test;
+import 'package:test_api/scaffolding.dart' show test;
+import 'store_conformance_group.dart';
 
 /// A store of operations in a conformance test.
 abstract interface class OperationStoreUnderTest {
@@ -28,25 +29,24 @@ abstract interface class OperationStoreUnderTest {
 /// ```dart
 /// runOperationStoreConformance('InMemoryOperationStore', () async => InMemoryOperationStoreUnderTest());
 /// ```
-void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> Function() build) {
-  group('$name operation store conformance', () {
-    late OperationStoreUnderTest underTest;
-
-    setUp(() async => underTest = await build());
-    tearDown(() => underTest.close());
-
-    final suite = _OperationSuite(() => underTest);
-    test('create keeps the status and the caller, and find gives them', () => suite.createKeepsCaller());
-    test('a second create with the same id gives Conflict', () => suite.sameIdIsConflict());
-    test('update keeps the caller and each value of the status', () => suite.updateKeepsCaller());
-    test('update does not change a finished state, and gives Conflict', () => suite.finishedStateStays());
-    test('update of an unknown operation gives NotFound', () => suite.unknownUpdateIsNotFound());
-    test(
-      'purge removes only the finished operations whose last change is before the time',
-      () => suite.purgeRemovesOldFinished(),
+void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> Function() build) =>
+    storeConformanceGroup(
+      '$name operation store conformance',
+      build,
+      close: (underTest) => underTest.close(),
+      tests: (current) {
+        final suite = _OperationSuite(current);
+        test('create keeps the status and the caller, and find gives them', () => suite.createKeepsCaller());
+        test('a second create with the same id gives Conflict', () => suite.sameIdIsConflict());
+        test('update keeps the caller and each value of the status', () => suite.updateKeepsCaller());
+        test('update does not change a finished state, and gives Conflict', () => suite.finishedStateStays());
+        test('update of an unknown operation gives NotFound', () => suite.unknownUpdateIsNotFound());
+        test(
+          'purge removes only the finished operations whose last change is before the time',
+          () => suite.purgeRemovesOldFinished(),
+        );
+      },
     );
-  });
-}
 
 /// The time of the first status of each operation in the suite.
 final _start = DateTime.utc(2026, 12, 10, 9);

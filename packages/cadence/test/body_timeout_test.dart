@@ -5,9 +5,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-import 'support/fake_handler.dart';
-
-Checked<String> readNothing(RequestReader r) => r.build(() => '');
+import 'support/note_route.dart';
 
 /// A body that gives [first], then stops for [pause], then gives [rest].
 Stream<List<int>> stalled(String first, Duration pause, [String rest = '']) async* {
@@ -15,20 +13,6 @@ Stream<List<int>> stalled(String first, Duration pause, [String rest = '']) asyn
   await Future<void>.delayed(pause);
   if (rest.isNotEmpty) yield utf8.encode(rest);
 }
-
-Route<Object?, String> route(String name, {Timeouts timeouts = .none}) => .of(
-  Endpoint(
-    name: name,
-    method: HttpMethod.post,
-    path: '/${name.toLowerCase()}',
-    incoming: const RequestContract<String>(name: 'IncomingNote', read: readNothing, body: .required),
-    authentication: .none,
-    idempotency: const Idempotency.notApplicable(reason: 'test'),
-    timeouts: timeouts,
-    responses: const {},
-  ),
-  (String deps) => const FakeHandler<String>(),
-);
 
 /// An app with a `bodyIdle` of [short], and an endpoint `Uploads` with a `bodyIdle` of 5 seconds.
 App<String, String> build(Duration short) => App.build<String, String>(

@@ -4,10 +4,11 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show group, test, setUp, tearDown;
+import 'package:test_api/scaffolding.dart' show test;
 
 import 'fake_job_store.dart';
 import 'mk_clock.dart';
+import 'store_conformance_group.dart';
 
 part 'job_suite.dart';
 
@@ -43,19 +44,17 @@ abstract interface class JobStoreUnderTest {
 /// ```dart
 /// runJobStoreConformance('FakeJobStore', () async => FakeJobStoreUnderTest());
 /// ```
-void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() build) {
-  group('$name job store conformance', () {
-    late JobStoreUnderTest underTest;
-
-    setUp(() async => underTest = await build());
-    tearDown(() => underTest.close());
-
-    final suite = _JobSuite(() => underTest);
+void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() build) => storeConformanceGroup(
+  '$name job store conformance',
+  build,
+  close: (underTest) => underTest.close(),
+  tests: (current) {
+    final suite = _JobSuite(current);
     _claimTests(suite);
     _finishTests(suite);
     _scheduleTests(suite);
-  });
-}
+  },
+);
 
 /// The tests of the claims: the fields, the duplicates, the sequence and the leases.
 void _claimTests(_JobSuite suite) {

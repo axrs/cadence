@@ -4,23 +4,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-import 'support/fake_handler.dart';
-
-Checked<String> readNothing(RequestReader r) => r.build(() => '');
-
-Route<Object?, String> route(String name, {Timeouts timeouts = .none}) => .of(
-  Endpoint(
-    name: name,
-    method: HttpMethod.post,
-    path: '/${name.toLowerCase()}',
-    incoming: const RequestContract<String>(name: 'IncomingNote', read: readNothing, body: .required),
-    authentication: .none,
-    idempotency: const Idempotency.notApplicable(reason: 'test'),
-    timeouts: timeouts,
-    responses: const {},
-  ),
-  (String deps) => const FakeHandler<String>(),
-);
+import 'support/note_route.dart';
 
 /// An app with the [limits], and an endpoint `Uploads` with a `write` time of 5 seconds.
 App<String, String> build(RequestLimits limits) => App.build<String, String>(

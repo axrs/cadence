@@ -4,9 +4,10 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show group, setUp, tearDown, test;
+import 'package:test_api/scaffolding.dart' show test;
 
 import '../issue_matchers.dart';
+import '../store_conformance_group.dart';
 
 /// An upload store in a conformance test.
 abstract interface class UploadStoreUnderTest {
@@ -35,20 +36,16 @@ abstract interface class UploadStoreUnderTest {
 /// ```dart
 /// runUploadStoreConformance('FakeUploadStore', () async => FakeUploadStoreUnderTest());
 /// ```
-void runUploadStoreConformance(String name, Future<UploadStoreUnderTest> Function() build) {
-  group('$name upload store conformance', () {
-    late UploadStoreUnderTest underTest;
-
-    setUp(() async => underTest = await build());
-    tearDown(() => underTest.close());
-
-    UploadStoreUnderTest current() => underTest;
-
+void runUploadStoreConformance(String name, Future<UploadStoreUnderTest> Function() build) => storeConformanceGroup(
+  '$name upload store conformance',
+  build,
+  close: (underTest) => underTest.close(),
+  tests: (current) {
     _openTests(current);
     _findTests(current);
     _saveTests(current);
-  });
-}
+  },
+);
 
 /// Gives the store of the test that runs now.
 typedef _Current = UploadStoreUnderTest Function();

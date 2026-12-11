@@ -6,8 +6,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'aws_credentials.dart';
-import 'aws_endpoint.dart';
+import 'aws_client_parts.dart';
 import 'aws_json_client.dart';
 import 'sig_v4.dart';
 
@@ -26,27 +25,12 @@ final class ParameterStoreClient {
   ///
   /// The endpoint is `AWS_ENDPOINT_URL_SSM` or `AWS_ENDPOINT_URL`, else `https://ssm.<region>.amazonaws.com/`. If a
   /// variable is missing, the result is a `Fail` with each issue.
-  static Checked<ParameterStoreClient> fromEnvironment({Map<String, String>? environment}) {
-    final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(environment: values);
-    final region = AwsCredentials.regionFromEnvironment(environment: values);
-    final http = AwsEndpoint.httpClient(values);
-    switch ((credentials, region, http)) {
-      case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
-        return Pass(
-          ParameterStoreClient(
-            signer: SigV4(keys, region: name, service: 'ssm'),
-            endpoint: AwsEndpoint.of(values, 'SSM') ?? Uri.parse('https://ssm.$name.amazonaws.com/'),
-            http: client,
-          ),
-        );
-      case _:
-        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
-        // This case runs only after a `Fail`, so the list is not empty.
-        // ignore: avoid-unsafe-collection-methods
-        return Fail(Issues.of(issues.first, rest: issues.skip(1)));
-    }
-  }
+  static Checked<ParameterStoreClient> fromEnvironment({Map<String, String>? environment}) => awsClientParts(
+    environment ?? Platform.environment,
+    service: 'ssm',
+    variable: 'SSM',
+    aws: (region) => Uri.parse('https://ssm.$region.amazonaws.com/'),
+  ).map((parts) => ParameterStoreClient(signer: parts.signer, endpoint: parts.endpoint, http: parts.http));
 
   /// The signer of each call.
   final SigV4 signer;

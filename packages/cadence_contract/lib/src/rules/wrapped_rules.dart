@@ -25,17 +25,7 @@ final class Nullable<T> extends Schema<T?> {
 
   /// Returns the description of [schema] with the constraint `nullable: true`.
   @override
-  SchemaDescription describe() {
-    final inner = schema.describe();
-    return SchemaDescription(
-      inner.type,
-      constraints: {...inner.constraints, 'nullable': true},
-      children: inner.children,
-      description: inner.description,
-      examples: inner.examples,
-      name: inner.name,
-    );
-  }
+  SchemaDescription describe() => schema.describe().constrained(const {'nullable': true});
 }
 
 /// A rule that parses with [schema], and then changes the value with [convert].

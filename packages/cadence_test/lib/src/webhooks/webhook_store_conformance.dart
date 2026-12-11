@@ -4,7 +4,8 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show group, setUp, tearDown, test;
+import 'package:test_api/scaffolding.dart' show test;
+import '../store_conformance_group.dart';
 
 /// A store of outgoing webhooks in a conformance test.
 abstract interface class WebhookStoreUnderTest {
@@ -33,18 +34,16 @@ abstract interface class WebhookStoreUnderTest {
 /// ```dart
 /// runWebhookStoreConformance('InMemoryWebhookStore', () async => InMemoryWebhookStoreUnderTest());
 /// ```
-void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Function() build) {
-  group('$name webhook store conformance', () {
-    late WebhookStoreUnderTest underTest;
-
-    setUp(() async => underTest = await build());
-    tearDown(() => underTest.close());
-
-    final suite = _WebhookSuite(() => underTest);
+void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Function() build) => storeConformanceGroup(
+  '$name webhook store conformance',
+  build,
+  close: (underTest) => underTest.close(),
+  tests: (current) {
+    final suite = _WebhookSuite(current);
     _subscriptionTests(suite);
     _logTests(suite);
-  });
-}
+  },
+);
 
 /// The tests of the subscriptions: save, `enabledFor`, `failingSince`, `disable`, `enable` and `delete`.
 void _subscriptionTests(_WebhookSuite suite) {

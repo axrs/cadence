@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'aws_credentials.dart';
+import 'aws_client_parts.dart';
 import 'aws_endpoint.dart';
 import 'aws_json_client.dart';
 import 'sig_v4.dart';
@@ -51,25 +51,12 @@ final class SqsClient {
   /// The endpoint is `AWS_ENDPOINT_URL_SQS` or `AWS_ENDPOINT_URL`, else `https://sqs.<region>.amazonaws.com/`. The
   /// client also trusts the certificates of `AWS_CA_BUNDLE` (see [AwsEndpoint]). If a variable is missing or the
   /// bundle cannot be read, the result is a `Fail` with each issue.
-  static Checked<SqsClient> fromEnvironment({Map<String, String>? environment}) {
-    final values = environment ?? Platform.environment;
-    final credentials = AwsCredentials.fromEnvironment(environment: values);
-    final region = AwsCredentials.regionFromEnvironment(environment: values);
-    final http = AwsEndpoint.httpClient(values);
-    switch ((credentials, region, http)) {
-      case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
-        return Pass(
-          SqsClient(
-            signer: SigV4(keys, region: name, service: 'sqs'),
-            endpoint: AwsEndpoint.of(values, 'SQS') ?? Uri.parse('https://sqs.$name.amazonaws.com/'),
-            http: client,
-          ),
-        );
-      case _:
-        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
-        return Fail(Issues.of(issues.first, rest: issues.skip(1)));
-    }
-  }
+  static Checked<SqsClient> fromEnvironment({Map<String, String>? environment}) => awsClientParts(
+    environment ?? Platform.environment,
+    service: 'sqs',
+    variable: 'SQS',
+    aws: (region) => Uri.parse('https://sqs.$region.amazonaws.com/'),
+  ).map((parts) => SqsClient(signer: parts.signer, endpoint: parts.endpoint, http: parts.http));
 
   /// The signer of each call.
   final SigV4 signer;
