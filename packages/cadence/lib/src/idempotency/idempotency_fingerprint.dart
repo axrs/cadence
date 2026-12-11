@@ -52,11 +52,13 @@ String? _callerOf(Identity? identity) => switch (identity) {
 /// - The format of the body (JSON or CBOR).
 /// - The spelling of a number (`1.0` or `1`).
 /// - A header or a query parameter that the contract does not read.
+// #docregion steps
 String idempotencyFingerprint(Endpoint<Object?> endpoint, RequestParts parts, {String? version}) {
   final text = StringBuffer();
   _write(text, _canonicalData(endpoint, parts, version: version));
   return sha256.convert(utf8.encode(text.toString())).toString();
 }
+// #enddocregion steps
 
 /// Gives the Data of the fingerprint of a request to the [endpoint], with only the parts that the contract reads.
 Map<String, Object?> _canonicalData(Endpoint<Object?> endpoint, RequestParts parts, {String? version}) {

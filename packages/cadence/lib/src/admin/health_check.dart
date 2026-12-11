@@ -134,12 +134,14 @@ final class HealthResult {
   /// How long the check ran.
   final Duration duration;
 
+  // #docregion expression
   /// The Data of the result: `healthy`, `message` if there is one, and `duration` in milliseconds.
   Map<String, Object?> toData() => {
     'healthy': health.isHealthy,
     'message': ?health.message,
     'duration': duration.inMicroseconds / Duration.microsecondsPerMillisecond,
   };
+  // #enddocregion expression
 }
 
 /// A health check that is not healthy. The admin route `GET /_admin/health` gives one issue for each such check.

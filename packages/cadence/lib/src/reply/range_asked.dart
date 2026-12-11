@@ -40,6 +40,7 @@ sealed class RangeAsked {
     };
   }
 
+  // #docregion guard
   /// Gives the specs of the ranges of the header [text], with no empty spec. Gives `null` if the header is not a
   /// header of `bytes`.
   static List<String>? _specsOf(String? text) {
@@ -51,6 +52,7 @@ sealed class RangeAsked {
         if (spec.trim().isNotEmpty) spec.trim(),
     ];
   }
+  // #enddocregion guard
 
   /// Gives the range of one [spec] for a body of [size] bytes.
   ///
@@ -111,6 +113,7 @@ sealed class RangeAsked {
   }
 }
 
+// #docregion sealed
 /// No range: the response has the whole body.
 final class WholeBody extends RangeAsked {
   /// Makes the answer.
@@ -140,3 +143,4 @@ final class RangeNotInBody extends RangeAsked {
   /// Makes the answer.
   const RangeNotInBody();
 }
+// #enddocregion sealed

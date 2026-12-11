@@ -35,82 +35,103 @@ The public callbacks of the handler lifecycle keep the value first, for example
 
 ## A function as a list of steps
 
-A public function is the outline. Each step is a private function whose name is a verb, and the value from the step
-before is its last argument:
+The samples on this page come from the code of cadence. The docs check compares each sample with its region in the
+source, so a sample cannot drift from the code.
 
-<!-- sample: lib/contributing/code_style.dart#steps -->
+A public function is the outline. Each step is a private function whose name says what it does, and the value from
+the step before is its last argument. `idempotencyFingerprint` builds the canonical Data of the request, writes it,
+and hashes the text:
+
+<!-- sample: ../../packages/cadence/lib/src/idempotency/idempotency_fingerprint.dart#steps -->
 ```dart
-/// Reads an order line from the decoded [json] of a request. The product must be in the [catalogue].
-///
-/// Gives a `Fail` with the issue of the first step that fails. This function does not throw.
-Checked<OrderLine> readOrderLine(Set<String> catalogue, Object? json) =>
-    _toLine(json).andThen((line) => _checkSku(catalogue, line)).andThen(_checkQuantity);
+String idempotencyFingerprint(Endpoint<Object?> endpoint, RequestParts parts, {String? version}) {
+  final text = StringBuffer();
+  _write(text, _canonicalData(endpoint, parts, version: version));
+  return sha256.convert(utf8.encode(text.toString())).toString();
+}
 ```
 
-A step that reads untyped data uses a pattern, not `as`, `dynamic` or `!`:
+A step that reads untyped data uses a pattern, not `as`, `dynamic` or `!`. `TraceFacts.apiVersion` reads a note of
+the trace:
 
-<!-- sample: lib/contributing/code_style.dart#pattern -->
+<!-- sample: ../../packages/cadence/lib/src/trace/trace_facts.dart#pattern -->
 ```dart
-Checked<OrderLine> _toLine(Object? json) => switch (json) {
-  {'sku': final String sku, 'quantity': final int quantity} => Pass(OrderLine(sku, quantity)),
-  _ => Fail(Issues.single(const Required(), at: .body)),
+/// The API version of the request, from the note `version`. If there is no note, the app has one version: `1`.
+String get apiVersion => switch (notesOf('version').lastOrNull) {
+  {'version': final String version} => version,
+  _ => '1',
 };
 ```
 
-A check returns early for each special case, and the main path comes last, with no `else`:
+A step returns early for each special case, and the main path comes last, with no `else`. `RangeAsked._specsOf`
+reads the `Range` header:
 
-<!-- sample: lib/contributing/code_style.dart#guard -->
+<!-- sample: ../../packages/cadence/lib/src/reply/range_asked.dart#guard -->
 ```dart
-Checked<OrderLine> _checkQuantity(OrderLine line) {
-  if (line.quantity < 1) return _badQuantity(const TooSmall(Bound(measure: .value, limit: 1)));
-  if (line.quantity > maxQuantity) return _badQuantity(const TooLarge(Bound(measure: .value, limit: maxQuantity)));
-  return Pass(line);
+/// Gives the specs of the ranges of the header [text], with no empty spec. Gives `null` if the header is not a
+/// header of `bytes`.
+static List<String>? _specsOf(String? text) {
+  if (text == null) return null;
+  final equals = text.indexOf('=');
+  if (equals < 0 || text.substring(0, equals).trim().toLowerCase() != 'bytes') return null;
+  return [
+    for (final spec in text.substring(equals + 1).split(','))
+      if (spec.trim().isNotEmpty) spec.trim(),
+  ];
 }
 ```
 
 ## Types and values
 
-A sealed type gives each case only its own data, and an exhaustive `switch` reads it:
+A sealed type gives each case only its own data. The answer to a `Range` header is `RangeAsked`, and each subclass
+holds what its response needs:
 
-<!-- sample: lib/contributing/code_style.dart#sealed -->
+<!-- sample: ../../packages/cadence/lib/src/reply/range_asked.dart#sealed -->
 ```dart
-/// The stock of a product. Each case has only its own data.
-sealed class Stock {
-  /// Makes the stock.
-  const Stock();
+/// No range: the response has the whole body.
+final class WholeBody extends RangeAsked {
+  /// Makes the answer.
+  const WholeBody();
 }
 
-/// The product is in stock.
-final class InStock extends Stock {
-  /// Makes the stock of [count] items.
-  const InStock(this.count);
+/// One range of the body: the response is a `206` with `Content-Range`.
+final class OneRange extends RangeAsked {
+  /// Makes the answer for the [range].
+  const OneRange(this.range);
 
-  /// The number of items in stock. It is more than 0.
-  final int count;
+  /// The range, inside the body.
+  final ByteRange range;
 }
 
-/// The product is sold out.
-final class SoldOut extends Stock {
-  /// Makes the stock of a product that is sold out.
-  const SoldOut();
+/// Two or more ranges of the body: the response is a `206` with `multipart/byteranges`.
+final class ManyRanges extends RangeAsked {
+  /// Makes the answer for the [ranges].
+  const ManyRanges(this.ranges);
+
+  /// The ranges, inside the body. They are sorted by their start, and they do not overlap or touch.
+  final List<ByteRange> ranges;
 }
 
-/// Gives a text for the [stock]. The `switch` has a case for each type of [Stock].
-String describeStock(Stock stock) => switch (stock) {
-  InStock(:final count) => '$count in stock',
-  SoldOut() => 'sold out',
-};
+/// A range that is not in the body: the response is a `416`.
+final class RangeNotInBody extends RangeAsked {
+  /// Makes the answer.
+  const RangeNotInBody();
+}
 ```
 
-A collection literal builds a value at once, instead of a variable that `add` calls fill:
+The `switch` of `_ranged` in [byte_ranges.dart](../../packages/cadence/lib/src/reply/byte_ranges.dart) has a case
+for each subclass, so a new subclass does not compile until the `switch` handles it.
 
-<!-- sample: lib/contributing/code_style.dart#expression -->
+A collection literal builds a value at once, instead of a variable that `add` calls fill. A null-aware element leaves
+out a key with no value:
+
+<!-- sample: ../../packages/cadence/lib/src/admin/health_check.dart#expression -->
 ```dart
-/// Gives the headers of the response for the [line]. The header `etag` is there only if the [etag] is not `null`.
-Map<String, String> lineHeaders(OrderLine line, {String? etag}) => {
-  'content-type': 'application/json',
-  'x-quantity': '${line.quantity}',
-  'etag': ?etag,
+/// The Data of the result: `healthy`, `message` if there is one, and `duration` in milliseconds.
+Map<String, Object?> toData() => {
+  'healthy': health.isHealthy,
+  'message': ?health.message,
+  'duration': duration.inMicroseconds / Duration.microsecondsPerMillisecond,
 };
 ```
 
@@ -187,14 +208,51 @@ baseline. Do not run `--update` to add a new finding, except for an exception th
 
 ### Exceptions that stay
 
-Some code is clearer as it is: a codec that reads untyped JSON, CBOR or XML; an exhaustive `switch` with one short
-line for each case; a table of constants; a builder that lists the fields of a large record. There is no `ignore`
-comment for the style check. An exception stays as an entry of the baseline, and its reason is written down:
+Some code is clearer as it is. There is no `ignore` comment for the style check: an exception stays as an entry of
+the baseline, and this section gives the reason for each kind. Each entry of `tool/style_baseline.json` is of one of
+these kinds.
 
-- A warning needs nothing. `dynamic` in a codec, or a `!` right after a `containsKey`, only adds to a count.
-- A finding that fails stays in the baseline.
-- A new exception needs a review. Run `task style -- --update`, give the reason in the pull request, and add the
-  entry and its reason to the list of kept cases in the audit.
+| Rule | Entries | Kind | Why it stays | Example |
+|---|---|---|---|---|
+| `mutable-field` | 118 | The private state of an object with a lifecycle: a counter, a cache, a lease, a phase of a unit of work, the position of a reader, the loop of a worker | The object owns the change, and its methods are the only way to read or change the state. A new object for each change would copy the state and hide the owner | [`Counter._count`](../../packages/cadence/lib/src/telemetry/registry/registry_metrics.dart), [`JwksCache._expiresAt`](../../packages/cadence_auth/lib/src/jwks_cache.dart), `_TransactionWork.state` in [unit_of_work.dart](../../packages/cadence/lib/src/work/unit_of_work.dart) |
+| `mutable-field` | (of the 118) | The state of a fake of `cadence_test` that a test reads and sets | A test arranges the state of the fake directly, as a real store keeps it in its rows | [`FakeJob`](../../packages/cadence_test/lib/src/fake_job_store.dart), `FakeWork.state` |
+| `function-length` | 19 | An exhaustive `switch` with one short line for each case | The cases are one table. Split, they are harder to compare, and the analyzer still checks that each case is there | [`_keyOf`](../../packages/cadence_contract/lib/src/message_key.dart), `EnglishIssueMessages.message`, `Issues._node`, `_write` of the idempotency fingerprint |
+| `function-length` | (of the 19) | A scanner of bytes or characters, with its state in the local variables of one loop | The state of the loop is one unit. Steps would pass it back and forth | `JsonCodec._scan`, `_skip` of [byte_ranges.dart](../../packages/cadence/lib/src/reply/byte_ranges.dart) |
+| `function-length` | (of the 19) | A builder of fixed data: an event of AWS, the bytes of a file, the metrics of a request, a part of the OpenAPI document | The body is one literal that lists the fields of a format. It has no logic to split | `MkEvents._v2`, `_png` of `mk_file.dart`, `StandardMetrics.ofRequest`, `openApiVersioning` |
+| `function-length` | (of the 19) | `App.build`, and the constructors of `MkApp` that give their named arguments to it | `App.build` lists each startup check in one place. `MkApp.new`, `MkApp.of` and `_make` only pass on the many named arguments | [`App.build`](../../packages/cadence/lib/src/app/app.dart) |
+| `positional-parameters` | 13 | `describeMismatch` of a matcher of `cadence_test` | `package:matcher` fixes the four parameters of `Matcher.describeMismatch` | [`_HasIssue.describeMismatch`](../../packages/cadence_test/lib/src/issue_matchers.dart) |
+| `setter` | 1 | A setter that an interface of the Dart SDK requires | `Socket` has the setter `encoding`, so its implementation must have it | `_ProxiedSocket.encoding=` in [proxied_socket.dart](../../packages/cadence_server/lib/src/proxied_socket.dart) |
+
+The rules that only warn need no entry. The counts after a later change are these:
+
+| Rule | Count | Where it stays |
+|---|---|---|
+| `dynamic` | 2 | Structural checks of `cadence_test` that accept a type that they cannot import, for example a mock of treble. A `try` catches a missing member |
+| `null-assertion` | 400 | A `!` after a check that the analyzer cannot follow, for example a value of a map after `containsKey`, or the bytes of a body that the step before read |
+| `file-length` | 16 | A file that holds one type and its private steps, for example a codec or a contract of the request. A split moves the steps away from the type that uses them |
+| `public-members` | 104 | A type whose members are its API, for example a matcher kit or a builder of requests |
+
+A new exception needs a review. Run `task style -- --update`, give the reason in the pull request, and add the kind
+to the table above if it is new.
+
+### Exceptions to the argument order
+
+The rule of [Argument order](../../GUIDELINES.md#argument-order) has these exceptions, apart from the callbacks that
+the handler lifecycle fixes:
+
+- `Interceptor.intercept(exchange, next)`: `next` is a callback, and a callback goes last.
+- The tests of `KeepWhen.where`, `(trace, request)`: both arguments are data of the request.
+
+### Tests that stay scenarios
+
+[Tests](../../GUIDELINES.md#tests) asks for one behaviour for each test, with no logic. Some tests check a scenario,
+and keep one test with a loop or more than one step:
+
+- Concurrency, processes and sockets: the supervisor of the workers, the proxy, the reuse of a connection.
+- A walk through the cursors of a list, which runs until no cursor comes back.
+- A rate limit that moves the clock between requests.
+- A flow that a page of the documentation shows from start to end, for example the upload with a ticket.
+- The conventions of an app (`expectConventions`), and the test of the memory of a large stream.
 
 ### The STE check
 

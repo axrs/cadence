@@ -15,11 +15,13 @@ extension TraceFacts on DecisionTrace {
         (note) => note.value,
       );
 
+  // #docregion pattern
   /// The API version of the request, from the note `version`. If there is no note, the app has one version: `1`.
   String get apiVersion => switch (notesOf('version').lastOrNull) {
     {'version': final String version} => version,
     _ => '1',
   };
+  // #enddocregion pattern
 
   /// The source of the API version, for example `header`, or `null`.
   String? get versionSource => switch (notesOf('version').lastOrNull) {
