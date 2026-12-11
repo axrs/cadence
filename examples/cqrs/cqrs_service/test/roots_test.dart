@@ -8,16 +8,16 @@ import 'package:cqrs_service/roots.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('the app builds on each root of cadence.yaml, with the settings of cadence dev', () {
-    for (final root in [toolingRoot(), devRoot()]) {
+  for (final (name, rootOf) in [('toolingRoot', toolingRoot), ('devRoot', devRoot)]) {
+    test('the app builds on $name of cadence.yaml, with the settings of cadence dev', () {
       final built = buildTodoApp(
-        root,
+        rootOf(),
         auth: MkAuthenticator<TodoDeps>.anonymous(),
         security: const SecurityPolicy.relaxed(environment: .local),
       );
       expect(built.issuesOrNull, isNull);
-    }
-  });
+    });
+  }
 
   test('devToolRoutes build with the routes of the app in a local environment', () {
     final built = buildTodoApp(toolingRoot()).valueOrNull!;

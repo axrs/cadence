@@ -119,7 +119,7 @@ void main() {
         final res = await app.send(request);
         expect(res, hasStatus(200));
         final body = res.data! as Map<String, Object?>;
-        names.addAll([for (final item in body['items']! as List) (item as Map)['name'] as String]);
+        names.addAll((body['items']! as List).map((item) => (item as Map)['name'] as String));
         cursor = (body['page']! as Map)['next'] as String?;
       } while (cursor != null);
       expect(names, contains('Desk lamp'));

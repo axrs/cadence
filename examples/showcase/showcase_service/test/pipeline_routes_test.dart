@@ -28,9 +28,7 @@ void main() {
     );
     expect(response.body.contentType, startsWith('application/x-ndjson'));
     final lines = await response.body.stream!.transform(utf8.decoder).transform(const LineSplitter()).toList();
-    expect(lines, [
-      for (final colour in ['amber', 'black', 'blue', 'cyan', 'green', 'red', 'white']) '"$colour"',
-    ]);
+    expect(lines, ['amber', 'black', 'blue', 'cyan', 'green', 'red', 'white'].map((colour) => '"$colour"'));
   });
 
   test('an event goes through the outbox, and the engine delivers it after the response', () async {

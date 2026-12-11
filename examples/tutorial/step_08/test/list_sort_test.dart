@@ -18,9 +18,8 @@ void main() {
         ]),
       ),
     );
-    List<Object?> names(MkResponse res) => [
-      for (final item in (res.data! as Map)['items'] as List) (item as Map)['name'],
-    ];
+    List<Object?> names(MkResponse res) =>
+        ((res.data! as Map)['items'] as List).map((item) => (item as Map)['name']).toList();
     final first = await app.send(MkRequest.get('/catalog').query('limit', '2').query('sort', '-name'));
     expect(names(first), ['Floor lamp', 'Desk lamp']);
     final next = ((first.data! as Map)['page'] as Map)['next']! as String;

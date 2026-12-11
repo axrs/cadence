@@ -24,10 +24,7 @@ void main() {
     test('the example "$scenario" is the body of its golden response', () {
       final steps = goldens[scenario];
       expect(steps, isA<List<Object?>>(), reason: 'the showcase has no scenario "$scenario"');
-      final failed = [
-        for (final step in (steps! as List).cast<Map<String, Object?>>())
-          if ((step['status']! as int) >= 400) step,
-      ];
+      final failed = (steps! as List).cast<Map<String, Object?>>().where((step) => (step['status']! as int) >= 400);
       expect(failed, isNotEmpty, reason: 'the scenario "$scenario" has no error response');
       expect(jsonDecode(example[2]!), failed.first['body']);
     });

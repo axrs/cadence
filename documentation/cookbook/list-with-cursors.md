@@ -250,10 +250,7 @@ test('a client follows the next cursors with the same filters, and gets each ope
     cursor = nextOf(response);
   } while (cursor != null);
 
-  final open = [
-    for (final task in store.tasks)
-      if (task.status == .open) task.id,
-  ];
+  final open = store.tasks.where((task) => task.status == .open).map((task) => task.id);
   expect(seen, unorderedEquals(open));
 });
 ```

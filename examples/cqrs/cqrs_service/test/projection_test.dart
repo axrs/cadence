@@ -90,14 +90,11 @@ void main() {
   });
 
   test('ListTasks gives the tasks of the read model by title, a page at a time', () async {
-    for (final title in ['Cook', 'Buy milk', 'Answer mail']) {
-      await create(title);
-    }
+    await Future.forEach(['Cook', 'Buy milk', 'Answer mail'], create);
     await app.settle();
-    List<Object?> titles(MkResponse res) => [
-      for (final item in (res.data! as Map<String, Object?>)['items']! as List<Object?>)
-        (item! as Map<String, Object?>)['title'],
-    ];
+    List<Object?> titles(MkResponse res) => ((res.data! as Map<String, Object?>)['items']! as List<Object?>)
+        .map((item) => (item! as Map<String, Object?>)['title'])
+        .toList();
     final first = await app.send(MkRequest.get('/tasks').query('limit', 2));
     expect(titles(first), ['Answer mail', 'Buy milk']);
     final next = ((first.data! as Map<String, Object?>)['page']! as Map<String, Object?>)['next']! as String;

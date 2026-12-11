@@ -35,6 +35,14 @@ Map<String, Object?> _gatewayEvent(String method, String path, {Object? body}) =
   'isBase64Encoded': false,
 };
 
+/// The SQS record that carries the [job] for the first time.
+Map<String, Object?> _sqsRecordOf(QueuedJob job) => {
+  'messageId': 'msg_${job.jobId}',
+  'eventSource': 'aws:sqs',
+  'body': SqsJobMessage.encode(job),
+  'attributes': {'ApproximateReceiveCount': '1'},
+};
+
 void main() {
   late OrdersRoot root;
   late MkApp<OrdersRoot> app;
@@ -106,17 +114,7 @@ void main() {
     expect(started['statusCode'], 202);
     final id = (jsonDecode(started['body']! as String) as Map<String, Object?>)['id']! as String;
 
-    final batch = {
-      'Records': [
-        for (final job in root.jobs.queued)
-          {
-            'messageId': 'msg_${job.jobId}',
-            'eventSource': 'aws:sqs',
-            'body': SqsJobMessage.encode(job),
-            'attributes': {'ApproximateReceiveCount': '1'},
-          },
-      ],
-    };
+    final batch = {'Records': root.jobs.queued.map(_sqsRecordOf).toList()};
     final answered = await answerSqsBatch(JobRunner.of(orders), batch);
     expect(answered['batchItemFailures'], isEmpty);
 

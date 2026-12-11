@@ -4,6 +4,15 @@ import 'package:cookbook_tenant_rate_limits/app.dart';
 import 'package:cookbook_tenant_rate_limits/reports.dart';
 import 'package:test/test.dart';
 
+// #docregion statuses
+/// Sends the [requests] to the [app], one after the other, and gives the status of each response.
+Future<List<int>> _statuses<R>(MkApp<R> app, List<MkRequest> requests) async {
+  final statuses = <int>[];
+  await Future.forEach(requests, (request) async => statuses.add((await app.send(request)).status));
+  return statuses;
+}
+// #enddocregion statuses
+
 void main() {
   final app = MkApp<ReportsRoot>(
     routes: reportRoutes,
@@ -20,30 +29,27 @@ void main() {
 
   // #docregion test
   test('the users of a free tenant share 10 requests in each minute, and other tenants do not count', () async {
-    for (var i = 0; i < 10; i++) {
-      expect(await app.send(report(i.isEven ? 'ana' : 'ben', 'rep_1')), hasStatus(200));
-    }
+    final shared = List.generate(10, (i) => report(i.isEven ? 'ana' : 'ben', 'rep_1'));
+    expect(await _statuses(app, shared), everyElement(200));
     final res = await app.send(report('ben', 'rep_1'));
     expect(res, hasIssue(code: 'cadence.rate_limited', params: containsPair('policy', 'tenant-rate')));
     expect(await app.send(report('cy', 'rep_2')), hasStatus(200));
   });
 
   test('a pro tenant has a larger rate, but one user cannot use all of it', () async {
-    for (var i = 0; i < 30; i++) {
-      expect(await app.send(report('cy', 'rep_2')), hasStatus(200));
-    }
+    expect(await _statuses(app, List.generate(30, (_) => report('cy', 'rep_2'))), everyElement(200));
     final res = await app.send(report('cy', 'rep_2'));
     expect(res, hasIssue(code: 'cadence.rate_limited', params: containsPair('policy', 'per-user')));
     expect(await app.send(report('di', 'rep_2')), hasStatus(200));
   });
 
   test('a free tenant that used its monthly calls waits for the next month', () async {
-    for (var minute = 0; minute < 20; minute++) {
-      for (var i = 0; i < 10; i++) {
-        expect(await app.send(report('ana', 'rep_1')), hasStatus(200));
-      }
+    final statuses = <int>[];
+    await Future.forEach(List.generate(20, (minute) => minute), (_) async {
+      statuses.addAll(await _statuses(app, List.generate(10, (_) => report('ana', 'rep_1'))));
       app.clock.advance(const Duration(minutes: 2));
-    }
+    });
+    expect(statuses, everyElement(200));
     final res = await app.send(report('ana', 'rep_1'));
     expect(res, hasIssue(code: 'cadence.quota_exceeded', params: containsPair('policy', 'monthly-calls')));
 
@@ -53,9 +59,8 @@ void main() {
   // #enddocregion test
 
   test('an export has its own limit for each tenant', () async {
-    for (var i = 0; i < 3; i++) {
-      expect(await app.send(MkRequest.get('/reports/rep_2/export').bearer('local-cy')), hasStatus(200));
-    }
+    final exports = List.generate(3, (_) => MkRequest.get('/reports/rep_2/export').bearer('local-cy'));
+    expect(await _statuses(app, exports), everyElement(200));
     final res = await app.send(MkRequest.get('/reports/rep_2/export').bearer('local-di'));
     expect(res, hasIssue(code: 'cadence.rate_limited', params: containsPair('policy', 'exports')));
   });

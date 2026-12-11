@@ -183,9 +183,7 @@ test('a client gets a ticket, sends the bytes, completes the upload, and attache
   final (put, _) = await send(
     ticket['method'] as String,
     Uri.parse(ticket['url'] as String),
-    headers: {
-      for (final MapEntry(:key, :value) in (ticket['headers'] as Map).entries) key as String: value as String,
-    },
+    headers: (ticket['headers'] as Map).cast<String, String>(),
     bytes: pdf,
   );
   expect(put, lessThan(300));

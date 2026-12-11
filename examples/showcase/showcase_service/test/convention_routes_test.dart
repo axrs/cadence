@@ -43,7 +43,7 @@ void main() {
       expect(first.headers.first('link'), contains('rel="next"'));
     });
 
-    test('the cursors go through each colour one time, and a changed cursor gives 422', () async {
+    test('the cursors go through each colour one time', () async {
       final seen = <Object?>[];
       String? next = '/conventions/colours';
       while (next != null) {
@@ -53,6 +53,9 @@ void main() {
         next = cursor == null ? null : '/conventions/colours?cursor=$cursor';
       }
       expect(seen, ['amber', 'black', 'blue', 'cyan', 'green', 'red', 'white']);
+    });
+
+    test('a changed cursor gives 422', () async {
       final changed = await send(HttpMethod.get, '/conventions/colours?cursor=abc');
       expect(changed.status, 422);
       expect(utf8.decode(changed.body.bytes!), contains('cadence.invalid_cursor'));
@@ -60,12 +63,17 @@ void main() {
   });
 
   test('the third request in a minute from one IP address gives 429 with Retry-After', () async {
-    final statuses = [
-      for (var i = 0; i < 3; i++) (await send(HttpMethod.get, '/conventions/limited', ip: '203.0.113.9')).status,
-    ];
+    final statuses = <int>[];
+    await Future.forEach([1, 2, 3], (_) async {
+      statuses.add((await send(HttpMethod.get, '/conventions/limited', ip: '203.0.113.9')).status);
+    });
     expect(statuses, [200, 200, 429]);
     final refused = await send(HttpMethod.get, '/conventions/limited', ip: '203.0.113.9');
     expect(refused.headers.first('retry-after'), isNotNull);
+  });
+
+  test('the limit of one IP address does not count the requests of another address', () async {
+    await Future.forEach([1, 2, 3], (_) => send(HttpMethod.get, '/conventions/limited', ip: '203.0.113.11'));
     expect((await send(HttpMethod.get, '/conventions/limited', ip: '203.0.113.10')).status, 200);
   });
 }
