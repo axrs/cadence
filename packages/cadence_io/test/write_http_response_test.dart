@@ -20,25 +20,37 @@ Future<String> _wire(Future<void> Function(HttpResponse out) write) async {
 }
 
 void main() {
-  test('writes each value of a repeated header on its own line, a Date, and the length', () async {
-    final wire = await _wire(
-      (out) => writeHttpResponse(
-        out,
-        status: 200,
-        headers: const {
-          'set-cookie': ['a=1', 'b=2'],
-          'content-length': ['99'],
-        },
-        body: Stream.value(utf8.encode('hello')),
-        length: 5,
-      ),
-    );
-    expect(wire, startsWith('HTTP/1.1 200 OK\r\n'));
-    expect(wire, contains('set-cookie: a=1\r\nset-cookie: b=2\r\n'));
-    expect(wire, contains('date: '));
-    expect(wire, contains('content-length: 5\r\n'));
-    expect(wire, isNot(contains('content-type')));
-    expect(wire, endsWith('\r\n\r\nhello'));
+  group('a response with a repeated header and a wrong length', () {
+    late String wire;
+    setUp(() async {
+      wire = await _wire(
+        (out) => writeHttpResponse(
+          out,
+          status: 200,
+          headers: const {
+            'set-cookie': ['a=1', 'b=2'],
+            'content-length': ['99'],
+          },
+          body: Stream.value(utf8.encode('hello')),
+          length: 5,
+        ),
+      );
+    });
+
+    test('writes the status line and each value of the header on its own line', () {
+      expect(wire, startsWith('HTTP/1.1 200 OK\r\n'));
+      expect(wire, contains('set-cookie: a=1\r\nset-cookie: b=2\r\n'));
+    });
+
+    test('writes a Date', () {
+      expect(wire, contains('date: '));
+    });
+
+    test('writes the length of the body, and no type', () {
+      expect(wire, contains('content-length: 5\r\n'));
+      expect(wire, isNot(contains('content-type')));
+      expect(wire, endsWith('\r\n\r\nhello'));
+    });
   });
 
   test('sends a body with no length in chunks', () async {

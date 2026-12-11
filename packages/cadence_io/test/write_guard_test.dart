@@ -18,14 +18,8 @@ void main() {
     test('does not stop a slow body that the client reads', () async {
       var stalls = 0;
       final guard = WriteGuard(const Duration(milliseconds: 50), () => stalls++);
-      Stream<List<int>> slow() async* {
-        for (var i = 0; i < 3; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 120));
-          yield [i];
-        }
-      }
-
-      expect(await guard.stream(slow()).toList(), [
+      final slow = Stream.periodic(const Duration(milliseconds: 120), (i) => [i]).take(3);
+      expect(await guard.stream(slow).toList(), [
         [0],
         [1],
         [2],
@@ -103,10 +97,7 @@ void main() {
       final client = HttpClient();
       addTearDown(client.close);
       final response = await (await client.get('127.0.0.1', server.port, '/')).close();
-      var length = 0;
-      await for (final chunk in response) {
-        length += chunk.length;
-      }
+      final length = await response.fold<int>(0, (length, chunk) => length + chunk.length);
       expect(length, 2048 * 64 * 1024);
     });
   });

@@ -33,6 +33,20 @@ const proxy = '10.0.0.1';
 const client = '203.0.113.7';
 const spoofed = '6.6.6.6';
 
+/// Sends `GET` to [url] with a forwarded protocol and a forwarded host.
+Future<void> _sendForwarded(Uri url) async {
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(url);
+    request.headers
+      ..set('x-forwarded-proto', 'https')
+      ..set('x-forwarded-host', 'evil.example');
+    await (await request.close()).drain<void>();
+  } finally {
+    client.close(force: true);
+  }
+}
+
 void main() {
   group('ClientIp.socket', () {
     test('gives the peer of the socket, and ignores the forwarded headers', () {
@@ -125,19 +139,19 @@ void main() {
       expect(const ClientIp.fromForwarded(trustedHops: 0).isHttps(connectionViewOf(request)), isFalse);
     });
 
-    test('one trusted hop reads the protocol that the proxy added', () {
-      expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'https'}))), isTrue);
-      expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'HTTPS'}))), isTrue);
-      expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'http'}))), isFalse);
-      expect(
-        one.isHttps(connectionViewOf(from(proxy, {'forwarded': 'for=$client;proto=https'}))),
-        isFalse,
-        reason: 'not its header',
-      );
-      expect(oneForwarded.isHttps(connectionViewOf(from(proxy, {'forwarded': 'for=$client;proto=https'}))), isTrue);
-      expect(oneForwarded.isHttps(connectionViewOf(from(proxy, {'forwarded': 'for=$client'}))), isFalse);
-      expect(one.isHttps(connectionViewOf(from(proxy))), isFalse);
-    });
+    for (final (name, strategy, headers, https) in <(String, ClientIp, Map<String, String>, bool)>[
+      ('x-forwarded-proto https', one, {'x-forwarded-proto': 'https'}, true),
+      ('x-forwarded-proto HTTPS', one, {'x-forwarded-proto': 'HTTPS'}, true),
+      ('x-forwarded-proto http', one, {'x-forwarded-proto': 'http'}, false),
+      ('a Forwarded header, which is not its header', one, {'forwarded': 'for=$client;proto=https'}, false),
+      ('Forwarded with proto=https', oneForwarded, {'forwarded': 'for=$client;proto=https'}, true),
+      ('Forwarded with no proto', oneForwarded, {'forwarded': 'for=$client'}, false),
+      ('no header', one, const {}, false),
+    ]) {
+      test('one trusted hop reads $name as ${https ? 'HTTPS' : 'not HTTPS'}', () {
+        expect(strategy.isHttps(connectionViewOf(from(proxy, headers))), https);
+      });
+    }
 
     test('a spoofed protocol on the left is ignored', () {
       expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'https, http'}))), isFalse);
@@ -183,9 +197,12 @@ void main() {
     expect(fromShelf(request(), clientIp: const ClientIp.fromForwarded(trustedHops: 1)).meta.clientIp, client);
   });
 
-  test('over shelf_io, a client cannot give the scheme or the host with a forwarded header', () async {
-    final seen = <RawRequest>[];
-    Future<Uri> serveWith(ClientIp clientIp) async {
+  for (final (clientIp, scheme) in [
+    (const ClientIp.socket(), 'http'),
+    (const ClientIp.fromForwarded(trustedHops: 1), 'https'),
+  ]) {
+    test('over shelf_io with $clientIp, the scheme is $scheme, and a client cannot give the host', () async {
+      final seen = <RawRequest>[];
       final server = await shelf_io.serve(
         (request) {
           seen.add(fromShelf(request, clientIp: clientIp));
@@ -195,26 +212,8 @@ void main() {
         0,
       );
       addTearDown(() => server.close(force: true));
-      return Uri.parse('http://127.0.0.1:${server.port}/a');
-    }
-
-    Future<void> send(Uri url) async {
-      final client = HttpClient();
-      try {
-        final request = await client.getUrl(url);
-        request.headers
-          ..set('x-forwarded-proto', 'https')
-          ..set('x-forwarded-host', 'evil.example');
-        await (await request.close()).drain<void>();
-      } finally {
-        client.close(force: true);
-      }
-    }
-
-    await send(await serveWith(const ClientIp.socket()));
-    await send(await serveWith(const ClientIp.fromForwarded(trustedHops: 1)));
-    final [socket, trusted] = seen;
-    expect((socket.uri.scheme, socket.uri.host), ('http', '127.0.0.1'));
-    expect((trusted.uri.scheme, trusted.uri.host), ('https', '127.0.0.1'));
-  });
+      await _sendForwarded(Uri.parse('http://127.0.0.1:${server.port}/a'));
+      expect((seen.single.uri.scheme, seen.single.uri.host), (scheme, '127.0.0.1'));
+    });
+  }
 }

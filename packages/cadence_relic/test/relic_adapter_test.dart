@@ -76,78 +76,112 @@ Future<(HttpClientResponse, String)> _send(
 }
 
 void main() {
-  test('relic serves GetProduct over real HTTP, with the content type and each cookie', () async {
-    final server = await _serve(toRelic(_shop()));
-    final (response, text) = await _send('GET', server.resolve('/products/prd_1'));
-    expect(response.statusCode, 200);
-    expect(response.headers.contentType?.mimeType, 'application/json');
-    expect(response.headers['set-cookie'], ['a=1', 'b=2']);
-    expect(jsonDecode(text), {'id': 'prd_1'});
+  group('relic over real HTTP', () {
+    late Uri server;
+    setUp(() async => server = await _serve(toRelic(_shop())));
 
-    final (missing, problem) = await _send('GET', server.resolve('/nothing'));
-    expect(missing.statusCode, 404);
-    expect(missing.headers.contentType?.mimeType, 'application/problem+json');
-    expect(jsonDecode(problem), containsPair('status', 404));
-  });
-
-  test('fromRelic keeps the method, the URL, each header value and the body', () async {
-    final seen = Completer<(RawRequest, String)>();
-    final server = await _serve((request) async {
-      final raw = fromRelic(request);
-      final body = await utf8.decodeStream(raw.body.read());
-      seen.complete((raw, body));
-      return relic.Response(204);
+    test('serves GetProduct, with the content type and each cookie', () async {
+      final (response, text) = await _send('GET', server.resolve('/products/prd_1'));
+      expect(response.statusCode, 200);
+      expect(response.headers.contentType?.mimeType, 'application/json');
+      expect(response.headers['set-cookie'], ['a=1', 'b=2']);
+      expect(jsonDecode(text), {'id': 'prd_1'});
     });
-    await _send(
-      'POST',
-      server.resolve('/orders?page=2'),
-      headers: {
-        'x-tag': ['a', 'b'],
-        'content-type': ['application/json'],
-      },
-      body: '{"sku": "a"}',
-    );
-    final (raw, body) = await seen.future;
-    expect(raw.method, HttpMethod.post);
-    expect((raw.uri.path, raw.uri.query), ('/orders', 'page=2'));
-    expect(raw.headers.values('x-tag').join(','), contains('a'));
-    expect(raw.headers.values('x-tag').join(','), contains('b'));
-    expect(raw.headers.first('content-type'), 'application/json');
-    expect(body, '{"sku": "a"}');
-    expect(raw.body.contentLength, 12);
-    expect(raw.meta.source, relicSource);
-    expect(raw.meta.requestId, matches(RegExp(r'^req_[0-9a-f]{24}$')));
-    expect(raw.meta.clientIp, isNotNull);
-    expect(raw.meta.raw, isA<relic.Request>());
+
+    test('gives the problem of the app for a path with no route', () async {
+      final (missing, problem) = await _send('GET', server.resolve('/nothing'));
+      expect(missing.statusCode, 404);
+      expect(missing.headers.contentType?.mimeType, 'application/problem+json');
+      expect(jsonDecode(problem), containsPair('status', 404));
+    });
   });
 
-  test('mountCadence serves the app under /api beside a static file at /', () async {
-    final dir = await Directory.systemTemp.createTemp('cadence_relic_');
-    addTearDown(() => dir.delete(recursive: true));
-    final index = File('${dir.path}/index.html')..writeAsStringSync('<h1>shop</h1>');
-    final relicApp = relic.RelicApp()
-      ..mountCadence('/api/', _shop())
-      ..get('/', relic.StaticHandler.file(index, cacheControl: (_, _) => null).call);
-    final server = await relicApp.serve(port: 0);
-    addTearDown(server.close);
-    final url = Uri.parse('http://localhost:${server.port}');
+  group('fromRelic of a POST', () {
+    late RawRequest raw;
+    late String body;
+    setUp(() async {
+      final seen = Completer<(RawRequest, String)>();
+      final server = await _serve((request) async {
+        final raw = fromRelic(request);
+        seen.complete((raw, await utf8.decodeStream(raw.body.read())));
+        return relic.Response(204);
+      });
+      await _send(
+        'POST',
+        server.resolve('/orders?page=2'),
+        headers: {
+          'x-tag': ['a', 'b'],
+          'content-type': ['application/json'],
+        },
+        body: '{"sku": "a"}',
+      );
+      (raw, body) = await seen.future;
+    });
 
-    final (product, body) = await _send('GET', url.resolve('/api/products/prd_1'));
-    expect(product.statusCode, 200);
-    expect(jsonDecode(body), {'id': 'prd_1'});
-    final (page, html) = await _send('GET', url.resolve('/'));
-    expect((page.statusCode, html), (200, '<h1>shop</h1>'));
-    // The app gives its own 404 and 405 under the mount.
-    final (missing, _) = await _send('GET', url.resolve('/api/nothing'));
-    expect(missing.headers.contentType?.mimeType, 'application/problem+json');
-    expect(missing.statusCode, 404);
-    final (refused, _) = await _send('DELETE', url.resolve('/api/products/prd_1'));
-    expect(refused.statusCode, 405);
-    expect(refused.headers.value('allow'), contains('GET'));
-    // A path outside the mount does not get to the app.
-    final (outside, _) = await _send('GET', url.resolve('/products/prd_1'));
-    expect(outside.statusCode, 404);
-    expect(outside.headers.contentType?.mimeType, isNot('application/problem+json'));
+    test('keeps the method and the URL', () {
+      expect(raw.method, HttpMethod.post);
+      expect((raw.uri.path, raw.uri.query), ('/orders', 'page=2'));
+    });
+
+    test('keeps each header value', () {
+      expect(raw.headers.values('x-tag').join(','), allOf(contains('a'), contains('b')));
+      expect(raw.headers.first('content-type'), 'application/json');
+    });
+
+    test('keeps the body and its length', () {
+      expect((body, raw.body.contentLength), ('{"sku": "a"}', 12));
+    });
+
+    test('gives the source, the request id, the client and the raw request', () {
+      expect(raw.meta.source, relicSource);
+      expect(raw.meta.requestId, matches(RegExp(r'^req_[0-9a-f]{24}$')));
+      expect(raw.meta.clientIp, isNotNull);
+      expect(raw.meta.raw, isA<relic.Request>());
+    });
+  });
+
+  group('mountCadence under /api beside a static file at /', () {
+    late Uri url;
+    setUp(() async {
+      final dir = await Directory.systemTemp.createTemp('cadence_relic_');
+      addTearDown(() => dir.delete(recursive: true));
+      final index = File('${dir.path}/index.html')..writeAsStringSync('<h1>shop</h1>');
+      final relicApp = relic.RelicApp()
+        ..mountCadence('/api/', _shop())
+        ..get('/', relic.StaticHandler.file(index, cacheControl: (_, _) => null).call);
+      final server = await relicApp.serve(port: 0);
+      addTearDown(server.close);
+      url = Uri.parse('http://localhost:${server.port}');
+    });
+
+    test('serves the app under the mount', () async {
+      final (product, body) = await _send('GET', url.resolve('/api/products/prd_1'));
+      expect(product.statusCode, 200);
+      expect(jsonDecode(body), {'id': 'prd_1'});
+    });
+
+    test('serves the static file at /', () async {
+      final (page, html) = await _send('GET', url.resolve('/'));
+      expect((page.statusCode, html), (200, '<h1>shop</h1>'));
+    });
+
+    test('gives the 404 of the app under the mount', () async {
+      final (missing, _) = await _send('GET', url.resolve('/api/nothing'));
+      expect(missing.headers.contentType?.mimeType, 'application/problem+json');
+      expect(missing.statusCode, 404);
+    });
+
+    test('gives the 405 of the app under the mount', () async {
+      final (refused, _) = await _send('DELETE', url.resolve('/api/products/prd_1'));
+      expect(refused.statusCode, 405);
+      expect(refused.headers.value('allow'), contains('GET'));
+    });
+
+    test('does not send a path outside the mount to the app', () async {
+      final (outside, _) = await _send('GET', url.resolve('/products/prd_1'));
+      expect(outside.statusCode, 404);
+      expect(outside.headers.contentType?.mimeType, isNot('application/problem+json'));
+    });
   });
 
   test('ClientIp decides the client address and HTTPS, and the default trusts no header', () async {

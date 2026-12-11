@@ -70,10 +70,18 @@ RegExp _listening(int index) => RegExp('^Worker $index listening on (.+)\$');
 
 void main() {
   group('RestartBackoff', () {
-    test('doubles each wait to the maximum, and starts again after a healthy time', () {
-      final backoff = RestartBackoff(first: const Duration(milliseconds: 100), most: const Duration(milliseconds: 500));
-      final waits = [for (var i = 0; i < 5; i++) backoff.next(.zero).inMilliseconds];
+    late RestartBackoff backoff;
+    setUp(() {
+      backoff = RestartBackoff(first: const Duration(milliseconds: 100), most: const Duration(milliseconds: 500));
+    });
+
+    test('doubles each wait to the maximum', () {
+      final waits = List.generate(5, (_) => backoff.next(.zero).inMilliseconds);
       expect(waits, [100, 200, 400, 500, 500]);
+    });
+
+    test('starts again after a healthy time', () {
+      List.generate(3, (_) => backoff.next(.zero));
       expect(backoff.next(const Duration(minutes: 1)).inMilliseconds, 100);
       expect(backoff.next(.zero).inMilliseconds, 200);
     });

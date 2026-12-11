@@ -25,6 +25,26 @@ Future<(HttpClientResponse, String)> fetch(
   }
 }
 
+/// Sends `POST` with the body `hello` and two values of `x-repeat` to [uri].
+Future<void> _postWithRepeatedHeader(Uri uri) async {
+  final client = HttpClient();
+  final request = await client.postUrl(uri);
+  request.headers
+    ..noFolding('x-repeat')
+    ..add('x-repeat', 'one')
+    ..add('x-repeat', 'two');
+  request.write('hello');
+  await (await request.close()).drain<void>();
+  client.close(force: true);
+}
+
+/// Calls [send] [count] times, one call after the other, and gives the results.
+Future<List<T>> _inTurn<T>(int count, Future<T> Function() send) async {
+  final results = <T>[];
+  await Future.forEach(List.filled(count, send), (send) async => results.add(await send()));
+  return results;
+}
+
 void main() {
   test('writes each value of a repeated header on its own line', () async {
     final (response, _) = await fetch(
@@ -127,29 +147,29 @@ void main() {
     expect((response.statusCode, called, errors.length), (400, false, 0));
   });
 
-  test('gives the handler the method, the uri, each header value and the body', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  group('a POST over dart:io', () {
     late shelf.Request got;
     late String body;
-    server.listen(
-      (request) => handleHttpRequest((shelf.Request request) async {
-        got = request;
-        body = await request.readAsString();
-        return shelf.Response(204);
-      }, request),
-    );
-    final client = HttpClient();
-    final request = await client.postUrl(Uri.parse('http://${server.address.host}:${server.port}/a?b=1'));
-    request.headers
-      ..noFolding('x-repeat')
-      ..add('x-repeat', 'one')
-      ..add('x-repeat', 'two');
-    request.write('hello');
-    await (await request.close()).drain<void>();
-    client.close(force: true);
-    await server.close(force: true);
-    expect((got.method, got.requestedUri.path, got.requestedUri.query, body), ('POST', '/a', 'b=1', 'hello'));
-    expect(got.headersAll['x-repeat'], ['one', 'two']);
+    setUp(() async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen(
+        (request) => handleHttpRequest((shelf.Request request) async {
+          got = request;
+          body = await request.readAsString();
+          return shelf.Response(204);
+        }, request),
+      );
+      await _postWithRepeatedHeader(Uri.parse('http://${server.address.host}:${server.port}/a?b=1'));
+      await server.close(force: true);
+    });
+
+    test('gives the handler the method, the uri and the body', () {
+      expect((got.method, got.requestedUri.path, got.requestedUri.query, body), ('POST', '/a', 'b=1', 'hello'));
+    });
+
+    test('gives the handler each header value', () {
+      expect(got.headersAll['x-repeat'], ['one', 'two']);
+    });
   });
 
   test('gives the connection to the shelf request, so ClientIp.socket finds the peer', () async {
@@ -184,13 +204,17 @@ void main() {
       return response.statusCode;
     }
 
-    test('gives the response, if the handler does not read the body', () async {
-      await serve((_) => shelf.Response(413));
-      for (final size in [80, 4000, 200000]) {
-        expect(await post(size), 413, reason: '$size bytes');
-        expect(await post(size, chunked: true), 413, reason: '$size bytes in chunks');
-      }
-    });
+    for (final size in [80, 4000, 200000]) {
+      test('gives the response, if the handler does not read a body of $size bytes', () async {
+        await serve((_) => shelf.Response(413));
+        expect(await post(size), 413);
+      });
+
+      test('gives the response, if the handler does not read a body of $size bytes in chunks', () async {
+        await serve((_) => shelf.Response(413));
+        expect(await post(size, chunked: true), 413);
+      });
+    }
 
     test('gives the response, if the handler cancels its subscription after the first chunk', () async {
       await serve((request) async {
@@ -205,18 +229,16 @@ void main() {
         await subscription.cancel();
         return shelf.Response(413);
       });
-      for (var i = 0; i < 3; i++) {
-        expect(await post(200000, chunked: true), 413);
-      }
+      final statuses = await _inTurn(3, () => post(200000, chunked: true));
+      expect(statuses, [413, 413, 413]);
     });
 
     test('closes the connection, if the rest of the body is larger than unreadLimit', () async {
       await serve((_) => shelf.Response(413), unreadLimit: 1000);
       Future<Object> attempt() => post(200000).then<Object>((status) => status, onError: (Object error) => error);
       // The client possibly does not see the response. But each request ends, and the server stays open.
-      for (var i = 0; i < 2; i++) {
-        expect(await attempt().timeout(const Duration(seconds: 5)), anyOf(413, isA<Exception>()));
-      }
+      final attempts = await _inTurn(2, () => attempt().timeout(const Duration(seconds: 5)));
+      expect(attempts, everyElement(anyOf(413, isA<Exception>())));
       expect(await post(10), 413);
     });
   });

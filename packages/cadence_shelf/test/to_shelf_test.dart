@@ -97,28 +97,37 @@ void main() {
   });
 
   group('toShelfResponse', () {
-    test('keeps the status, each header value and the bytes', () async {
-      final response = toShelfResponse(
-        RawResponse(
-          status: 201,
-          headers: const Headers.empty()
-              .add('Set-Cookie', 'a=1; Path=/')
-              .add('set-cookie', 'b=2; Path=/')
-              .add('ETag', '"1"'),
-          body: EncodedBody.bytes(utf8.encode('{}'), contentType: 'application/json', contentEncoding: 'identity'),
-        ),
-      );
-      expect(response.statusCode, 201);
-      expect(response.headersAll['set-cookie'], ['a=1; Path=/', 'b=2; Path=/']);
-      expect(response.headers['etag'], '"1"');
-      expect(
-        (response.headers['content-type'], response.headers['content-encoding']),
-        (
-          'application/json',
-          'identity',
-        ),
-      );
-      expect((response.contentLength, await response.readAsString()), (2, '{}'));
+    group('of a JSON body with repeated headers', () {
+      late shelf.Response response;
+      setUp(() {
+        response = toShelfResponse(
+          RawResponse(
+            status: 201,
+            headers: const Headers.empty()
+                .add('Set-Cookie', 'a=1; Path=/')
+                .add('set-cookie', 'b=2; Path=/')
+                .add('ETag', '"1"'),
+            body: EncodedBody.bytes(utf8.encode('{}'), contentType: 'application/json', contentEncoding: 'identity'),
+          ),
+        );
+      });
+
+      test('keeps the status and each header value', () {
+        expect(response.statusCode, 201);
+        expect(response.headersAll['set-cookie'], ['a=1; Path=/', 'b=2; Path=/']);
+        expect(response.headers['etag'], '"1"');
+      });
+
+      test('gives the headers of the body', () {
+        expect(
+          (response.headers['content-type'], response.headers['content-encoding']),
+          ('application/json', 'identity'),
+        );
+      });
+
+      test('keeps the bytes and their length', () async {
+        expect((response.contentLength, await response.readAsString()), (2, '{}'));
+      });
     });
 
     test('lets the body decide the Content-Type of the headers', () {
@@ -183,9 +192,9 @@ void main() {
       client.close(force: true);
       await server.close(force: true);
     });
-    for (var i = 0; i < 3; i++) {
-      expect(await _postChunked(client, server.port, 200000), 413);
-    }
+    final statuses = <int>[];
+    await Future.forEach([1, 2, 3], (_) async => statuses.add(await _postChunked(client, server.port, 200000)));
+    expect(statuses, [413, 413, 413]);
     expect(await _postChunked(client, server.port, 10), 204);
   });
 }

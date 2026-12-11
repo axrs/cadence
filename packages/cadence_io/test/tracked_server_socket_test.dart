@@ -10,11 +10,11 @@ void main() {
   group('TrackedServerSocket.closeAll', () {
     test('closes each socket', () async {
       final sockets = [await _bind(), await _bind()];
-      final ports = [for (final socket in sockets) socket.port];
+      final ports = sockets.map((socket) => socket.port).toList();
       await TrackedServerSocket.closeAll(sockets);
-      for (final port in ports) {
-        await expectLater(Socket.connect(InternetAddress.loopbackIPv4, port), throwsA(isA<SocketException>()));
-      }
+      await Future.forEach(ports, (port) {
+        return expectLater(Socket.connect(InternetAddress.loopbackIPv4, port), throwsA(isA<SocketException>()));
+      });
     });
 
     test('a socket that is already closed does not stop the close of the next socket', () async {

@@ -131,21 +131,37 @@ void main() {
     expect(spy.sources, isEmpty);
   });
 
-  test('one file route serves two versions of GetProduct, and the engine picks by the version', () async {
-    await start({
-      .get: [_getV1, _get],
+  group('one file route with two versions of GetProduct', () {
+    setUp(
+      () => start({
+        .get: [_getV1, _get],
+      }),
+    );
+
+    test('serves the latest version with no version', () async {
+      final (two, twoBody) = await send('GET', '/products/prd_1');
+      expect((two.statusCode, two.headers.value('api-version')), (200, '2'));
+      expect(jsonDecode(twoBody), {'endpoint': 'GetProduct', 'id': 'prd_1'});
     });
-    final (two, twoBody) = await send('GET', '/products/prd_1');
-    expect((two.statusCode, two.headers.value('api-version')), (200, '2'));
-    expect(jsonDecode(twoBody), {'endpoint': 'GetProduct', 'id': 'prd_1'});
-    final (one, oneBody) = await send('GET', '/products/prd_1', version: '1');
-    expect((one.statusCode, one.headers.value('api-version')), (200, '1'));
-    expect(jsonDecode(oneBody), {'endpoint': 'GetProductV1', 'id': 'prd_1'});
-    expect(one.headers['vary'], contains(contains('api-version')));
-    final (unknown, unknownBody) = await send('GET', '/products/prd_1', version: '3');
-    expect(unknown.statusCode, 400);
-    expect(jsonDecode(unknownBody), containsPair('status', 400));
-    expect(spy.sources, [dartFrogSource, dartFrogSource]);
+
+    test('serves the version that the request asks for, and varies by the version', () async {
+      final (one, oneBody) = await send('GET', '/products/prd_1', version: '1');
+      expect((one.statusCode, one.headers.value('api-version')), (200, '1'));
+      expect(jsonDecode(oneBody), {'endpoint': 'GetProductV1', 'id': 'prd_1'});
+      expect(one.headers['vary'], contains(contains('api-version')));
+    });
+
+    test('gives 400 to an unknown version', () async {
+      final (unknown, unknownBody) = await send('GET', '/products/prd_1', version: '3');
+      expect(unknown.statusCode, 400);
+      expect(jsonDecode(unknownBody), containsPair('status', 400));
+    });
+
+    test('the engine sees each request from dart_frog', () async {
+      await send('GET', '/products/prd_1');
+      await send('GET', '/products/prd_1', version: '1');
+      expect(spy.sources, [dartFrogSource, dartFrogSource]);
+    });
   });
 
   test('a file route with one version of a route gives 404 to a request of another version', () async {
@@ -162,11 +178,12 @@ void main() {
       .get: [_route('Missing', contract.HttpMethod.get)],
       .post: [_delete],
     });
-    for (var i = 0; i < 2; i++) {
-      final (response, body) = await send('GET', '/products/prd_1');
-      expect(response.statusCode, 500);
-      expect(jsonDecode(body), {'type': 'about:blank', 'title': 'Internal Server Error', 'status': 500});
-    }
+    final answers = [await send('GET', '/products/prd_1'), await send('GET', '/products/prd_1')];
+    expect(answers.map((answer) => answer.$1.statusCode), [500, 500]);
+    expect(
+      answers.map((answer) => jsonDecode(answer.$2)),
+      everyElement({'type': 'about:blank', 'title': 'Internal Server Error', 'status': 500}),
+    );
     expect(spy.sources, isEmpty);
   });
 }

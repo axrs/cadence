@@ -48,11 +48,10 @@ void main() {
         return response.statusCode;
       }
 
-      for (var i = 0; i < 3; i++) {
-        expect(await post(4), 204);
-        expect(await post(100), 413);
-      }
-      expect(await post(100000), 413, reason: 'the handler discards a rest of up to 1 MiB');
+      final statuses = <int>[];
+      await Future.forEach([4, 100, 4, 100, 4, 100, 100000], (size) async => statuses.add(await post(size)));
+      // The handler discards a rest of up to 1 MiB, so the connection stays usable.
+      expect(statuses, [204, 413, 204, 413, 204, 413, 413]);
     });
 
     test('an authenticator that trusts a gateway fails at startup', () async {
@@ -108,19 +107,36 @@ void main() {
       expect(err.toString(), contains('The server did not open no-such-host.invalid'));
     });
 
-    test('an admin port serves only the admin paths, and the main port refuses them', () async {
-      final out = StringBuffer();
-      final started = await startRelic(() => buildHello(admin: true), port: 0, adminPort: 0, out: out);
-      final server = started.valueOrNull!;
-      addTearDown(server.close);
-      final admin = server.adminUri!;
-      expect(out.toString(), contains('Admin routes on ${admin.resolve('/_admin')}'));
-      expect(await statusOf(admin.resolve('/_admin/ping')), 200);
-      expect(await statusOf(admin.resolve('/hello')), 404);
-      expect(await statusOf(server.uri.resolve('/_admin/ping')), 404);
-      expect(await statusOf(server.uri.resolve('/hello')), 204);
-      expect(await server.stop(), isTrue);
-      expect(() => statusOf(admin.resolve('/_admin/ping')), throwsA(isA<SocketException>()));
+    group('with an admin port', () {
+      late StringBuffer out;
+      late CadenceRelicServer server;
+      late Uri admin;
+      setUp(() async {
+        out = StringBuffer();
+        final started = await startRelic(() => buildHello(admin: true), port: 0, adminPort: 0, out: out);
+        server = started.valueOrNull!;
+        addTearDown(server.close);
+        admin = server.adminUri!;
+      });
+
+      test('the log names the admin routes', () {
+        expect(out.toString(), contains('Admin routes on ${admin.resolve('/_admin')}'));
+      });
+
+      test('the admin port serves only the admin paths', () async {
+        expect(await statusOf(admin.resolve('/_admin/ping')), 200);
+        expect(await statusOf(admin.resolve('/hello')), 404);
+      });
+
+      test('the main port refuses the admin paths', () async {
+        expect(await statusOf(server.uri.resolve('/_admin/ping')), 404);
+        expect(await statusOf(server.uri.resolve('/hello')), 204);
+      });
+
+      test('stop closes the admin port', () async {
+        expect(await server.stop(), isTrue);
+        expect(() => statusOf(admin.resolve('/_admin/ping')), throwsA(isA<SocketException>()));
+      });
     });
 
     test('the main port refuses an admin path after a path version', () async {

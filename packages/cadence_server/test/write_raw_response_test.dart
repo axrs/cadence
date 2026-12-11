@@ -9,30 +9,43 @@ import 'support/round_trip.dart';
 
 void main() {
   group('writeRawResponse', () {
-    test('writes each value of a repeated header on its own line, and the type and the length of the body', () async {
-      final (server, _) = await serve(
-        (_) => RawResponse(
-          status: 200,
-          headers: const Headers.empty().add('set-cookie', 'a=1; Path=/').add('set-cookie', 'b=2; Path=/'),
-          body: EncodedBody.bytes(utf8.encode('{"id":"nte_1"}'), contentType: 'application/json'),
-        ),
-      );
-      addTearDown(server.close);
-      final (response, body) = await send(server, 'GET', '/');
-      expect(response.statusCode, 200);
-      expect(response.headers['set-cookie'], ['a=1; Path=/', 'b=2; Path=/']);
-      expect(response.headers.contentType?.mimeType, 'application/json');
-      expect(response.headers.contentLength, 14);
-      expect(response.headers.value(HttpHeaders.dateHeader), isNotNull);
-      expect(body, '{"id":"nte_1"}');
+    group('of JSON with a repeated header', () {
+      late HttpClientResponse response;
+      late String body;
+      setUp(() async {
+        final (server, _) = await serve(
+          (_) => RawResponse(
+            status: 200,
+            headers: const Headers.empty().add('set-cookie', 'a=1; Path=/').add('set-cookie', 'b=2; Path=/'),
+            body: EncodedBody.bytes(utf8.encode('{"id":"nte_1"}'), contentType: 'application/json'),
+          ),
+        );
+        addTearDown(server.close);
+        (response, body) = await send(server, 'GET', '/');
+      });
+
+      test('writes each value of a repeated header on its own line', () {
+        expect(response.statusCode, 200);
+        expect(response.headers['set-cookie'], ['a=1; Path=/', 'b=2; Path=/']);
+      });
+
+      test('writes the type, the length and the bytes of the body', () {
+        expect(response.headers.contentType?.mimeType, 'application/json');
+        expect(response.headers.contentLength, 14);
+        expect(body, '{"id":"nte_1"}');
+      });
+
+      test('writes a Date', () {
+        expect(response.headers.value(HttpHeaders.dateHeader), isNotNull);
+      });
     });
 
-    test('a header that dart:io refuses gives an empty 500, not the status with no headers', () async {
-      for (final headers in [
-        Headers.of({'content-disposition': 'attachment; filename="résumé.pdf"'}),
-        Headers.of({'x-note': 'a\u0001b'}),
-        Headers.of({'x bad': 'a'}),
-      ]) {
+    for (final headers in [
+      Headers.of({'content-disposition': 'attachment; filename="résumé.pdf"'}),
+      Headers.of({'x-note': 'a\u0001b'}),
+      Headers.of({'x bad': 'a'}),
+    ]) {
+      test('the header $headers, which dart:io refuses, gives an empty 500', () async {
         final (server, _) = await serve(
           (_) => RawResponse(
             status: 200,
@@ -42,10 +55,10 @@ void main() {
         );
         addTearDown(server.close);
         final (response, body) = await send(server, 'GET', '/');
-        expect(response.statusCode, 500, reason: '$headers');
+        expect(response.statusCode, 500);
         expect(body, isEmpty);
-      }
-    });
+      });
+    }
 
     test('sends no default header of dart:io, and no Content-Type for a body with no type', () async {
       final (server, _) = await serve((_) => const RawResponse(status: 204));

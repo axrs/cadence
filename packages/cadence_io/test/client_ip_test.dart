@@ -97,7 +97,7 @@ void main() {
     );
   });
 
-  test('unsafeUriHeaderOf names a header that can change the path of the URI of dart:io', () {
+  test('unsafeUriHeaderOf gives no header for a host, a forwarded host and a protocol that are safe', () {
     expect(
       unsafeUriHeaderOf(const {
         'host': ['shop.example:8080'],
@@ -107,25 +107,27 @@ void main() {
       isNull,
     );
     expect(unsafeUriHeaderOf(const {}), isNull);
-    for (final (name, value) in [
-      ('x-forwarded-host', 'x/_admin/ping?'),
-      ('x-forwarded-host', 'x#a'),
-      ('x-forwarded-host', 'user@x'),
-      ('x-forwarded-host', '[x'),
-      ('host', 'localhost/_admin/ping?'),
-      ('host', 'a b'),
-      ('host', 'a:b:c'),
-      ('x-forwarded-proto', 'http://x/_admin/ping?'),
-      ('x-forwarded-proto', '1x'),
-      ('x-forwarded-proto', 'https, http'),
-    ]) {
+  });
+
+  for (final (name, value) in [
+    ('x-forwarded-host', 'x/_admin/ping?'),
+    ('x-forwarded-host', 'x#a'),
+    ('x-forwarded-host', 'user@x'),
+    ('x-forwarded-host', '[x'),
+    ('host', 'localhost/_admin/ping?'),
+    ('host', 'a b'),
+    ('host', 'a:b:c'),
+    ('x-forwarded-proto', 'http://x/_admin/ping?'),
+    ('x-forwarded-proto', '1x'),
+    ('x-forwarded-proto', 'https, http'),
+  ]) {
+    test('unsafeUriHeaderOf names $name with "$value", which can change the URI of dart:io', () {
       expect(
         unsafeUriHeaderOf({
           name: [value],
         }),
         name,
-        reason: value,
       );
-    }
-  });
+    });
+  }
 }

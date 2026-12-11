@@ -154,9 +154,9 @@ void main() {
       0,
     );
     addTearDown(() => notes.close(force: true));
-    for (var i = 0; i < 3; i++) {
-      expect(await _postChunked(client, notes.port, 200000), 413);
-    }
+    final statuses = <int>[];
+    await Future.forEach([1, 2, 3], (_) async => statuses.add(await _postChunked(client, notes.port, 200000)));
+    expect(statuses, [413, 413, 413]);
     expect(await _postChunked(client, notes.port, 10), 204);
   });
 }

@@ -24,16 +24,36 @@ void main() {
   setUp(() async => temp = await Directory.systemTemp.createTemp('traces'));
   tearDown(() => temp.delete(recursive: true));
 
-  test('keeps each trace in a file, finds it by id, and gives the recent traces first', () async {
-    final store = FileTraceStore('${temp.path}/traces');
-    expect((await store.recent()).valueOrNull, isEmpty, reason: 'no directory yet');
-    for (final id in ['req_1', 'req/2', 'req_3']) {
-      expect((await store.save(_stored(id))).isPass, isTrue);
-    }
-    expect((await store.find('req/2')).valueOrNull?.requestId, 'req/2');
-    expect((await store.find('req_9')).valueOrNull, isNull);
-    expect(_ids((await store.recent()).valueOrNull!), ['req_3', 'req/2', 'req_1']);
-    expect(_ids((await store.recent(limit: 2)).valueOrNull!), ['req_3', 'req/2']);
+  test('a store with no directory has no recent traces', () async {
+    expect((await FileTraceStore('${temp.path}/traces').recent()).valueOrNull, isEmpty);
+  });
+
+  group('with three traces', () {
+    late FileTraceStore store;
+    late List<bool> saved;
+    setUp(() async {
+      store = FileTraceStore('${temp.path}/traces');
+      saved = [];
+      await Future.forEach([
+        'req_1',
+        'req/2',
+        'req_3',
+      ], (id) async => saved.add((await store.save(_stored(id))).isPass));
+    });
+
+    test('keeps each trace in a file', () {
+      expect(saved, [true, true, true]);
+    });
+
+    test('finds a trace by id', () async {
+      expect((await store.find('req/2')).valueOrNull?.requestId, 'req/2');
+      expect((await store.find('req_9')).valueOrNull, isNull);
+    });
+
+    test('gives the recent traces first, to the limit', () async {
+      expect(_ids((await store.recent()).valueOrNull!), ['req_3', 'req/2', 'req_1']);
+      expect(_ids((await store.recent(limit: 2)).valueOrNull!), ['req_3', 'req/2']);
+    });
   });
 
   test('a new store on the same directory reads the traces, and continues the sequence', () async {
