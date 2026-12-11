@@ -102,13 +102,18 @@ void main() {
     expect(issue?.at.pointer, '/body/price/amount');
   });
 
-  test('each sample of PatchProduct keeps the price whole, and the service gives a documented status', () async {
-    for (var seed = 0; seed < 30; seed++) {
+  for (final seed in List.generate(30, (seed) => seed)) {
+    group('the sample $seed of PatchProduct', () {
       final request = sampleRequest(IncomingPatchProduct.endpoint, seed: seed).valueOrNull!;
-      if ((request.data as Map<String, Object?>?)?['price'] case final Map<String, Object?> price) {
-        expect(stateOf(price, 'amount'), stateOf(price, 'currency'), reason: '$price');
-      }
-      expect(const [200, 404], contains((await app.send(request)).status), reason: '${request.data ?? ''}');
-    }
-  });
+      final price = (request.data as Map<String, Object?>?)?['price'] as Map<String, Object?>?;
+
+      test('keeps the price whole', () {
+        expect(price == null || stateOf(price, 'amount') == stateOf(price, 'currency'), isTrue, reason: '$price');
+      });
+
+      test('gets a documented status', () async {
+        expect(const [200, 404], contains((await app.send(request)).status));
+      });
+    });
+  }
 }

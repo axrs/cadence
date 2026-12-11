@@ -47,7 +47,7 @@ void main() {
 
   test('shopRoutes has each product endpoint and CreateRefund', () {
     expect(
-      [for (final route in shopRoutes) route.endpoint.name],
+      shopRoutes.map((route) => route.endpoint.name),
       [
         'GetProduct',
         'CreateProduct',

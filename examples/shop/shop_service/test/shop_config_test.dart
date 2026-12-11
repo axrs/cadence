@@ -40,7 +40,7 @@ void main() {
       'DATABASE_URL': '',
     }).issuesOrNull!;
     expect(
-      [for (final issue in issues) issue.pointer],
+      issues.map((issue) => issue.pointer),
       [
         '/config/PORT',
         '/config/SHOP_ADMIN_PORT',

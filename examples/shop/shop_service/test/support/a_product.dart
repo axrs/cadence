@@ -43,3 +43,19 @@ Product aListedProduct(int n, {String currency = 'EUR'}) {
     updatedAt: base.updatedAt.add(Duration(minutes: n % 4)),
   );
 }
+
+/// The [product] with another [sku]. The other fields stay the same.
+Product withSku(Product product, Sku sku) => Product(
+  id: product.id,
+  sku: sku,
+  name: product.name,
+  description: product.description,
+  price: product.price,
+  costPrice: product.costPrice,
+  supplierId: product.supplierId,
+  status: product.status,
+  images: product.images,
+  version: product.version,
+  createdAt: product.createdAt,
+  updatedAt: product.updatedAt,
+);

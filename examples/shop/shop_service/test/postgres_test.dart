@@ -107,6 +107,14 @@ final class PgRefundShopUnderTest extends PgShopUnderTest implements RefundShopU
       (await root.pool!.pool.execute('SELECT count(*) FROM refunds')).single.single! as int;
 }
 
+/// The searches of the seed, with the ids that each search gives.
+const _searches = [
+  ('sorts the published products by price down', ProductSearch(sort: .priceDown), ['prd_2', 'prd_1']),
+  ('filters by a text in another case', ProductSearch(text: 'DESK'), ['prd_1']),
+  ('filters by a maximum price', ProductSearch(maxPrice: Money.minor(2000, 'EUR')), ['prd_1']),
+  ('reads % as a character, not a pattern', ProductSearch(text: '%'), <String>[]),
+];
+
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
     late PgContainer container;
@@ -143,9 +151,8 @@ void main() {
       return MkResponse.read(handled, codecs: app.codecs);
     }
 
-    Future<List<List<Object?>>> rows(String sql) async => [
-      for (final row in await pool().pool.execute(sql)) [...row],
-    ];
+    Future<List<List<Object?>>> rows(String sql) async =>
+        (await pool().pool.execute(sql)).map((row) => row.toList()).toList();
 
     test('dev_data gives the products and the orders of localRoot, and a second run changes nothing', () async {
       await applySqlFiles(pool(), ['dev_data/R__seed.sql']);
@@ -154,12 +161,12 @@ void main() {
         'created_at, updated_at, images FROM products ORDER BY product_id',
       );
       final expected = [...seedProducts]..sort((a, b) => a.id.value.compareTo(b.id.value));
-      expect(products, [for (final product in expected) PgProductStore.parametersOf(product).values.toList()]);
+      expect(products, expected.map((product) => PgProductStore.parametersOf(product).values.toList()));
       final orders = await rows(
         'SELECT order_id, shop_id, placed_by, status, paid_at, currency, version, refunded_minor, chargeback, lines '
         'FROM orders ORDER BY order_id',
       );
-      expect(orders, [for (final order in seedOrders) orderRow(order).values.toList()]);
+      expect(orders, seedOrders.map((order) => orderRow(order).values.toList()));
       expect(await rows("SELECT nextval('product_ids')"), [
         [3],
       ]);
@@ -216,7 +223,7 @@ void main() {
         send(MkRequest.post('/products', data: desk('DESK-07'))),
         send(MkRequest.post('/products', data: desk('DESK-07'))),
       ]);
-      expect([for (final res in results) res.status]..sort(), [201, 409]);
+      expect(results.map((res) => res.status).toList()..sort(), [201, 409]);
       expect(await rows("SELECT count(*) FROM products WHERE sku = 'DESK-07'"), [
         [1],
       ]);
@@ -235,7 +242,7 @@ void main() {
       expect(export, hasStatus(200));
       final items = (export.data! as Map<String, Object?>)['items']! as List<Object?>;
       expect(
-        [for (final item in items) (item! as Map<String, Object?>)['id']],
+        items.map((item) => (item! as Map<String, Object?>)['id']),
         [
           'prd_1',
           'prd_2',
@@ -266,9 +273,9 @@ void main() {
             final res = await send(request);
             expect(res, hasStatus(200));
             final body = res.data! as Map<String, Object?>;
-            seen.addAll([
-              for (final item in body['items']! as List<Object?>) (item! as Map<String, Object?>)['id']! as String,
-            ]);
+            seen.addAll(
+              (body['items']! as List<Object?>).map((item) => (item! as Map<String, Object?>)['id']! as String),
+            );
             cursor = (body['page']! as Map<String, Object?>)['next'] as String?;
           } while (cursor != null);
         }
@@ -356,42 +363,28 @@ void main() {
         return result;
       }
 
-      test('search filters the published products, and sorts them', () async {
-        final byPrice = await committed(
-          (s) async => (await s.search(const ProductSearch(sort: .priceDown))).valueOrNull!,
-        );
-        expect([for (final p in byPrice) p.id.value], ['prd_2', 'prd_1']);
-        final text = await committed((s) async => (await s.search(const ProductSearch(text: 'DESK'))).valueOrNull!);
-        expect([for (final p in text) p.id.value], ['prd_1']);
-        final cheap = await committed(
-          (s) async => (await s.search(const ProductSearch(maxPrice: Money.minor(2000, 'EUR')))).valueOrNull!,
-        );
-        expect([for (final p in cheap) p.id.value], ['prd_1']);
-        final percent = await committed((s) async => (await s.search(const ProductSearch(text: '%'))).valueOrNull!);
-        expect(percent, isEmpty);
-      });
+      for (final (name, search, ids) in _searches) {
+        test('search $name', () async {
+          final found = await committed((s) async => (await s.search(search)).valueOrNull!);
+          expect(found.map((p) => p.id.value), ids);
+        });
+      }
 
-      test('update gives the next version, and refuses a stale version, a missing product and a taken SKU', () async {
+      test('update gives the next version, and refuses a stale version', () async {
         final lamp = (await committed((s) => s.findById(const ProductId('prd_1')))).valueOrNull!;
         final updated = await committed((s) => s.update(lamp));
         expect((updated.valueOrNull!.version, updated.valueOrNull!.updatedAt), (2, DateTime.utc(2026, 12, 9)));
         expect((await committed((s) => s.update(lamp))).issuesOrNull!.single.kind, isA<PreconditionFailed>());
+      });
+
+      test('update refuses a taken SKU', () async {
         final chair = (await committed((s) => s.findById(const ProductId('prd_2')))).valueOrNull!;
-        final renamed = Product(
-          id: chair.id,
-          sku: const Sku('LAMP-01'),
-          name: chair.name,
-          description: chair.description,
-          price: chair.price,
-          costPrice: chair.costPrice,
-          supplierId: chair.supplierId,
-          status: chair.status,
-          images: chair.images,
-          version: chair.version,
-          createdAt: chair.createdAt,
-          updatedAt: chair.updatedAt,
-        );
+        final renamed = withSku(chair, const Sku('LAMP-01'));
         expect((await committed((s) => s.update(renamed))).issuesOrNull!.single.kind, isA<SkuTaken>());
+      });
+
+      test('update refuses a missing product', () async {
+        final chair = (await committed((s) => s.findById(const ProductId('prd_2')))).valueOrNull!;
         await pool().pool.execute("DELETE FROM products WHERE product_id = 'prd_2'");
         expect((await committed((s) => s.update(chair))).issuesOrNull!.single.kind, isA<NotFound>());
       });

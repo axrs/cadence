@@ -96,18 +96,26 @@ void main() {
     expect(entries(), hasLength(1));
   });
 
-  test('if the publish fails, the entry stays pending, and the relay publishes it later', () async {
-    bus.failures = 1;
-    final res = await send(MkRequest.post('/products', data: _desk));
-    expect(res.effects.single.status, EffectStatus.failed);
-    expect(entries(), [('ProductCreated', 'pending')]);
+  group('if the publish fails', () {
+    late MkResponse res;
+    setUp(() async {
+      bus.failures = 1;
+      res = await send(MkRequest.post('/products', data: _desk));
+    });
 
-    final relay = OutboxRelay.of(app, eagerGrace: .zero).valueOrNull!;
-    final report = (await relay.runOnce()).valueOrNull!;
-    expect((report.claimed, report.delivered), (1, 1));
-    expect(bus.published, hasLength(1));
-    expect(entries(), [('ProductCreated', 'delivered')]);
-    expect((await relay.runOnce()).valueOrNull!.claimed, 0);
+    test('the effect fails, and the entry stays pending', () {
+      expect(res.effects.single.status, EffectStatus.failed);
+      expect(entries(), [('ProductCreated', 'pending')]);
+    });
+
+    test('the relay publishes the entry later, one time', () async {
+      final relay = OutboxRelay.of(app, eagerGrace: .zero).valueOrNull!;
+      final report = (await relay.runOnce()).valueOrNull!;
+      expect((report.claimed, report.delivered), (1, 1));
+      expect(bus.published, hasLength(1));
+      expect(entries(), [('ProductCreated', 'delivered')]);
+      expect((await relay.runOnce()).valueOrNull!.claimed, 0);
+    });
   });
 
   test('the relay waits for the eager grace before it claims an eager entry', () async {
@@ -131,12 +139,14 @@ void main() {
 
     Future<Work<ShopDeps>> begin() async => (await shopWork.begin(root, requestId: 'req_1')).valueOrNull!;
 
-    test('append is in the transaction: a rollback keeps no entry, and a commit keeps each entry', () async {
+    test('append is in the transaction: a rollback keeps no entry', () async {
       final dropped = await begin();
       await dropped.deps.outbox.append([envelope('a')]);
       await dropped.rollback();
       expect(entries(), isEmpty);
+    });
 
+    test('append is in the transaction: a commit keeps each entry, and refuses a repeated id', () async {
       final kept = await begin();
       await kept.deps.outbox.append([envelope('a'), envelope('b')]);
       expect(await kept.deps.outbox.append([envelope('a')]), isFail(hasIssue(code: 'cadence.conflict')));
@@ -148,14 +158,11 @@ void main() {
       final work = await begin();
       final outbox = work.deps.outbox;
       await outbox.append([envelope('a1', key: 'a'), envelope('a2', key: 'a', second: 1), envelope('b1', key: 'b')]);
-      Future<List<String>> claim() async => [
-        for (final entry in (await outbox.claim(
-          limit: 10,
-          lease: .zero,
-          eagerGrace: .zero,
-        )).valueOrNull!)
-          entry.envelope.effectId,
-      ];
+      Future<List<String>> claim() async => (await outbox.claim(
+        limit: 10,
+        lease: .zero,
+        eagerGrace: .zero,
+      )).valueOrNull!.map((entry) => entry.envelope.effectId).toList();
       expect(await claim(), ['a1', 'b1']);
       await outbox.delivered(const EffectId('a1'));
       await outbox.dead(const EffectId('b1'), issues: Issues.single(const NotFound('product')));

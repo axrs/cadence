@@ -38,16 +38,16 @@ void main() {
     expect(search.include, {ProductInclude.images, ProductInclude.availability});
   });
 
-  test('sort uses the wire names name, price and -price', () {
-    for (final sort in ProductSort.values) {
+  for (final sort in ProductSort.values) {
+    test('sort uses the wire name ${sort.wire} for ${sort.name}', () {
       expect(
         parse({
           'sort': [sort.wire],
         }).valueOrNull!.sort,
         sort,
       );
-    }
-  });
+    });
+  }
 
   test('every bad parameter comes back at once, with a pointer to it', () {
     final result = parse(const {
@@ -81,7 +81,7 @@ void main() {
     );
   });
 
-  test('toRequest gives only the parameters that are not defaults, and they parse to the same search', () {
+  group('toRequest', () {
     const search = IncomingSearchProducts(
       text: 'lamp',
       currency: 'EUR',
@@ -90,14 +90,18 @@ void main() {
       limit: 3,
     );
     final query = IncomingSearchProducts.contract.toRequest!(search).query;
-    expect(query, {'q': 'lamp', 'maxPrice': '50.00', 'currency': 'EUR', 'sort': 'price', 'limit': '3'});
-    final parsed = parse({
-      for (final MapEntry(:key, :value) in query.entries) key: ['$value'],
-    }).valueOrNull!;
-    expect(
-      (parsed.text, parsed.maxPrice, parsed.currency, parsed.sort, parsed.limit),
-      ('lamp', '50.00', 'EUR', ProductSort.priceUp, 3),
-    );
-    expect(IncomingSearchProducts.contract.toRequest!(const IncomingSearchProducts()).query, isEmpty);
+
+    test('gives only the parameters that are not defaults', () {
+      expect(query, {'q': 'lamp', 'maxPrice': '50.00', 'currency': 'EUR', 'sort': 'price', 'limit': '3'});
+      expect(IncomingSearchProducts.contract.toRequest!(const IncomingSearchProducts()).query, isEmpty);
+    });
+
+    test('gives parameters that parse to the same search', () {
+      final parsed = parse(query.map((key, value) => MapEntry(key, ['$value']))).valueOrNull!;
+      expect(
+        (parsed.text, parsed.maxPrice, parsed.currency, parsed.sort, parsed.limit),
+        ('lamp', '50.00', 'EUR', ProductSort.priceUp, 3),
+      );
+    });
   });
 }

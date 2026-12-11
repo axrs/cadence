@@ -48,7 +48,7 @@ void main() {
       skuOwner: null,
     ).valueOrNull!;
     expect(product.status, ProductStatus.published);
-    expect([for (final image in product.images) (image.url, image.alt)], [(image.url, image.alt)]);
+    expect(product.images.map((kept) => (kept.url, kept.alt)), [(image.url, image.alt)]);
   });
 
   test('a supplier that does not exist is UnknownSupplier, and an inactive supplier is SupplierInactive', () {

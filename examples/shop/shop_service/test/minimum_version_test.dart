@@ -63,14 +63,18 @@ void main() {
     });
   });
 
-  test('a missing header, or a value that is not a whole number, gets 400', () async {
-    final app = await _app();
-    for (final request in [_get(), _get(version: 'three'), _get(version: '-4'), _get(version: '3.1')]) {
-      final response = await _send(app, request);
-      expect(response, hasStatus(400), reason: '$request');
-      expect(_issue(response)['params'], {'minimum': 3}, reason: '$request');
-    }
-  });
+  for (final (name, request) in [
+    ('a missing header', _get()),
+    ('the version three', _get(version: 'three')),
+    ('the version -4', _get(version: '-4')),
+    ('the version 3.1', _get(version: '3.1')),
+  ]) {
+    test('$name gets 400 with the minimum version', () async {
+      final response = await _send(await _app(), request);
+      expect(response, hasStatus(400));
+      expect(_issue(response)['params'], {'minimum': 3});
+    });
+  }
 
   test('the problem is in XML if the client asks for XML', () async {
     final response = await _send(await _app(), _get(version: '2').accept('application/xml'));

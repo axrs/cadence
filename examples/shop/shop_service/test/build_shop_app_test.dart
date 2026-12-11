@@ -94,7 +94,7 @@ void main() {
   test('the route listing has each product endpoint, and only the reads need no caller', () async {
     final listing = (await localApp()).describe();
     expect(
-      [for (final route in listing.anonymous) route.endpoint],
+      listing.anonymous.map((route) => route.endpoint),
       [
         'GetProduct',
         'SearchProducts',
@@ -109,13 +109,13 @@ void main() {
 
   test('GET /openapi.json gives the document that cadence openapi makes from the same app', () async {
     final app = await localApp();
-    final routes = [for (final route in app.describe().routes) route.toData()];
+    final routes = app.describe().routes.map((route) => route.toData());
     final expected = openApiDocument(
       contractSnapshotData(app.routes, effects: app.effectRegistry),
       title: 'shop_service',
       version: '1',
-      mediaTypes: [for (final codec in app.codecs.codecs) codec.mediaType.essence],
-      routes: {for (final route in routes) route['endpoint']! as String: route},
+      mediaTypes: app.codecs.codecs.map((codec) => codec.mediaType.essence).toList(),
+      routes: Map.fromEntries(routes.map((route) => MapEntry(route['endpoint']! as String, route))),
     );
     final response = await get(app, '/openapi.json');
     expect(response, hasStatus(200));
@@ -148,22 +148,24 @@ void main() {
     expect(await get(app, '/products/$id'), hasStatus(200));
   });
 
-  test('the idempotency keys are in the database: a retry replays, and a concurrent request gets 409', () async {
+  test('the idempotency keys are in the database: a retry replays', () async {
     final app = await localApp();
-    MkRequest create(String key) => MkRequest.post('/products', data: _desk).idempotencyKey(key);
-    const key = '4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11';
-    final first = await send(app, create(key));
-    expect(first, hasStatus(201));
-    final retry = await send(app, create(key));
+    MkRequest create() =>
+        MkRequest.post('/products', data: _desk).idempotencyKey('4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11');
+    expect(await send(app, create()), hasStatus(201));
+    final retry = await send(app, create());
     expect(retry, allOf(hasStatus(201), hasHeader('idempotent-replayed', ['true'])));
     expect(retry.trace, haltedAt(.checkIdempotency));
+  });
 
-    const other = '0b6f2d7e-3c4a-4e1b-8f9d-5a6b7c8d9e0f';
-    final both = await Future.wait([
-      send(app, MkRequest.post('/products', data: {..._desk, 'sku': 'DESK-02'}).idempotencyKey(other)),
-      send(app, MkRequest.post('/products', data: {..._desk, 'sku': 'DESK-02'}).idempotencyKey(other)),
-    ]);
-    expect([for (final res in both) res.status]..sort(), [201, 409]);
+  test('the idempotency keys are in the database: a concurrent request gets 409', () async {
+    final app = await localApp();
+    MkRequest create() => MkRequest.post(
+      '/products',
+      data: {..._desk, 'sku': 'DESK-02'},
+    ).idempotencyKey('0b6f2d7e-3c4a-4e1b-8f9d-5a6b7c8d9e0f');
+    final both = await Future.wait([send(app, create()), send(app, create())]);
+    expect(both.map((res) => res.status).toList()..sort(), [201, 409]);
     expect(both.firstWhere((res) => res.status == 409), hasIssue(code: 'cadence.idempotency_in_progress'));
   });
 
@@ -181,7 +183,7 @@ void main() {
     expect(res, hasStatus(500));
     expect(res.trace, hasNote('work.options', containsPair('readOnly', true)));
     final search = await root.database!.products.search(const ProductSearch());
-    expect([for (final product in search.valueOrNull!) product.sku.value], isNot(contains('DESK-09')));
+    expect(search.valueOrNull!.map((product) => product.sku.value), isNot(contains('DESK-09')));
   });
 
   test('two concurrent updates: the engine runs the second again, it gives 412, and one change stays', () async {
@@ -196,7 +198,7 @@ void main() {
       },
     ).ifMatch('"prd_1.1"');
     final both = await Future.wait([send(app, rename('Brass lamp')), send(app, rename('Steel lamp'))]);
-    expect([for (final res in both) res.status], [200, 412]);
+    expect(both.map((res) => res.status), [200, 412]);
     expect(both[0].trace, isNot(hasNote('work.retry')));
     expect(both[1].trace, hasNote('work.retry', 1));
     final lamp = await get(app, '/products/prd_1');
@@ -216,6 +218,6 @@ void main() {
     ).valueOrNull!;
     expect(await send(app, MkRequest.post('/products', data: _desk)), hasStatus(409));
     final search = await root.database!.products.search(const ProductSearch());
-    expect([for (final product in search.valueOrNull!) product.sku.value], isNot(contains('DESK-01')));
+    expect(search.valueOrNull!.map((product) => product.sku.value), isNot(contains('DESK-01')));
   });
 }

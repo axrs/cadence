@@ -44,21 +44,34 @@ void main() {
   MkRequest delete(String id, {int version = 3}) =>
       MkRequest(HttpMethod.delete, '/products/$id').header('if-match', '"$id.$version"');
 
-  test('each change needs a caller with the scope products:write', () async {
-    for (final request in [put('prd_1', 'published'), patch('prd_1'), delete('prd_1')]) {
-      expect(await appAs(null).send(request), hasStatus(401), reason: '${request.method} with no caller');
-      final res = await appAs(_editor, scopes: const {}).send(request);
-      expect(res, hasStatus(403), reason: '${request.method} with no scope');
-    }
-    expect(await appAs(null).send(MkRequest.get('/exports/products')), hasStatus(401));
-  });
+  final changes = <(String, MkRequest Function(String id))>[
+    ('PUT', (id) => put(id, 'draft')),
+    ('PATCH', patch),
+    ('DELETE', delete),
+  ];
 
-  test('a viewer cannot change a draft, and the product does not change', () async {
-    for (final request in [put('prd_draft', 'draft'), patch('prd_draft'), delete('prd_draft')]) {
-      final res = await appAs(_viewer).send(request);
-      expect(res, hasIssue(code: 'cadence.forbidden'), reason: '${request.method}');
-    }
-    expect((await store.findById(const ProductId('prd_draft'))).valueOrNull!.version, 3);
+  for (final (method, change) in changes) {
+    test('$method with no caller gets 401', () async {
+      expect(await appAs(null).send(change('prd_1')), hasStatus(401));
+    });
+
+    test('$method with no scope products:write gets 403', () async {
+      expect(await appAs(_editor, scopes: const {}).send(change('prd_1')), hasStatus(403));
+    });
+
+    test('a viewer cannot $method a draft, and the product does not change', () async {
+      expect(await appAs(_viewer).send(change('prd_draft')), hasIssue(code: 'cadence.forbidden'));
+      expect((await store.findById(const ProductId('prd_draft'))).valueOrNull!.version, 3);
+    });
+
+    test('an editor cannot $method a published product, and the product does not change', () async {
+      expect(await appAs(_editor).send(change('prd_1')), hasStatus(403));
+      expect((await store.findById(const ProductId('prd_1'))).valueOrNull!.version, 3);
+    });
+  }
+
+  test('the export with no caller gets 401', () async {
+    expect(await appAs(null).send(MkRequest.get('/exports/products')), hasStatus(401));
   });
 
   test('an editor can change and delete a draft', () async {
@@ -73,11 +86,7 @@ void main() {
     expect((await store.findById(const ProductId('prd_draft'))).valueOrNull!.status, ProductStatus.draft);
   });
 
-  test('an editor cannot change or delete a published product, and a publisher can', () async {
-    for (final request in [put('prd_1', 'draft'), patch('prd_1'), delete('prd_1')]) {
-      expect(await appAs(_editor).send(request), hasStatus(403), reason: '${request.method}');
-    }
-    expect((await store.findById(const ProductId('prd_1'))).valueOrNull!.version, 3);
+  test('a publisher can change a published product', () async {
     expect(await appAs(publisher).send(put('prd_1', 'draft')), hasStatus(200));
   });
 

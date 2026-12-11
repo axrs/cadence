@@ -9,6 +9,10 @@ import 'package:test/test.dart';
 import 'support/a_product.dart';
 import 'support/shop_app.dart';
 
+/// The items of the page in the response [res].
+List<Map<String, Object?>> _itemsOf(MkResponse res) =>
+    ((res.data! as Map<String, Object?>)['items']! as List<Object?>).cast<Map<String, Object?>>();
+
 void main() {
   final rows = <String, Map<String, Object?>>{};
   final store = InMemoryProductStore.on(rows);
@@ -24,21 +28,24 @@ void main() {
     await expectPagination(
       app,
       listProducts,
-      seed: (count) => seed([for (var n = 0; n <= count; n++) aListedProduct(n)]),
-      insert: () => [for (var n = 100; n < 106; n++) aListedProduct(n)].forEach(store.put),
+      seed: (count) => seed(List.generate(count + 1, aListedProduct)),
+      insert: () => List.generate(6, (n) => aListedProduct(100 + n)).forEach(store.put),
     );
   });
 
-  test('the filters select the currency and the start of the name', () async {
-    seed([for (var n = 1; n <= 6; n++) aListedProduct(n, currency: n.isEven ? 'USD' : 'EUR')]);
-    final usd = await app.send(MkRequest.get('/catalog').query('filter[currency]', 'USD').query('sort', 'name'));
-    expect(usd, hasStatus(200));
-    final items = ((usd.data! as Map<String, Object?>)['items']! as List<Object?>).cast<Map<String, Object?>>();
-    expect([for (final item in items) item['id']], ['prd_4', 'prd_6', 'prd_2']);
-    final chairs = await app.send(MkRequest.get('/catalog').query('filter[name][prefix]', 'Ch'));
-    final found = ((chairs.data! as Map<String, Object?>)['items']! as List<Object?>).cast<Map<String, Object?>>();
-    expect([for (final item in found) item['name']], everyElement('Chair'));
-    expect(found, hasLength(2));
+  group('with six products in two currencies', () {
+    setUp(() => seed(List.generate(6, (i) => aListedProduct(i + 1, currency: (i + 1).isEven ? 'USD' : 'EUR'))));
+
+    test('the filter of the currency selects the products in that currency', () async {
+      final usd = await app.send(MkRequest.get('/catalog').query('filter[currency]', 'USD').query('sort', 'name'));
+      expect(usd, hasStatus(200));
+      expect(_itemsOf(usd).map((item) => item['id']), ['prd_4', 'prd_6', 'prd_2']);
+    });
+
+    test('the filter of the name selects the products whose name starts with the prefix', () async {
+      final chairs = await app.send(MkRequest.get('/catalog').query('filter[name][prefix]', 'Ch'));
+      expect(_itemsOf(chairs).map((item) => item['name']), ['Chair', 'Chair']);
+    });
   });
 
   test('an operator that the filter does not allow is a 422 with the allowed operators', () async {
@@ -46,15 +53,22 @@ void main() {
     expect(res, allOf(hasStatus(422), hasIssue(code: 'cadence.not_one_of', pointer: '/query/filter/currency/prefix')));
   });
 
-  test('?fields=name keeps only the name of each product, and the page keeps its cursors', () async {
-    seed([for (var n = 1; n <= 30; n++) aListedProduct(n)]);
-    final res = await app.send(MkRequest.get('/catalog').query('fields', 'name'));
-    expect(res, hasStatus(200));
-    final page = res.data! as Map<String, Object?>;
-    final items = (page['items']! as List<Object?>).cast<Map<String, Object?>>();
-    expect(items, isNotEmpty);
-    expect([for (final item in items) item.keys.toList()], everyElement(['name']));
-    expect((page['page']! as Map<String, Object?>)['next'], isA<String>());
+  group('?fields=name', () {
+    late MkResponse res;
+    setUp(() async {
+      seed(List.generate(30, (i) => aListedProduct(i + 1)));
+      res = await app.send(MkRequest.get('/catalog').query('fields', 'name'));
+    });
+
+    test('keeps only the name of each product', () {
+      expect(res, hasStatus(200));
+      expect(_itemsOf(res), isNotEmpty);
+      expect(_itemsOf(res).map((item) => item.keys.toList()), everyElement(['name']));
+    });
+
+    test('keeps the cursors of the page', () {
+      expect(((res.data! as Map<String, Object?>)['page']! as Map<String, Object?>)['next'], isA<String>());
+    });
   });
 
   test('a field that ListProducts does not allow is a 400 at /query/fields', () async {

@@ -119,10 +119,8 @@ void main() {
       final products = await ShopDeps.unbound(shop.root).products.all();
       final expected = [...seedProducts]..sort((a, b) => a.id.value.compareTo(b.id.value));
       expect(
-        [for (final p in products.valueOrNull ?? const <Product>[]) p.id.value],
-        [
-          for (final p in expected) p.id.value,
-        ],
+        (products.valueOrNull ?? const <Product>[]).map((p) => p.id.value),
+        expected.map((p) => p.id.value),
       );
       expect(await shop.rows('SELECT count(*) AS n FROM orders'), [
         {'n': 3},
@@ -144,8 +142,8 @@ void main() {
     });
 
     test('the health check runs SELECT 1 on the database', () async {
-      final results = [for (final check in shopHealthChecks(shop.root)) await check.run()];
-      expect([for (final result in results) (result.name, result.health)], [('database', const Health.healthy())]);
+      final results = await Future.wait(shopHealthChecks(shop.root).map((check) => check.run()));
+      expect(results.map((result) => (result.name, result.health)), [('database', const Health.healthy())]);
     });
   });
 

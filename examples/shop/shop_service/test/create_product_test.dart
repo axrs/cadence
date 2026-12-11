@@ -252,9 +252,9 @@ void main() {
       });
       expect(res, hasStatus(422));
       expect(res.contentType?.toString(), 'application/problem+xml');
-      final codes = [
-        for (final issue in (res.data! as Map)['issues'] as List) ((issue as Map)['code'], issue['pointer']),
-      ];
+      final codes = ((res.data! as Map)['issues'] as List).cast<Map<Object?, Object?>>().map(
+        (issue) => (issue['code'], issue['pointer']),
+      );
       expect(codes, [
         ('cadence.invalid_format', '/body/sku'),
         ('cadence.required', '/body/name'),

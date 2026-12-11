@@ -10,6 +10,8 @@ import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+import 'support/a_product.dart';
+
 /// The products of the tests: the products of `localRoot`, at 2026-12-01 in microseconds.
 const kProducts = '''
 INSERT INTO products (product_id, sku, name, description, price_minor, cost_minor, currency, supplier_id, status,
@@ -24,6 +26,14 @@ VALUES
   ('prd_old', 'STOOL-01', 'Stool', NULL, 4500, 2250, 'EUR',
     '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c', 'discontinued', 1, 1796083200000000, 1796083200000000, '[]');
 INSERT INTO product_ids (n) VALUES (2);''';
+
+/// The searches of the seed, with the ids that each search gives.
+const _searches = [
+  ('sorts the published products by price down', ProductSearch(sort: .priceDown), ['prd_2', 'prd_1']),
+  ('filters by a text in another case', ProductSearch(text: 'DESK'), ['prd_1']),
+  ('filters by a maximum price', ProductSearch(maxPrice: Money.minor(2000, 'EUR')), ['prd_1']),
+  ('reads % as a character, not a pattern', ProductSearch(text: '%'), <String>[]),
+];
 
 void main() {
   late Directory dir;
@@ -68,40 +78,28 @@ void main() {
     expect((await committed((s) => s.create(desk))).issuesOrNull?.firstOrNull?.kind, isA<SkuTaken>());
   });
 
-  test('search filters the published products, and sorts them', () async {
-    final byPrice = await committed((s) async => (await s.search(const ProductSearch(sort: .priceDown))).valueOrNull);
-    expect([for (final p in byPrice ?? const <Product>[]) p.id.value], ['prd_2', 'prd_1']);
-    final text = await committed((s) async => (await s.search(const ProductSearch(text: 'DESK'))).valueOrNull);
-    expect([for (final p in text ?? const <Product>[]) p.id.value], ['prd_1']);
-    final cheap = await committed(
-      (s) async => (await s.search(const ProductSearch(maxPrice: Money.minor(2000, 'EUR')))).valueOrNull,
-    );
-    expect([for (final p in cheap ?? const <Product>[]) p.id.value], ['prd_1']);
-    final percent = await committed((s) async => (await s.search(const ProductSearch(text: '%'))).valueOrNull);
-    expect(percent, isEmpty);
-  });
+  for (final (name, search, ids) in _searches) {
+    test('search $name', () async {
+      final found = await committed((s) async => (await s.search(search)).valueOrNull!);
+      expect(found.map((p) => p.id.value), ids);
+    });
+  }
 
-  test('update gives the next version, and refuses a stale version, a missing product and a taken SKU', () async {
+  test('update gives the next version, and refuses a stale version', () async {
     final lamp = (await committed((s) => s.findById(const ProductId('prd_1')))).valueOrNull!;
     final updated = (await committed((s) => s.update(lamp))).valueOrNull;
     expect((updated?.version, updated?.updatedAt), (2, DateTime.utc(2026, 12, 9)));
     expect((await committed((s) => s.update(lamp))).issuesOrNull?.firstOrNull?.kind, isA<PreconditionFailed>());
+  });
+
+  test('update refuses a taken SKU', () async {
     final chair = (await committed((s) => s.findById(const ProductId('prd_2')))).valueOrNull!;
-    final renamed = Product(
-      id: chair.id,
-      sku: const Sku('LAMP-01'),
-      name: chair.name,
-      description: chair.description,
-      price: chair.price,
-      costPrice: chair.costPrice,
-      supplierId: chair.supplierId,
-      status: chair.status,
-      images: chair.images,
-      version: chair.version,
-      createdAt: chair.createdAt,
-      updatedAt: chair.updatedAt,
-    );
+    final renamed = withSku(chair, const Sku('LAMP-01'));
     expect((await committed((s) => s.update(renamed))).issuesOrNull?.firstOrNull?.kind, isA<SkuTaken>());
+  });
+
+  test('update refuses a missing product', () async {
+    final chair = (await committed((s) => s.findById(const ProductId('prd_2')))).valueOrNull!;
     expect((await committed((s) => s.delete(chair))).isPass, isTrue);
     expect((await committed((s) => s.update(chair))).issuesOrNull?.firstOrNull?.kind, isA<NotFound>());
   });
@@ -109,7 +107,7 @@ void main() {
   test('list pages the published products in the same order as the memory store', () async {
     const request = PageRequest<ListSort>(limit: 1, sort: [SortKey(ListSort.name)]);
     final first = (await committed((s) => s.list(request, const ProductFilter()))).valueOrNull!;
-    expect([for (final p in first.items) p.id.value], ['prd_1']);
+    expect(first.items.map((p) => p.id.value), ['prd_1']);
     final all = (await committed((s) => s.all())).valueOrNull!;
     final memory = listInMemory(all, request, const ProductFilter()).valueOrNull!;
     expect(first.next, memory.next);

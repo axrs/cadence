@@ -60,19 +60,27 @@ void main() {
     expect(((problem! as Map)['issues'] as List).single, containsPair('pointer', '/path/productId'));
   });
 
-  test('serves the OpenAPI document, the routing problems and the authentication of the app', () async {
+  test('serves the OpenAPI document', () async {
     final (docStatus, _, document) = await send('GET', '/openapi.json');
     expect(docStatus, 200);
     expect((document! as Map)['paths'], contains('/products/{productId}'));
+  });
+
+  test('gives 404 to a path with no route, and 405 to a method that the route does not have', () async {
     final (missing, _, _) = await send('GET', '/nothing');
-    expect(missing, 404);
     final (wrong, _, _) = await send('PATCH', '/openapi.json');
-    expect(wrong, 405);
-    for (final (path, type) in [('/openapi', 'text/html'), ('/openapi/viewer.css', 'text/css')]) {
+    expect((missing, wrong), (404, 405));
+  });
+
+  for (final (path, type) in [('/openapi', 'text/html'), ('/openapi/viewer.css', 'text/css')]) {
+    test('serves $path as $type', () async {
       final response = await (await client.open('GET', '127.0.0.1', server.port, path)).close();
       await response.drain<void>();
-      expect((response.statusCode, response.headers.contentType?.mimeType), (200, type), reason: path);
-    }
+      expect((response.statusCode, response.headers.contentType?.mimeType), (200, type));
+    });
+  }
+
+  test('gives 401 to a write with no caller', () async {
     final (anonymous, _, _) = await send('POST', '/products', body: const {'name': 'Desk'});
     expect(anonymous, 401);
   });

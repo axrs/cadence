@@ -38,15 +38,14 @@ Order anOrder({
 IncomingRefundBody body(RefundScope scope) => IncomingRefundBody(scope: scope, reason: .damaged);
 
 /// The code and the pointer of each issue of [checked].
-List<(String, String?)> issuesOf(Checked<Object?> checked) => [
-  for (final issue in checked.issuesOrNull ?? const <Issue>[]) (issue.code, issue.pointer),
-];
+List<(String, String?)> issuesOf(Checked<Object?> checked) =>
+    (checked.issuesOrNull ?? const <Issue>[]).map((issue) => (issue.code, issue.pointer)).toList();
 
 void main() {
   group('RefundPlanner', () {
     test('a full refund includes each line that is still refundable, and the refundable total', () {
       final plan = RefundPlanner.plan(anOrder(refundedMinor: 2000), body(const FullRefund()), now: now).valueOrNull!;
-      expect([for (final line in plan.lines) (line.line.id, line.quantity)], [('lin_1', 3)]);
+      expect(plan.lines.map((line) => (line.line.id, line.quantity)), [('lin_1', 3)]);
       expect(plan.total, const Money.minor(15000, 'AUD'));
     });
 

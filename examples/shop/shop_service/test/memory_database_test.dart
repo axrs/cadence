@@ -151,26 +151,32 @@ void main() {
       options: options,
     )).valueOrNull!;
 
-    test('a read-only transaction reads, and refuses each write with Unexpected', () async {
+    test('a read-only transaction reads, and commits', () async {
       final work = await begin(const WorkOptions(readOnly: true));
-      final lamp = (await work.deps.products.findById(_lamp)).valueOrNull!;
+      expect(await work.deps.products.findById(_lamp), isPass());
       expect(await work.deps.products.search(const ProductSearch()), isPass());
-      expect(await work.deps.products.create(_desk()), isFail(hasIssue(kind: isA<Unexpected>())));
-      expect(
-        await work.deps.products.update(_renamed(lamp, 'Lamp')),
-        isFail(hasIssue(kind: isA<Unexpected>())),
-      );
-      expect(await work.deps.products.delete(lamp), isFail(hasIssue(kind: isA<Unexpected>())));
-      expect(
-        await work.deps.idempotency.claim(
+      expect(await work.commit(), isPass());
+    });
+
+    for (final (name, write) in <(String, Future<Checked<Object?>> Function(ShopDeps deps, Product lamp))>[
+      ('a create', (deps, _) => deps.products.create(_desk())),
+      ('an update', (deps, lamp) => deps.products.update(_renamed(lamp, 'Lamp'))),
+      ('a delete', (deps, lamp) => deps.products.delete(lamp)),
+      (
+        'a claim of a key',
+        (deps, _) => deps.idempotency.claim(
           const IdempotencyScopedKey(subject: 'anonymous', endpoint: 'CreateProduct', key: 'k1-0123456789abcdef'),
           'f1',
           lease: const Duration(minutes: 1),
         ),
-        isFail(hasIssue(kind: isA<Unexpected>())),
-      );
-      expect(await work.commit(), isPass());
-    });
+      ),
+    ]) {
+      test('a read-only transaction refuses $name with Unexpected', () async {
+        final work = await begin(const WorkOptions(readOnly: true));
+        final lamp = (await work.deps.products.findById(_lamp)).valueOrNull!;
+        expect(await write(work.deps, lamp), isFail(hasIssue(kind: isA<Unexpected>())));
+      });
+    }
 
     test('after the timeout, the stores refuse each call, and the commit fails with no change', () async {
       final work = await begin(const WorkOptions(timeout: Duration(seconds: 5)));
@@ -233,19 +239,19 @@ void main() {
       expect(await work.commit(), concurrentUpdate);
     });
 
-    test('repeatableRead allows a write that depends on a row that changed; serializable refuses it', () async {
-      for (final (isolation, matcher) in [
-        (Isolation.repeatableRead, isPass()),
-        (Isolation.serializable, concurrentUpdate),
-      ]) {
+    for (final (isolation, matcher, verb) in [
+      (Isolation.repeatableRead, isPass(), 'allows'),
+      (Isolation.serializable, concurrentUpdate, 'refuses'),
+    ]) {
+      test('${isolation.name} $verb a write that depends on a row that changed', () async {
         database = MemoryDatabase(products: [aProduct(version: 1)]);
         final work = await begin(isolation);
         await lampOf(work);
         expect(await work.deps.products.create(_desk()), isPass());
         await renameLamp('Brass lamp');
-        expect(await work.commit(), matcher, reason: '$isolation');
-      }
-    });
+        expect(await work.commit(), matcher);
+      });
+    }
 
     test('serializable refuses a write after a search, if an other commit added a row', () async {
       final work = await begin(.serializable);

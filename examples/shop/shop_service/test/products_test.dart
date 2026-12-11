@@ -8,16 +8,18 @@ import 'package:test/test.dart';
 
 import 'support/a_product.dart';
 
+/// A lamp with one image.
+final _lampWithImage = aProduct(
+  images: const [ProductImage(url: 'https://img.example.com/lamp.jpg', alt: 'A lamp')],
+);
+
 void main() {
   group('Money', () {
-    test('toDecimalString gives two decimal places', () {
-      expect(
-        [
-          for (final minor in [1995, 5, 0, 100, -250]) Money.minor(minor, 'EUR').toDecimalString(),
-        ],
-        ['19.95', '0.05', '0.00', '1.00', '-2.50'],
-      );
-    });
+    for (final (minor, text) in [(1995, '19.95'), (5, '0.05'), (0, '0.00'), (100, '1.00'), (-250, '-2.50')]) {
+      test('toDecimalString of $minor minor units is $text', () {
+        expect(Money.minor(minor, 'EUR').toDecimalString(), text);
+      });
+    }
   });
 
   group('InMemoryProductStore', () {
@@ -62,7 +64,7 @@ void main() {
       expect(violation.kind, isA<ContractViolation>());
       expect(violation.params, containsPair('direction', 'row'));
       expect(
-        [for (final cause in violation.causes!) cause.code],
+        violation.causes!.map((cause) => cause.code),
         [
           'cadence.too_small',
           'cadence.not_one_of',
@@ -81,13 +83,13 @@ void main() {
       expect(data['images'], isNull);
     });
 
-    test('gives the images only if include has images', () {
-      final product = aProduct(
-        images: const [ProductImage(url: 'https://img.example.com/lamp.jpg', alt: 'A lamp')],
-      );
-      expect(toOutgoingProduct(product, include: const {.availability}).images, isNull);
-      final images = toOutgoingProduct(product, include: const {.images}).images!;
-      expect([for (final image in images) (image.url, image.alt)], [('https://img.example.com/lamp.jpg', 'A lamp')]);
+    test('gives no images if include does not have images', () {
+      expect(toOutgoingProduct(_lampWithImage, include: const {.availability}).images, isNull);
+    });
+
+    test('gives the images if include has images', () {
+      final images = toOutgoingProduct(_lampWithImage, include: const {.images}).images!;
+      expect(images.map((image) => (image.url, image.alt)), [('https://img.example.com/lamp.jpg', 'A lamp')]);
     });
   });
 }

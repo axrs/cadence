@@ -35,24 +35,37 @@ App<ShopRoot, ShopDeps> _app(ShopRoot root, MetricRegistry metrics) => buildShop
 ).valueOrNull!;
 
 void main() {
-  test('the shop shows the request counts and the p99 of the response times at /_admin/metrics', () async {
-    final metrics = MetricRegistry();
-    final app = _app((await localRoot()).valueOrNull!, metrics);
-    await _get(app, '/products/prd_1');
-    await _get(app, '/products/prd_1');
+  group('after two requests of GetProduct', () {
+    late App<ShopRoot, ShopDeps> app;
+    setUp(() async {
+      app = _app((await localRoot()).valueOrNull!, MetricRegistry());
+      await _get(app, '/products/prd_1');
+      await _get(app, '/products/prd_1');
+    });
 
-    final health = await _get(app, '/_admin/health');
-    expect(health.status, 200);
-    expect((_json(health)['checks']! as Map).keys, ['database']);
+    test('/_admin/health gives 200 with the check of the database', () async {
+      final health = await _get(app, '/_admin/health');
+      expect(health.status, 200);
+      expect((_json(health)['checks']! as Map).keys, ['database']);
+    });
 
-    final timers = _json(await _get(app, '/_admin/metrics?filter=http.'))['timers']! as Map<String, Object?>;
-    final timer =
-        timers['http.server.request.duration{method=GET,route=/products/:productId,status=2xx,version=1}']!
-            as Map<String, Object?>;
-    expect(timer['count'], 2);
-    expect(timer['p99'], isA<double>());
-    expect(timers.keys.where((name) => name.contains('/_admin/')), isEmpty);
-    expect(_json(await _get(app, '/_admin/info'))['name'], 'shop_service');
+    test('/_admin/metrics shows the request count and the p99 of the response times', () async {
+      final timers = _json(await _get(app, '/_admin/metrics?filter=http.'))['timers']! as Map<String, Object?>;
+      final timer =
+          timers['http.server.request.duration{method=GET,route=/products/:productId,status=2xx,version=1}']!
+              as Map<String, Object?>;
+      expect(timer['count'], 2);
+      expect(timer['p99'], isA<double>());
+    });
+
+    test('/_admin/metrics shows no timer of the admin routes', () async {
+      final timers = _json(await _get(app, '/_admin/metrics?filter=http.'))['timers']! as Map<String, Object?>;
+      expect(timers.keys.where((name) => name.contains('/_admin/')), isEmpty);
+    });
+
+    test('/_admin/info gives the name of the service', () async {
+      expect(_json(await _get(app, '/_admin/info'))['name'], 'shop_service');
+    });
   });
 
   test('/_admin/health gives 503 when the database check fails', () async {

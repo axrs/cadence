@@ -32,6 +32,25 @@ Map<String, Object?> lines(int quantity) => {
   'reason': 'damaged',
 };
 
+/// The [placed] order with the status cancelled.
+Order _cancelled(Order placed) => Order(
+  id: placed.id,
+  shopId: placed.shopId,
+  placedBy: placed.placedBy,
+  status: .cancelled,
+  paidAt: placed.paidAt,
+  currency: placed.currency,
+  version: placed.version,
+  lines: placed.lines,
+);
+
+/// A root with the seed products and the one [order].
+ShopRoot _rootWith(Order order) => ShopRoot(
+  database: MemoryDatabase(products: seedProducts, orders: [order]),
+  events: LogEventBus(write: (_) {}),
+  clock: MkClock(DateTime.utc(2026, 12, 8)),
+);
+
 void main() {
   late ShopRoot root;
 
@@ -66,16 +85,26 @@ void main() {
   /// The order [id] of the shop `shp_1`, as the committed rows have it.
   Future<Order> order(String id) async => (await root.database!.orders.findInShop('shp_1', id)).valueOrNull!;
 
-  test('a refund to the limit gives 201, records RefundRequested, and changes the order', () async {
-    final res = await send(refund(lines(2)));
-    expect(res, allOf(hasStatus(201), hasContract(OutgoingRefund.contract)));
-    expect(res, allOf(hasHeader('location', ['/shops/shp_1/refunds/rfd_1']), hasHeader('etag', ['"rfd_1.1"'])));
-    expect(res.data, containsPair('status', 'processing'));
-    expect(res.data, containsPair('total', {'amount': '100.00', 'currency': 'AUD'}));
-    expect(res.effects.single, isRecordedEffect<RefundRequested>(status: EffectStatus.stored));
-    final changed = await order('ord_1');
-    expect((changed.version, changed.refundedMinor, changed.lines.first.refundedQuantity), (2, 10000, 2));
-    expect([for (final e in root.database!.outbox.entries) (e.type, e.status)], [('RefundRequested', 'pending')]);
+  group('a refund to the limit', () {
+    late MkResponse res;
+    setUp(() async => res = await send(refund(lines(2))));
+
+    test('gives 201 with the refund, its location and its tag', () {
+      expect(res, allOf(hasStatus(201), hasContract(OutgoingRefund.contract)));
+      expect(res, allOf(hasHeader('location', ['/shops/shp_1/refunds/rfd_1']), hasHeader('etag', ['"rfd_1.1"'])));
+      expect(res.data, containsPair('status', 'processing'));
+      expect(res.data, containsPair('total', {'amount': '100.00', 'currency': 'AUD'}));
+    });
+
+    test('records RefundRequested in the outbox', () {
+      expect(res.effects.single, isRecordedEffect<RefundRequested>(status: EffectStatus.stored));
+      expect(root.database!.outbox.entries.map((e) => (e.type, e.status)), [('RefundRequested', 'pending')]);
+    });
+
+    test('changes the order', () async {
+      final changed = await order('ord_1');
+      expect((changed.version, changed.refundedMinor, changed.lines.first.refundedQuantity), (2, 10000, 2));
+    });
   });
 
   test('a refund over the limit gives 202 with the approval, and records RefundApprovalRequested', () async {
@@ -142,26 +171,7 @@ void main() {
   });
 
   test('an order that is cancelled gives 409 at the order, and changes nothing', () async {
-    final placed = seedOrders.first;
-    root = ShopRoot(
-      database: MemoryDatabase(
-        products: seedProducts,
-        orders: [
-          Order(
-            id: placed.id,
-            shopId: placed.shopId,
-            placedBy: placed.placedBy,
-            status: .cancelled,
-            paidAt: placed.paidAt,
-            currency: placed.currency,
-            version: placed.version,
-            lines: placed.lines,
-          ),
-        ],
-      ),
-      events: LogEventBus(write: (_) {}),
-      clock: MkClock(DateTime.utc(2026, 12, 8)),
-    );
+    root = _rootWith(_cancelled(seedOrders.first));
     final res = await send(refund(lines(1)));
     expect(res, allOf(hasStatus(409), hasNoEffects));
     expect(

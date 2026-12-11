@@ -52,7 +52,7 @@ void main() {
       'updatedAt': '2026-12-01T00:00:00.000Z',
     });
     expect(
-      [for (final issue in result.issuesOrNull!) (issue.code, issue.pointer)],
+      result.issuesOrNull!.map((issue) => (issue.code, issue.pointer)),
       [
         ('cadence.not_one_of', '/body/status'),
       ],

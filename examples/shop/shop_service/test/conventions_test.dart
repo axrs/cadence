@@ -38,15 +38,9 @@ void main() {
           'ListProducts': PageSeed(
             seed: (count) {
               rows.clear();
-              for (var n = 0; n <= count; n++) {
-                store.put(aListedProduct(n));
-              }
+              List.generate(count + 1, aListedProduct).forEach(store.put);
             },
-            insert: () {
-              for (var n = 100; n < 106; n++) {
-                store.put(aListedProduct(n));
-              }
-            },
+            insert: () => List.generate(6, (n) => aListedProduct(100 + n)).forEach(store.put),
           ),
         },
       ),

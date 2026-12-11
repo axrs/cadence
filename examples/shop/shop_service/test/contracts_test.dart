@@ -25,7 +25,7 @@ void main() {
     final diff = ContractDiff.of(before, after);
     expect(diff.isBreaking, isTrue);
     expect(
-      [for (final change in diff.breaking) change.pointer],
+      diff.breaking.map((change) => change.pointer),
       [
         '/GetProduct/responses/200/body/constraints/required',
         '/GetProduct/responses/200/body/children/images',

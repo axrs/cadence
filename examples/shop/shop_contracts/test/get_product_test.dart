@@ -119,7 +119,7 @@ void main() {
       final violation = result.issuesOrNull!.single;
       expect(violation.code, 'cadence.contract_violation');
       expect(
-        [for (final cause in violation.causes!) cause.pointer],
+        violation.causes!.map((cause) => cause.pointer),
         [
           '/body/id',
           '/body/price/amount',

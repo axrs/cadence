@@ -34,7 +34,7 @@ void main() {
         }),
       ),
     );
-    expect([for (final issue in result.issuesOrNull!) issue.pointer], ['/body/status']);
+    expect(result.issuesOrNull!.map((issue) => issue.pointer), ['/body/status']);
   });
 
   test('updateProduct is PUT /products/:productId, and it requires If-Match and a caller', () {

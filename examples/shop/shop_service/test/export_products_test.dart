@@ -46,7 +46,7 @@ void main() {
     expect(res, allOf(hasStatus(200), hasContract(OutgoingProductExport.contract)));
     final items = (res.data! as Map<String, Object?>)['items']! as List<Object?>;
     expect(
-      [for (final item in items.cast<Map<String, Object?>>()) (item['id'], item['status'])],
+      items.cast<Map<String, Object?>>().map((item) => (item['id'], item['status'])),
       [
         ('prd_1', 'published'),
         ('prd_2', 'published'),
@@ -64,7 +64,7 @@ void main() {
       expect(res.trace, hasNote('work.scope', 'none'));
       expect(res.trace.toData(), isNot(contains('workId')), reason: 'the engine did not begin a work');
       final items = (res.data! as Map<String, Object?>)['items']! as List<Object?>;
-      return [for (final item in items.cast<Map<String, Object?>>()) item['id']];
+      return items.cast<Map<String, Object?>>().map((item) => item['id']).toList();
     }
 
     final work = (await shopWork.begin(root, requestId: 'req_1')).valueOrNull!;

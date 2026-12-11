@@ -22,20 +22,20 @@ void main() {
   final get = MkRequest.get('/products/prd_1');
   final post = MkRequest.post('/products', data: aBody());
 
-  test('GetProduct: a product, a missing product and a failed store give the same responses', () async {
-    for (final answer in <Checked<Product?>>[
-      Pass(aProduct()),
-      const Pass(null),
-      Fail(Issues.single(const Unavailable())),
-    ]) {
+  for (final (name, answer) in <(String, Checked<Product?>)>[
+    ('a product', Pass(aProduct())),
+    ('a missing product', const Pass(null)),
+    ('a failed store', Fail(Issues.single(const Unavailable()))),
+  ]) {
+    test('GetProduct: $name gives the same response from both mocks', () async {
       final written = hand.MkProductStore()..mk.next(MkReply.value(answer));
       final made = generated.MkProductStore()..mkProductOrNull.next(MkReply.value(answer));
-      expect(await seen(made, get), await seen(written, get), reason: '$answer');
+      expect(await seen(made, get), await seen(written, get));
       expect([written.mk, made], everyElement(allAnswersUsed));
       final call = made.mkProductOrNull.take().valueOrNull! as generated.FindByIdCall;
       expect(call.id, (written.mk.take().valueOrNull! as hand.FindProduct).id);
-    }
-  });
+    });
+  }
 
   test('CreateProduct: a free SKU and a taken SKU give the same responses', () async {
     final created = aProduct(id: 'prd_7');
