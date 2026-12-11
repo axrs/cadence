@@ -10,6 +10,19 @@ import 'support/resolve.dart';
 
 Map<String, Object?> _snapshot(Contract<Object?> contract) => contract.describe().toData();
 
+/// A request with a value in each part.
+const _everyPart = RequestParts(
+  path: {'noteId': 'n_1'},
+  query: {
+    'q': ['lamp'],
+  },
+  headers: {
+    'if-match': ['"v1"'],
+  },
+  cookies: {'session': 's'},
+  body: DecodedBody({'a': 'b'}),
+);
+
 void main() {
   test('the part file is the same as the output of the generator', () async {
     final generated = generateContracts(
@@ -24,11 +37,18 @@ void main() {
     );
   });
 
-  test('each generated contract gives the same snapshot as its hand-written twin', () {
-    expect(_snapshot(OutgoingPrice.contract), _snapshot(twin.outgoingPrice));
-    expect(_snapshot(IncomingNote.contract), _snapshot(twin.incomingNote));
-    expect(_snapshot(IncomingPing.contract), _snapshot(twin.incomingPing));
-    expect(_snapshot(PriceRow.contract), _snapshot(twin.priceRow));
+  for (final (name, generated, written) in <(String, Contract<Object?>, Contract<Object?>)>[
+    ('OutgoingPrice', OutgoingPrice.contract, twin.outgoingPrice),
+    ('IncomingNote', IncomingNote.contract, twin.incomingNote),
+    ('IncomingPing', IncomingPing.contract, twin.incomingPing),
+    ('PriceRow', PriceRow.contract, twin.priceRow),
+  ]) {
+    test('the generated $name gives the same snapshot as its hand-written twin', () {
+      expect(_snapshot(generated), _snapshot(written));
+    });
+  }
+
+  test('the generated request contract gives the same description as its twin, with a required body', () {
     expect(IncomingUpdateNote.contract.describe().toData(), twin.incomingUpdateNote.describe().toData());
     expect(IncomingUpdateNote.contract.body, BodyRule.required);
   });
@@ -47,48 +67,40 @@ void main() {
     expect(OutgoingPrice.contract.parse(data).valueOrNull?.currency, 'NZD');
   });
 
-  test('an incoming body applies the defaults, the absent keys, the rule across fields and strict keys', () {
+  test('an incoming body applies the defaults and the absent keys', () {
     final note = IncomingNote.contract.parse({'title': 'Lamp', 'parent': null}).valueOrNull!;
     expect((note.title, note.quantity, note.parent, note.comment, note.secret), ('Lamp', 1, null, null, null));
+  });
 
+  test('an incoming body with strict keys refuses a missing key and an unknown key', () {
     final missing = IncomingNote.contract.parse({'title': 'Lamp', 'extra': 1}).issuesOrNull!;
     expect(missing.map((issue) => (issue.kind.code, issue.at.pointer)).toSet(), {
       ('cadence.required', '/parent'),
       ('cadence.unknown_field', '/extra'),
     });
+  });
 
-    final tooMany = IncomingNote.contract.parse({'title': 'Lamp', 'parent': null, 'quantity': 9});
-    expect(tooMany.issuesOrNull!.single.kind, isA<TooLarge>());
-    expect(
-      twin.incomingNote.parse({'title': 'Lamp', 'parent': null, 'quantity': 9}).issuesOrNull!.single.kind,
-      isA<TooLarge>(),
-    );
+  test('an incoming body applies the rule across fields, as its twin does', () {
+    const data = {'title': 'Lamp', 'parent': null, 'quantity': 9};
+    expect(IncomingNote.contract.parse(data).issuesOrNull!.single.kind, isA<TooLarge>());
+    expect(twin.incomingNote.parse(data).issuesOrNull!.single.kind, isA<TooLarge>());
+  });
 
+  test('a body with no strict keys ignores an unknown key', () {
     expect(IncomingPing.contract.parse({'id': 'evt_1', 'live': true, 'other': 1}).valueOrNull?.live, isTrue);
     expect(PriceRow.contract.parse({'id': 'p', 'price_minor': 5, 'ratio': null, 'x': 1}).valueOrNull?.priceMinor, 5);
   });
 
   test('a request contract reads each part of the request', () {
-    final request = IncomingUpdateNote.contract
-        .parse(
-          const RequestParts(
-            path: {'noteId': 'n_1'},
-            query: {
-              'q': ['lamp'],
-            },
-            headers: {
-              'if-match': ['"v1"'],
-            },
-            cookies: {'session': 's'},
-            body: DecodedBody({'a': 'b'}),
-          ),
-        )
-        .valueOrNull!;
+    final request = IncomingUpdateNote.contract.parse(_everyPart).valueOrNull!;
     expect(
       (request.noteId, request.limit, request.search, request.ifMatch, request.session),
       ('n_1', 20, 'lamp', '"v1"', 's'),
     );
     expect(request.body, {'a': 'b'});
+  });
+
+  test('a request contract refuses a request with no body', () {
     expect(
       IncomingUpdateNote.contract.parse(const RequestParts(path: {'noteId': 'n_1'})).issuesOrNull!.single.kind.code,
       'cadence.required',
@@ -109,9 +121,11 @@ void main() {
       'IncomingBroken: the field `noSource` needs one of `@Path`, `@Query`, `@Header`, `@CookieParam` or `@Body`.',
       'IncomingBroken: the field `page` of `@Query` has a type or a `@Default` that the request reader does not accept.',
       'IncomingBroken: a `@Body()` field needs `body: BodyRule.optional` or `BodyRule.required`.',
-      for (final field in ['groups', 'byName', 'tags'])
-        'IncomingNestedSets: the field `$field` has a `Set` inside another type. The generator makes only a field of '
+      ...['groups', 'byName', 'tags'].map(
+        (field) =>
+            'IncomingNestedSets: the field `$field` has a `Set` inside another type. The generator makes only a field of '
             'the type `Set`.',
+      ),
     ]);
   });
 

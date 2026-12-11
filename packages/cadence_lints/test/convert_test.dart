@@ -31,14 +31,19 @@ InstanceCreationExpression _requestContract(ResolvedUnitResult unit) => PreferGe
     .whereType<InstanceCreationExpression>()
     .singleWhere((creation) => creation.constructorName.type.name.lexeme == 'RequestContract');
 
+/// Expects that the golden file at [path] has the [text]. With `UPDATE_GOLDENS=1`, writes the [text] first.
+void _expectGolden(String path, String text) {
+  if (_update) File(path).writeAsStringSync(text);
+  expect(text, _read(path), reason: 'Run the tests with UPDATE_GOLDENS=1.');
+}
+
 void main() {
   test('the quick fix converts GetProduct into an annotated class', () async {
     final shop = await resolveFile(_shop);
     final changes = convertRequestContract(_requestContract(shop), content: shop.content, fileName: 'get_product.dart');
     expect(changes, isNotNull);
     final converted = _formatter.format(SourceChange.applyAll(changes!, shop.content).replaceAll('\r\n', '\n'));
-    if (_update) File(_converted).writeAsStringSync(converted);
-    expect(converted, _read(_converted), reason: 'Run the tests with UPDATE_GOLDENS=1.');
+    _expectGolden(_converted, converted);
   });
 
   test('an empty list default with no type becomes a typed set, not a map', () async {
@@ -57,8 +62,7 @@ void main() {
     final library = (await resolveFile(_converted)).libraryElement;
     final generated = generateContracts(library, partOf: 'get_product.dart');
     expect(generated.errors, isEmpty);
-    if (_update) File(_generated).writeAsStringSync(generated.source!);
-    expect(generated.source, _read(_generated), reason: 'Run the tests with UPDATE_GOLDENS=1.');
+    _expectGolden(_generated, generated.source!);
   });
 
   test('the rule finds the hand-written contract, and not the converted contract', () async {
@@ -73,8 +77,9 @@ void main() {
       unit.unit,
     ).map((name) => name.parent).whereType<InstanceCreationExpression>();
     expect(contracts, isNotEmpty);
-    for (final contract in contracts) {
-      expect(convertRequestContract(contract, content: unit.content, fileName: 'create_product.dart'), isNull);
-    }
+    final changes = contracts.map(
+      (contract) => convertRequestContract(contract, content: unit.content, fileName: 'create_product.dart'),
+    );
+    expect(changes, everyElement(isNull));
   });
 }

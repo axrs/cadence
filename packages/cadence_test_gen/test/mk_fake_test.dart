@@ -6,9 +6,20 @@ import 'fixtures/mk_archive_store.dart' as archive;
 import 'fixtures/mk_note_store.dart';
 import 'fixtures/note_store.dart';
 
-void main() {
-  const milk = Note('nte_1', 'Milk');
+/// The note that the fake stores find.
+const milk = Note('nte_1', 'Milk');
 
+/// The answer of the fake store to each [call].
+Object? _answerOf(NoteStoreCall call) => switch (call) {
+  FindByIdCall(:final id) when id == milk.id => const Pass<Note?>(milk),
+  FindByIdCall() => const Pass<Note?>(null),
+  ListCall() => const Pass([milk]),
+  SaveCall(:final note) => Pass(note),
+  DeleteCall() => Checked.ok,
+  CountCall() => 1,
+};
+
+void main() {
   group('the generated Mk', () {
     test('gives the answers of the queue of each answer type, and records each call', () async {
       final store = MkNoteStore();
@@ -69,26 +80,32 @@ void main() {
   });
 
   group('the generated Fake', () {
-    test('gives each call to the function, and gives its answer', () async {
-      final seen = <NoteStoreCall>[];
-      final store = FakeNoteStore.handler((call) async {
+    late List<NoteStoreCall> seen;
+    late FakeNoteStore store;
+    setUp(() {
+      seen = [];
+      store = FakeNoteStore.handler((call) async {
         seen.add(call);
-        return switch (call) {
-          FindByIdCall(:final id) when id == milk.id => const Pass<Note?>(milk),
-          FindByIdCall() => const Pass<Note?>(null),
-          ListCall() => const Pass([milk]),
-          SaveCall(:final note) => Pass(note),
-          DeleteCall() => Checked.ok,
-          CountCall() => 1,
-        };
+        return _answerOf(call);
       });
+    });
+
+    test('gives the answer of the function to a find', () async {
       expect((await store.findById('nte_1')).valueOrNull, milk);
       expect((await store.findById('nte_9')).valueOrNull, isNull);
+    });
+
+    test('gives the answer of the function to the other methods', () async {
       expect((await store.list(0, limit: 1)).valueOrNull, [milk]);
       expect((await store.save(milk)).valueOrNull, milk);
       expect(await store.delete('nte_1'), isA<Pass<void>>());
       expect(await store.count(), 1);
-      expect(seen, hasLength(6));
+    });
+
+    test('gives each call to the function', () async {
+      await store.findById('nte_1');
+      await store.count();
+      expect(seen, [isA<FindByIdCall>(), isA<CountCall>()]);
     });
   });
 }

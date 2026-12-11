@@ -44,12 +44,15 @@ void main() {
     states: const {'nz': .sold},
   );
 
-  test('the Data of each type is the same as the Data of the twin, and parses again', () {
-    final data = OutgoingItem.contract.encode(item).valueOrNull;
+  test('the Data of each type is the same as the Data of the twin', () {
+    final data = OutgoingItem.contract.encode(item).valueOrNull! as Map;
     expect(data, twin.outgoingItem.encode(item).valueOrNull);
-    expect((data! as Map)['availability'], 'in_stock');
-    expect((data as Map)['includes'], ['stock']);
-    final parsed = OutgoingItem.contract.parse(data).valueOrNull!;
+    expect(data['availability'], 'in_stock');
+    expect(data['includes'], ['stock']);
+  });
+
+  test('the Data of each type parses again', () {
+    final parsed = OutgoingItem.contract.parse(OutgoingItem.contract.encode(item).valueOrNull).valueOrNull!;
     expect((parsed.availability, parsed.updatedAt), (Availability.inStock, DateTime.utc(2026, 12, 8)));
     expect(parsed.includes, {ItemInclude.stock});
     expect(parsed.image, [1, 2]);

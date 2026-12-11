@@ -47,16 +47,29 @@ void main() {
     );
   });
 
-  test('a nested body parses each level, and its Data is the same as the Data of the twin', () {
-    final order = IncomingCreateOrder.contract.parse(_order).valueOrNull!;
-    expect((order.shipping.line1, order.billing, order.lines.single.quantity), ('1 Queen St', null, 2));
-    expect(order.payment, isA<CardPayment>().having((card) => card.token, 'token', 'tok_1'));
-    expect(order.shapes!['a'], isA<Circle>().having((circle) => circle.radius, 'radius', 1.5));
-    expect(order.shapes!['b'], isA<BrokenShape>(), reason: 'a known shape that does not parse is kept');
-    expect(order.shapes!['c'], isA<Circle>(), reason: 'an object with no kind tries each shape');
-    final data = IncomingCreateOrder.contract.encode(order);
-    expect(data.valueOrNull, twin.incomingCreateOrder.encode(order).valueOrNull);
-    expect(((data.valueOrNull! as Map)['payment'] as Map)['type'], 'card');
+  group('a nested body', () {
+    late IncomingCreateOrder order;
+    setUp(() => order = IncomingCreateOrder.contract.parse(_order).valueOrNull!);
+
+    test('parses each level', () {
+      expect((order.shipping.line1, order.billing, order.lines.single.quantity), ('1 Queen St', null, 2));
+      expect(order.payment, isA<CardPayment>().having((card) => card.token, 'token', 'tok_1'));
+    });
+
+    test('parses a map of a union, and keeps a known shape that does not parse', () {
+      expect(order.shapes!['a'], isA<Circle>().having((circle) => circle.radius, 'radius', 1.5));
+      expect(order.shapes!['b'], isA<BrokenShape>());
+    });
+
+    test('tries each shape for an object with no kind', () {
+      expect(order.shapes!['c'], isA<Circle>());
+    });
+
+    test('gives the same Data as the twin, with the type of the union', () {
+      final data = IncomingCreateOrder.contract.encode(order);
+      expect(data.valueOrNull, twin.incomingCreateOrder.encode(order).valueOrNull);
+      expect(((data.valueOrNull! as Map)['payment'] as Map)['type'], 'card');
+    });
   });
 
   test('an issue in a nested object points at its place in the JSON', () {
@@ -95,16 +108,24 @@ void main() {
     ]);
   });
 
-  test('the members compare the nested values and the lists, and redact a sensitive field', () {
+  test('the members compare the nested values and the lists', () {
     final data = {..._order, 'shapes': null};
     final first = IncomingCreateOrder.contract.parse(data).valueOrNull!;
     final second = IncomingCreateOrder.contract.parse(data).valueOrNull!;
     expect(first, second);
     expect(first.hashCode, second.hashCode);
     expect(first.copyWith(lines: const []), isNot(second));
-    const card = CardPayment(token: 'tok_1', last4: '4242');
-    expect(card.toString(), 'CardPayment(token: <redacted>, last4: 4242)');
-    expect(card.copyWith(last4: null), const CardPayment(token: 'tok_1', last4: null));
+  });
+
+  test('toString redacts a sensitive field', () {
+    expect(const CardPayment(token: 'tok_1', last4: '4242').toString(), 'CardPayment(token: <redacted>, last4: 4242)');
+  });
+
+  test('copyWith of a variant can set a nullable field to null, and a variant with no fields copies itself', () {
+    expect(
+      const CardPayment(token: 'tok_1', last4: '4242').copyWith(last4: null),
+      const CardPayment(token: 'tok_1', last4: null),
+    );
     expect(const InvoicePayment().copyWith(), const InvoicePayment());
   });
 }

@@ -15,6 +15,16 @@ const _rules = 'test/fixtures/rules.dart';
 const _endpoints = 'test/fixtures/endpoints.dart';
 const _contracts = 'test/fixtures/contracts.dart';
 
+/// The severity of each rule of the plugin, in the sequence of the registration.
+const _severities = {
+  'avoid_throw_in_handler': DiagnosticSeverity.WARNING,
+  'avoid_null_assertion_in_handler': DiagnosticSeverity.WARNING,
+  'prefer_checked_store': DiagnosticSeverity.WARNING,
+  'rules_must_be_const': DiagnosticSeverity.ERROR,
+  'unsafe_methods_declare_idempotency': DiagnosticSeverity.ERROR,
+  'prefer_generated_contracts': DiagnosticSeverity.INFO,
+};
+
 void main() {
   late ResolvedUnitResult handlers;
   late ResolvedUnitResult stores;
@@ -30,11 +40,17 @@ void main() {
     contracts = await resolveUnit(_contracts);
   });
 
-  test('the fixtures have no errors', () {
-    for (final unit in [handlers, stores, rules, endpoints, contracts]) {
-      expect(unit.diagnostics.where((d) => d.severity == .error), isEmpty, reason: unit.path);
-    }
-  });
+  for (final (path, unitOf) in <(String, ResolvedUnitResult Function())>[
+    (_handlers, () => handlers),
+    (_stores, () => stores),
+    (_rules, () => rules),
+    (_endpoints, () => endpoints),
+    (_contracts, () => contracts),
+  ]) {
+    test('the fixture $path has no errors', () {
+      expect(unitOf().diagnostics.where((d) => d.severity == .error), isEmpty);
+    });
+  }
 
   void expectFinds(ResolvedUnitResult unit, String path, String rule, List<SyntacticEntity> found) {
     final expected = expectedLines(path, rule);
@@ -79,17 +95,15 @@ void main() {
   test('each POST and PATCH endpoint of the example shop declares its idempotency', () async {
     final units = await resolveFolder('../../examples/shop/shop_contracts/lib');
     expect(units.map((unit) => unit.path), contains(endsWith('create_product.dart')));
-    for (final unit in units) {
-      expect(UnsafeMethodsDeclareIdempotency.find(unit.unit), isEmpty, reason: unit.path);
-    }
+    final found = units.where((unit) => UnsafeMethodsDeclareIdempotency.find(unit.unit).isNotEmpty);
+    expect(found.map((unit) => unit.path), isEmpty);
   });
 
   test('each rule of cadence_contract is const', () async {
     final units = await resolveFolder('../cadence_contract/lib');
     expect(units.map((unit) => unit.path), contains(endsWith('text_rule.dart')));
-    for (final unit in units) {
-      expect(RulesMustBeConst.find(unit.unit), isEmpty, reason: unit.path);
-    }
+    final found = units.where((unit) => RulesMustBeConst.find(unit.unit).isNotEmpty);
+    expect(found.map((unit) => unit.path), isEmpty);
   });
 
   test('the rules of handlers do not examine stores, and the rule of stores does not examine handlers', () {
@@ -98,33 +112,29 @@ void main() {
     expect(PreferCheckedStore.find(handlers.unit), isEmpty);
   });
 
-  test('the plugin registers each rule as a warning rule, with its severity', () {
-    final registry = _FakeRegistry();
-    entry.plugin.register(registry);
-    expect(entry.plugin.name, 'cadence_lints');
-    expect(registry.warnings.map((rule) => rule.name), [
-      'avoid_throw_in_handler',
-      'avoid_null_assertion_in_handler',
-      'prefer_checked_store',
-      'rules_must_be_const',
-      'unsafe_methods_declare_idempotency',
-      'prefer_generated_contracts',
-    ]);
-    expect(registry.lints, isEmpty);
-    // The test checks only that a fix is there.
-    // ignore: prefer-explicit-function-type
-    expect(registry.fixes, {'prefer_generated_contracts': isA<Function>()});
-    expect(
-      {for (final rule in registry.warnings.cast<AnalysisRule>()) rule.name: rule.diagnosticCode.severity},
-      {
-        'avoid_throw_in_handler': DiagnosticSeverity.WARNING,
-        'avoid_null_assertion_in_handler': DiagnosticSeverity.WARNING,
-        'prefer_checked_store': DiagnosticSeverity.WARNING,
-        'rules_must_be_const': DiagnosticSeverity.ERROR,
-        'unsafe_methods_declare_idempotency': DiagnosticSeverity.ERROR,
-        'prefer_generated_contracts': DiagnosticSeverity.INFO,
-      },
-    );
+  group('the plugin', () {
+    late _FakeRegistry registry;
+    setUp(() {
+      registry = _FakeRegistry();
+      entry.plugin.register(registry);
+    });
+
+    test('registers each rule as a warning rule, and no lint rule', () {
+      expect(entry.plugin.name, 'cadence_lints');
+      expect(registry.warnings.map((rule) => rule.name), _severities.keys);
+      expect(registry.lints, isEmpty);
+    });
+
+    test('registers a fix for prefer_generated_contracts', () {
+      // The test checks only that a fix is there.
+      // ignore: prefer-explicit-function-type
+      expect(registry.fixes, {'prefer_generated_contracts': isA<Function>()});
+    });
+
+    test('gives each rule its severity', () {
+      final rules = registry.warnings.cast<AnalysisRule>();
+      expect(Map.fromEntries(rules.map((rule) => MapEntry(rule.name, rule.diagnosticCode.severity))), _severities);
+    });
   });
 }
 

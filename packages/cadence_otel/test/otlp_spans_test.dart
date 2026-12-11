@@ -90,98 +90,115 @@ final _route = Route<String, String>.of(
   (_) => _Index(),
 );
 
+/// A span with a parent, attributes of each type, an event, a link and an error.
+final _fullSpan = Span(
+  name: 'cadence.effect.deliver Indexed',
+  kind: .producer,
+  traceId: _traceId,
+  spanId: '00f067aa0ba902b7',
+  parentSpanId: '1111111111111111',
+  start: _start,
+  end: _start.add(const Duration(microseconds: 1500)),
+  attributes: {
+    'http.response.status_code': 204,
+    'cadence.endpoint': 'Index',
+    'cadence.ok': true,
+    'cadence.ratio': 0.5,
+    'cadence.issue_codes': ['cadence.not_found'],
+  },
+  events: [
+    SpanEvent('is_forbidden', _start, attributes: const {'cadence.answer': 'no'}),
+  ],
+  links: const [SpanLink(_traceId, '2222222222222222')],
+  error: true,
+);
+
+/// The OTLP/JSON of [_fullSpan], with its [start] in nanoseconds.
+Map<String, Object?> _fullSpanData(String start) => {
+  'traceId': _traceId,
+  'spanId': '00f067aa0ba902b7',
+  'parentSpanId': '1111111111111111',
+  'name': 'cadence.effect.deliver Indexed',
+  'kind': 4,
+  'startTimeUnixNano': start,
+  'endTimeUnixNano': '${_start.microsecondsSinceEpoch + 1500}000',
+  'attributes': [
+    {
+      'key': 'http.response.status_code',
+      'value': {'intValue': '204'},
+    },
+    {
+      'key': 'cadence.endpoint',
+      'value': {'stringValue': 'Index'},
+    },
+    {
+      'key': 'cadence.ok',
+      'value': {'boolValue': true},
+    },
+    {
+      'key': 'cadence.ratio',
+      'value': {'doubleValue': 0.5},
+    },
+    {
+      'key': 'cadence.issue_codes',
+      'value': {
+        'arrayValue': {
+          'values': [
+            {'stringValue': 'cadence.not_found'},
+          ],
+        },
+      },
+    },
+  ],
+  'events': [
+    {
+      'timeUnixNano': start,
+      'name': 'is_forbidden',
+      'attributes': [
+        {
+          'key': 'cadence.answer',
+          'value': {'stringValue': 'no'},
+        },
+      ],
+    },
+  ],
+  'links': [
+    {'traceId': _traceId, 'spanId': '2222222222222222'},
+  ],
+  'status': {'code': 2},
+};
+
 void main() {
   group('otlpTraces', () {
-    test('gives one resource with the service name, one scope, and each span in OTLP/JSON', () {
-      final span = Span(
-        name: 'cadence.effect.deliver Indexed',
-        kind: .producer,
-        traceId: _traceId,
-        spanId: '00f067aa0ba902b7',
-        parentSpanId: '1111111111111111',
-        start: _start,
-        end: _start.add(const Duration(microseconds: 1500)),
-        attributes: {
-          'http.response.status_code': 204,
-          'cadence.endpoint': 'Index',
-          'cadence.ok': true,
-          'cadence.ratio': 0.5,
-          'cadence.issue_codes': ['cadence.not_found'],
-        },
-        events: [
-          SpanEvent('is_forbidden', _start, attributes: const {'cadence.answer': 'no'}),
-        ],
-        links: const [SpanLink(_traceId, '2222222222222222')],
-        error: true,
-      );
-      final body = otlpTraces([span], serviceName: 'shop', resource: const {'deployment.environment': 'test'});
-      final resource = (body['resourceSpans']! as List).single as Map<String, Object?>;
-      expect(resource['resource'], {
-        'attributes': [
-          {
-            'key': 'service.name',
-            'value': {'stringValue': 'shop'},
-          },
-          {
-            'key': 'deployment.environment',
-            'value': {'stringValue': 'test'},
-          },
-        ],
+    group('of a span with every field', () {
+      late Map<String, Object?> body;
+      late Map<String, Object?> resource;
+      setUp(() {
+        body = otlpTraces([_fullSpan], serviceName: 'shop', resource: const {'deployment.environment': 'test'});
+        resource = (body['resourceSpans']! as List).single as Map<String, Object?>;
       });
-      expect(((resource['scopeSpans']! as List).single as Map)['scope'], {'name': 'cadence'});
-      final start = '${_start.microsecondsSinceEpoch}000';
-      expect(_spans(body).single, {
-        'traceId': _traceId,
-        'spanId': '00f067aa0ba902b7',
-        'parentSpanId': '1111111111111111',
-        'name': 'cadence.effect.deliver Indexed',
-        'kind': 4,
-        'startTimeUnixNano': start,
-        'endTimeUnixNano': '${_start.microsecondsSinceEpoch + 1500}000',
-        'attributes': [
-          {
-            'key': 'http.response.status_code',
-            'value': {'intValue': '204'},
-          },
-          {
-            'key': 'cadence.endpoint',
-            'value': {'stringValue': 'Index'},
-          },
-          {
-            'key': 'cadence.ok',
-            'value': {'boolValue': true},
-          },
-          {
-            'key': 'cadence.ratio',
-            'value': {'doubleValue': 0.5},
-          },
-          {
-            'key': 'cadence.issue_codes',
-            'value': {
-              'arrayValue': {
-                'values': [
-                  {'stringValue': 'cadence.not_found'},
-                ],
-              },
+
+      test('gives one resource with the service name and the attributes of the resource', () {
+        expect(resource['resource'], {
+          'attributes': [
+            {
+              'key': 'service.name',
+              'value': {'stringValue': 'shop'},
             },
-          },
-        ],
-        'events': [
-          {
-            'timeUnixNano': start,
-            'name': 'is_forbidden',
-            'attributes': [
-              {
-                'key': 'cadence.answer',
-                'value': {'stringValue': 'no'},
-              },
-            ],
-          },
-        ],
-        'links': [
-          {'traceId': _traceId, 'spanId': '2222222222222222'},
-        ],
-        'status': {'code': 2},
+            {
+              'key': 'deployment.environment',
+              'value': {'stringValue': 'test'},
+            },
+          ],
+        });
+      });
+
+      test('gives one scope', () {
+        expect(((resource['scopeSpans']! as List).single as Map)['scope'], {'name': 'cadence'});
+      });
+
+      test('gives the span in OTLP/JSON', () {
+        expect(_spans(body).single, _fullSpanData('${_start.microsecondsSinceEpoch}000'));
       });
     });
 
@@ -193,43 +210,53 @@ void main() {
   });
 
   group('OtlpSpanExport', () {
-    test('the URL of the traces gets /v1/traces once', () {
-      expect(
-        OtlpSpanExport.tracesUri(Uri.parse('http://localhost:4318')),
-        Uri.parse('http://localhost:4318/v1/traces'),
-      );
-      expect(
-        OtlpSpanExport.tracesUri(Uri.parse('https://otel.example/base/')),
-        Uri.parse('https://otel.example/base/v1/traces'),
-      );
-      expect(
-        OtlpSpanExport.tracesUri(Uri.parse('http://localhost:4318/v1/traces')),
-        Uri.parse('http://localhost:4318/v1/traces'),
-      );
-    });
+    for (final (base, traces) in [
+      ('http://localhost:4318', 'http://localhost:4318/v1/traces'),
+      ('https://otel.example/base/', 'https://otel.example/base/v1/traces'),
+      ('http://localhost:4318/v1/traces', 'http://localhost:4318/v1/traces'),
+    ]) {
+      test('the URL of the traces of $base gets /v1/traces once', () {
+        expect(OtlpSpanExport.tracesUri(Uri.parse(base)), Uri.parse(traces));
+      });
+    }
 
-    test('sends a batch when the queue is full, and flush sends the rest, with the headers', () async {
-      final collector = _Collector();
-      final export = OtlpSpanExport(
-        Uri.parse('http://localhost:4318'),
-        batch: 2,
-        headers: const {'x-api-key': 'k'},
-        send: collector.send,
-      );
-      export
-        ..record(_span('a'))
-        ..record(_span('b'))
-        ..record(_span('c'));
-      expect((await export.flush()).isPass, isTrue);
-      expect(collector.names, [
-        ['a', 'b'],
-        ['c'],
-      ]);
-      expect(collector.sent.first.url, Uri.parse('http://localhost:4318/v1/traces'));
-      expect(collector.sent.first.headers, {'x-api-key': 'k', 'content-type': 'application/json'});
-      expect((export.pending, export.dropped), (0, 0));
-      expect((await export.flush()).isPass, isTrue, reason: 'an empty queue sends nothing');
-      expect(collector.sent, hasLength(2));
+    group('with a batch of 2 and three spans', () {
+      late _Collector collector;
+      late OtlpSpanExport export;
+      late Checked<void> flushed;
+      setUp(() async {
+        collector = _Collector();
+        export =
+            OtlpSpanExport(
+                Uri.parse('http://localhost:4318'),
+                batch: 2,
+                headers: const {'x-api-key': 'k'},
+                send: collector.send,
+              )
+              ..record(_span('a'))
+              ..record(_span('b'))
+              ..record(_span('c'));
+        flushed = await export.flush();
+      });
+
+      test('sends a batch when the queue is full, and flush sends the rest', () {
+        expect(flushed.isPass, isTrue);
+        expect(collector.names, [
+          ['a', 'b'],
+          ['c'],
+        ]);
+        expect((export.pending, export.dropped), (0, 0));
+      });
+
+      test('sends to the URL of the traces, with the headers', () {
+        expect(collector.sent.first.url, Uri.parse('http://localhost:4318/v1/traces'));
+        expect(collector.sent.first.headers, {'x-api-key': 'k', 'content-type': 'application/json'});
+      });
+
+      test('a flush of an empty queue sends nothing', () async {
+        expect((await export.flush()).isPass, isTrue);
+        expect(collector.sent, hasLength(2));
+      });
     });
 
     test('a status that is not 2xx drops the batch, and flush gives UpstreamFailed', () async {
@@ -242,12 +269,15 @@ void main() {
       expect((export.pending, export.dropped), (0, 1));
     });
 
-    test('a sender that throws or is too slow gives Fail, and does not throw', () async {
+    test('a sender that throws gives Fail, and does not throw', () async {
       final throws = OtlpSpanExport(
         Uri.parse('http://localhost:4318'),
         send: (_, _, _) async => throw const SocketException('refused'),
       )..record(_span('a'));
       expect((await throws.flush()).issuesOrNull!.single.kind, isA<UpstreamFailed>());
+    });
+
+    test('a sender that is too slow gives Fail, and drops the batch', () async {
       final slow = OtlpSpanExport(
         Uri.parse('http://localhost:4318'),
         timeout: const Duration(milliseconds: 10),
@@ -310,7 +340,7 @@ void main() {
       expect((await export.flush()).isPass, isTrue);
 
       expect(received.map((request) => (request.path, request.type)).toSet(), {('/v1/traces', 'application/json')});
-      final spans = [for (final request in received) ..._spans(request.body)];
+      final spans = received.expand((request) => _spans(request.body)).toList();
       final server0 = spans.firstWhere((span) => span['kind'] == 2);
       final delivery = spans.firstWhere((span) => span['kind'] == 4);
       expect(server0['name'], 'POST /index/:id');

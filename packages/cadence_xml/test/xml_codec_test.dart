@@ -114,10 +114,10 @@ void main() {
     });
 
     test('the pointer of a deep value that XML cannot write is exact', () {
-      Object? data = [1, double.infinity];
-      for (var level = 0; level < 30; level++) {
-        data = {level.isEven ? 'a/b' : 'c~d': data};
-      }
+      final data = List.generate(30, (level) => level).fold<Object?>(
+        [1, double.infinity],
+        (data, level) => {level.isEven ? 'a/b' : 'c~d': data},
+      );
       final kind = codec.encode(data).issuesOrNull!.single.kind as Unexpected;
       final pointer = '${List.generate(15, (_) => '/c~0d/a~1b').join()}/1';
 

@@ -50,18 +50,18 @@ void main() {
   group('the catalog of a client', () {
     final catalog = IssueCatalog.standard().withDomain([SkuTaken.info, StockTooLow.info, CatalogFrozen.info]);
 
-    test('makes each kind again from the params of its problem', () {
-      for (final kind in const <DomainIssue>[
-        SkuTaken('ABC-1'),
-        StockTooLow(available: 1, skus: ['ABC-1'], warehouse: 'north'),
-        StockTooLow(available: 0, skus: []),
-        CatalogFrozen(),
-      ]) {
+    for (final kind in const <DomainIssue>[
+      SkuTaken('ABC-1'),
+      StockTooLow(available: 1, skus: ['ABC-1'], warehouse: 'north'),
+      StockTooLow(available: 0, skus: []),
+      CatalogFrozen(),
+    ]) {
+      test('makes ${kind.code} with ${kind.params} again from its problem, with a param added later', () {
         final again = catalog.kindOf(kind.code, {...kind.params, 'added_later': true}, status: kind.status);
-        expect(again.runtimeType, kind.runtimeType, reason: kind.code);
-        expect(again.params, kind.params, reason: kind.code);
-      }
-    });
+        expect(again.runtimeType, kind.runtimeType);
+        expect(again.params, kind.params);
+      });
+    }
 
     test('gives UnknownIssue for params that are missing or not correct', () {
       expect(catalog.kindOf('shop.sku_taken', const {}, status: 409), isA<UnknownIssue>());
