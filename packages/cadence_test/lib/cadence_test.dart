@@ -89,6 +89,7 @@ export 'src/mk_rate_limits.dart' hide rateLimitHeaderProblems;
 export 'src/mk_request.dart';
 export 'src/mk_response.dart';
 export 'src/mk_server_event.dart';
+export 'src/mk_socket.dart';
 export 'src/mk_telemetry.dart';
 export 'src/mock_server_handler.dart';
 export 'src/operation_store_conformance.dart';
