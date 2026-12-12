@@ -107,6 +107,22 @@ void main() {
     });
   });
 
+  group('the effects of onOpen', () {
+    test('a first message of onOpen reaches the socket, and the connection is stored, with no work', () async {
+      final (store, sockets, got) = (InMemoryConnectionStore(), LocalSockets(), <String>[]);
+      final app = chatApp(store: store, sender: sockets, handler: _WelcomeHandler());
+      sockets.reserve(_conn);
+      final handled = await app.handle(open('lobby', user: 'ada', connectionId: 'conn_1'));
+      await handled.afterResponse?.call();
+      sockets.attach(_conn, send: got.add, close: () async {});
+      expect(handled.socket?.id, _conn);
+      expect(store.connections, hasLength(1));
+      expect(got.map(jsonDecode), [
+        {'text': 'welcome'},
+      ]);
+    });
+  });
+
   group('the close of a socket', () {
     test('runs onClose and removes the connection from the store', () async {
       final (handler, store) = (ChatHandler(), InMemoryConnectionStore());
@@ -145,4 +161,16 @@ void main() {
       expect(sockets.ids, isEmpty);
     });
   });
+}
+
+/// A chat handler that sends a first message in `onOpen`.
+final class _WelcomeHandler extends SocketHandler<String, ChatText, ChatText> {
+  @override
+  Future<Checked<Map<String, Object?>>> onOpen(String incoming, RequestContext ctx) async {
+    ctx.effects.send(chatMessages, ctx.connectionId!, const ChatText('welcome'));
+    return Pass({'room': incoming});
+  }
+
+  @override
+  Future<Checked<void>> onMessage(ChatText message, SocketContext ctx) async => Checked.ok;
 }

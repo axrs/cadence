@@ -87,7 +87,7 @@ final class ChatHandler extends SocketHandler<String, ChatText, ChatText> {
 App<Object?, Object?> chatApp({
   ConnectionStore? store,
   SocketSender? sender,
-  ChatHandler? handler,
+  SocketHandler<String, ChatText, ChatText>? handler,
   SecurityPolicy security = const SecurityPolicy.strict(),
 }) => App.build<Object?, Object?>(
   routes: [Route.of(chat, (deps) => handler ?? ChatHandler())],

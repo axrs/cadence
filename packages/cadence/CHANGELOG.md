@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the connection of a socket when onOpen records an effect
 - feature: serve sockets on shelf, the cadence server and relic
 - feature: read the messages of a socket and send messages as effects
 - feature: run the open of a socket through the decision diagram

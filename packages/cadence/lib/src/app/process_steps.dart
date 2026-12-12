@@ -228,6 +228,7 @@ Handled _finished(
     trace.finish(status: result.status, terminalNode: result.terminalNode),
     afterResponse: afterResponse,
     effects: effects,
+    socket: handled.socket,
   );
 }
 

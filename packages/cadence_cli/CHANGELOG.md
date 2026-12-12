@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the connection of a socket when onOpen records an effect
 - feature: test a socket handler with MkSocket
 - feature: serve sockets on shelf, the cadence server and relic
 - feature: read the messages of a socket and send messages as effects
