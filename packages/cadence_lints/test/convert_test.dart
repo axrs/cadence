@@ -50,8 +50,11 @@ void main() {
     final shop = await resolveFile(_shop);
     final untyped = shop.content.replaceAll('const <ProductInclude>[]', 'const []');
     expect(untyped, isNot(shop.content));
-    final file = File('test/fixtures/hand_written/untyped_default.dart')..writeAsStringSync(untyped);
-    addTearDown(file.deleteSync);
+    // The analysis of `task check` does not read a folder with a name that starts with a dot.
+    final file = File('test/fixtures/.written/untyped_default.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(untyped);
+    addTearDown(() => file.parent.deleteSync(recursive: true));
     final unit = await resolveFile(file.path);
     final changes = convertRequestContract(_requestContract(unit), content: unit.content, fileName: 'get_product.dart');
     final converted = SourceChange.applyAll(changes!, unit.content);

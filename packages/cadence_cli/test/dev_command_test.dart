@@ -355,7 +355,8 @@ void main() {
 
   group('the example shop with the dev root', tags: 'e2e', () {
     final service = shopDirectory.absolute;
-    final appFile = File('${service.path}/lib/cadence_dev_test_app.dart');
+    // The analysis of `task check` does not read a folder with a name that starts with a dot. `cadence dev` watches it.
+    final appFile = File('${service.path}/lib/.cadence_test/cadence_dev_test_app.dart');
     final script = File('${service.path}/.dart_tool/cadence/dev_test.dart');
     late int port;
     late StringBuffer out;
@@ -368,7 +369,7 @@ void main() {
       String body, {
       String marker = 'class DevTestMarker {}',
       String returns = 'Checked<App<ShopRoot, ShopDeps>>',
-    }) => appFile.writeAsString('''
+    }) async => (await appFile.create(recursive: true)).writeAsString('''
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_service/shop_service.dart';
@@ -471,7 +472,7 @@ $marker
     setUp(() async {
       await writeApp(builds);
       final config = CadenceConfig(
-        app: FunctionRef(Uri.parse('package:shop_service/cadence_dev_test_app.dart'), 'buildDevTestApp'),
+        app: FunctionRef(Uri.parse('package:shop_service/.cadence_test/cadence_dev_test_app.dart'), 'buildDevTestApp'),
         tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
         dev: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devRoot'),
         devAuth: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devAuthenticator'),
@@ -491,7 +492,7 @@ $marker
       client.close(force: true);
       server.stop();
       await running;
-      if (appFile.existsSync()) await appFile.delete();
+      if (appFile.parent.existsSync()) await appFile.parent.delete(recursive: true);
     });
 
     test(
