@@ -194,8 +194,10 @@ void main() {
       final app = appWith(root);
       final handled = await Future.wait([app.handle(post('x')), app.handle(post('y'))]);
       expect(handled.map((h) => h.response.status), [204, 204]);
-      expect(handled.map((h) => h.trace.attempts).toList()..sort(), [1, 2]);
-      expect(root.handled, 3);
+      // Under load, the attempt that runs again can meet a second serialization failure. Thus, it has 2 or more attempts.
+      final attempts = handled.map((h) => h.trace.attempts).toList()..sort();
+      expect(attempts, [1, greaterThanOrEqualTo(2)]);
+      expect(root.handled, attempts.reduce((a, b) => a + b));
       final rows = await pool.pool.execute('SELECT name FROM names ORDER BY name');
       final names = rows.map((row) => row.single! as String);
       // The request that ran again counted the name of the other request.

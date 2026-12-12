@@ -68,7 +68,9 @@ void main() {
     }
 
     /// Gives `true` if the wake gives a signal in [within].
-    Future<bool> signalled(Future<void> Function() action, {Duration within = const Duration(seconds: 2)}) async {
+    ///
+    /// The default is long, because under the load of `task check` a signal took more than 2 s.
+    Future<bool> signalled(Future<void> Function() action, {Duration within = const Duration(seconds: 10)}) async {
       final next = wake.signals.first.then((_) => true);
       await action();
       return next.timeout(within, onTimeout: () => false);
