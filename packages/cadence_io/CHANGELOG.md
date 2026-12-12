@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: start and serve the shelf and relic servers with one copy of the steps
 - feature: replace chains through objects with getters
 - feature: name the magic numbers of the other packages
 - feature: wrap the id of a request in a value type

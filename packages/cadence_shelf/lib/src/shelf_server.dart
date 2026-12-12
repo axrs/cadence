@@ -1,7 +1,7 @@
 part of 'serve_shelf.dart';
 
 /// A running server of an app.
-final class CadenceShelfServer implements RunningServer {
+final class CadenceShelfServer implements ListeningServer {
   CadenceShelfServer._(
     this.server,
     this.afterResponse,
@@ -51,6 +51,7 @@ final class CadenceShelfServer implements RunningServer {
   final HttpServer? adminServer;
 
   /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
+  @override
   final Uri? adminUri;
 
   /// The queue of the after-response work of the requests.
@@ -64,6 +65,7 @@ final class CadenceShelfServer implements RunningServer {
   final RelayWorker<Object?, Object?>? relay;
 
   /// The address of the server, for example `http://127.0.0.1:8080`. The host is the bound address. It stays the same after [stop].
+  @override
   final Uri uri;
 
   /// The port of the server, for example `8080`. If the server got port 0, this is the port that it opened.

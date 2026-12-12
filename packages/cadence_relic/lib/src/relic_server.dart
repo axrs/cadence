@@ -1,7 +1,7 @@
 part of 'serve_relic.dart';
 
 /// A cadence app that relic serves. [startRelic] makes it.
-final class CadenceRelicServer implements RunningServer {
+final class CadenceRelicServer implements ListeningServer {
   CadenceRelicServer._(
     this._relicApp,
     this.uri,
@@ -26,12 +26,14 @@ final class CadenceRelicServer implements RunningServer {
   final OpenRequests _open = OpenRequests();
 
   /// The address of the server, for example `http://127.0.0.1:8080`.
+  @override
   final Uri uri;
 
   /// The port of the server, for example `8080`. If the server got port 0, this is the port that it opened.
   int get port => uri.port;
 
   /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
+  @override
   final Uri? adminUri;
 
   /// The queue of the after-response work of the requests.

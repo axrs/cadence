@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: start and serve the shelf and relic servers with one copy of the steps
 - feature: name the magic numbers of the other packages
 
 ## 0.7.0
