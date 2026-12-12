@@ -85,7 +85,38 @@ List<Violation> checkFile(String package, String file, String source) {
   return violations;
 }
 
-/// Checks the Dart files in `lib/` and `bin/` of each package in `packages/` and `examples/` below [root].
+/// Returns the runtime dependencies that [package] must not have.
+///
+/// A cadence package does not depend on `cadence_test`, except a test package (`cadence_*_test`). `cadence_test` does
+/// not depend on `cadence_lambda`: the test tools of Lambda are in `cadence_lambda_test`.
+List<String> forbiddenDependenciesFor(String package) => [
+  if (package.startsWith('cadence') && package != 'cadence_test' && !package.endsWith('_test')) 'cadence_test',
+  if (package == 'cadence_test') 'cadence_lambda',
+];
+
+final _section = RegExp(r'^(\S[^:]*):');
+final _entry = RegExp(r'^  (\w+):');
+
+/// Checks the `dependencies` of [source], the `pubspec.yaml` of [package]. Puts [file] in each [Violation].
+///
+/// The check reads only the `dependencies` section. A dev dependency is not part of the package that an app gets.
+List<Violation> checkPubspec(String package, String file, String source) {
+  final forbidden = forbiddenDependenciesFor(package);
+  final lines = source.split('\n');
+  final violations = <Violation>[];
+  String? section;
+  for (var i = 0; i < lines.length; i++) {
+    section = _section.firstMatch(lines[i])?.group(1) ?? section;
+    final name = _entry.firstMatch(lines[i])?.group(1);
+    if (section == 'dependencies' && forbidden.contains(name)) {
+      violations.add(Violation(file, i + 1, '$package must not depend on $name at runtime'));
+    }
+  }
+  return violations;
+}
+
+/// Checks the Dart files in `lib/` and `bin/` of each package in `packages/` and `examples/` below [root], and the
+/// runtime dependencies of each `pubspec.yaml`.
 List<Violation> checkWorkspace(Directory root) {
   final rootPath = root.absolute.path.replaceAll(r'\', '/');
   final pubspecs = [
@@ -98,16 +129,20 @@ List<Violation> checkWorkspace(Directory root) {
   ];
   final violations = <Violation>[];
   for (final pubspec in pubspecs) {
-    final package = RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(pubspec.readAsStringSync())?.group(1);
+    final text = pubspec.readAsStringSync();
+    final package = RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(text)?.group(1);
     if (package == null) continue;
+    violations.addAll(checkPubspec(package, _relative(rootPath, pubspec), text));
     for (final top in ['lib', 'bin']) {
       final dir = Directory('${pubspec.parent.path}/$top');
       if (!dir.existsSync()) continue;
       for (final file in dir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
-        final path = file.absolute.path.replaceAll(r'\', '/').substring(rootPath.length + 1);
-        violations.addAll(checkFile(package, path, file.readAsStringSync()));
+        violations.addAll(checkFile(package, _relative(rootPath, file), file.readAsStringSync()));
       }
     }
   }
   return violations..sort((a, b) => '${a.file}:${a.line}'.compareTo('${b.file}:${b.line}'));
 }
+
+/// Gives the path of [file] from the workspace root [rootPath], with `/` as the separator.
+String _relative(String rootPath, File file) => file.absolute.path.replaceAll(r'\', '/').substring(rootPath.length + 1);

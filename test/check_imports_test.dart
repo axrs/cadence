@@ -77,6 +77,37 @@ import 'src/stub.dart'
     });
   });
 
+  group('checkPubspec', () {
+    List<String> broken(String package, String source) =>
+        checkPubspec(package, 'pubspec.yaml', source).map((v) => v.message).toList();
+
+    const withTest = '''
+name: x
+dependencies:
+  cadence: ^0.1.0
+  cadence_test: ^0.1.0
+  cadence_lambda: ^0.1.0
+
+dev_dependencies:
+  cadence_test: ^0.1.0
+''';
+
+    test('a runtime package must not depend on cadence_test, and a dev dependency is allowed', () {
+      expect(broken('cadence_treble', withTest), ['cadence_treble must not depend on cadence_test at runtime']);
+      expect(checkPubspec('cadence_treble', 'pubspec.yaml', withTest).single.line, 4);
+    });
+
+    test('a test package and an app may depend on cadence_test', () {
+      expect(broken('cadence_lambda_test', withTest), isEmpty);
+      expect(broken('cadence_treble_test', withTest), isEmpty);
+      expect(broken('shop_service', withTest), isEmpty);
+    });
+
+    test('cadence_test must not depend on cadence_lambda', () {
+      expect(broken('cadence_test', withTest), ['cadence_test must not depend on cadence_lambda at runtime']);
+    });
+  });
+
   group('checkWorkspace', () {
     late Directory root;
 
@@ -87,18 +118,20 @@ import 'src/stub.dart'
       ..createSync(recursive: true)
       ..writeAsStringSync(content);
 
-    test('checks lib and bin of packages and examples, and ignores test', () {
+    test('checks lib and bin of packages and examples, and the runtime dependencies, and ignores test', () {
       write('packages/cadence_contract/pubspec.yaml', 'name: cadence_contract\n');
       write('packages/cadence_contract/lib/src/a.dart', "import 'dart:io';\n");
       write('packages/cadence_contract/bin/b.dart', "import 'dart:io';\n");
       write('packages/cadence_contract/test/c_test.dart', "import 'dart:io';\n");
       write('examples/shop/shop_contracts/pubspec.yaml', 'name: shop_contracts\n');
       write('examples/shop/shop_contracts/lib/a.dart', "import 'package:shop_service/s.dart';\n");
+      write('packages/cadence_otel/pubspec.yaml', 'name: cadence_otel\ndependencies:\n  cadence_test: ^0.1.0\n');
 
       expect(checkWorkspace(root).map((v) => v.file), [
         'examples/shop/shop_contracts/lib/a.dart',
         'packages/cadence_contract/bin/b.dart',
         'packages/cadence_contract/lib/src/a.dart',
+        'packages/cadence_otel/pubspec.yaml',
       ]);
     });
 

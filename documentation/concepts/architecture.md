@@ -47,8 +47,10 @@ Optional packages add one feature each, and the core does not depend on them:
 | `cadence_lambda_test` | Test tools for AWS Lambda: a Runtime API in memory and over HTTP, events and conformance adapters |
 | `cadence_treble_test` | Test tools for the bridge: a treble wire over an `MkApp`, and the answers of a server |
 
-`tool/check_imports.dart` checks the rules of the imports column on each change. [The packages](../reference/packages.md)
-lists each package with its dependencies and the imports that it must not use.
+`tool/check_imports.dart` checks the rules of the imports column on each change. It also checks that no runtime
+package depends on `cadence_test`, except a test package such as `cadence_lambda_test`, and that `cadence_test` does
+not depend on `cadence_lambda`. [The packages](../reference/packages.md) lists each package with its dependencies
+and the imports that it must not use.
 
 ## Contracts
 
