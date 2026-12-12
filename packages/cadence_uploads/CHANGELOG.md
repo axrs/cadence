@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - feature: give a folder to its owner only with one function in cadence_io
 - feature: move the JSON of Upload to an UploadJson codec

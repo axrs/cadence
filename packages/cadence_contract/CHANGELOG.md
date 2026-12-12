@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - feature: replace chains through objects with getters
 - feature: read the sealed kinds of a rate limit

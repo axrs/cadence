@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - feature: move the key of LocalIssuer to LocalIssuerKey
 - feature: split the large files of webhooks, auth, uploads, aws and lambda

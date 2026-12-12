@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - feature: move the test kit of AWS Lambda to cadence_lambda_test
 - feature: share the adapter of a compiled bootstrap in cadence_test

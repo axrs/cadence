@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: replace chains through objects with getters

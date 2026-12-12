@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - feature: replace chains through objects with getters
 - feature: give each class of core a modifier

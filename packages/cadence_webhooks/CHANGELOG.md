@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - feature: move the routes of OutgoingWebhooks to a webhookRoutes function
 - feature: split the large files of webhooks, auth, uploads, aws and lambda

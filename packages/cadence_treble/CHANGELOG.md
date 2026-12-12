@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - feature: move the test helpers of treble to cadence_treble_test
 - feature: wrap the id of a request in a value type

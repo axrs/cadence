@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - feature: start and serve the shelf and relic servers with one copy of the steps
 - feature: name the magic numbers of the other packages

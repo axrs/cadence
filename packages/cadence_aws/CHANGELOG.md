@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - fix: keep the leases of the AWS Emulator in the home folder
 - feature: start the AWS Emulator for the tests in a shared container

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - feature: give each class of core a modifier
 - feature: name the magic numbers of the other packages
