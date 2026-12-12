@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: declare a socket endpoint with its message contracts
+
 ## 0.14.0
 
 - feature: replace chains through objects with getters

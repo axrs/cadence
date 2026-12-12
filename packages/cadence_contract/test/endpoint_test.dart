@@ -452,6 +452,44 @@ void main() {
     });
   });
 
+  group('socket', () {
+    const messages = SocketMessages<OutgoingProduct, OutgoingProduct>(
+      incoming: OutgoingProduct.contract,
+      outgoing: OutgoingProduct.contract,
+    );
+    const socket = Endpoint<String>.socket(
+      '/products/:productId/watch',
+      name: 'WatchProduct',
+      incoming: incomingGetProduct,
+      messages: messages,
+      authentication: .required,
+    );
+
+    test('a socket endpoint opens with GET, and answers 101 with no body', () {
+      expect(socket.method, HttpMethod.get);
+      expect(socket.routeKey, 'GET /products/{productId}/watch');
+      expect(socket.responses.keys, [101]);
+      expect(socket.responses[101]!.contract, isNull);
+    });
+
+    test('a socket endpoint keeps the contracts of its messages', () {
+      expect(socket.isSocket, isTrue);
+      expect(socket.socket, same(messages));
+      expect('${socket.socket}', 'SocketMessages(OutgoingProduct, OutgoingProduct)');
+    });
+
+    test('an endpoint of a method constructor is not a socket', () {
+      expect(getProduct.isSocket, isFalse);
+      expect(getProduct.socket, isNull);
+    });
+
+    test('a socket endpoint has no body, no idempotency key and no preconditions', () {
+      expect((socket.maxBodyBytes, socket.consumes), (null, null));
+      expect(socket.idempotency, Idempotency.none);
+      expect(socket.preconditions, Preconditions.none);
+    });
+  });
+
   test('HttpMethod is in the contract package, so an endpoint can name its method', () {
     expect(HttpMethod.get.value, 'GET');
     expect(const HttpMethod('PURGE').value, 'PURGE');

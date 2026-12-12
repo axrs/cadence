@@ -13,6 +13,7 @@ import 'issue_kind.dart';
 import 'outgoing_page.dart';
 import 'rate_limit.dart';
 import 'request/request_contract.dart';
+import 'socket_messages.dart';
 import 'timeouts.dart';
 
 part 'response_spec.dart';
@@ -60,7 +61,7 @@ final class Endpoint<I> {
     this.fields = FieldSelection.none,
     this.flag,
     this.rateLimits = const [],
-  });
+  }) : socket = null;
 
   /// Makes the `GET` endpoint [name] for the [path]. Fetches a resource. A `GET` request has no body and
   /// no idempotency key, so this constructor has no parameters for them.
@@ -85,7 +86,8 @@ final class Endpoint<I> {
   }) : method = HttpMethod.get,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
-       consumes = null;
+       consumes = null,
+       socket = null;
 
   /// Makes the `HEAD` endpoint [name] for the [path]. The same as `get`, but the response has no body.
   /// It has no parameters for a body or an idempotency key.
@@ -110,7 +112,8 @@ final class Endpoint<I> {
   }) : method = HttpMethod.head,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
-       consumes = null;
+       consumes = null,
+       socket = null;
 
   /// Makes the `QUERY` endpoint [name] for the [path]. Reads a resource with the query in the body.
   ///
@@ -137,7 +140,8 @@ final class Endpoint<I> {
     this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.query,
-       idempotency = Idempotency.none;
+       idempotency = Idempotency.none,
+       socket = null;
 
   /// Makes the `POST` endpoint [name] for the [path]. Makes a resource or starts an action.
   ///
@@ -164,7 +168,8 @@ final class Endpoint<I> {
     this.fields = FieldSelection.none,
     this.flag,
     this.rateLimits = const [],
-  }) : method = HttpMethod.post;
+  }) : method = HttpMethod.post,
+       socket = null;
 
   /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource. The [idempotency] is required, as for `post`.
   ///
@@ -191,7 +196,8 @@ final class Endpoint<I> {
     this.fields = FieldSelection.none,
     this.flag,
     this.rateLimits = const [],
-  }) : method = HttpMethod.patch;
+  }) : method = HttpMethod.patch,
+       socket = null;
 
   /// Makes the `PUT` endpoint [name] for the [path]. Replaces a resource.
   ///
@@ -218,7 +224,8 @@ final class Endpoint<I> {
     this.fields = FieldSelection.none,
     this.flag,
     this.rateLimits = const [],
-  }) : method = HttpMethod.put;
+  }) : method = HttpMethod.put,
+       socket = null;
 
   /// Makes the `DELETE` endpoint [name] for the [path]. Deletes a resource.
   const Endpoint.delete(
@@ -242,7 +249,51 @@ final class Endpoint<I> {
     this.fields = FieldSelection.none,
     this.flag,
     this.rateLimits = const [],
-  }) : method = HttpMethod.delete;
+  }) : method = HttpMethod.delete,
+       socket = null;
+
+  /// Makes the WebSocket endpoint [name] for the [path].
+  ///
+  /// The client opens the socket with a `GET` request that asks for an upgrade. The open goes through the decision
+  /// diagram as a normal request. Thus the route, the authentication, the [access], the [rateLimits] and CORS apply.
+  /// The [incoming] contract reads the open request. A refused open gets the normal problem response.
+  /// An accepted open gets `101`.
+  ///
+  /// The [messages] give the contracts of the messages in the two directions.
+  ///
+  /// ```dart
+  /// const chat = Endpoint<IncomingOpenChat>.socket(
+  ///   '/rooms/:roomId/chat',
+  ///   name: 'Chat',
+  ///   incoming: IncomingOpenChat.contract,
+  ///   messages: chatMessages,
+  ///   authentication: Authentication.required,
+  /// );
+  /// ```
+  const Endpoint.socket(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required SocketMessages<Object?, Object?> messages,
+    this.issues = const {},
+    this.untested = const {},
+    required this.authentication,
+    this.access = Access.none,
+    this.description,
+    this.tags = const [],
+    this.versions = Versions.all,
+    this.flag,
+    this.rateLimits = const [],
+  }) : method = HttpMethod.get,
+       responses = socketResponses,
+       preconditions = Preconditions.none,
+       idempotency = Idempotency.none,
+       maxBodyBytes = null,
+       consumes = null,
+       timeouts = Timeouts.none,
+       cache = CachePolicy.none,
+       fields = FieldSelection.none,
+       socket = messages;
 
   /// The name of the endpoint, for example `GetProduct`. The name is unique in an app.
   final String name;
@@ -323,6 +374,15 @@ final class Endpoint<I> {
   /// The feature flag that turns the endpoint on, or `null`. If the flag is off for a request, the endpoint answers
   /// `404`, as a route that is not there.
   final FeatureFlag<bool>? flag;
+
+  /// The contracts of the messages of a socket endpoint, or `null` if the endpoint is not a socket.
+  final SocketMessages<Object?, Object?>? socket;
+
+  /// Whether the endpoint is a socket endpoint, from [Endpoint.socket].
+  bool get isSocket => socket != null;
+
+  /// The responses of a socket endpoint: `101 Switching Protocols` with no body.
+  static const socketResponses = {101: ResponseSpec.empty(name: 'SwitchingProtocols')};
 
   /// The media types of a JSON merge patch (RFC 7396): `application/merge-patch+json` and `application/json`. They
   /// are the default [consumes] of [Endpoint.patch].

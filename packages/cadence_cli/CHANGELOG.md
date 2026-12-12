@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: declare a socket endpoint with its message contracts
 - feature: rename each public parse that gives null to tryParse
 
 ## 0.12.0

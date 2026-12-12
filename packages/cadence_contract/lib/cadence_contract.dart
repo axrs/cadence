@@ -86,6 +86,7 @@ export 'src/sampler.dart';
 export 'src/schema.dart';
 export 'src/schema_constraints.dart';
 export 'src/seeded_hash.dart';
+export 'src/socket_messages.dart';
 export 'src/sse_event.dart';
 export 'src/timeouts.dart';
 export 'src/value_equality.dart';
