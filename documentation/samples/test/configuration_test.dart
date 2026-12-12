@@ -8,6 +8,7 @@ import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_aws/testing.dart';
 import 'package:cadence_doc_samples/guides/configuration.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:cadence_lambda_test/cadence_lambda_test.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 

@@ -1,0 +1,21 @@
+name: cadence_lambda_test
+description: Test tools for the AWS Lambda runtime of cadence. A Runtime API in memory and over HTTP, events and conformance adapters.
+version: 0.1.0-dev
+# Do not publish until the package name is final.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+resolution: workspace
+
+dependencies:
+  cadence: ^0.13.0
+  cadence_contract: ^0.13.0
+  cadence_lambda: ^0.6.0
+  cadence_test: ^0.13.0
+  matcher: ^0.12.20
+  test_api: ^0.7.12
+
+dev_dependencies:
+  test: ^1.31.1

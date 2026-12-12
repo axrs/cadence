@@ -226,9 +226,10 @@ An optional `@mk` generator, which makes the call classes and the `Mk*` and `Fak
 
 ## Its place in the packages
 
-- It depends on `cadence`, `cadence_contract` and `cadence_lambda` (for the conformance of the Lambda events), and
-  on `matcher`, `test_api` and `glados`.
-- It does not import `treble`. Only `cadence_treble` does.
+- It depends on `cadence`, `cadence_contract`, `cadence_auth`, `cadence_io`, `cadence_uploads` and `cadence_webhooks`,
+  and on `matcher`, `test_api` and `glados`. The test tools of AWS Lambda are in
+  [`cadence_lambda_test`](../cadence_lambda_test/README.md), so it does not depend on `cadence_lambda`.
+- It does not import `treble`. Only `cadence_treble` and `cadence_treble_test` do.
 - Put it in `dev_dependencies`. An app uses it only in its tests, except for stores in memory in a local example.
 
 `dart run tool/check_imports.dart` checks these rules. See [Packages](../../documentation/reference/packages.md).

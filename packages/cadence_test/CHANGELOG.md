@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: move the test kit of AWS Lambda to cadence_lambda_test
 - feature: share the adapter of a compiled bootstrap in cadence_test
 - feature: move the key of LocalIssuer to LocalIssuerKey
 - feature: replace chains through objects with getters

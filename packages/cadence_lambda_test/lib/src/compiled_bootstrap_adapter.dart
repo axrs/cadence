@@ -7,10 +7,10 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
 import 'package:matcher/expect.dart';
 import 'package:test_api/scaffolding.dart' show printOnFailure;
 
-import 'adapter_conformance.dart';
 import 'fake_runtime_api_server.dart';
 import 'lambda_adapters.dart';
 import 'mk_events.dart';

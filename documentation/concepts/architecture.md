@@ -44,6 +44,7 @@ Optional packages add one feature each, and the core does not depend on them:
 | `cadence_contract_gen`, `cadence_test_gen` | Code generators for contracts and for test doubles |
 | `cadence_lints` | Lint rules, for example code that throws in a handler |
 | `cadence_treble` | A bridge to the [treble](https://github.com/axrs/treble) HTTP client |
+| `cadence_lambda_test` | Test tools for AWS Lambda: a Runtime API in memory and over HTTP, events and conformance adapters |
 | `cadence_treble_test` | Test tools for the bridge: a treble wire over an `MkApp`, and the answers of a server |
 
 `tool/check_imports.dart` checks the rules of the imports column on each change. [The packages](../reference/packages.md)

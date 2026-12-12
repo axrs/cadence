@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: move the test kit of AWS Lambda to cadence_lambda_test
 - feature: share the adapter of a compiled bootstrap in cadence_test
 - feature: give a folder to its owner only with one function in cadence_io
 - feature: start and serve the shelf and relic servers with one copy of the steps

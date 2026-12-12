@@ -1,6 +1,6 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
-import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_lambda_test/cadence_lambda_test.dart';
 import 'package:test/test.dart';
 
 /// Answers each event with its `say`. An event that is not an object goes to `/invocation/{id}/error`.

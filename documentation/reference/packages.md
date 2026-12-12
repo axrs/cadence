@@ -16,6 +16,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_dart_frog` | The dart_frog adapter for cadence. Serve a cadence app from a dart_frog project. | `cadence`, `cadence_contract`, `cadence_io`, `cadence_shelf` | `package:treble/`, `package:slang/` |
 | `cadence_io` | The parts of a cadence server that use dart:io and no web framework. Each server adapter uses them. | `cadence`, `cadence_contract` | `package:shelf`, `package:dart_frog`, `package:treble/`, `package:slang/` |
 | `cadence_lambda` | The AWS Lambda runtime of cadence. A client of the Runtime API and the invocation loop. | `cadence`, `cadence_contract` | `package:shelf`, `package:treble/`, `package:slang/` |
+| `cadence_lambda_test` | Test tools for the AWS Lambda runtime of cadence. A Runtime API in memory and over HTTP, events and conformance adapters. | `cadence`, `cadence_contract`, `cadence_lambda`, `cadence_test` | `package:treble/`, `package:slang/` |
 | `cadence_lints` | The lint rules of cadence, as a plugin of the Dart analysis server. Finds code that throws in a handler. | None | `package:treble/`, `package:slang/` |
 | `cadence_otel` | The OpenTelemetry export for cadence. Sends the spans of an app to a collector over OTLP/HTTP. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 | `cadence_relic` | The relic adapter for cadence. Serve a cadence app with the relic web server. | `cadence`, `cadence_contract`, `cadence_io` | `package:shelf`, `package:dart_frog`, `package:treble/`, `package:slang/` |
@@ -24,7 +25,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_slang` | The messages of the problems of cadence from the translations of Slang, in each language of the app. | `cadence`, `cadence_contract` | `package:treble/` |
 | `cadence_sql` | SQL units of work for cadence. One Postgres transaction for each request. | `cadence`, `cadence_contract`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_sqlite` | SQLite units of work and stores for cadence. One transaction for each request, with one write queue. | `cadence`, `cadence_contract` | `package:shelf`, `package:dart_frog`, `package:postgres`, `package:cadence_sql/`, `package:treble/`, `package:slang/` |
-| `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_auth`, `cadence_contract`, `cadence_io`, `cadence_lambda`, `cadence_uploads`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
+| `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_auth`, `cadence_contract`, `cadence_io`, `cadence_uploads`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_test_gen` | The optional code generator of cadence_test. Writes the call types, the Mk and the Fake of an interface. | None | `package:treble/`, `package:slang/` |
 | `cadence_treble` | The optional bridge between cadence and the treble HTTP client. Converters, checked results and a typed client. | `cadence`, `cadence_contract` | `package:slang/` |
 | `cadence_treble_test` | Test tools for the treble bridge of cadence. A treble wire over an MkApp, and answers of a cadence server for MkWire. | `cadence`, `cadence_contract`, `cadence_test`, `cadence_treble` | `package:slang/` |

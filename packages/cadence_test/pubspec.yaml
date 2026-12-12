@@ -14,7 +14,6 @@ dependencies:
   cadence_auth: ^0.4.0
   cadence_contract: ^0.13.0
   cadence_io: ^0.5.0
-  cadence_lambda: ^0.6.0
   cadence_uploads: ^0.6.0
   cadence_webhooks: ^0.7.0
   crypto: ^3.0.6

@@ -15,7 +15,7 @@ library;
 
 import 'dart:io';
 
-import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_lambda_test/cadence_lambda_test.dart';
 import 'package:test/test.dart';
 
 import 'support/scenario_runner.dart';

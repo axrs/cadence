@@ -272,7 +272,7 @@
   "packages/cadence_test/lib/src/job_store_conformance.dart": {
     "avoid-unsafe-collection-methods": 7
   },
-  "packages/cadence_test/lib/src/mk_events.dart": {
+  "packages/cadence_lambda_test/lib/src/mk_events.dart": {
     "avoid-unsafe-collection-methods": 7
   },
   "packages/cadence_test/lib/src/mk_rate_limits.dart": {

@@ -14,7 +14,7 @@ must pass them too. This page describes cadence 0.1, a pre-release.
 | A `JobStore` | `runJobStoreConformance` |
 | A `RateLimitStore` | `runRateLimitStoreConformance` |
 | A `SessionStore` | `runSessionStoreConformance` |
-| A handler on AWS Lambda | `MkRuntimeApi` and `MkEvents` |
+| A handler on AWS Lambda | `MkRuntimeApi` and `MkEvents` of `cadence_lambda_test` |
 
 ## Adapters
 
@@ -120,11 +120,12 @@ runRateLimitStoreConformance('InMemoryRateLimitStore', () async => InMemoryRateL
 runSessionStoreConformance('InMemorySessionStore', () async => InMemorySessionStoreUnderTest());
 ```
 
-| Adapter in `cadence_test` | What it tests |
-|---|---|
-| `InMemoryAdapter` | The reference: no transport, a new request id for each request, and the body as a stream |
-| `LambdaV1Adapter`, `LambdaV2Adapter` | API Gateway REST APIs (payload 1.0) and HTTP APIs (payload 2.0) |
-| `FunctionUrlAdapter`, `AlbAdapter` | Lambda Function URLs, and a load balancer |
+| Adapter | Package | What it tests |
+|---|---|---|
+| `InMemoryAdapter` | `cadence_test` | The reference: no transport, a new request id for each request, and the body as a stream |
+| `LambdaV1Adapter`, `LambdaV2Adapter` | `cadence_lambda_test` | API Gateway REST APIs (payload 1.0) and HTTP APIs (payload 2.0) |
+| `FunctionUrlAdapter`, `AlbAdapter` | `cadence_lambda_test` | Lambda Function URLs, and a load balancer |
+| `CompiledBootstrapAdapter` | `cadence_lambda_test` | A bootstrap compiled with `dart compile exe`, against `FakeRuntimeApiServer` |
 
 The Lambda adapters send each request as an event through the invocation loop. A response header in
 `conformanceListHeaders` can come as one line with commas, so the adapter splits it again. `comparableResponse`
@@ -145,6 +146,7 @@ and so do the Postgres stores of `cadence_sql` and the DynamoDB stores of `caden
 
 ## AWS Lambda
 
+The package `cadence_lambda_test` has the test tools of Lambda. Add it as a dev dependency next to `cadence_test`.
 `MkRuntimeApi` is the Runtime API of Lambda in memory. Put an event in its queue, run the loop, and read the
 answer. `MkEvents` makes the event of each integration from an `MkRequest`:
 

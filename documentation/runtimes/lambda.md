@@ -94,7 +94,7 @@ If `CADENCE_ROUTE` names no route of the app, the runtime reports it at `init`, 
 
 ## Tests
 
-`MkRuntimeApi` from `cadence_test` plays the Runtime API, and `MkEvents` makes the event of each integration from
+`MkRuntimeApi` from `cadence_lambda_test` plays the Runtime API, and `MkEvents` makes the event of each integration from
 an `MkRequest`:
 
 <!-- sample: ../samples/test/runtimes_lambda_test.dart#test -->

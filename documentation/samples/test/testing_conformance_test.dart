@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_doc_samples/concepts/architecture.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:cadence_lambda_test/cadence_lambda_test.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
