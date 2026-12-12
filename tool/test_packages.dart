@@ -104,6 +104,10 @@ Future<int> _run(String entry) async {
     temporary.createSync(recursive: true);
   }
   final clock = Stopwatch()..start();
+  // After its build hooks, `dart test` copies `native_assets.yaml` to the `.dart_tool` folder of the workspace. If
+  // two packages copy the file at the same time, one copy fails. Thus, a package with a build hook holds a lock
+  // until its hooks are done.
+  final lock = temporary == null ? null : await _lockHooks();
   final process = await Process.start(
     Platform.resolvedExecutable,
     ['test', ...tags, if (coverage) '--coverage-path=${report.path}'],
@@ -111,8 +115,8 @@ Future<int> _run(String entry) async {
     environment: {
       if (temporary != null) ...{'TEMP': temporary.path, 'TMP': temporary.path, 'TMPDIR': temporary.path},
     },
-    mode: .inheritStdio,
   );
+  final forwarded = _forward(process, lock);
   final code = await process.exitCode.timeout(
     Duration(minutes: minutes),
     onTimeout: () async {
@@ -126,11 +130,48 @@ Future<int> _run(String entry) async {
     124 => 'timed out',
     _ => 'failed',
   };
+  await forwarded;
   File('$_kResults/${_name(entry)}.txt')
     ..parent.createSync(recursive: true)
     ..writeAsStringSync('$result ${clock.elapsed.inSeconds}');
   return code;
 }
+
+/// The file of the lock that the packages with a build hook share.
+const _kHooksLock = '.dart_tool/cadence_build_hooks.lock';
+
+/// Waits for the lock of the build hooks, and gives the open file that holds it.
+Future<RandomAccessFile> _lockHooks() async {
+  final file = await File(_kHooksLock).create(recursive: true);
+  final open = await file.open(mode: .append);
+  return open.lock(.blockingExclusive);
+}
+
+/// Writes the output of [process] to the output of this script, and gives a future that completes at its end.
+///
+/// If [lock] is not null, the first line of the output that is not a line of the hooks releases it. The end of the
+/// output also releases it.
+Future<void> _forward(Process process, RandomAccessFile? lock) async {
+  var held = lock;
+  Future<void> release() async {
+    final open = held;
+    held = null;
+    await open?.unlock();
+    await open?.close();
+  }
+
+  final errors = stderr.addStream(process.stderr);
+  await for (final chunk in process.stdout) {
+    stdout.add(chunk);
+    if (held != null && !_isHooksLine(chunk)) await release();
+  }
+  await release();
+  await errors;
+}
+
+/// Tells if the [chunk] of the output of `dart test` only tells about the build hooks or the link hooks.
+bool _isHooksLine(List<int> chunk) =>
+    RegExp(r'^(Running (build|link) hooks\.\.\.\s*)+$').hasMatch(String.fromCharCodes(chunk));
 
 /// Tells if the [package] uses a package with a build hook, directly or through a package of the workspace.
 ///
