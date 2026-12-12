@@ -1,12 +1,14 @@
 /// The change of a `RawResponse` into a relic response, and the relic handler of an app.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:relic/relic.dart' as relic;
+import 'package:web_socket/web_socket.dart';
 
 import 'from_relic.dart';
 
@@ -42,7 +44,11 @@ relic.Handler toRelic(
   TrackedServerSocket? connections,
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
+  final sockets = ServedSockets.of(app, clientIp: clientIp, source: relicSource);
   return (request) async {
+    if (sockets != null && _asksSocket(request)) {
+      return _openSocket(sockets, request, mountPath: mountPath, clientIp: clientIp, afterResponse: queue);
+    }
     final (:response, :writeTimeout) = await answerGuarded(
       app,
       queue,
@@ -53,6 +59,46 @@ relic.Handler toRelic(
     return toRelicResponse(response, guard: _guardOf(writeTimeout, connections, request.connectionInfo.remote));
   };
 }
+
+/// Whether the [request] asks for a WebSocket.
+bool _asksSocket(relic.Request request) => (connectionViewOf(request).headers['upgrade'] ?? const []).any(
+  (value) => value.split(',').any((token) => token.trim().toLowerCase() == 'websocket'),
+);
+
+/// Gives the open of a socket to the engine. If the engine answers `101`, upgrades the socket.
+///
+/// The engine checks the origin of the open, so relic accepts any origin.
+Future<relic.Result> _openSocket(
+  ServedSockets sockets,
+  relic.Request request, {
+  required String mountPath,
+  required ClientIp clientIp,
+  required AfterResponseQueue afterResponse,
+}) async {
+  final handled = await sockets.open(
+    (id) => fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: const Stream.empty(), connectionId: id),
+    afterResponse: afterResponse,
+  );
+  final connection = handled?.socket;
+  if (connection == null) return toRelicResponse(handled?.response ?? const RawResponse(status: 500));
+  return relic.WebSocketUpgrade((socket) {
+    socket.pingInterval = sockets.app.security.limits.sockets.ping;
+    Future<void> close([int? code]) => socket.close(code);
+    sockets.attach(connection.id, send: socket.sendText, close: close);
+    unawaited(sockets.pump(connection.id, _framesOf(socket), close: close));
+  }, allowAnyOrigin: true);
+}
+
+/// Gives the text of each text frame, and the bytes of each binary frame, until the close.
+Stream<Object?> _framesOf(relic.RelicWebSocket socket) => socket.events
+    .takeWhile((event) => event is! CloseReceived)
+    .map(
+      (event) => switch (event) {
+        TextDataReceived(:final text) => text,
+        BinaryDataReceived(:final data) => data,
+        CloseReceived() => null,
+      },
+    );
 
 /// Gives the guard that closes the connection of the client at [remote] on [connections].
 ///

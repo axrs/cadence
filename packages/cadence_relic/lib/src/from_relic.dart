@@ -49,13 +49,15 @@ String addressText(relic.IPAddress address) => InternetAddress.fromRawAddress(ad
 /// If you give a [body], the result reads its bytes, and not the bytes of [request]. For example, give a
 /// `GuardedBody` of the request. Then the rest of the body is discarded after the engine stops at the limit.
 ///
-/// The original relic request is in `meta.raw`. This function does not read the body, and it does not throw.
+/// The original relic request is in `meta.raw`. For the open of a socket, [connectionId] is the id of the new
+/// connection. This function does not read the body, and it does not throw.
 RawRequest fromRelic(
   relic.Request request, {
   Map<String, String> pathParameters = const {},
   String mountPath = '',
   ClientIp clientIp = const ClientIp.socket(),
   Stream<List<int>>? body,
+  String? connectionId,
 }) {
   final view = connectionViewOf(request);
   return RawRequest(
@@ -73,6 +75,7 @@ RawRequest fromRelic(
       clientIp: clientIp.addressOf(view),
       raw: request,
       mountPath: mountPath,
+      connectionId: connectionId,
     ),
   );
 }

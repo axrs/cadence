@@ -37,6 +37,7 @@ export 'src/log_outputs.dart';
 export 'src/owner_only.dart';
 export 'src/request_parts.dart';
 export 'src/runtime_start.dart';
+export 'src/served_sockets.dart';
 export 'src/server_start.dart';
 export 'src/server_timeouts.dart';
 export 'src/tracked_server_socket.dart';

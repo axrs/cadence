@@ -16,6 +16,7 @@ import 'format_handlers.dart';
 import 'node_handlers.dart';
 import 'pipeline_handlers.dart';
 import 'showcase_authenticator.dart';
+import 'socket_handlers.dart';
 
 /// The root of the showcase: the stores, in memory.
 ///
@@ -49,6 +50,12 @@ final class ShowcaseRoot {
 
   /// The store of the uploads. The upload URLs of its tickets go to `https://uploads.mk.test`.
   final FakeUploadStore uploads;
+
+  /// The open chat sockets.
+  final InMemoryConnectionStore connections = InMemoryConnectionStore();
+
+  /// The sockets of this process. The server attaches each upgraded socket.
+  final LocalSockets sockets = LocalSockets();
 
   /// The title of each delivered `NoteSaved` event, in sequence.
   final List<String> events = [];
@@ -142,8 +149,11 @@ final pipelineRoutes = <Route<Object?, ShowcaseRoot>>[
   ...showcaseUploads.routes,
 ];
 
+/// The chat socket. The servers of shelf, cadence and relic serve it; dart_frog and Lambda do not.
+final socketRoutes = <Route<Object?, ShowcaseRoot>>[Route.of(openChat, (_) => const ChatHandler())];
+
 /// Each route of the showcase. Mode A of dart_frog gives each file route its part of this list.
-final showcaseRoutes = [...nodeRoutes, ...formatRoutes, ...conventionRoutes, ...pipelineRoutes];
+final showcaseRoutes = [...nodeRoutes, ...formatRoutes, ...conventionRoutes, ...pipelineRoutes, ...socketRoutes];
 
 /// How the engine delivers each effect. `NoteSaved` goes through the outbox, and the engine delivers it after the
 /// response.
@@ -212,4 +222,5 @@ Checked<App<ShowcaseRoot, ShowcaseRoot>> buildShowcaseApp(
   system: const SystemPolicy(strictAccept: true),
   observability: observability,
   flags: root.flags,
+  sockets: Sockets(store: root.connections, sender: root.sockets),
 );

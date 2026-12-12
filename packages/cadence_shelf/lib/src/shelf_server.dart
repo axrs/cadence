@@ -14,20 +14,28 @@ final class CadenceShelfServer implements ListeningServer {
     TrackedServerSocket? connections,
     TrackedServerSocket? adminConnections,
     this.unreadWait = GuardedBody.defaultUnreadWait,
+    this.webSockets,
     // `_closeSockets` closes the sockets in `stop`.
     // ignore: dispose-class-fields
   }) : _sockets = [?connections, ?adminConnections],
        uri = _uriOf(server),
        adminUri = adminServer == null ? null : _uriOf(adminServer) {
-    _listen(server, handler, connections);
+    _listen(server, handler, connections, sockets: webSockets);
     if (adminServer case final admin?) _listen(admin, adminHandler!, adminConnections);
   }
 
   static Uri _uriOf(HttpServer server) => serverUri(server.address, server.port);
 
-  void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen(
+  void _listen(
+    HttpServer server,
+    shelf.Handler handler,
+    TrackedServerSocket? connections, {
+    ServedSockets? sockets,
+  }) => server.listen(
     (request) => _open.track(
-      handleHttpRequest(handler, request, unreadWait: unreadWait, onError: onError, connections: connections),
+      sockets != null && sockets.accepts(request)
+          ? sockets.serve(request, afterResponse: afterResponse)
+          : handleHttpRequest(handler, request, unreadWait: unreadWait, onError: onError, connections: connections),
     ),
   );
 
@@ -43,6 +51,9 @@ final class CadenceShelfServer implements ListeningServer {
 
   /// Gets each error that a handler throws outside the engine, with its stack trace.
   final void Function(Object error, StackTrace stackTrace)? onError;
+
+  /// The WebSocket endpoints of the app, or `null` if the app has none. The server closes them in [stop] and [close].
+  final ServedSockets? webSockets;
 
   /// The `dart:io` server.
   final HttpServer server;
@@ -79,6 +90,7 @@ final class CadenceShelfServer implements ListeningServer {
   ///
   /// An outbox entry that the relay did not deliver keeps its lease. A relay claims it again after the lease.
   Future<void> close() async {
+    await webSockets?.close();
     await jobs?.stop(timeout: .zero);
     await relay?.stop(timeout: .zero);
     await server.close(force: true);
@@ -104,6 +116,7 @@ final class CadenceShelfServer implements ListeningServer {
     final closing = server.close();
     final adminClosing = adminServer?.close();
     final sockets = _closeSockets();
+    await webSockets?.close();
     // If the requests do not finish in the time, do not wait for the after-response work.
     final drained = await deadline.wait(_open.done) && await deadline.wait(afterResponse.drain);
     final stopped = await deadline.stopWorkers(jobs: jobs, relay: relay);

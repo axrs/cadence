@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: serve sockets on shelf, the cadence server and relic
+
 ## 0.6.0
 
 - feature: give a folder to its owner only with one function in cadence_io

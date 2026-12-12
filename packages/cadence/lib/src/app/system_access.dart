@@ -33,9 +33,12 @@ extension _AccessSteps<R, D> on App<R, D> {
   ///
   /// Gives `null` if the check does not apply to the [request] and the [route]. Else gives a record with the issue,
   /// or with `null` if the request passes.
+  ///
+  /// The check applies to a write, and to the open of a socket, if the authenticator reads cookies.
   (Issue?,)? _crossSite(RawRequest request, Route<Object?, D> route) {
     final endpoint = route.endpoint;
-    if (const {'GET', 'HEAD', 'OPTIONS', 'TRACE'}.contains(request.method.value)) return null;
+    // A browser sends the cookies with the open of a WebSocket, and applies no CORS. Thus an open is checked as a write.
+    if (!endpoint.isSocket && const {'GET', 'HEAD', 'OPTIONS', 'TRACE'}.contains(request.method.value)) return null;
     if (endpoint.authentication == .none || security.crossSite.exempt.contains(endpoint.name)) return null;
     final reads = route.authenticator ?? authenticator;
     // An authenticator can also implement `ReadsCookies`. The check is not always false.

@@ -8,3 +8,4 @@ export 'src/format_endpoints.dart';
 export 'src/messages.dart';
 export 'src/node_endpoints.dart';
 export 'src/pipeline_endpoints.dart';
+export 'src/socket_endpoints.dart';

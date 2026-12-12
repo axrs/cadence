@@ -75,18 +75,21 @@ final class ServerWorker implements RunningServer {
     required this.unreadLimit,
     required TrackedServerSocket connections,
   }) : _connections = connections,
+       webSockets = ServedSockets.of(app, clientIp: clientIp, source: serverSource),
        uri = serverUri(server.address, server.port) {
-    server.listen(
-      (request) => _open.track(
-        handleHttpRequest(
-          app,
-          request,
-          afterResponse: afterResponse,
-          clientIp: clientIp,
-          unreadLimit: unreadLimit,
-          connections: _connections,
-        ),
-      ),
+    server.listen((request) => _open.track(_serve(request)));
+  }
+
+  Future<void> _serve(HttpRequest request) {
+    final sockets = webSockets;
+    if (sockets != null && sockets.accepts(request)) return sockets.serve(request, afterResponse: afterResponse);
+    return handleHttpRequest(
+      app,
+      request,
+      afterResponse: afterResponse,
+      clientIp: clientIp,
+      unreadLimit: unreadLimit,
+      connections: _connections,
     );
   }
 
@@ -153,6 +156,9 @@ final class ServerWorker implements RunningServer {
   /// The most bytes of a body that the worker reads after the handler. See `handleHttpRequest`.
   final int unreadLimit;
 
+  /// The WebSocket endpoints of the app, or `null` if the app has none. The worker closes them in [stop] and [close].
+  final ServedSockets? webSockets;
+
   /// The address of the worker, for example `http://127.0.0.1:8080`. The host is the bound address. It stays the same after [close].
   final Uri uri;
 
@@ -169,6 +175,7 @@ final class ServerWorker implements RunningServer {
 
   /// Stops the server at once, and closes each connection. The requests that are open do not finish.
   Future<void> close() async {
+    await webSockets?.close();
     await server.close(force: true);
     await _closeSocket();
   }
@@ -192,6 +199,7 @@ final class ServerWorker implements RunningServer {
     final deadline = StopDeadline(timeout);
     final closing = server.close();
     final socket = _closeSocket();
+    await webSockets?.close();
     // If the requests do not finish in the time, do not wait for the after-response work.
     final drained = await deadline.wait(_open.done) && await deadline.wait(afterResponse.drain);
     await server.close(force: true);

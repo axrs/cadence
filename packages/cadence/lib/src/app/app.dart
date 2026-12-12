@@ -62,6 +62,7 @@ import '../route/route.dart';
 import '../route/route_table.dart';
 import '../socket/connection.dart';
 import '../socket/socket_effects.dart';
+import '../socket/socket_runner.dart';
 import '../socket/socket_sender.dart';
 import '../socket/sockets.dart';
 import '../support/clock.dart';
@@ -377,6 +378,12 @@ final class App<R, D> {
 
   /// Sends the messages of the effects to the open sockets, or `null`. `App.build(sockets:)` gives it.
   SocketSender? get socketSender => _parts.sockets.sender;
+
+  /// Runs the messages and the closes of the sockets of this app.
+  ///
+  /// Use this runner when the static type of the app is wider than its type, for example `App<Object?, Object?>`.
+  /// The runner keeps the types `R` and `D` of the app.
+  late final SocketRunner<R, D> socketRunner = SocketRunner(this);
 
   /// Gives the store of the long-running operations, or `null`. `App.build(operations:)` gives it.
   OperationStore Function(D deps)? get operationsBuilder => _parts.operationsBuilder;

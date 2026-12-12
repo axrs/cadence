@@ -55,6 +55,35 @@ void main() {
     });
   });
 
+  group('the open of a socket from another site', () {
+    App<Object?, Object?> cookieApp() => App.build<Object?, Object?>(
+      routes: [Route.of(chat, (deps) => ChatHandler())],
+      root: null,
+      work: const UnitOfWork.none(reason: 'a test'),
+      authenticator: const _CookieAuth(),
+      sockets: Sockets(store: InMemoryConnectionStore(), sender: LocalSockets()),
+    ).valueOrNull!;
+
+    RawRequest from(String origin) => RawRequest(
+      method: .get,
+      uri: Uri.parse('http://chat.example/rooms/lobby/chat'),
+      headers: open('lobby', user: 'ada').headers.set('origin', origin),
+      body: RequestBody.empty(),
+      meta: const RequestMeta(requestId: RequestId('req_2'), source: 'test'),
+    );
+
+    test('an open from another site is 403 if the authenticator reads cookies', () async {
+      final handled = await cookieApp().handle(from('https://other.example'));
+      expect(handled.response.status, 403);
+      expect(bodyOf(handled.response), contains('cadence.cross_site_request'));
+    });
+
+    test('an open from the same origin passes', () async {
+      final handled = await cookieApp().handle(from('http://chat.example'));
+      expect(handled.response.status, 101);
+    });
+  });
+
   group('the startup checks of sockets', () {
     test('a socket endpoint needs a store of the connections and a sender', () {
       final built = App.build<Object?, Object?>(
@@ -80,4 +109,15 @@ void main() {
       expect(built.issuesOrNull!.single.kind, isA<Inconsistent>());
     });
   });
+}
+
+/// Reads the subject from `x-user`, and says that it reads cookies.
+final class _CookieAuth implements Authenticator<Object?>, ReadsCookies {
+  const _CookieAuth();
+
+  @override
+  bool get readsCookies => true;
+
+  @override
+  Future<AuthOutcome> authenticate(RawRequest request, Object? deps) => const HeaderAuth().authenticate(request, deps);
 }

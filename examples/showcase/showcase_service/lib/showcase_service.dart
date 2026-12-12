@@ -3,3 +3,4 @@ library;
 
 export 'src/build_showcase_app.dart';
 export 'src/showcase_authenticator.dart';
+export 'src/socket_handlers.dart';

@@ -138,6 +138,7 @@ final class _ShelfServe<R, D> {
       connections: connections,
       adminConnections: adminConnections,
       unreadWait: app.unreadBodyWait,
+      webSockets: ServedSockets.of(app, clientIp: options.clientIp, source: 'shelf'),
     );
   }
 

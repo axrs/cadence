@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: serve sockets on shelf, the cadence server and relic
+
 ## 0.8.0
 
 - feature: start and serve the shelf and relic servers with one copy of the steps
