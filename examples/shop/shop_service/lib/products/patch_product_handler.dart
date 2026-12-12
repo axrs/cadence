@@ -12,6 +12,7 @@ import '../shop_deps.dart';
 import '../shop_webhooks.dart';
 import 'product.dart';
 import 'product_access.dart';
+import 'product_change.dart';
 import 'product_responses.dart';
 import 'product_store.dart';
 
@@ -39,15 +40,8 @@ final class PatchProductHandler extends ResourceHandler<IncomingPatchProduct, Pr
   static PatchProductHandler _create(ShopDeps deps) => .new(deps.products, deps.webhooks);
 
   @override
-  Future<Lookup<Product>> load(IncomingPatchProduct incoming, RequestContext ctx) async =>
-      switch (await _products.findById(ProductId(incoming.productId))) {
-        Fail(:final issues) => Lookup.failed(issues),
-        Pass(value: null) => Lookup.missing(kind: NotFound('product', id: incoming.productId)),
-        Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(
-          kind: Gone('product', id: incoming.productId),
-        ),
-        Pass(value: final Product product) => Lookup.found(product),
-      };
+  Future<Lookup<Product>> load(IncomingPatchProduct incoming, RequestContext ctx) =>
+      loadProductToChange(_products, incoming.productId);
 
   @override
   Checked<void> ensureAuthorizedFor(IncomingPatchProduct incoming, Product resource, RequestContext ctx) =>
@@ -60,20 +54,8 @@ final class PatchProductHandler extends ResourceHandler<IncomingPatchProduct, Pr
   DateTime lastModified(Product resource) => resource.updatedAt;
 
   @override
-  Future<Reply> handleFound(IncomingPatchProduct incoming, Product resource, RequestContext ctx) async {
-    final updated = await _products.update(applyPatch(resource, incoming));
-    if (updated case Pass(value: final product)) recordProductChanged(ctx, product, _webhooks);
-    return switch (updated) {
-      Fail(:final issues) => Reply.reject(issues),
-      // The loaded product is old now. Thus the reply sets the validators of the new version.
-      Pass(value: final product) => Reply.ok(
-        OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
-        headers: const Headers.empty()
-            .add('etag', etagOf(product))
-            .add('last-modified', formatHttpDate(product.updatedAt)),
-      ),
-    };
-  }
+  Future<Reply> handleFound(IncomingPatchProduct incoming, Product resource, RequestContext ctx) =>
+      storeChangedProduct(_products, ctx, applyPatch(resource, incoming), webhooks: _webhooks);
 }
 
 /// Gives [product] with the changes of the [incoming] patch. A field that the patch does not name keeps its value.

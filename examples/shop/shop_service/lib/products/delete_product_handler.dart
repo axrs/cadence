@@ -11,6 +11,7 @@ import 'package:shop_contracts/shop_contracts.dart';
 import '../shop_deps.dart';
 import 'product.dart';
 import 'product_access.dart';
+import 'product_change.dart';
 import 'product_responses.dart';
 import 'product_store.dart';
 
@@ -38,15 +39,8 @@ final class DeleteProductHandler extends ResourceHandler<IncomingDeleteProduct, 
   static DeleteProductHandler _create(ShopDeps deps) => DeleteProductHandler(deps.products);
 
   @override
-  Future<Lookup<Product>> load(IncomingDeleteProduct incoming, RequestContext ctx) async =>
-      switch (await _products.findById(ProductId(incoming.productId))) {
-        Fail(:final issues) => Lookup.failed(issues),
-        Pass(value: null) => Lookup.missing(kind: NotFound('product', id: incoming.productId)),
-        Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(
-          kind: Gone('product', id: incoming.productId),
-        ),
-        Pass(value: final Product product) => Lookup.found(product),
-      };
+  Future<Lookup<Product>> load(IncomingDeleteProduct incoming, RequestContext ctx) =>
+      loadProductToChange(_products, incoming.productId);
 
   @override
   Checked<void> ensureAuthorizedFor(IncomingDeleteProduct incoming, Product resource, RequestContext ctx) =>
