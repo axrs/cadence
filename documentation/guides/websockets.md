@@ -1,0 +1,170 @@
+# WebSockets
+
+Keep a socket open to a client, and send messages in both directions, each with a contract. A chat, live updates
+and notifications use a socket. This page describes cadence 0.1, a pre-release.
+
+## When to use it
+
+| The task | Use |
+|---|---|
+| The client asks, and the server answers one time | A normal endpoint |
+| The server sends many items for one read | A [streamed response or Server-Sent Events](streaming.md) |
+| The server pushes messages at any time, and the client sends messages too | A socket |
+
+A socket is not a second API. Read and change data with normal endpoints. Use the socket for what the server must
+push: a line of a chat, a change that other users made, a notification. A handler of a normal request or a job can
+send to an open socket.
+
+## How it works
+
+1. The client sends `GET` with `Upgrade: websocket`. The open goes through the whole decision diagram: the route,
+   the authentication, the permissions, the rate limits and CORS apply. A refused open gets the normal problem
+   response, and the socket does not open.
+2. `onOpen` accepts the open with the data that the app keeps for the connection, or refuses it with a `Fail`. The
+   engine answers `101` and stores a `SocketConnection` in the `ConnectionStore`.
+3. Each message from the client is read with the `In` contract. `access` and then `onMessage` run, each message in
+   its own unit of work. The handler keeps no state in memory between messages: the identity of the open and the
+   data of `onOpen` come back from the store.
+4. `ctx.effects.send` records a message to a connection. It goes out after the commit, with the `Out` contract. A
+   message that the `Out` contract refuses fails the work, and nothing goes out.
+5. When the socket closes, `onClose` runs, and the engine removes the connection from the store.
+
+## Setup
+
+Declare the endpoint with the contracts of the messages:
+
+<!-- sample: ../samples/lib/guides/websockets.dart#endpoint -->
+```dart
+/// The messages of the chat: a line from the client, and a line to the client.
+const chatLines = SocketMessages<ChatLine, ChatLine>(incoming: ChatLine.contract, outgoing: ChatLine.contract);
+
+/// `GET /rooms/:room/chat` opens a chat socket. The caller must be authenticated.
+const openChat = Endpoint<String>.socket(
+  '/rooms/:room/chat',
+  name: 'OpenChat',
+  incoming: RequestContract<String>(name: 'IncomingOpenChat', read: _readRoom),
+  messages: chatLines,
+  authentication: .required,
+);
+```
+
+Write the handler. `onOpen` gives the data of the connection, `access` checks each message, and `onMessage`
+answers:
+
+<!-- sample: ../samples/lib/guides/websockets.dart#handler -->
+```dart
+/// Keeps the room of each open, refuses the room `staff` to a caller with no scope `staff`, and answers each
+/// line.
+final class ChatHandler extends SocketHandler<String, ChatLine, ChatLine> {
+  /// Makes the handler.
+  const ChatHandler();
+
+  @override
+  Future<Checked<Map<String, Object?>>> onOpen(String incoming, RequestContext ctx) async {
+    ctx.effects.send(chatLines, ctx.connectionId!, ChatLine('welcome to $incoming'));
+    return Pass({'room': incoming});
+  }
+
+  @override
+  Future<Checked<void>> access(ChatLine message, SocketContext ctx) async {
+    final staffOnly = ctx.data['room'] == 'staff';
+    if (staffOnly && !(ctx.identity?.scopes.contains('staff') ?? false)) {
+      return Fail(Issues.single(const Forbidden(permission: 'staff')));
+    }
+    return Checked.ok;
+  }
+
+  @override
+  Future<Checked<void>> onMessage(ChatLine message, SocketContext ctx) async {
+    ctx.effects.send(chatLines, ctx.connectionId, ChatLine('${ctx.identity?.subject}: ${message.text}'));
+    return Checked.ok;
+  }
+}
+```
+
+Give the app a `ConnectionStore` and a `SocketSender`. On shelf, `cadence_server` and relic, the sender is
+`LocalSockets`, and the server attaches each socket to it:
+
+<!-- sample: ../samples/lib/guides/websockets.dart#app -->
+```dart
+App.build<Object?, Object?>(
+  routes: [Route.of(openChat, (deps) => const ChatHandler())],
+  root: null,
+  work: const UnitOfWork.none(reason: 'the chat keeps no data'),
+  authenticator: const ChatAuthenticator(),
+  sockets: Sockets(store: InMemoryConnectionStore(), sender: LocalSockets()),
+);
+```
+
+Serve the app as usual, with `serveShelf`, `cadence_server` or relic. The server sends each upgrade request to the
+engine, and needs no more setup.
+
+## The checks of each message
+
+The open checks the caller one time. A socket can stay open for hours, so `access` runs again before each
+`onMessage`. It sees the message, the identity of the open and
+the data of the connection. A `Fail` from `access` gets an `error` message, and the socket stays open.
+
+A message that the engine refuses gets an `error` message, with the same problem document as a response:
+
+```json
+{"type": "error", "problem": {"type": "...", "status": 422, "issues": [...]}}
+```
+
+## Options
+
+The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `messageBytes` | `int` | 64 KiB | The largest message. A larger message gets an `error` message with `413` |
+| `messagesPerSecond` | `int` | 20 | More messages in one second close the socket with `1008` |
+| `idle` | `Duration` | 10 minutes | A socket with no message for this time closes with `1001` |
+| `ping` | `Duration` | 30 seconds | The time between two pings of the server |
+
+## Issues and statuses
+
+| Issue kind | Status | When |
+|---|---|---|
+| `UpgradeRequired` | `426` | A `GET` to a socket endpoint has no `Upgrade: websocket` |
+| `AuthenticationRequired` | `401` | The open has no valid credential, and the endpoint needs one |
+| `CrossSiteRequest` | `403` | The authenticator reads cookies, and a page of another site opens the socket |
+| `Malformed` | `400`, in an `error` message | The message is not JSON |
+| The issues of the `In` contract | `422`, in an `error` message | The message does not agree with the contract |
+| `PayloadTooLarge` | `413`, in an `error` message | The message is larger than `messageBytes` |
+| The issues of `access` or `onMessage` | Their status, in an `error` message | The handler refuses the message |
+
+A binary frame closes the socket with `1008`.
+
+## Tests
+
+`MkSocket` from `cadence_test` opens a socket in the engine, with no server. `send` waits for the commit and the
+effects, and `messages` and `errors` give what the server sent:
+
+<!-- sample: ../samples/test/websockets_test.dart#test -->
+```dart
+test('a line gets an answer, and a wrong line gets its issues', () async {
+  final app = buildChatApp().valueOrNull!;
+  final socket = await MkSocket.open(app, '/rooms/lobby/chat', headers: {'authorization': 'Bearer tok_ada'});
+  expect(socket.messages, [
+    {'text': 'welcome to lobby'},
+  ]);
+
+  await socket.send({'text': 'hello'});
+  expect(socket.messages.last, {'text': 'ada: hello'});
+
+  await socket.send({'words': 'hello'});
+  expect(socket.errors.single['status'], 422);
+});
+```
+
+A job or a normal handler that sends to `socket.id` reaches the same `MkSocket`.
+
+## Limits
+
+- One server process. A send goes to a socket of the same process. A shared `ConnectionStore` and a bus for many
+  processes are later work.
+- dart_frog does not serve sockets.
+- Text messages only, as JSON.
+- The OpenAPI document gives the open endpoint, but not the messages. There is no AsyncAPI document.
+
