@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: move the test helpers of treble to cadence_treble_test
 - feature: wrap the id of a request in a value type
 - feature: make the fields of the test kit read only
 

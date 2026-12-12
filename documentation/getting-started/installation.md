@@ -63,7 +63,7 @@ the service does:
 | Take uploads | `cadence_uploads`; `cadence_aws` for S3 | [Uploads](../guides/uploads.md) |
 | Take or send webhooks | `cadence_webhooks`; `cadence_sql` or `cadence_aws` for the stores of outgoing webhooks | [Webhooks](../guides/webhooks.md), [outgoing webhooks](../guides/outgoing-webhooks.md) |
 | Authenticate callers with JWT, OIDC, API keys or HTTP Basic | `cadence_auth` | [Authentication](../guides/authentication.md) |
-| Test handlers and contracts | `cadence_test` (dev); `cadence_test_gen` (dev) for generated `Mk` and `Fake` classes | [Testing](../testing/README.md) |
+| Test handlers and contracts | `cadence_test` (dev); `cadence_test_gen` (dev) for generated `Mk` and `Fake` classes; `cadence_treble_test` (dev) to test a treble client | [Testing](../testing/README.md) |
 | Run the `cadence` command | `cadence_cli`, activated as a global command, not a dependency | [CLI reference](../reference/cli.md) |
 
 [The package reference](../reference/packages.md) lists every package, with the codecs (`cadence_cbor`,

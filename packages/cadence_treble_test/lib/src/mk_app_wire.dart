@@ -6,10 +6,9 @@ import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart' as cadence;
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_treble/cadence_treble.dart';
 import 'package:test_api/scaffolding.dart' show registerException;
 import 'package:treble/treble.dart' as treble;
-
-import '../converters.dart';
 
 /// Sends each treble request through the engine of an `MkApp`, with no HTTP.
 ///

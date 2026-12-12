@@ -5,7 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cadence_treble/cadence_treble.dart';
-import 'package:cadence_treble/testing.dart';
+import 'package:cadence_treble_test/cadence_treble_test.dart';
 import 'package:cookbook_export_operation/app.dart';
 import 'package:cookbook_export_operation/orders.dart';
 import 'package:test/test.dart';

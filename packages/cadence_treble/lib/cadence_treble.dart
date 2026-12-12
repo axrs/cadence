@@ -14,7 +14,7 @@
 ///   packages, in both directions.
 /// - [ResultToChecked] and [CheckedFromResult]: a treble result and a `Checked` value.
 ///
-/// The test helpers are in `package:cadence_treble/testing.dart`.
+/// The test helpers are in the package `cadence_treble_test`.
 ///
 /// Import this library with a prefix for treble, because the two packages have types with the same names:
 ///

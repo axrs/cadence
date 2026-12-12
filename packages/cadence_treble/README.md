@@ -9,8 +9,8 @@ cadence package depends on treble. This package is part of cadence 0.1, a pre-re
 - **`CadenceClient`.** Calls the endpoints of an API through treble: `endpoint.call(client, incoming)` makes the
   request from the contract, and reads each problem back as the issue kinds of the server.
 - **Conversions.** The headers, the methods and the bodies of cadence and treble, in both directions.
-- **Tests.** `MkApp.wire` sends the requests of a client to an app in memory, so a test runs the client against the
-  real handlers.
+- **Tests.** The package [`cadence_treble_test`](../cadence_treble_test/README.md) has the test tools of the
+  bridge.
 
 ## Install
 
@@ -92,8 +92,8 @@ In a handler, `ctx.timeouts()` ends a call before the deadline of the request:
 final rates = await api.get('/rates', timeouts: ctx.timeouts()).checked(service: 'rates');
 ```
 
-In a test, `package:cadence_treble/testing.dart` runs the client against the real handlers, or gives `MkWire`
-answers that the server can give:
+In a test, the package [`cadence_treble_test`](../cadence_treble_test/README.md) runs the client against the real
+handlers, or gives `MkWire` answers that the server can give:
 
 <!-- sample: ../../documentation/samples/test/packages/cadence_treble_test.dart#testing -->
 ```dart
@@ -125,8 +125,9 @@ final Checked<Note> note = await api
 
 ## Its place in the packages
 
-- It depends on `cadence`, `cadence_contract`, `cadence_test`, `matcher`, `test_api` and `treble`.
-- It is the only cadence package that imports `treble`.
+- It depends on `cadence`, `cadence_contract` and `treble`. It does not depend on `cadence_test`, so a client of the
+  bridge does not get the test tools.
+- It and `cadence_treble_test` are the only cadence packages that import `treble`.
 
 `dart run tool/check_imports.dart` checks the rules of the packages. See
 [Packages](../../documentation/reference/packages.md).

@@ -38,12 +38,13 @@ import 'package:aws_common/aws_common.dart';
       expect(broken('cadence', source), hasLength(4));
     });
 
-    test('only cadence_treble can import treble', () {
+    test('only the bridge packages can import treble', () {
       const source = "import 'package:treble/treble.dart';\n";
       expect(broken('cadence_test', source), [
         'cadence_test must not import package:treble/treble.dart (rule: package:treble/)',
       ]);
       expect(broken('cadence_treble', source), isEmpty);
+      expect(broken('cadence_treble_test', source), isEmpty);
       expect(broken('shop_service', source), isEmpty);
     });
 

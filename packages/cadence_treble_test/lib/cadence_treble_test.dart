@@ -5,5 +5,5 @@
 /// ```
 library;
 
-export 'src/testing/cadence_answer.dart';
-export 'src/testing/mk_app_wire.dart';
+export 'src/cadence_answer.dart';
+export 'src/mk_app_wire.dart';

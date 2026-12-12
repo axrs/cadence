@@ -4,7 +4,7 @@ import 'package:cadence_doc_samples/clients/notes_contracts.dart';
 import 'package:cadence_doc_samples/clients/screen_state.dart';
 import 'package:cadence_doc_samples/concepts/architecture.dart' show Note;
 import 'package:cadence_treble/cadence_treble.dart';
-import 'package:cadence_treble/testing.dart';
+import 'package:cadence_treble_test/cadence_treble_test.dart';
 import 'package:test/test.dart';
 import 'package:treble/mock.dart';
 import 'package:treble/treble.dart' as treble;

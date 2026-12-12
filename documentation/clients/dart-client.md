@@ -323,7 +323,7 @@ or a problem. Give it with `call(..., idempotencyKey:)`.
 
 ## Tests
 
-`mkApp.wire` from `package:cadence_treble/testing.dart` sends each request of the client to an `MkApp`, with no
+`mkApp.wire` from the package `cadence_treble_test` sends each request of the client to an `MkApp`, with no
 HTTP. The client code runs against the real handlers:
 
 <!-- sample: ../samples/test/clients_dart_client_test.dart#app -->

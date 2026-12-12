@@ -6,7 +6,7 @@ import 'package:cadence_doc_samples/clients/notes_client.dart';
 import 'package:cadence_doc_samples/clients/notes_contracts.dart';
 import 'package:cadence_doc_samples/concepts/architecture.dart' show Note;
 import 'package:cadence_test/cadence_test.dart';
-import 'package:cadence_treble/testing.dart';
+import 'package:cadence_treble_test/cadence_treble_test.dart';
 import 'package:test/test.dart';
 
 void main() {
