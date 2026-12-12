@@ -25,9 +25,11 @@ library;
 // The library imports itself, so that the references in the comment above can name the exported types.
 import 'cadence_aws.dart';
 
+export 'src/api_gateway_sockets.dart';
 export 'src/aws_credentials.dart';
 export 'src/aws_endpoint.dart';
 export 'src/batched_unit_of_work.dart';
+export 'src/dynamo_connection_store.dart';
 export 'src/dynamo_db_client.dart';
 export 'src/dynamo_idempotency_store.dart';
 export 'src/dynamo_outbox_store.dart';
