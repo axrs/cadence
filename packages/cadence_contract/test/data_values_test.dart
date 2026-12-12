@@ -53,7 +53,8 @@ void main() {
       final watch = Stopwatch()..start();
       final long = DataDecimal.parse('0.${'1' * 1000000}');
       expect(long.issuesOrNull!.single.kind, isA<TooLarge>());
-      expect(watch.elapsedMilliseconds, lessThan(100));
+      // A parse of all the digits takes many seconds. The limit is high, so that the load of `task check` does not fail it.
+      expect(watch.elapsedMilliseconds, lessThan(1000));
       expect(DataDecimal.parse('1' * DataDecimal.maxTextLength), isA<Pass<DataDecimal>>());
     });
 

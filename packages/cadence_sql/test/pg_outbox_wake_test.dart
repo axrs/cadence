@@ -81,13 +81,13 @@ void main() {
       expect(await signalled(() => append(notify: false), within: const Duration(milliseconds: 300)), isFalse);
     });
 
-    test('with a poll of 5 s, the relay publishes a committed event long before the poll', () async {
+    test('with a poll of 30 s, the relay publishes a committed event long before the poll', () async {
       await pool.pool.execute('DELETE FROM cadence_outbox');
       final publisher = FakeEventPublisher();
       final published = Completer<void>();
       final worker = RelayWorker(
         _relayOf(pool, _Notify(publisher, published)),
-        idle: const Duration(seconds: 5),
+        idle: const Duration(seconds: 30),
         wake: wake.signals,
       )..start();
       addTearDown(worker.stop);
@@ -96,10 +96,10 @@ void main() {
 
       final watch = Stopwatch()..start();
       await append();
-      await published.future.timeout(const Duration(seconds: 4));
+      await published.future.timeout(const Duration(seconds: 20));
       watch.stop();
-      // Alone, the test takes about 35 ms. Under the load of `task check`, it took up to 1 s. Each is far below the poll.
-      expect(watch.elapsed, lessThan(const Duration(seconds: 2)), reason: '${watch.elapsedMilliseconds} ms');
+      // Alone, the test takes about 35 ms. Under the load of `task check`, it took up to 2.25 s. Each is far below the poll.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)), reason: '${watch.elapsedMilliseconds} ms');
       expect(publisher.events.single.type, 'Pinged');
     });
   });

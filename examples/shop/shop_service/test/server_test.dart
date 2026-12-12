@@ -53,54 +53,59 @@ void main() {
   });
 
   for (final script in ['bin/server.dart', 'bin/relic_server.dart']) {
-    test('$script serves GetProduct, a bad id is a problem, and the admin port has the metrics', () async {
-      final process = await Process.start(
-        Platform.resolvedExecutable,
-        [script],
-        environment: {'PORT': '0', 'SHOP_ADMIN_PORT': '0'},
-      );
-      addTearDown(process.kill);
-      final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
-      final adminLine = lines.firstWhere((line) => line.startsWith('Admin routes on '));
-      final listening = await lines
-          .firstWhere((line) => line.startsWith('Listening on '))
-          .timeout(const Duration(seconds: 60));
-      final url = Uri.parse(listening.substring('Listening on '.length));
-      final admin = Uri.parse((await adminLine).substring('Admin routes on '.length));
+    // Under the load of `task check`, the compile and the start of a server can take more than the default 30 s.
+    test(
+      '$script serves GetProduct, a bad id is a problem, and the admin port has the metrics',
+      timeout: const Timeout(Duration(minutes: 2)),
+      () async {
+        final process = await Process.start(
+          Platform.resolvedExecutable,
+          [script],
+          environment: {'PORT': '0', 'SHOP_ADMIN_PORT': '0'},
+        );
+        addTearDown(process.kill);
+        final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
+        final adminLine = lines.firstWhere((line) => line.startsWith('Admin routes on '));
+        final listening = await lines
+            .firstWhere((line) => line.startsWith('Listening on '))
+            .timeout(const Duration(seconds: 60));
+        final url = Uri.parse(listening.substring('Listening on '.length));
+        final admin = Uri.parse((await adminLine).substring('Admin routes on '.length));
 
-      final (status, type, product) = await getJson(url.resolve('/products/prd_1'));
-      expect((status, type), (200, 'application/json'));
-      expect(product, allOf(containsPair('id', 'prd_1'), containsPair('name', 'Desk lamp')));
+        final (status, type, product) = await getJson(url.resolve('/products/prd_1'));
+        expect((status, type), (200, 'application/json'));
+        expect(product, allOf(containsPair('id', 'prd_1'), containsPair('name', 'Desk lamp')));
 
-      final (badStatus, badType, problem) = await getJson(url.resolve('/products/lamp'));
-      expect((badStatus, badType), (422, 'application/problem+json'));
-      expect(((problem! as Map)['issues'] as List).single, containsPair('pointer', '/path/productId'));
+        final (badStatus, badType, problem) = await getJson(url.resolve('/products/lamp'));
+        expect((badStatus, badType), (422, 'application/problem+json'));
+        expect(((problem! as Map)['issues'] as List).single, containsPair('pointer', '/path/productId'));
 
-      final (docStatus, docType, document) = await getJson(url.resolve('/openapi.json'));
-      expect((docStatus, docType), (200, 'application/json'));
-      expect((document! as Map)['info'], {'title': 'shop_service', 'version': '1'});
-      expect((document as Map)['paths'], contains('/products/{productId}'));
+        final (docStatus, docType, document) = await getJson(url.resolve('/openapi.json'));
+        expect((docStatus, docType), (200, 'application/json'));
+        expect((document! as Map)['info'], {'title': 'shop_service', 'version': '1'});
+        expect((document as Map)['paths'], contains('/products/{productId}'));
 
-      final (pageStatus, pageType, page) = await getText(url.resolve('/openapi'));
-      expect((pageStatus, pageType), (200, 'text/html'));
-      expect(page, allOf(contains('data-document="openapi.json"'), contains('src="openapi/viewer.js"')));
-      final (scriptStatus, scriptType, _) = await getText(url.resolve('/openapi/viewer.js'));
-      expect((scriptStatus, scriptType), (200, 'text/javascript'));
+        final (pageStatus, pageType, page) = await getText(url.resolve('/openapi'));
+        expect((pageStatus, pageType), (200, 'text/html'));
+        expect(page, allOf(contains('data-document="openapi.json"'), contains('src="openapi/viewer.js"')));
+        final (scriptStatus, scriptType, _) = await getText(url.resolve('/openapi/viewer.js'));
+        expect((scriptStatus, scriptType), (200, 'text/javascript'));
 
-      final (metricsStatus, _, metrics) = await getJson(
-        admin.resolve('/_admin/metrics?filter=http.'),
-        token: 'local-admin',
-      );
-      expect(metricsStatus, 200);
-      final timers = (metrics! as Map)['timers'] as Map;
-      expect(timers.keys, contains(startsWith('http.server.request.duration{method=GET,route=/products/:productId')));
-      final (healthStatus, _, _) = await getJson(admin.resolve('/_admin/health'));
-      expect(healthStatus, 200);
-      final client = HttpClient();
-      addTearDown(client.close);
-      final onMainPort = await (await client.getUrl(url.resolve('/_admin/metrics'))).close();
-      expect(onMainPort.statusCode, 404, reason: 'the main port does not serve the admin routes');
-      await onMainPort.drain<void>();
-    });
+        final (metricsStatus, _, metrics) = await getJson(
+          admin.resolve('/_admin/metrics?filter=http.'),
+          token: 'local-admin',
+        );
+        expect(metricsStatus, 200);
+        final timers = (metrics! as Map)['timers'] as Map;
+        expect(timers.keys, contains(startsWith('http.server.request.duration{method=GET,route=/products/:productId')));
+        final (healthStatus, _, _) = await getJson(admin.resolve('/_admin/health'));
+        expect(healthStatus, 200);
+        final client = HttpClient();
+        addTearDown(client.close);
+        final onMainPort = await (await client.getUrl(url.resolve('/_admin/metrics'))).close();
+        expect(onMainPort.statusCode, 404, reason: 'the main port does not serve the admin routes');
+        await onMainPort.drain<void>();
+      },
+    );
   }
 }

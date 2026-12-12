@@ -2,3 +2,5 @@
 tags:
   # The test starts a dart process, or analyzes a real project. Run "dart test -x e2e" for a fast local run.
   e2e:
+    # Under the load of `task check`, a process can take more than the default 30 s to start.
+    timeout: 2x
