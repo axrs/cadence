@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the adapter of a compiled bootstrap in cadence_test
 - feature: move the key of LocalIssuer to LocalIssuerKey
 - feature: replace chains through objects with getters
 - feature: give each class of core a modifier

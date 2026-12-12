@@ -47,6 +47,7 @@ export 'src/after_response_mode.dart';
 export 'src/arbitrary.dart' hide togetherGroups;
 export 'src/arbitrary_invalid.dart' hide invalidInputProblems;
 export 'src/codec_conformance.dart';
+export 'src/compiled_bootstrap_adapter.dart';
 export 'src/contract_diff.dart';
 export 'src/contract_snapshots.dart';
 export 'src/contract_tests.dart';
