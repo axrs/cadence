@@ -38,7 +38,7 @@ lambda:
 ```
 
 `cadence infra export` checks the layout: each name is an endpoint, no endpoint is in two functions, and each route
-has a function. A Lambda authorizer attaches to route keys, so put the public routes in their own function. See
+has a function. A function serves at most one socket endpoint, because a WebSocket API has no path. A Lambda authorizer attaches to route keys, so put the public routes in their own function. See
 [layouts](lambda.md#layouts).
 
 ## Export
@@ -58,6 +58,7 @@ the routes, the jobs or the layout. Do not change the files that it writes.
 | One SQS queue and a dead-letter queue for each job queue | The jobs |
 | One schedule of EventBridge Scheduler for each scheduled job, to the jobs function with `CADENCE_SERVE=jobs` | `ScheduledJob` |
 | The streams and the rate limits of each route | The endpoints |
+| In the JSON only, `webSocketApis`: one WebSocket API for each socket endpoint, with its routes `$connect`, `$default` and `$disconnect`, the function of each route, and `CADENCE_SOCKET_ENDPOINT`. The CDK and Terraform templates do not create it | `Endpoint.socket` |
 
 A cron expression with values for the day of the month and the day of the week cannot be a schedule of EventBridge.
 The command then fails, and names the job.

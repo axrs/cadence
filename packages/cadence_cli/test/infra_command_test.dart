@@ -187,6 +187,10 @@ void main() {
         ]);
       });
 
+      test('an app with no socket endpoint has no WebSocket API', () {
+        expect(export['webSocketApis'], isEmpty);
+      });
+
       test('writes the queues', () {
         expect(export['queues'], [
           {'name': 'reports', 'concurrency': 2, 'visibilityTimeoutSeconds': 900, 'maxReceiveCount': 5},
@@ -203,6 +207,55 @@ void main() {
             'declared': {'cron': '0 3 * * *', 'zone': 'Australia/Brisbane'},
           },
         ]);
+      });
+    });
+
+    group('a socket endpoint', () {
+      Future<int> socketCli(String yaml, List<Map<String, Object?>> sockets) async {
+        await File('${dir.path}/cadence.yaml').writeAsString(yaml);
+        final result = {
+          ...infraResult,
+          'routes': [...infraResult['routes']!, ...sockets],
+        };
+        return runCli(
+          const ['infra', 'export', '--format', 'json'],
+          directory: dir,
+          out: out,
+          err: err,
+          runner: FakeAppRunner(Pass(result)),
+        );
+      }
+
+      Map<String, Object?> socket(String endpoint, String path) => {
+        ..._route(endpoint, 'GET $path'),
+        'socket': true,
+      };
+
+      test('is a WebSocket API, with the function of each route, and not an HTTP route', () async {
+        const yaml = '$shop\nlambda:\n  functions:\n    chat: [Chat]\n    api: "*"\n';
+        expect(await socketCli(yaml, [socket('Chat', '/chat/{room}')]), exitOk);
+        final export = jsonDecode(out.toString()) as Map<String, Object?>;
+        expect(export['webSocketApis'], [
+          {
+            'endpoint': 'Chat',
+            'routeSelectionExpression': r'$request.body.action',
+            'routes': [
+              {'routeKey': r'$connect', 'function': 'chat'},
+              {'routeKey': r'$default', 'function': 'chat'},
+              {'routeKey': r'$disconnect', 'function': 'chat'},
+            ],
+            'authentication': 'required',
+            'queryParameters': ['room'],
+            'environment': {'CADENCE_SOCKET_ENDPOINT': 'Chat'},
+          },
+        ]);
+        final functions = (export['functions']! as List<Object?>).cast<Map<String, Object?>>();
+        expect(functions.first, {'name': 'chat', 'routes': <Object?>[]});
+      });
+
+      test('two socket endpoints in one function give 1', () async {
+        expect(await socketCli(shop, [socket('Chat', '/chat/{room}'), socket('News', '/news')]), exitProblem);
+        expect(err.toString(), contains('the function app serves the socket endpoints Chat and News'));
       });
     });
 

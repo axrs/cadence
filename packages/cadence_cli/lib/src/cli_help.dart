@@ -55,8 +55,9 @@ Commands:
            change. Gives 1 if a change is breaking.
   infra export --format json|cdk|terraform
            Write what the infrastructure needs as JSON: the Lambda functions of lambda.functions with their route
-           keys, authorizer scopes, streams and rate limits; the job queues; and the schedules of EventBridge
-           Scheduler. With cdk or terraform, also write the template that reads the JSON.
+           keys, authorizer scopes, streams and rate limits; a WebSocket API for each socket endpoint; the job
+           queues; and the schedules of EventBridge Scheduler. With cdk or terraform, also write the template that
+           reads the JSON.
            --out <dir>     The folder of the files. The default for cdk and terraform is infra. Without it,
                            json writes to the standard output.
   invoke <event.json>

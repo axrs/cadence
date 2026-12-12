@@ -87,7 +87,7 @@ Compare the contract snapshot of each version with its file at the git reference
 
 ## `cadence infra export --format json|cdk|terraform`
 
-Write what the infrastructure needs as JSON: the Lambda functions of lambda.functions with their route keys, authorizer scopes, streams and rate limits; the job queues; and the schedules of EventBridge Scheduler. With cdk or terraform, also write the template that reads the JSON.
+Write what the infrastructure needs as JSON: the Lambda functions of lambda.functions with their route keys, authorizer scopes, streams and rate limits; a WebSocket API for each socket endpoint; the job queues; and the schedules of EventBridge Scheduler. With cdk or terraform, also write the template that reads the JSON.
 
 | Option | What it does |
 |---|---|
