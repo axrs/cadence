@@ -164,6 +164,7 @@ final class IssueCatalog {
     // The reason stays on the server. The client sees no params.
     AuthenticationInvalid.info.code: (p) => const AuthenticationInvalid(''),
     IdentityUnresolvable.info.code: (p) => const IdentityUnresolvable(),
+    UpgradeRequired.info.code: (p) => const UpgradeRequired(),
     InsufficientScope.info.code: (p) => switch ((_texts(p['required']), _texts(p['granted']))) {
       (final required?, final granted?) => InsufficientScope(required, granted),
       _ => null,

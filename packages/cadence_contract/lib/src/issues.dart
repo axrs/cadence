@@ -132,7 +132,7 @@ final class Issues extends Iterable<Issue> {
   /// 7. `502` and `504`.
   static _Stage _node(IssueKind kind) => switch (kind) {
     Unavailable() => .unavailable,
-    NotImplemented() || MethodNotAllowed() || RateLimited() || QuotaExceeded() => .routing,
+    NotImplemented() || MethodNotAllowed() || RateLimited() || QuotaExceeded() || UpgradeRequired() => .routing,
     VersionRequired() || UnsupportedVersion() || VersionConflict() || VersionRetired() => .version,
     CrossSiteRequest() || AuthenticationRequired() => .authentication,
     AuthenticationInvalid() || InsufficientUserAuthentication() => .authentication,

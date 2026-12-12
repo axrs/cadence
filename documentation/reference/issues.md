@@ -68,6 +68,7 @@ An internal kind goes to the logs only. The client gets `cadence.internal` with 
 | `cadence.unregistered_effect` (internal) | 500 | `UnregisteredEffect` | `type` | internal | The code recorded an effect of a `type` that has no route in the effect registry. |
 | `cadence.unsupported_media_type` | 415 | `UnsupportedMediaType` | `received?`, `supported` | header | A body with a media type that the endpoint does not accept. |
 | `cadence.unsupported_version` | 400 | `UnsupportedVersion` | `requested`, `supported` | header | The app does not know the `requested` version. |
+| `cadence.upgrade_required` | 426 | `UpgradeRequired` | None | header | A request to a socket endpoint that does not ask for the upgrade to a WebSocket (`426`). |
 | `cadence.upstream_failed` | 502 | `UpstreamFailed` | `service`, `upstreamStatus?` | upstream | A call to the `service` failed. |
 | `cadence.upstream_timeout` | 504 | `UpstreamTimedOut` | `service` | upstream | A call to the `service` did not complete in time. |
 | `cadence.upstream_unavailable` | 503 | `UpstreamUnavailable` | `service`, `retryAfter?` | upstream | The `service` cannot accept calls now: it gave `429` or `503`, or a circuit breaker stops the calls to it. |

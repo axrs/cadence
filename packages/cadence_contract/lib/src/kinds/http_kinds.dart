@@ -210,6 +210,26 @@ final class MethodNotAllowed extends IssueKind {
   Map<String, Object?> get params => {'method': method, 'allowed': allowed};
 }
 
+/// A request to a socket endpoint that does not ask for the upgrade to a WebSocket (`426`).
+///
+/// The client must send `GET` with the headers `Upgrade: websocket` and `Connection: Upgrade`.
+final class UpgradeRequired extends IssueKind {
+  /// Makes the kind.
+  const UpgradeRequired();
+
+  /// The public description of this kind.
+  static const info = IssueInfo<UpgradeRequired>('cadence.upgrade_required', status: 426);
+
+  @override
+  IssueInfo<UpgradeRequired> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => .header;
+
+  @override
+  Map<String, Object?> get params => const {};
+}
+
 /// The base of the kinds for the authentication and the permissions of the caller. The source is auth.
 sealed class _AccessKind extends IssueKind {
   const _AccessKind();

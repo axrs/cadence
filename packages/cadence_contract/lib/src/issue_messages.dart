@@ -37,6 +37,7 @@ base class EnglishIssueMessages implements IssueMessages {
     UnsupportedMediaType(received: null) => 'A media type is required',
     UnsupportedMediaType(:final received?) => 'The media type $received is not supported',
     NotAcceptable() => 'No media type in the Accept header is available',
+    UpgradeRequired() => 'The endpoint is a WebSocket. Send the request with the header Upgrade: websocket',
     NotImplemented(:final method) => 'The method $method is not implemented',
     MethodNotAllowed(:final method, :final allowed) => 'The method $method is not allowed. Use ${allowed.join(', ')}',
     AuthenticationRequired() => 'Authentication is required',
@@ -47,8 +48,7 @@ base class EnglishIssueMessages implements IssueMessages {
     InsufficientScope(:final required) => 'Requires the scope ${required.join(', ')}',
     Forbidden(permission: null) => 'You do not have permission',
     Forbidden(:final permission?) => 'Requires the permission $permission',
-    PaymentRequired(plan: null) => 'A payment is required',
-    PaymentRequired(:final plan?) => 'Requires the $plan plan',
+    PaymentRequired(:final plan) => plan == null ? 'A payment is required' : 'Requires the $plan plan',
     CrossSiteRequest() => 'A page of another site cannot send this request',
     RateLimited(:final retryAfter) => 'Too many requests. Try again in ${_count(wholeSeconds(retryAfter), 'second')}',
     QuotaExceeded(:final policy, :final resetsAt) =>

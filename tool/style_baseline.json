@@ -232,7 +232,7 @@
   },
   "packages/cadence_contract/lib/src/message_key.dart": {
     "_keyOf": {
-      "function-length": 102
+      "function-length": 101
     }
   },
   "packages/cadence_contract/lib/src/request/request_describer.dart": {

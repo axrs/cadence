@@ -10,6 +10,7 @@ final class Handled {
     this.effects = const [],
     this.streamed = false,
     this.writeTimeout,
+    this.socket,
   });
 
   /// The response.
@@ -40,6 +41,12 @@ final class Handled {
   /// closes the connection if the client does not read for this time.
   final Duration? writeTimeout;
 
+  /// The connection of an accepted open of a WebSocket, or `null`.
+  ///
+  /// If the value is not `null`, the response is `101`. The adapter upgrades the socket, and gives each message and
+  /// the close to the engine with the id of the connection.
+  final SocketConnection? socket;
+
   /// This result with the header [name] added to the response. If [replace] is `true`, the value replaces each
   /// value of the header.
   Handled withHeader(String name, String value, {bool replace = false}) => .new(
@@ -53,6 +60,7 @@ final class Handled {
     effects: effects,
     streamed: streamed,
     writeTimeout: writeTimeout,
+    socket: socket,
   );
 
   /// This result with the [effects].
@@ -63,6 +71,18 @@ final class Handled {
     effects: effects,
     streamed: streamed,
     writeTimeout: writeTimeout,
+    socket: socket,
+  );
+
+  /// This result with the connection [socket] of an open, or with no connection.
+  Handled withSocket(SocketConnection? socket) => .new(
+    response,
+    trace,
+    afterResponse: afterResponse,
+    effects: effects,
+    streamed: streamed,
+    writeTimeout: writeTimeout,
+    socket: socket,
   );
 
   /// This result with the write timeout [limit].
@@ -73,6 +93,7 @@ final class Handled {
     effects: effects,
     streamed: streamed,
     writeTimeout: limit,
+    socket: socket,
   );
 }
 

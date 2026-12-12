@@ -22,6 +22,7 @@ final class _Build<R, D> {
     required this.idempotency,
     required this.security,
     required this.namespace,
+    required this.sockets,
   });
 
   final List<Route<Object?, D>> routes;
@@ -40,6 +41,7 @@ final class _Build<R, D> {
   final IdempotencyKeys<D> idempotency;
   final SecurityPolicy security;
   final String namespace;
+  final Sockets sockets;
 
   // Read each function through a method of its group. A direct read throws if Dart inferred `D` wider than the
   // type of the function, for example `Object?` (B2-2).
@@ -108,6 +110,7 @@ final class _Build<R, D> {
     ..._checkSecurity(security, routes),
     ..._devRouteIssues(),
     ..._codecIssues(),
+    ..._socketIssues(),
   ];
 
   /// Adds the job of the outbox relay to [registry], if the app has a relay, jobs, a job store, an outbox and a work.

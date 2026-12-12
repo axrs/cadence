@@ -18,6 +18,7 @@ final class RequestMeta {
     this.clientIp,
     this.raw,
     this.mountPath = '',
+    this.connectionId,
   });
 
   /// The id of the request: the Lambda request id, or an id that the adapter made.
@@ -50,6 +51,12 @@ final class RequestMeta {
   /// starts with `/` and does not end with `/`.
   final String mountPath;
 
+  /// The id of the WebSocket connection that the runtime gave, or `null`.
+  ///
+  /// On AWS Lambda, API Gateway gives the id of the connection with the open. On a server, the value is `null`, and
+  /// the engine makes the id of a new connection.
+  final String? connectionId;
+
   /// Gives these facts with the request id [requestId].
   RequestMeta withRequestId(String requestId) => _copy(requestId: requestId);
 
@@ -68,6 +75,7 @@ final class RequestMeta {
     clientIp: clientIp,
     raw: raw,
     mountPath: mountPath,
+    connectionId: connectionId,
   );
 }
 

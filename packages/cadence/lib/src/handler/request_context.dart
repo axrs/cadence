@@ -8,6 +8,7 @@ import '../effect/effects.dart';
 import '../flags/flag_source.dart';
 import '../http/headers.dart';
 import '../http/request_id.dart';
+import '../socket/connection.dart';
 import '../support/circuit_breaker.dart';
 import '../support/clock.dart';
 import '../telemetry/logger.dart';
@@ -35,6 +36,7 @@ final class RequestContext {
     TraceRecorder? trace,
     Logger? logger,
     this.flags = RequestFlags.fallbacks,
+    this.connectionId,
   }) : effects = effects ?? Effects(),
        trace = trace?.span ?? SpanContext.of(null),
        _trace = trace,
@@ -73,6 +75,11 @@ final class RequestContext {
   ///
   /// If you make a context with no flags, each flag has its fallback.
   final RequestFlags flags;
+
+  /// The id of the WebSocket connection that this request opens, or `null` if the endpoint is not a socket.
+  ///
+  /// `SocketHandler.onOpen` can send a first message to it with `ctx.effects.send`.
+  final ConnectionId? connectionId;
 
   /// The logger of the request.
   ///

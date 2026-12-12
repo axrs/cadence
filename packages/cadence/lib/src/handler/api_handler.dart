@@ -11,8 +11,8 @@ import 'request_context.dart';
 
 /// The handler of an endpoint. [I] is the incoming value that the contract of the endpoint parses.
 ///
-/// The class is sealed, so the engine can examine each kind of handler. An app extends [ActionHandler]. A handler
-/// for one resource with a `load` step comes later.
+/// The class is sealed, so the engine can examine each kind of handler. An app extends [ActionHandler],
+/// [ResourceHandler] or [SocketHandler].
 ///
 /// The engine calls the gates after the incoming contract parsed the request, in this sequence:
 ///
@@ -99,4 +99,23 @@ abstract base class ResourceHandler<I, R> extends ApiHandler<I> {
   ///
   /// Override this method to make the resource, for example for a `PUT` that creates.
   Future<Reply> handleMissing(I incoming, RequestContext ctx) async => Reply.fail(const NotFound('resource'));
+}
+
+/// A handler for a WebSocket endpoint of `Endpoint.socket`.
+///
+/// [I] is the incoming value of the open request. [In] is a message of the client, and [Out] is a message of the
+/// server. The engine runs the open, each message and the close each in its own unit of work. Thus the handler keeps
+/// no state in memory. It keeps the state of a connection in the Data that [onOpen] gives.
+///
+/// The open goes through the decision diagram. The gates [ensureAuthorized] and [ensurePaid] run before [onOpen].
+abstract base class SocketHandler<I, In, Out> extends ApiHandler<I> {
+  /// Makes the handler.
+  const SocketHandler();
+
+  /// Accepts or refuses the open of a socket. The default accepts, with no Data.
+  ///
+  /// The method runs in the work of the open request. `ctx.connectionId` is the id of the new connection, so the
+  /// method can record a first message. A `Pass` gives the Data that the engine keeps with the connection. A `Fail`
+  /// gives the normal problem response, and the client gets no socket. Do not throw.
+  Future<Checked<Map<String, Object?>>> onOpen(I incoming, RequestContext ctx) async => const Pass({});
 }

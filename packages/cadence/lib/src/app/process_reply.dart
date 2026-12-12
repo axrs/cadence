@@ -26,7 +26,34 @@ extension _ReplySteps<R, D> on _Process<R, D> {
         return null;
       case final ResourceHandler<Object?, Object?> resource:
         return _retrieveHalt(resource);
+      case final SocketHandler<Object?, Object?, Object?> socket:
+        return _openHalt(socket);
     }
+  }
+
+  /// Opens a socket: checks the upgrade, runs `onOpen`, and makes the connection.
+  ///
+  /// The reply is `101`. The engine stores the connection after the answer, only if the final response is `101`.
+  /// Thus a rollback or a change of the response leaves no connection in the store.
+  Future<Handled?> _openHalt(SocketHandler<Object?, Object?, Object?> handler) async {
+    if (!_asksUpgrade(request)) return gate.halt(.handle, .fail, Issues.single(const UpgradeRequired()));
+    final Map<String, Object?> data;
+    switch (await handler.onOpen(content.incoming, ctx)) {
+      case Fail(:final issues):
+        return gate.halt(.handle, .fail, issues);
+      case Pass(:final value):
+        data = value;
+    }
+    connection = SocketConnection.of(
+      ctx.connectionId!,
+      endpoint: endpoint.name,
+      openedAt: app.clock.now(),
+      identity: identity,
+      data: data,
+    );
+    trace.note('socket.connection', connection.id);
+    replied = _repliedBy(.handle, Reply.status(101, Payload.empty));
+    return null;
   }
 
   /// The RETRIEVE phase: loads the resource, and runs the handler of the result.
@@ -190,6 +217,7 @@ extension _ReplySteps<R, D> on _Process<R, D> {
       response,
       trace.finish(status: response.status, terminalNode: ok ? terminal : .toContent),
       streamed: encoded.streamed,
+      socket: handler is SocketHandler && response.status == 101 ? connection : null,
     );
   }
 }

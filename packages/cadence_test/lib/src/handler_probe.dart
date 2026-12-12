@@ -64,7 +64,8 @@ final class HandlerProbe<I> {
   ///
   /// For an `ActionHandler`, [run] calls `handle`. For a `ResourceHandler`, [run] calls `load`, and then
   /// `handleFound` or `handleMissing` as the engine does. Each other `Lookup` gives the reply of the engine, for
-  /// example `Reply.moved` or `Reply.fail` with `Gone`. [run] does not call `ensureAuthorizedFor`.
+  /// example `Reply.moved` or `Reply.fail` with `Gone`. [run] does not call `ensureAuthorizedFor`. For a
+  /// `SocketHandler`, [run] calls `onOpen`: a `Pass` gives `101`, and a `Fail` gives the rejection.
   ///
   /// The context has the [identity] and the [headers]. Its request id is `run_1`, `run_2` and so on. The context
   /// has no trace, and the probe keeps it in [lastContext].
@@ -81,8 +82,18 @@ final class HandlerProbe<I> {
     return switch (handler) {
       final ActionHandler<I> action => action.handle(incoming, ctx),
       final ResourceHandler<Object?, Object?> resource => _retrieve(resource, incoming, ctx),
+      final SocketHandler<Object?, Object?, Object?> socket => _open(socket, incoming, ctx),
     };
   }
+
+  static Future<Reply> _open(
+    SocketHandler<Object?, Object?, Object?> handler,
+    Object? incoming,
+    RequestContext ctx,
+  ) async => switch (await handler.onOpen(incoming, ctx)) {
+    Pass() => Reply.status(101, Payload.empty),
+    Fail(:final issues) => Reply.reject(issues),
+  };
 
   static Future<Reply> _retrieve(
     ResourceHandler<Object?, Object?> handler,

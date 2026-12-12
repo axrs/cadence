@@ -49,6 +49,7 @@ final class _Process<R, D> {
     trace: trace,
     logger: app._requestLogger(request, endpoint: endpoint, version: exchange.version),
     flags: flags,
+    connectionId: endpoint.isSocket ? ConnectionId(request.meta.connectionId ?? ulid()) : null,
   );
 
   /// Runs the phases in sequence, and stops at the first step that gives a `Handled`.
@@ -289,6 +290,9 @@ final class _Process<R, D> {
 
   /// The reply of the handler, with its nodes and validators. See [_Replied].
   late final _Replied replied;
+
+  /// The connection that a socket handler opened. Only the open of a socket sets it.
+  late final SocketConnection connection;
 
   /// The reply to send: the [replied] reply, with the signed cursors of a page.
   late final Reply sent;

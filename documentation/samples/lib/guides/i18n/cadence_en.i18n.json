@@ -17,6 +17,7 @@
   "mediaTypeRequired": "A media type is required",
   "unsupportedMediaType": "The media type {received} is not supported",
   "notAcceptable": "No media type in the Accept header is available",
+  "upgradeRequired": "The endpoint is a WebSocket. Send the request with the header Upgrade: websocket",
   "notImplemented": "The method {method} is not implemented",
   "methodNotAllowed": "The method {method} is not allowed. Use {allowed}",
   "authenticationRequired": "Authentication is required",

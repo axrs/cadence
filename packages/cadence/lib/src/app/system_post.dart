@@ -59,6 +59,7 @@ extension _PostSteps<R, D> on App<R, D> {
       handled.trace,
       afterResponse: handled.afterResponse,
       effects: handled.effects,
+      socket: handled.socket,
     );
   }
 
@@ -115,6 +116,7 @@ extension _PostSteps<R, D> on App<R, D> {
       afterResponse: handled.afterResponse,
       effects: handled.effects,
       streamed: handled.streamed,
+      socket: handled.socket,
     );
   }
 

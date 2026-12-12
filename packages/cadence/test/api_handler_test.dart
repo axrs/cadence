@@ -70,6 +70,7 @@ void main() {
       String kind(ApiHandler<String> handler) => switch (handler) {
         ActionHandler<String>() => 'action',
         ResourceHandler<Object?, Object?>() => 'resource',
+        SocketHandler<Object?, Object?, Object?>() => 'socket',
       };
       expect(kind(const GetOrderHandler()), 'action');
     });

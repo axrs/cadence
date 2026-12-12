@@ -252,6 +252,10 @@ Handled _retryWhenInProgress(Handled rejected, Issues issues) {
 /// - `validators`: the validators of a found resource.
 typedef _Replied = ({Reply reply, Node node, Node terminal, Headers validators});
 
+/// Whether the [request] asks for the upgrade to a WebSocket, with the header `Upgrade: websocket`.
+bool _asksUpgrade(RawRequest request) =>
+    (request.header('upgrade') ?? '').split(',').any((value) => value.trim().toLowerCase() == 'websocket');
+
 /// Gives the [_Replied] of [reply], which the [node] made.
 _Replied _repliedBy(Node node, Reply reply, {Node terminal = .toContent, Headers validators = const .empty()}) =>
     (reply: reply, node: node, terminal: terminal, validators: validators);

@@ -16,6 +16,7 @@ import '../effect/effect_registry.dart';
 import '../effect/effect_settler.dart';
 import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
+import '../effect/ulid.dart';
 import '../flags/flag_source.dart';
 import '../handler/api_handler.dart';
 import '../handler/lookup.dart';
@@ -59,6 +60,8 @@ import '../route/endpoint_issues.dart';
 import '../route/path_template.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
+import '../socket/connection.dart';
+import '../socket/sockets.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
@@ -167,6 +170,7 @@ final class App<R, D> {
   ///   built-in outbox route of `EnqueueJob`. Then the app needs a [work], an outbox store and a job store.
   /// - [operations]: gives the store of the long-running operations from the dependencies of a work. A handler that
   ///   calls `ctx.effects.startOperation` needs it. The engine adds the pending operation in the work.
+  /// - [sockets]: the store of the open WebSocket connections. An app with a socket endpoint needs it.
   ///
   /// These settings control the requests and the responses:
   ///
@@ -227,6 +231,7 @@ final class App<R, D> {
     String namespace = Problem.defaultNamespace,
     FlagSource? flags,
     OperationStore Function(D deps)? operations,
+    Sockets sockets = const Sockets(),
   }) {
     final b = _Build<R, D>(
       routes: routes,
@@ -245,6 +250,7 @@ final class App<R, D> {
       idempotency: idempotency,
       security: security,
       namespace: namespace,
+      sockets: sockets,
     );
     final startup = StartupIssues()..addAll(b.issues());
     return startup.finish(
@@ -272,9 +278,7 @@ final class App<R, D> {
           encoder: b.encoderWith(system, outgoing: outgoing, languages: languages),
           observability: observability.withNamespace(namespace),
           interceptors: List.unmodifiable(interceptors),
-          messages: languages.messages,
-          languages: Map.unmodifiable(languages.others),
-          defaultLanguage: languages.defaultLanguage,
+          languages: languages,
           paging: paging,
           rateLimits: rateLimits,
           rateStore: rateLimits.store ?? InMemoryRateLimitStore(),
@@ -283,6 +287,7 @@ final class App<R, D> {
           flags: flags,
           operationsBuilder: operations,
           maxEffects: effects.maxEffects,
+          connections: sockets.store,
         ),
         b.table.valueOrNull!,
       ),
@@ -363,6 +368,9 @@ final class App<R, D> {
 
   /// The source of the feature flags, or `null`. `App.build(flags:)` gives it.
   FlagSource? get flags => _parts.flags;
+
+  /// Keeps the state of the open WebSocket connections, or `null`. `App.build(sockets:)` gives it.
+  ConnectionStore? get connections => _parts.connections;
 
   /// Gives the store of the long-running operations, or `null`. `App.build(operations:)` gives it.
   OperationStore Function(D deps)? get operationsBuilder => _parts.operationsBuilder;

@@ -126,7 +126,11 @@ final class _Attempt<R, D> {
       fixesMediaType: response.body.fixesMediaType,
     );
     return _Settled(
-      Handled(RawResponse(status: response.status, headers: response.headers, body: body), handled.trace),
+      Handled(
+        RawResponse(status: response.status, headers: response.headers, body: body),
+        handled.trace,
+        socket: handled.socket,
+      ),
     );
   }
 
@@ -219,6 +223,7 @@ final class _Attempt<R, D> {
       trace.finish(status: result.status, terminalNode: result.terminalNode),
       afterResponse: _afterResponse(settled, unit),
       effects: settled.effects,
+      socket: settled.handled.socket,
     );
     return (handled, !committed && _isConcurrentUpdate(_issuesOf(result)));
   }

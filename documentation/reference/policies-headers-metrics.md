@@ -186,6 +186,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `sunset` | Response | The date after which the version or the field stops |
 | `traceparent` | Request | The W3C trace of the caller. The spans of the request join it |
 | `tracestate` | Request | The W3C data of the vendors of the trace. `ctx.trace` keeps it for the outbound calls |
+| `upgrade` | Request | `websocket` opens a socket endpoint. A `GET` with no upgrade gets `426` |
 | `vary` | Response | The request headers that changed the response |
 | `www-authenticate` | Response | The scheme of the authentication, with `401` |
 | `x-content-type-options` | Response | From `SecurityPolicy` |

@@ -96,7 +96,23 @@ extension _HandleSteps<R, D> on App<R, D> {
     final result = _freeSlots(request, trace, posted);
     _logSummary(request, result);
     final kept = _keepTrace(request, _measure(request, result));
-    return kept.withWriteTimeout(_writeTimeouts[kept.trace.endpoint] ?? _writeTimeout);
+    final stored = await _storedSocket(request, trace, kept);
+    return stored.withWriteTimeout(_writeTimeouts[stored.trace.endpoint] ?? _writeTimeout);
+  }
+
+  /// Stores the connection of an accepted open of a socket, and gives [handled].
+  ///
+  /// If the final response is not `101`, gives [handled] with no connection. If the store fails, gives the
+  /// response of the safety net, so the adapter does not upgrade the socket.
+  Future<Handled> _storedSocket(RawRequest request, TraceRecorder trace, Handled handled) async {
+    final (socket, store) = (handled.socket, connections);
+    if (socket == null || store == null) return handled;
+    if (handled.response.status != 101) return handled.withSocket(null);
+    if ((await store.put(socket)).issuesOrNull case final issues?) {
+      final error = StateError('the store of the connections failed: ${_logger.redaction.codes(issues)}');
+      return _safetyNet(request, trace, error, stackTrace: .current);
+    }
+    return handled;
   }
 
   /// Gives the [handled] response after the post steps. If a post step throws, gives the response without the post

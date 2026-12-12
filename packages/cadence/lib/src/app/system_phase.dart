@@ -20,6 +20,7 @@ Handled _withAfterResponse(Handled result, Future<void> Function() afterResponse
   effects: result.effects,
   streamed: result.streamed,
   afterResponse: afterResponse,
+  socket: result.socket,
 );
 
 extension _SystemPhase<R, D> on App<R, D> {
@@ -258,6 +259,7 @@ Handled _interceptedHandled(TraceRecorder trace, RawResponse response, Handled? 
         trace.finish(status: response.status, terminalNode: handled.trace.terminalNode),
         afterResponse: handled.afterResponse,
         effects: handled.effects,
+        socket: handled.socket,
       );
   }
 }

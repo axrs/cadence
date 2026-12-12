@@ -86,6 +86,7 @@ Handled _withResponse(Handled result, RawResponse response) => Handled(
   effects: result.effects,
   streamed: result.streamed,
   writeTimeout: result.writeTimeout,
+  socket: result.socket,
 );
 
 /// The steps of [App] that apply the rate limits and the concurrency limits.

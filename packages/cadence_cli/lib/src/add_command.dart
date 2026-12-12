@@ -187,4 +187,11 @@ Future<String?> dependenciesType(Directory directory, String package) async {
 
 /// The classes of `cadence` with a name that ends with `Handler`. A job named `Job` gets the class `JobHandler`, the
 /// same as a class of cadence, so the command refuses such a name.
-const cadenceHandlerClasses = {'ActionHandler', 'ApiHandler', 'JobHandler', 'OutboxRelayHandler', 'ResourceHandler'};
+const cadenceHandlerClasses = {
+  'ActionHandler',
+  'ApiHandler',
+  'JobHandler',
+  'OutboxRelayHandler',
+  'ResourceHandler',
+  'SocketHandler',
+};

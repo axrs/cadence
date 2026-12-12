@@ -31,9 +31,7 @@ final class _AppParts<R, D> {
     required this.encoder,
     required this.observability,
     required this.interceptors,
-    required this.messages,
-    required this.languages,
-    required this.defaultLanguage,
+    required Languages languages,
     required this.paging,
     required this.rateLimits,
     required this.rateStore,
@@ -42,7 +40,10 @@ final class _AppParts<R, D> {
     required this.flags,
     required this.operationsBuilder,
     required this.maxEffects,
-  });
+    required this.connections,
+  }) : messages = languages.messages,
+       languages = Map.unmodifiable(languages.others),
+       defaultLanguage = languages.defaultLanguage;
 
   final R root;
   final UnitOfWork<R, D>? work;
@@ -77,4 +78,5 @@ final class _AppParts<R, D> {
   final FlagSource? flags;
   final OperationStore Function(D deps)? operationsBuilder;
   final int maxEffects;
+  final ConnectionStore? connections;
 }

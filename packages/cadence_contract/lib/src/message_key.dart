@@ -63,6 +63,7 @@ MessageKey _keyOf(IssueKind kind) => switch (kind) {
   UnsupportedMediaType(received: null) => const .new('mediaTypeRequired'),
   UnsupportedMediaType(:final received?) => _key('unsupportedMediaType', {'received': received}),
   NotAcceptable() => const .new('notAcceptable'),
+  UpgradeRequired() => const .new('upgradeRequired'),
   NotImplemented(:final method) => _key('notImplemented', {'method': method}),
   MethodNotAllowed(:final method, :final allowed) => _key('methodNotAllowed', {
     'method': method,
@@ -70,9 +71,7 @@ MessageKey _keyOf(IssueKind kind) => switch (kind) {
   }),
   AuthenticationRequired() => const .new('authenticationRequired'),
   AuthenticationInvalid() => const .new('authenticationInvalid'),
-  InsufficientUserAuthentication(:final maxAge) => _key('insufficientUserAuthentication', {
-    'n': maxAge.inSeconds,
-  }),
+  InsufficientUserAuthentication(:final maxAge) => _key('insufficientUserAuthentication', {'n': maxAge.inSeconds}),
   IdentityUnresolvable() => const .new('identityUnresolvable'),
   InsufficientScope(:final required) => _key('insufficientScope', {'required': required.join(', ')}),
   Forbidden(permission: null) => const .new('forbidden'),
@@ -199,6 +198,7 @@ const Map<String, Object> englishMessageTemplates = {
   'mediaTypeRequired': 'A media type is required',
   'unsupportedMediaType': 'The media type {received} is not supported',
   'notAcceptable': 'No media type in the Accept header is available',
+  'upgradeRequired': 'The endpoint is a WebSocket. Send the request with the header Upgrade: websocket',
   'notImplemented': 'The method {method} is not implemented',
   'methodNotAllowed': 'The method {method} is not allowed. Use {allowed}',
   'authenticationRequired': 'Authentication is required',
