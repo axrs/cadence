@@ -61,6 +61,8 @@ import '../route/path_template.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
 import '../socket/connection.dart';
+import '../socket/socket_effects.dart';
+import '../socket/socket_sender.dart';
 import '../socket/sockets.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
@@ -170,7 +172,8 @@ final class App<R, D> {
   ///   built-in outbox route of `EnqueueJob`. Then the app needs a [work], an outbox store and a job store.
   /// - [operations]: gives the store of the long-running operations from the dependencies of a work. A handler that
   ///   calls `ctx.effects.startOperation` needs it. The engine adds the pending operation in the work.
-  /// - [sockets]: the store of the open WebSocket connections. An app with a socket endpoint needs it.
+  /// - [sockets]: the store of the open WebSocket connections, and the sender of their messages. An app with a socket
+  ///   endpoint needs both.
   ///
   /// These settings control the requests and the responses:
   ///
@@ -287,7 +290,7 @@ final class App<R, D> {
           flags: flags,
           operationsBuilder: operations,
           maxEffects: effects.maxEffects,
-          connections: sockets.store,
+          sockets: sockets,
         ),
         b.table.valueOrNull!,
       ),
@@ -370,7 +373,10 @@ final class App<R, D> {
   FlagSource? get flags => _parts.flags;
 
   /// Keeps the state of the open WebSocket connections, or `null`. `App.build(sockets:)` gives it.
-  ConnectionStore? get connections => _parts.connections;
+  ConnectionStore? get connections => _parts.sockets.store;
+
+  /// Sends the messages of the effects to the open sockets, or `null`. `App.build(sockets:)` gives it.
+  SocketSender? get socketSender => _parts.sockets.sender;
 
   /// Gives the store of the long-running operations, or `null`. `App.build(operations:)` gives it.
   OperationStore Function(D deps)? get operationsBuilder => _parts.operationsBuilder;

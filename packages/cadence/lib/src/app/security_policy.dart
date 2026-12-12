@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../socket/socket_limits.dart';
 import 'cors.dart';
 import 'cross_site.dart';
 
@@ -47,6 +48,7 @@ enum Environment {
 /// | [timeouts] | `504` for `Timeouts.request`. `Endpoint.timeouts` replaces each field for one endpoint. |
 /// | [inFlight] | `503` with `Retry-After`, before the interceptors and the unit of work. |
 /// | [allowDotSegments] | `400` with `Malformed` at the path, for a path with a dot segment such as `..`. |
+/// | [sockets] | An `error` message, or a close of the socket. See `SocketLimits`. |
 final class RequestLimits {
   /// Makes the limits. Each limit has a default.
   const RequestLimits.standard({
@@ -62,6 +64,7 @@ final class RequestLimits {
     this.inFlight,
     this.inFlightRetryAfter = const Duration(seconds: 1),
     this.allowDotSegments = false,
+    this.sockets = const SocketLimits(),
   });
 
   /// The maximum length of the path and the query, in characters of their encoded form.
@@ -124,6 +127,9 @@ final class RequestLimits {
   /// `/files/../admin` arrives at the engine as `/admin`. The engine sees `...` and more dots, and a dot segment
   /// next to a backslash, `%5C` or `%2F`.
   final bool allowDotSegments;
+
+  /// The limits of the WebSocket connections.
+  final SocketLimits sockets;
 
   @override
   String toString() => 'RequestLimits(uri: $uriLength, headers: $headerBytes, body: $bodyBytes)';

@@ -51,14 +51,22 @@ final class _Build<R, D> {
 
   late final Checked<RouteTable<D>> table = RouteTable.build(routes);
 
-  /// The effect routes of the app. If the app has jobs and a job store, the built-in route of `EnqueueJob` is added.
-  late final EffectRegistry<D> allEffects = switch (jobStore) {
-    final store? when jobs.registry.jobs.isNotEmpty => EffectRegistry<D>([
-      ...effects.registry.routes,
-      enqueueJobRoute(jobs.registry, store),
-    ]),
-    _ => effects.registry,
-  };
+  /// The effect routes of the app, with the built-in routes.
+  ///
+  /// If the app has jobs and a job store, the route of `EnqueueJob` is added. If the app has a sender of the sockets,
+  /// the routes of `SocketSend` and `SocketClose` are added.
+  late final EffectRegistry<D> allEffects = _withBuiltIn(effects.registry);
+
+  EffectRegistry<D> _withBuiltIn(EffectRegistry<D> registry) {
+    final (store, sender) = (jobStore, sockets.sender);
+    final enqueue = store != null && jobs.registry.jobs.isNotEmpty;
+    if (!enqueue && sender == null) return registry;
+    return EffectRegistry<D>([
+      ...registry.routes,
+      if (enqueue) enqueueJobRoute(jobs.registry, store),
+      if (sender != null) ...socketEffectRoutes<D>(sender),
+    ]);
+  }
 
   /// The jobs of the app, with the job of the outbox relay if the app has one.
   late final JobRegistry<D> jobRegistry = _withRelay(jobs.registry);

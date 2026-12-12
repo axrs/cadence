@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: read the messages of a socket and send messages as effects
 - feature: run the open of a socket through the decision diagram
 - feature: declare a socket endpoint with its message contracts
 - feature: rename each public parse that gives null to tryParse

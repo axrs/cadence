@@ -1,0 +1,188 @@
+part of 'socket_runner.dart';
+
+/// The connection of a call, and the route of its endpoint.
+typedef _Target<D> = ({SocketConnection connection, Route<Object?, D> route});
+
+/// The body of a call in a unit of work.
+typedef _Body = Future<Checked<void>> Function(SocketHandler<Object?, Object?, Object?> handler, SocketContext ctx);
+
+/// One message or one close of a socket.
+final class _SocketCall<R, D> {
+  _SocketCall(this.runner, this.kind, this.id) : started = runner.app.clock.now();
+
+  final SocketRunner<R, D> runner;
+  final String kind;
+  final ConnectionId id;
+  final DateTime started;
+  final String callId = ulid();
+  final SpanContext span = SpanContext.of(null);
+
+  App<R, D> get app => runner.app;
+
+  /// Finds the connection and its route. Gives `null` if the store has no such connection.
+  Future<Checked<_Target<D>?>> find() async {
+    final store = app.connections;
+    if (store == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'sockets' / 'store'));
+    return switch (await _guard(() => store.find(id))) {
+      Pass(value: final connection?) => _routeOf(connection),
+      Pass(value: null) => const Pass(null),
+      Fail(:final issues) => Fail(issues),
+    };
+  }
+
+  Checked<_Target<D>?> _routeOf(SocketConnection connection) {
+    for (final route in app.routes) {
+      if (route.endpoint.isSocket && route.endpoint.name == connection.endpoint) {
+        return Pass((connection: connection, route: route));
+      }
+    }
+    return Fail(Issues.single(NotFound('endpoint ${connection.endpoint}')));
+  }
+
+  Fail<void> notOpen() =>
+      Fail(Issues.single(const NotFound('connection'), hint: Because('The connection $id is not open.')));
+
+  /// Reads the [text] with the `In` contract, then runs the handler.
+  Future<Checked<void>> runMessage(_Target<D> target, String text) async => switch (_read(target, text)) {
+    Pass(value: final message) => await inWork(target, (handler, ctx) => _onMessage(handler, ctx, message)),
+    Fail(:final issues) => Fail(issues),
+  };
+
+  Checked<Object?> _read(_Target<D> target, String text) {
+    final limit = app.security.limits.sockets.messageBytes;
+    if (utf8.encode(text).length > limit) return Fail(Issues.single(PayloadTooLarge(limit)));
+    final Object? data;
+    try {
+      data = jsonDecode(text);
+    } on FormatException catch (error) {
+      return Fail(Issues.single(Malformed('json', offset: error.offset)));
+    }
+    return target.route.endpoint.socket!.incoming.parse(data);
+  }
+
+  /// Runs the [body] in a new unit of work, commits, and sends the effects after the commit.
+  Future<Checked<void>> inWork(_Target<D> target, _Body body) => _guard(() async {
+    final work = app.work;
+    if (work == null || work is NoUnitOfWork) return _unbound(target, body);
+    final begun = await work.begin(app.root, requestId: callId);
+    if (begun case Fail(:final issues)) return Fail(issues);
+    final opened = begun.valueOrNull!;
+    final effects = Effects(clock: app.clock.now);
+    final ran = await Work.runIn(opened, () => _run(target, (opened.deps, effects), body));
+    if (ran is Fail<void>) {
+      await opened.rollback();
+      return ran;
+    }
+    if (await opened.commit() case Fail(:final issues)) return Fail(issues);
+    await _deliver(target, effects.records);
+    return Checked.ok;
+  });
+
+  Future<Checked<void>> _unbound(_Target<D> target, _Body body) async {
+    final make = app.unbound;
+    if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
+    final effects = Effects(clock: app.clock.now);
+    final ran = await _run(target, (make(app.root), effects), body);
+    if (ran case Pass()) await _deliver(target, effects.records);
+    return ran;
+  }
+
+  /// Calls the handler, then checks the effects and appends the effects of the outbox.
+  Future<Checked<void>> _run(_Target<D> target, (D, Effects) made, _Body body) async {
+    final (deps, effects) = made;
+    final handler = target.route.create(deps);
+    if (handler is! SocketHandler<Object?, Object?, Object?>) return Fail(Issues.single(const Internal()));
+    final ctx = SocketContext(connection: target.connection, effects: effects, clock: app.clock, trace: span);
+    final ran = await body(handler, ctx);
+    if (ran is Fail<void>) return ran;
+    if (runner._settler.check(.request, effects.records) case final issues?) return Fail(issues);
+    return _append(deps, _origin(target), effects.records);
+  }
+
+  Future<Checked<void>> _append(D deps, EffectOrigin origin, List<RecordedEffect> records) async {
+    final envelopes = runner._settler.envelopes(origin, records);
+    if (envelopes case Pass(value: final found) when found.isNotEmpty) {
+      final outbox = app.outbox;
+      if (outbox == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'outbox'));
+      return outbox(deps).append(found);
+    }
+    return envelopes.map((_) {});
+  }
+
+  Future<void> _deliver(_Target<D> target, List<RecordedEffect> records) async {
+    final make = app.unbound;
+    if (make == null) return;
+    await runner._settler.deliver(
+      _origin(target),
+      records,
+      deps: () => make(app.root),
+      thrown: (error, _) => app.observability.logger().error(
+        'An effect handler failed after the commit. The engine dropped the effect.',
+        fields: {'connectionId': id, 'failure': '$error'},
+      ),
+    );
+  }
+
+  EffectOrigin _origin(_Target<D> target) => EffectOrigin.request(
+    id: callId,
+    endpoint: target.connection.endpoint,
+    logger: app.observability.logger(),
+    traceId: span.traceId,
+    traceparent: span.traceparent,
+    subject: target.connection.subject,
+  );
+
+  /// Removes the connection from the store.
+  Future<Checked<void>> remove() async {
+    final store = app.connections;
+    if (store == null) return Checked.ok;
+    return _guard(() => store.remove(id));
+  }
+
+  /// Sends the `error` message with the problem of the [issues] to the client.
+  Future<void> sendError(Issues issues) async {
+    final sender = app.socketSender;
+    if (sender == null) return;
+    final problem = Problem.toData(
+      issues,
+      requestId: callId,
+      messages: app.messages,
+      showInternal: app.security.problems == .internal,
+      namespace: app.namespace,
+    );
+    await _guard(() => sender.send(id, jsonEncode({'type': 'error', 'problem': problem})));
+  }
+
+  /// Records the span of the call, and gives the [result].
+  Checked<void> finish(Checked<void> result) {
+    try {
+      app.observability.spans.record(_spanOf(result));
+    } on Object {
+      // Drop the span. A span must not stop the socket.
+    }
+    return result;
+  }
+
+  Span _spanOf(Checked<void> result) => Span(
+    name: 'cadence.socket $kind',
+    kind: .server,
+    traceId: span.traceId,
+    spanId: span.spanId,
+    start: started,
+    end: app.clock.now(),
+    error: result.isFail,
+    attributes: {
+      'cadence.connection_id': id,
+      if (result case Fail(:final issues)) 'cadence.issue_codes': app.observability.logger().redaction.codes(issues),
+    },
+  );
+}
+
+/// Calls [body], and gives a `Fail` with `Unexpected` if it throws.
+Future<Checked<T>> _guard<T>(Future<Checked<T>> Function() body) async {
+  try {
+    return await body();
+  } on Object catch (error, stackTrace) {
+    return Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
+}

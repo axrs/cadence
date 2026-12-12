@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../http/request_id.dart';
+import '../socket/socket_effects.dart';
 import '../telemetry/logger.dart';
 import 'effect_registry.dart';
 import 'effects.dart';
@@ -106,7 +107,7 @@ final class EffectSettler<D> {
   ///
   /// If there are more than [maxEffects] records, gives `TooLarge` (items) at `/effects`. Thus one request or one
   /// attempt does not write a very large transaction. Else gives an `UnregisteredEffect` for each type in [records]
-  /// that has no route.
+  /// that has no route. It also gives the issues of each `SocketSend` that its `Out` contract refused.
   Issues? check(EffectSource source, List<RecordedEffect> records) {
     if (records.length > maxEffects) {
       return Issues.single(
@@ -122,7 +123,10 @@ final class EffectSettler<D> {
       for (final record in records)
         if (registry.routeFor(record.effect) == null) record.effect.runtimeType,
     };
-    return Issues.tryOf([for (final type in types) Issue(UnregisteredEffect(type))]);
+    return Issues.tryOf([
+      for (final type in types) Issue(UnregisteredEffect(type)),
+      ...?refusedSends([for (final record in records) record.effect]),
+    ]);
   }
 
   /// Gives an envelope for each outbox effect in [records], in the sequence of the records.

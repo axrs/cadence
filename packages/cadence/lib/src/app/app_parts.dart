@@ -40,7 +40,7 @@ final class _AppParts<R, D> {
     required this.flags,
     required this.operationsBuilder,
     required this.maxEffects,
-    required this.connections,
+    required this.sockets,
   }) : messages = languages.messages,
        languages = Map.unmodifiable(languages.others),
        defaultLanguage = languages.defaultLanguage;
@@ -78,5 +78,5 @@ final class _AppParts<R, D> {
   final FlagSource? flags;
   final OperationStore Function(D deps)? operationsBuilder;
   final int maxEffects;
-  final ConnectionStore? connections;
+  final Sockets sockets;
 }

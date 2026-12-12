@@ -1,80 +1,8 @@
-import 'dart:convert';
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-/// A chat message: one text.
-final class ChatText {
-  const ChatText(this.text);
-  final String text;
-
-  static const contract = Contract<ChatText>(name: 'ChatText', schema: ObjectRule(_read), toData: _toData);
-
-  static Checked<ChatText> _read(ObjectReader f) {
-    final text = f.required('text', const TextRule());
-    return f.build(() => ChatText(text.value));
-  }
-
-  static Object? _toData(ChatText message) => {'text': message.text};
-}
-
-const chatMessages = SocketMessages<ChatText, ChatText>(incoming: ChatText.contract, outgoing: ChatText.contract);
-
-Checked<String> _readRoom(RequestReader r) {
-  final room = r.path('room', const TextRule());
-  return r.build(() => room.value);
-}
-
-const chat = Endpoint<String>.socket(
-  '/rooms/:room/chat',
-  name: 'Chat',
-  incoming: RequestContract<String>(name: 'IncomingOpenChat', read: _readRoom),
-  messages: chatMessages,
-  authentication: .required,
-);
-
-/// Reads the subject from `x-user`. With no `x-user`, the caller is anonymous.
-final class HeaderAuth implements Authenticator<Object?> {
-  const HeaderAuth();
-
-  @override
-  Future<AuthOutcome> authenticate(RawRequest request, Object? deps) async => switch (request.header('x-user')) {
-    null => const Anonymous(),
-    final user => Authenticated(Identity(subject: user, issuer: 'test', kind: .user, tenant: 'acme')),
-  };
-}
-
-/// Accepts each open except the room `closed`, and keeps the room.
-final class ChatHandler extends SocketHandler<String, ChatText, ChatText> {
-  const ChatHandler();
-
-  @override
-  Future<Checked<Map<String, Object?>>> onOpen(String incoming, RequestContext ctx) async =>
-      incoming == 'closed' ? Fail(Issues.single(const Forbidden())) : Pass({'room': incoming});
-}
-
-App<Object?, Object?> chatApp({ConnectionStore? store, List<Route<Object?, Object?>>? routes}) =>
-    App.build<Object?, Object?>(
-      routes: routes ?? [Route.of(chat, (deps) => const ChatHandler())],
-      root: null,
-      work: const UnitOfWork.none(reason: 'a test'),
-      authenticator: const HeaderAuth(),
-      sockets: Sockets(store: store ?? InMemoryConnectionStore()),
-    ).valueOrNull!;
-
-RawRequest open(String room, {String? user, bool upgrade = true, String? connectionId}) => RawRequest(
-  method: .get,
-  uri: Uri.parse('/rooms/$room/chat'),
-  headers: Headers.of({
-    'x-user': ?user,
-    if (upgrade) ...{'upgrade': 'websocket', 'connection': 'Upgrade'},
-  }),
-  body: RequestBody.empty(),
-  meta: RequestMeta(requestId: const RequestId('req_1'), source: 'test', connectionId: connectionId),
-);
-
-String bodyOf(RawResponse response) => utf8.decode(response.body.bytes!);
+import 'support/chat_socket.dart';
 
 void main() {
   group('the open of a socket', () {
@@ -128,14 +56,17 @@ void main() {
   });
 
   group('the startup checks of sockets', () {
-    test('a socket endpoint needs a store of the connections', () {
+    test('a socket endpoint needs a store of the connections and a sender', () {
       final built = App.build<Object?, Object?>(
-        routes: [Route.of(chat, (deps) => const ChatHandler())],
+        routes: [Route.of(chat, (deps) => ChatHandler())],
         root: null,
         work: const UnitOfWork.none(reason: 'a test'),
         authenticator: const HeaderAuth(),
       );
-      expect(built.issuesOrNull!.map((issue) => issue.pointer), contains('/settings/sockets.store'));
+      expect(
+        built.issuesOrNull!.map((issue) => issue.pointer),
+        containsAll(['/settings/sockets.store', '/settings/sockets.sender']),
+      );
     });
 
     test('a socket endpoint cannot have a handler of Route.handle', () {
@@ -144,7 +75,7 @@ void main() {
         root: null,
         work: const UnitOfWork.none(reason: 'a test'),
         authenticator: const HeaderAuth(),
-        sockets: Sockets(store: InMemoryConnectionStore()),
+        sockets: Sockets(store: InMemoryConnectionStore(), sender: LocalSockets()),
       );
       expect(built.issuesOrNull!.single.kind, isA<Inconsistent>());
     });

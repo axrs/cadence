@@ -39,27 +39,32 @@ extension _BuildChecks<R, D> on _Build<R, D> {
     }
   });
 
-  /// Gives an issue if a socket endpoint has no store of the connections, or a handler that is not a socket handler.
+  /// Gives an issue if a socket endpoint has no store of the connections, no sender, or a handler that is not a socket
+  /// handler.
   List<Issue> _socketIssues() => collectStartupIssues((startup) {
     final sockets = [
       for (final route in routes)
         if (route.endpoint.isSocket) route,
     ];
-    if (sockets.isNotEmpty && this.sockets.store == null) {
-      startup.setting(
-        'sockets.store',
-        const Required(),
-        'the app has socket endpoints, but no store of the connections. Give Sockets a store.',
-      );
+    if (sockets.isEmpty) return;
+    for (final (name, missing, text) in [
+      ('store', this.sockets.store == null, 'no store of the connections. Give Sockets a store.'),
+      (
+        'sender',
+        this.sockets.sender == null,
+        'nothing sends the messages. Give Sockets a sender, such as LocalSockets.',
+      ),
+    ]) {
+      if (missing) startup.setting('sockets.$name', const Required(), 'the app has socket endpoints, but $text');
     }
-    for (final route in sockets.where((route) => route.isFunction)) {
-      startup.route(
-        route.endpoint.name,
-        const Inconsistent(['socket', 'handler'], 'socket_on_action'),
-        'the endpoint is a socket, but Route.handle makes an action. Use a SocketHandler with Route.of.',
-      );
-    }
+    sockets.where((route) => route.isFunction).forEach((route) => _socketOnAction(startup, route));
   });
+
+  void _socketOnAction(StartupIssues startup, Route<Object?, D> route) => startup.route(
+    route.endpoint.name,
+    const Inconsistent(['socket', 'handler'], 'socket_on_action'),
+    'the endpoint is a socket, but Route.handle makes an action. Use a SocketHandler with Route.of.',
+  );
 
   /// Gives the issues of the incoming contract, the preconditions and the versions of [route].
   List<Issue> _contractIssues(Route<Object?, D> route) => collectStartupIssues((startup) {

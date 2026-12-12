@@ -43,6 +43,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `inFlight` | None | The maximum number of requests in flight in this process, or `null` for no limit. |
 | `inFlightRetryAfter` | `Duration(seconds: 1)` | The value of `Retry-After` for a request that `inFlight` refused. |
 | `allowDotSegments` | `false` | Whether the engine accepts a path with a dot segment, for all routes. |
+| `sockets` | `SocketLimits()` | The limits of the WebSocket connections. |
 
 ### `Cors`
 

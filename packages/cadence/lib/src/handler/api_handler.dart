@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../reply/reply.dart';
+import '../socket/socket_context.dart';
 import 'lookup.dart';
 import 'request_context.dart';
 
@@ -118,4 +119,23 @@ abstract base class SocketHandler<I, In, Out> extends ApiHandler<I> {
   /// method can record a first message. A `Pass` gives the Data that the engine keeps with the connection. A `Fail`
   /// gives the normal problem response, and the client gets no socket. Do not throw.
   Future<Checked<Map<String, Object?>>> onOpen(I incoming, RequestContext ctx) async => const Pass({});
+
+  /// Accepts or refuses one [message] before [onMessage]. The default accepts each message.
+  ///
+  /// The open checked the identity and the access of the endpoint once. Use this method for a check on each message,
+  /// for example the permission to write to a room. A `Fail` sends an `error` message with the issues, and [onMessage]
+  /// does not run. The socket stays open. Do not throw.
+  Future<Checked<void>> access(In message, SocketContext ctx) async => Checked.ok;
+
+  /// Handles one [message] from the client.
+  ///
+  /// The method runs in its own unit of work. Record each answer with `ctx.effects.send`. A `Fail` sends an `error`
+  /// message with the issues, and the engine commits nothing. The socket stays open. Do not throw.
+  Future<Checked<void>> onMessage(In message, SocketContext ctx);
+
+  /// Handles the close of the socket. The default does nothing.
+  ///
+  /// The method runs in its own unit of work, after the client or the server closed the socket. Then the engine
+  /// removes the connection from the store. Do not throw.
+  Future<Checked<void>> onClose(SocketContext ctx) async => Checked.ok;
 }
