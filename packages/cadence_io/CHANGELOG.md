@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give a folder to its owner only with one function in cadence_io
 - feature: start and serve the shelf and relic servers with one copy of the steps
 - feature: replace chains through objects with getters
 - feature: name the magic numbers of the other packages

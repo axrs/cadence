@@ -8,9 +8,9 @@ import 'dart:math';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_io/cadence_io.dart' show ownerOnlyDirectory, ownerOnlyFile;
 import 'package:crypto/crypto.dart';
 
-import 'owner_only.dart';
 import 'upload.dart';
 import 'upload_id.dart';
 import 'upload_issues.dart';

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give a folder to its owner only with one function in cadence_io
 - feature: move the JSON of Upload to an UploadJson codec
 - feature: split the large files of webhooks, auth, uploads, aws and lambda
 - feature: wrap the id of an upload in a value type

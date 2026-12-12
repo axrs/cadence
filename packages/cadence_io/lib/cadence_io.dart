@@ -34,6 +34,7 @@ export 'src/graceful_stop.dart';
 export 'src/guarded_answer.dart';
 export 'src/guarded_body.dart';
 export 'src/log_outputs.dart';
+export 'src/owner_only.dart';
 export 'src/request_parts.dart';
 export 'src/runtime_start.dart';
 export 'src/server_start.dart';

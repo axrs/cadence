@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_io/cadence_io.dart' show ownerOnlyDirectory, ownerOnlyFile;
 
 /// The `iss` of the local issuer.
 const localIssuerUrl = 'http://localhost:8787';
@@ -35,7 +36,7 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
   final file = localIssuerFile(directory);
   try {
     await file.parent.create(recursive: true);
-    if (await _ownerOnly('700', file.parent.path) case final failed?) return failed;
+    if (await _ownerOnly(file.parent) case final failed?) return failed;
     if (await _storedSeed(file) case final stored?) return stored;
     return await _newSeed(file);
   } on Object catch (error) {
@@ -55,7 +56,7 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
 /// If the access rule of the file cannot change, gives the `Fail`. This function can throw.
 Future<Checked<List<int>>?> _storedSeed(File file) async {
   if (!await file.exists()) return null;
-  if (await _ownerOnly('600', file.path) case final failed?) return failed;
+  if (await _ownerOnly(file) case final failed?) return failed;
   final data = jsonDecode(await file.readAsString());
   if (data case {'seed': final String text}) {
     final seed = base64Url.decode(text);
@@ -72,7 +73,7 @@ Future<Checked<List<int>>> _newSeed(File file) async {
   final random = Random.secure();
   final seed = [for (var i = 0; i < _seedBytes; i++) random.nextInt(_byteValues)];
   await file.writeAsString('');
-  if (await _ownerOnly('600', file.path) case final failed?) {
+  if (await _ownerOnly(file) case final failed?) {
     await file.delete();
     return failed;
   }
@@ -80,36 +81,20 @@ Future<Checked<List<int>>> _newSeed(File file) async {
   return Pass(seed);
 }
 
-/// Gives the [mode] to the file or folder at [path], so only the owner can use it.
+/// Gives the access of the [entity] to its owner only, with `ownerOnlyDirectory` or `ownerOnlyFile` of `cadence_io`.
 ///
-/// On Windows, a folder (mode `700`) gets no inherited access rule, and the current user gets full control. Each new
-/// file and folder in it gets the same rule. A file needs no change on Windows.
-///
-/// If `chmod` or `icacls` fails, gives `Fail` with `Unavailable`. Else gives `null`.
-Future<Fail<Never>?> _ownerOnly(String mode, String path) async {
-  if (Platform.isWindows && mode != '700') return null;
-  final changed = Platform.isWindows
-      ? await Process.run('icacls', [path, '/inheritance:r', '/grant:r', '${_windowsUser()}:(OI)(CI)F'])
-      : await Process.run('chmod', [mode, path]);
-  if (changed.exitCode == 0) return null;
-  return Fail(
-    Issues.of(
-      Issue(
-        const Unavailable(),
-        hint: Because('The access of $path cannot be limited to the owner (${'${changed.stderr}'.trim()}).'),
-      ),
-    ),
-  );
-}
-
-/// The current user of Windows, with the domain if there is one.
-String _windowsUser() {
-  final environment = Platform.environment;
-  final user = environment['USERNAME'] ?? '';
-  return switch (environment['USERDOMAIN']) {
-    final domain? when domain.isNotEmpty => '$domain\\$user',
-    _ => user,
-  };
+/// If the access cannot change, gives `Fail` with `Unavailable`. Else gives `null`.
+Future<Fail<Never>?> _ownerOnly(FileSystemEntity entity) async {
+  final changed = entity is Directory ? await ownerOnlyDirectory(entity) : await ownerOnlyFile(File(entity.path));
+  if (changed case Fail(:final issues)) {
+    final reason = switch (issues.first.kind) {
+      Unexpected(:final error) => '$error',
+      final kind => '$kind',
+    };
+    final hint = Because('The access of ${entity.path} cannot be limited to the owner ($reason).');
+    return Fail(Issues.of(Issue(const Unavailable(), hint: hint)));
+  }
+  return null;
 }
 
 /// Makes the local issuer with the [seed]. The tokens of the issuer have [localIssuerUrl] and [localAudience].

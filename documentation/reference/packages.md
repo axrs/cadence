@@ -10,7 +10,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_auth` | Authentication presets for cadence. JWT verification, OIDC, API keys and HTTP Basic. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 | `cadence_aws` | AWS stores for cadence. DynamoDB, S3 and CloudWatch, signed with SigV4 and no AWS SDK. | `cadence`, `cadence_contract`, `cadence_uploads`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_cbor` | The CBOR codec for cadence. Timestamps, byte strings, big numbers and decimals. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
-| `cadence_cli` | The cadence command line. Check, list and serve a cadence app from its cadence.yaml. | `cadence`, `cadence_auth`, `cadence_aws`, `cadence_contract`, `cadence_lambda`, `cadence_lints`, `cadence_shelf`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
+| `cadence_cli` | The cadence command line. Check, list and serve a cadence app from its cadence.yaml. | `cadence`, `cadence_auth`, `cadence_aws`, `cadence_contract`, `cadence_io`, `cadence_lambda`, `cadence_lints`, `cadence_shelf`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_contract` | Shared contracts for cadence. Data, schemas, issues, contracts and endpoints. | None | `dart:io`, `dart:html`, `package:shelf`, `package:dart_frog`, `package:flutter/`, `package:cadence`, `package:treble/`, `package:slang/` |
 | `cadence_contract_gen` | The code generator for cadence contracts. Writes the contracts of annotated classes with build_runner. | None | `package:treble/`, `package:slang/` |
 | `cadence_dart_frog` | The dart_frog adapter for cadence. Serve a cadence app from a dart_frog project. | `cadence`, `cadence_contract`, `cadence_io`, `cadence_shelf` | `package:treble/`, `package:slang/` |
@@ -27,7 +27,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_auth`, `cadence_contract`, `cadence_io`, `cadence_lambda`, `cadence_uploads`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_test_gen` | The optional code generator of cadence_test. Writes the call types, the Mk and the Fake of an interface. | None | `package:treble/`, `package:slang/` |
 | `cadence_treble` | The optional bridge between cadence and the treble HTTP client. Converters, checked results and a typed client. | `cadence`, `cadence_contract`, `cadence_test` | `package:slang/` |
-| `cadence_uploads` | Upload tickets for cadence. Purposes, the ticket flow and the upload stores. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
+| `cadence_uploads` | Upload tickets for cadence. Purposes, the ticket flow and the upload stores. | `cadence`, `cadence_contract`, `cadence_io` | `package:treble/`, `package:slang/` |
 | `cadence_webhooks` | Incoming webhooks for cadence. Signed requests, freshness checks and provider presets. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 | `cadence_xml` | The XML codec for cadence. The shape of RFC 9457 appendix B for each body. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 
