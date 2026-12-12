@@ -23,7 +23,7 @@ final class JobEnvOptions {
   ///
   /// The `--env` option is necessary. There is no default environment. A discard needs a reason, and an enqueue
   /// needs the input.
-  static JobEnvOptions? parse(List<String> arguments) {
+  static JobEnvOptions? tryParse(List<String> arguments) {
     final read = _read(arguments);
     final environment = read?.values['--env'];
     if (read == null || environment == null) return null;

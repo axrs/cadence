@@ -16,7 +16,7 @@ final class AddOptions {
   const AddOptions({required this.kind, required this.name});
 
   /// Reads the options from [arguments]: `job <Name>` or `webhook <provider>`. Gives `null` if they are not correct.
-  static AddOptions? parse(List<String> arguments) => switch (arguments) {
+  static AddOptions? tryParse(List<String> arguments) => switch (arguments) {
     ['job', final name] when !name.startsWith('-') => .new(kind: 'job', name: name),
     ['webhook', final provider] when !provider.startsWith('-') => .new(kind: 'webhook', name: provider),
     _ => null,

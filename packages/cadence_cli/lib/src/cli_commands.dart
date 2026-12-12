@@ -19,7 +19,7 @@ _Command? _standalone(String command, List<String> rest) => switch (command) {
 
 /// The command `cadence add`.
 Future<int> _add(_Cli cli, String command, List<String> rest) async {
-  final options = AddOptions.parse(rest);
+  final options = AddOptions.tryParse(rest);
   if (options == null) return cli.wrong(command, rest);
   final package = _packageName(cli.directory);
   if (package == null) {
@@ -31,14 +31,14 @@ Future<int> _add(_Cli cli, String command, List<String> rest) async {
 
 /// The command `cadence create`.
 Future<int> _create(_Cli cli, String command, List<String> rest) async {
-  final options = CreateOptions.parse(rest);
+  final options = CreateOptions.tryParse(rest);
   if (options == null) return cli.wrong(command, rest);
   return create(options, directory: cli.directory, out: cli.out, err: cli.err);
 }
 
 /// The commands `cadence explorer` and `cadence trace --env`: they read the traces of an environment.
 Future<int> _envTraces(_Cli cli, String command, List<String> rest) async {
-  final options = EnvOptions.parse(command, rest);
+  final options = EnvOptions.tryParse(command, rest);
   if (options == null) return cli.wrong(command, rest);
   final config = await cli.config();
   if (config == null) return exitConfig;
@@ -73,7 +73,7 @@ Future<int> _explorer(_Cli cli, TraceStore traces, ({EnvOptions options, Cadence
 
 /// The command `cadence outbox`: it reads the outbox of an environment.
 Future<int> _outbox(_Cli cli, String command, List<String> rest) async {
-  final options = OutboxOptions.parse(rest);
+  final options = OutboxOptions.tryParse(rest);
   if (options == null) return cli.wrong(command, rest);
   final config = await cli.config();
   if (config == null) return exitConfig;
@@ -91,7 +91,7 @@ Future<int> _outbox(_Cli cli, String command, List<String> rest) async {
 
 /// The command `cadence job` with an action on the queues of an environment: `enqueue` or a move of a dead job.
 Future<int> _envJob(_Cli cli, String command, List<String> rest) async {
-  final options = JobEnvOptions.parse(rest);
+  final options = JobEnvOptions.tryParse(rest);
   if (options == null) return cli.wrong(command, rest);
   final config = await cli.config();
   if (config == null) return exitConfig;
@@ -132,7 +132,7 @@ Future<int> _enqueue(
 /// These commands need no `cadence.yaml`. The namespace gives the path of the dev API.
 Future<int> _devTrace(_Cli cli, String command, List<String> rest) async {
   final namespace = await namespaceOf((await loadCadenceConfig(directory: cli.given)).valueOrNull, cli.directory);
-  final options = TraceOptions.parse(command, rest, namespace: namespace);
+  final options = TraceOptions.tryParse(command, rest, namespace: namespace);
   if (options == null) return cli.wrong(command, rest);
   return command == 'explain'
       ? explain(options, out: cli.out, err: cli.err, api: cli.api)

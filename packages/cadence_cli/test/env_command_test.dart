@@ -111,11 +111,11 @@ void main() {
   }
 
   test('explorer --env has the port 8080 if no --port is given', () {
-    expect(EnvOptions.parse('explorer', ['--env', 'prod'])?.port, 8080);
+    expect(EnvOptions.tryParse('explorer', ['--env', 'prod'])?.port, 8080);
   });
 
   test('trace --env reads the request id and --json', () {
-    final options = EnvOptions.parse('trace', ['req_1', '--json', '--env', 'prod'])!;
+    final options = EnvOptions.tryParse('trace', ['req_1', '--json', '--env', 'prod'])!;
     expect((options.environment, options.requestId, options.json), ('prod', 'req_1', true));
   });
 

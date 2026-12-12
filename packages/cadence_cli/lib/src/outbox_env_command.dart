@@ -17,7 +17,7 @@ final class OutboxOptions {
 
   /// Reads the options from [arguments]: `--env <name> [--failed] [--json] [--limit <n>]`. Gives `null` if they are
   /// not correct. The `--env` option is necessary. There is no default environment.
-  static OutboxOptions? parse(List<String> arguments) {
+  static OutboxOptions? tryParse(List<String> arguments) {
     final values = _valuesOf(arguments);
     final environment = values?['--env'];
     if (values == null || environment == null) return null;

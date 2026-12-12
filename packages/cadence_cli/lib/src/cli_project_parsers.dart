@@ -70,7 +70,7 @@ _Run? _parseContracts(_Cli cli, List<String> rest) {
 }
 
 /// Parses the options of `cadence webhook send`.
-_Run? _parseWebhook(_Cli cli, List<String> rest) => switch (WebhookSendOptions.parse(rest)) {
+_Run? _parseWebhook(_Cli cli, List<String> rest) => switch (WebhookSendOptions.tryParse(rest)) {
   final options? => _known(
     'webhook',
     const [],
@@ -80,7 +80,7 @@ _Run? _parseWebhook(_Cli cli, List<String> rest) => switch (WebhookSendOptions.p
 };
 
 /// Parses the options of `cadence token`.
-_Run? _parseToken(_Cli cli, List<String> rest) => switch (TokenOptions.parse(rest)) {
+_Run? _parseToken(_Cli cli, List<String> rest) => switch (TokenOptions.tryParse(rest)) {
   final options? => _known(
     'token',
     const [],

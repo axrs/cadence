@@ -46,7 +46,7 @@ void main() {
   tearDown(() => deleteFolder(directory));
 
   test('parse reads the name and the runtime', () {
-    final options = CreateOptions.parse(['my_notes', '--runtime', 'shelf'])!;
+    final options = CreateOptions.tryParse(['my_notes', '--runtime', 'shelf'])!;
     expect((options.name, options.runtime), ('my_notes', 'shelf'));
   });
 
@@ -63,7 +63,7 @@ void main() {
     (['x'], 'cadencePath', null),
   ]) {
     test('parse of $arguments gives the $read $value', () {
-      final options = CreateOptions.parse(arguments)!;
+      final options = CreateOptions.tryParse(arguments)!;
       final values = {
         'runtime': options.runtime,
         'db': options.db,
@@ -88,7 +88,7 @@ void main() {
     ['a', '--cadence-path='],
   ]) {
     test('parse refuses $arguments', () {
-      expect(CreateOptions.parse(arguments), isNull);
+      expect(CreateOptions.tryParse(arguments), isNull);
     });
   }
 

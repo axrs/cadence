@@ -58,10 +58,10 @@ void main() {
   );
 
   test('enqueue needs the input and an environment', () {
-    expect(JobEnvOptions.parse(['enqueue', 'SendReceipt', '--env', 'qa']), isNull);
-    expect(JobEnvOptions.parse(['enqueue', 'SendReceipt', '--input', '{}']), isNull);
-    expect(JobEnvOptions.parse(['retry', 'job_1', '--input', '{}', '--env', 'qa']), isNull);
-    final options = JobEnvOptions.parse(['enqueue', 'SendReceipt', '--input', '{"a":1}', '--env', 'qa'])!;
+    expect(JobEnvOptions.tryParse(['enqueue', 'SendReceipt', '--env', 'qa']), isNull);
+    expect(JobEnvOptions.tryParse(['enqueue', 'SendReceipt', '--input', '{}']), isNull);
+    expect(JobEnvOptions.tryParse(['retry', 'job_1', '--input', '{}', '--env', 'qa']), isNull);
+    final options = JobEnvOptions.tryParse(['enqueue', 'SendReceipt', '--input', '{"a":1}', '--env', 'qa'])!;
     expect((options.action, options.jobId, options.input), ('enqueue', 'SendReceipt', '{"a":1}'));
   });
 

@@ -83,7 +83,7 @@ void main() {
   }
 
   test('parse reads the environment, --failed, the limit and --json', () {
-    final options = OutboxOptions.parse(['--failed', '--env', 'prod', '--limit', '5', '--json'])!;
+    final options = OutboxOptions.tryParse(['--failed', '--env', 'prod', '--limit', '5', '--json'])!;
     expect((options.environment, options.failed, options.limit, options.json), ('prod', true, 5, true));
   });
 

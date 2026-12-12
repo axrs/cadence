@@ -42,7 +42,7 @@ final class TokenOptions {
   /// - `--expires-in <time>`, for example `90s`, `30m`, `2h` or `7d`, to a maximum of [maxExpiresIn].
   ///
   /// Each option can also have the form `--name=value`. If an argument is not correct, gives `null`.
-  static TokenOptions? parse(List<String> arguments) {
+  static TokenOptions? tryParse(List<String> arguments) {
     final read = _read(arguments);
     final subject = read?.values['--sub'];
     if (read == null || subject == null) return null;

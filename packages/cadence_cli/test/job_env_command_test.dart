@@ -57,7 +57,7 @@ void main() {
   }
 
   test('parse reads a discard with its reason', () {
-    final discard = JobEnvOptions.parse(['discard', 'job_1', '--reason', 'a bad input', '--env', 'prod'])!;
+    final discard = JobEnvOptions.tryParse(['discard', 'job_1', '--reason', 'a bad input', '--env', 'prod'])!;
     expect((discard.action, discard.jobId, discard.reason), ('discard', 'job_1', 'a bad input'));
   });
 

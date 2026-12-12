@@ -34,7 +34,7 @@ void main() {
 
   test('parse reads job <Name> and webhook <provider>', () {
     expect(
-      (AddOptions.parse(['job', 'SendReminder'])!.kind, AddOptions.parse(['webhook', 'stripe'])!.name),
+      (AddOptions.tryParse(['job', 'SendReminder'])!.kind, AddOptions.tryParse(['webhook', 'stripe'])!.name),
       (
         'job',
         'stripe',
@@ -50,7 +50,7 @@ void main() {
     ['job', '--name'],
   ]) {
     test('parse refuses $arguments', () {
-      expect(AddOptions.parse(arguments), isNull);
+      expect(AddOptions.tryParse(arguments), isNull);
     });
   }
 

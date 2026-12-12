@@ -22,7 +22,7 @@ final class TraceOptions {
   ///
   /// The default URL is `http://localhost:<port>`. The port is the variable `PORT`, or 8080. The [namespace] is the
   /// namespace of the app: the API of `cadence dev` is at `/_<namespace>/api`.
-  static TraceOptions? parse(
+  static TraceOptions? tryParse(
     String command,
     List<String> arguments, {
     Map<String, String>? environment,

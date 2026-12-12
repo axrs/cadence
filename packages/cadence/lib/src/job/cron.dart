@@ -70,7 +70,7 @@ final class _Cron {
       // The check above keeps the index in the range of the list.
       // ignore: avoid-unsafe-collection-methods
       final text = parts[i];
-      switch (_Field.parse(text, spec, offset: i == _month ? 1 : 0)) {
+      switch (_Field.tryParse(text, spec, offset: i == _month ? 1 : 0)) {
         case final field?:
           fields.add(field);
         case null:
@@ -137,7 +137,7 @@ final class _Field {
   static final _item = RegExp(r'^(\*|([0-9A-Za-z]+)(?:-([0-9A-Za-z]+))?)(?:/(\d+))?$');
 
   /// Parses [text], or gives `null` if it is not correct. A name has the value of its index and [offset].
-  static _Field? parse(String text, _Spec spec, {required int offset}) {
+  static _Field? tryParse(String text, _Spec spec, {required int offset}) {
     final values = <int>{};
     for (final item in text.split(',')) {
       final match = _item.firstMatch(item);
@@ -152,7 +152,7 @@ final class _Field {
   /// Gives the first value, the last value and the step of one item [match] of a field, or `null`.
   ///
   /// A step is from 1 to the size of the range of the field. A larger step does not fit in an `int`, or makes the
-  /// loop of [parse] overflow.
+  /// loop of [tryParse] overflow.
   static (int, int, int)? _rangeOf(RegExpMatch match, _Spec spec, {required int offset}) {
     final (_, min, max, _) = spec;
     final step = switch (match[4]) {

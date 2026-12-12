@@ -212,7 +212,7 @@ final class EnvOptions {
   /// - `explorer --env <name> [--port <port>]`
   ///
   /// The `--env` option is necessary. There is no default environment.
-  static EnvOptions? parse(String command, List<String> arguments) {
+  static EnvOptions? tryParse(String command, List<String> arguments) {
     if (_read(command, arguments) case (:final values, :final positional)) {
       return _optionsOf(command, values, positional);
     }

@@ -83,19 +83,19 @@ final class Cors {
 
   /// Whether [origin] is a correct entry of [origins]: a scheme, a host and an optional port. The host can start
   /// with `*.`.
-  bool isValidOrigin(String origin) => _Origin.parse(origin.replaceFirst('://*.', '://wildcard.')) != null;
+  bool isValidOrigin(String origin) => _Origin.tryParse(origin.replaceFirst('://*.', '://wildcard.')) != null;
 
   /// Whether the `Origin` header [origin] agrees with one of [origins].
   ///
   /// The value `null` and an origin that does not parse never agree.
   bool allows(String origin) {
     if (origin == 'null') return false;
-    final received = _Origin.parse(origin);
+    final received = _Origin.tryParse(origin);
     if (received == null) return false;
     if (anyOrigin) return true;
     for (final allowed in origins) {
       final wildcard = allowed.contains('://*.');
-      final pattern = _Origin.parse(allowed.replaceFirst('://*.', '://wildcard.'));
+      final pattern = _Origin.tryParse(allowed.replaceFirst('://*.', '://wildcard.'));
       if (pattern == null || pattern.scheme != received.scheme || pattern.port != received.port) continue;
       if (!wildcard) {
         if (pattern.host == received.host) return true;
@@ -125,7 +125,7 @@ final class _Origin {
   ///
   /// Each scheme with a host is an origin, for example `capacitor://localhost` or `chrome-extension://abcdef`. An
   /// app in Capacitor, Tauri or a browser extension sends such an origin.
-  static _Origin? parse(String text) {
+  static _Origin? tryParse(String text) {
     final uri = Uri.tryParse(text.trim());
     if (uri == null || !uri.hasScheme || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
     if ((uri.path.isNotEmpty && uri.path != '/') || uri.hasQuery || uri.hasFragment) return null;

@@ -91,7 +91,7 @@ void main() {
   });
 
   Future<int> send(List<String> arguments, FakePost post, {Map<String, String> environment = const {}}) => webhookSend(
-    WebhookSendOptions.parse(arguments)!,
+    WebhookSendOptions.tryParse(arguments)!,
     out: out,
     err: err,
     environment: environment,
@@ -100,7 +100,7 @@ void main() {
   );
 
   test('parse reads send, the provider, the type and the options', () {
-    final options = WebhookSendOptions.parse(const [
+    final options = WebhookSendOptions.tryParse(const [
       'send',
       'stripe',
       'charge.refunded',
@@ -131,7 +131,7 @@ void main() {
     ['send', '--to', 'x'],
   ]) {
     test('parse refuses $wrong', () {
-      expect(WebhookSendOptions.parse(wrong), isNull);
+      expect(WebhookSendOptions.tryParse(wrong), isNull);
     });
   }
 
@@ -320,7 +320,7 @@ void main() {
     // ignore: avoid-passing-async-when-sync-expected
     server.listen((request) => _answerStripe(request, outcomes));
     final code = await webhookSend(
-      WebhookSendOptions.parse([
+      WebhookSendOptions.tryParse([
         'send',
         'stripe',
         'payment_intent.succeeded',

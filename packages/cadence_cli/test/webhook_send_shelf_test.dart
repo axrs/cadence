@@ -71,7 +71,7 @@ void main() {
       out = StringBuffer();
       err = StringBuffer();
       send = (options) => webhookSend(
-        WebhookSendOptions.parse([
+        WebhookSendOptions.tryParse([
           'send',
           'stripe',
           'payment_intent.succeeded',

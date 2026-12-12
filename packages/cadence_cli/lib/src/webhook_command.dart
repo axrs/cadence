@@ -38,7 +38,7 @@ final class WebhookSendOptions {
   /// The arguments are `send <provider> <type>`, then the options `--to <path or URL>`, `--secret <secret>`,
   /// `--id <event id>` and `--data <JSON>`. Each option can also have the form `--name=value`, and can occur one time only. If an
   /// argument is not correct, gives `null`.
-  static WebhookSendOptions? parse(List<String> arguments) => switch (arguments) {
+  static WebhookSendOptions? tryParse(List<String> arguments) => switch (arguments) {
     ['send', final provider, final type, ...final rest] when !provider.startsWith('-') && !type.startsWith('-') =>
       switch (_valuesOf(rest)) {
         final values? => WebhookSendOptions(

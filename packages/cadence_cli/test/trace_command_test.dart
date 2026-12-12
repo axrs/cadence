@@ -88,7 +88,7 @@ void main() {
   });
 
   test('parse reads the options of explain', () {
-    final options = TraceOptions.parse('explain', [
+    final options = TraceOptions.tryParse('explain', [
       'post',
       '/products',
       '--token',
@@ -104,12 +104,12 @@ void main() {
   });
 
   test('parse reads the options of trace, and the port of the dev server from PORT', () {
-    final traced = TraceOptions.parse('trace', ['req_1', '--json'], environment: const {'PORT': '8181'})!;
+    final traced = TraceOptions.tryParse('trace', ['req_1', '--json'], environment: const {'PORT': '8181'})!;
     expect((traced.requestId, traced.json, traced.server), ('req_1', true, Uri.parse('http://localhost:8181')));
   });
 
   test('parse uses the port 8080 if PORT is not a number', () {
-    final badPort = TraceOptions.parse('trace', ['req_1'], environment: const {'PORT': 'abc'})!;
+    final badPort = TraceOptions.tryParse('trace', ['req_1'], environment: const {'PORT': 'abc'})!;
     expect(badPort.server, Uri.parse('http://localhost:8080'));
   });
 
@@ -121,14 +121,14 @@ void main() {
     ('trace', <String>[]),
   ]) {
     test('parse refuses $command $arguments', () {
-      expect(TraceOptions.parse(command, arguments, environment: const {}), isNull);
+      expect(TraceOptions.tryParse(command, arguments, environment: const {}), isNull);
     });
   }
 
   group('explain of a request that a step stops', () {
     late int code;
     setUp(() async {
-      final options = TraceOptions.parse('explain', ['POST', '/products', '--token', 't'], environment: const {})!;
+      final options = TraceOptions.tryParse('explain', ['POST', '/products', '--token', 't'], environment: const {})!;
       code = await explain(options, out: out, err: err, api: answer(200, {'status': 422, 'trace': _trace}));
     });
 
@@ -162,7 +162,12 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('cadence_explain_');
     addTearDown(() => dir.delete(recursive: true));
     final file = File('${dir.path}/body.json')..writeAsStringSync('{"sku": "a"}');
-    final options = TraceOptions.parse('explain', ['POST', '/products', '--body', file.path], environment: const {})!;
+    final options = TraceOptions.tryParse('explain', [
+      'POST',
+      '/products',
+      '--body',
+      file.path,
+    ], environment: const {})!;
     final reached = {..._trace, 'status': 204, 'terminalNode': 'handle'};
     expect(await explain(options, out: out, err: err, api: answer(200, {'status': 204, 'trace': reached})), exitOk);
     final sent = jsonDecode(calls.single.$2!) as Map<String, Object?>;
@@ -174,13 +179,13 @@ void main() {
   });
 
   test('with a namespace, trace reads the API of the dev server at /_<namespace>/api', () async {
-    final options = TraceOptions.parse('trace', ['req_1'], environment: const {}, namespace: 'shop')!;
+    final options = TraceOptions.tryParse('trace', ['req_1'], environment: const {}, namespace: 'shop')!;
     expect(await trace(options, out: out, err: err, api: answer(200, _trace)), exitOk);
     expect(calls.single.$1.path, '/_shop/api/traces/req_1');
   });
 
   group('trace of req_1', () {
-    final options = TraceOptions.parse('trace', ['req_1'], environment: const {})!;
+    final options = TraceOptions.tryParse('trace', ['req_1'], environment: const {})!;
 
     test('writes the kept trace', () async {
       expect(await trace(options, out: out, err: err, api: answer(200, _trace)), exitOk);

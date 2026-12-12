@@ -51,7 +51,7 @@ final class CreateOptions {
   /// Reads the options from [arguments]:
   /// `<name> [--runtime shelf] [--db postgres|sqlite] [--infra cdk|terraform] [--cadence-path <checkout>]`. Gives
   /// `null` if they are not correct. Only the runtime `lambda` takes `--infra`.
-  static CreateOptions? parse(List<String> arguments) {
+  static CreateOptions? tryParse(List<String> arguments) {
     final values = _valuesOf(arguments);
     return values == null ? null : _optionsOf(values);
   }

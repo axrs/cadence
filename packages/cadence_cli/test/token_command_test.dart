@@ -31,9 +31,9 @@ void main() {
     runner: FakeAppRunner(const Pass(<String, Object?>{})),
   );
 
-  group('TokenOptions.parse', () {
+  group('TokenOptions.tryParse', () {
     test('reads the subject, the scopes, the tenant and the time', () {
-      final options = TokenOptions.parse([
+      final options = TokenOptions.tryParse([
         '--sub',
         'stf_1',
         '--scope',
@@ -53,7 +53,7 @@ void main() {
       (['--sub', 'a', '--expires-in', '365d'], TokenOptions.maxExpiresIn),
     ]) {
       test('reads the time $expiresIn from $arguments', () {
-        expect(TokenOptions.parse(arguments)!.expiresIn, expiresIn);
+        expect(TokenOptions.tryParse(arguments)!.expiresIn, expiresIn);
       });
     }
 
@@ -70,7 +70,7 @@ void main() {
       ['--sub', 'a', '--json'],
     ]) {
       test('refuses $arguments', () {
-        expect(TokenOptions.parse(arguments), isNull);
+        expect(TokenOptions.tryParse(arguments), isNull);
       });
     }
   });
