@@ -15,6 +15,7 @@ import 'lambda_error.dart';
 import 'payload_limits.dart';
 import 'response_stream.dart';
 import 'runtime_client.dart';
+import 'websocket_events.dart';
 
 part 'lambda_reply.dart';
 part 'invocation_loop.dart';
@@ -86,6 +87,10 @@ final class LambdaRuntime {
   /// dispatch cannot prepare the app, for example because `Dispatch.byEnv` names no route, the runtime reports the
   /// issues to `/init/error`.
   ///
+  /// The [sockets] choose the socket endpoint of an API Gateway WebSocket API. The default is
+  /// `WebSocketEvents.fromEnvironment()`. The runtime gives each WebSocket event to `answerWebSocket`. If the app has
+  /// more than one socket endpoint and [sockets] names none, the runtime reports the issue to `/init/error`.
+  ///
   /// The [invokeMode] tells how the integration calls the function. With `InvokeMode.responseStream`, the runtime
   /// streams each response as `httpIntegrationResponseType`. The default is `InvokeMode.buffered`. In that mode,
   /// the runtime writes a warning to `stderr` for each streaming route after [init], from `bufferedStreamWarnings`.
@@ -101,21 +106,35 @@ final class LambdaRuntime {
     required LambdaInit<App<R, D>> init,
     EventFormats? formats,
     Dispatch? dispatch,
+    WebSocketEvents? sockets,
     InvokeMode invokeMode = .buffered,
   }) {
     final known = formats ?? EventFormats.auto();
-    final chosen = dispatch ?? Dispatch.byRouteKeyOrPath();
-    return serveInvocations<(App<R, D>, Dispatcher)>(
-      init: () async => switch (await init()) {
-        Pass(value: final app) => switch (chosen.prepare(app)) {
-          Pass(value: final dispatcher) => Pass(_warned((app, dispatcher), invokeMode)),
-          Fail(:final issues) => Fail(issues),
-        },
-        Fail(:final issues) => Fail(issues),
-      },
-      handle: (state, invocation) => answer(state.$1, known, invocation, dispatcher: state.$2, invokeMode: invokeMode),
+    final choice = (dispatch: dispatch ?? Dispatch.byRouteKeyOrPath(), sockets: sockets ?? .fromEnvironment());
+    return serveInvocations<_Served>(
+      init: () async => _prepared(choice, invokeMode, await init()),
+      handle: (state, invocation) => webSocketEventTypeOf(invocation.event) == null
+          ? answer(state.app, known, invocation, dispatcher: state.dispatcher, invokeMode: invokeMode)
+          : answerWebSocket(state.app, invocation, socket: state.socket),
     );
   }
+
+  /// Prepares the dispatcher and the socket endpoint of the [built] app, and writes the warnings of the app.
+  static Checked<_Served> _prepared(
+    ({Dispatch dispatch, WebSocketEvents sockets}) choice,
+    InvokeMode invokeMode,
+    Checked<App<Object?, Object?>> built,
+  ) => built.andThen(
+    (app) => choice.dispatch
+        .prepare(app)
+        .andThen(
+          (dispatcher) => choice.sockets
+              .socketOf(app)
+              .map(
+                (socket) => _warned((app: app, dispatcher: dispatcher, socket: socket), invokeMode),
+              ),
+        ),
+  );
 
   /// Writes the warnings of the app of [state] to `stderr`, and gives [state].
   ///
@@ -123,10 +142,10 @@ final class LambdaRuntime {
   ///
   /// - One for each body limit above the Lambda payload, in each mode.
   /// - One for each streaming route, with `InvokeMode.buffered` only.
-  static T _warned<T extends (App<Object?, Object?>, Dispatcher)>(T state, InvokeMode invokeMode) {
+  static _Served _warned(_Served state, InvokeMode invokeMode) {
     final warnings = [
-      ...bodyLimitWarnings(state.$1),
-      if (invokeMode == .buffered) ...bufferedStreamWarnings(state.$1.describe()),
+      ...bodyLimitWarnings(state.app),
+      if (invokeMode == .buffered) ...bufferedStreamWarnings(state.app.describe()),
     ];
     for (final warning in warnings) {
       final reason = switch (warning.hint) {
@@ -294,3 +313,6 @@ String describeIssues(Issues issues) => [
       if (issue.hint case final hint?) ': ${Issue.describeHint(hint)}',
     ].join(),
 ].join('\n');
+
+/// The state of `LambdaRuntime.serve`: the app, its dispatcher, and the socket endpoint of a WebSocket API.
+typedef _Served = ({App<Object?, Object?> app, Dispatcher dispatcher, Endpoint<Object?>? socket});

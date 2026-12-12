@@ -40,7 +40,13 @@ final class Invocation {
   /// The engine stops the request at the [deadline], or earlier if the endpoint has a shorter timeout. The trace of
   /// the request uses the X-Ray trace id of [traceId]. The [source] names the event format, for example
   /// `lambda:apigw-v2`.
-  RequestMeta meta({required String source, String? clientIp, Object? raw, String mountPath = ''}) => .new(
+  RequestMeta meta({
+    required String source,
+    String? clientIp,
+    Object? raw,
+    String mountPath = '',
+    String? connectionId,
+  }) => .new(
     requestId: RequestId(requestId),
     source: source,
     deadline: deadline,
@@ -48,6 +54,7 @@ final class Invocation {
     clientIp: clientIp,
     raw: raw ?? payload,
     mountPath: mountPath,
+    connectionId: connectionId,
   );
 
   @override

@@ -42,3 +42,4 @@ export 'src/runtime_client.dart' show HttpLambdaRuntimeClient, LambdaRuntimeClie
 export 'src/scheduler_jobs.dart' show SchedulerEvent, answerSchedulerEvent;
 export 'src/serve_scheduled.dart' show ServeScheduled;
 export 'src/sqs_jobs.dart' show DeadLetter, ServeJobs, SqsJobMessage, answerJobs, answerSqsBatch, isSqsBatch;
+export 'src/websocket_events.dart' show WebSocketEventType, WebSocketEvents, answerWebSocket, webSocketEventTypeOf;

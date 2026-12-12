@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: read the WebSocket events of API Gateway
+
 ## 0.7.0
 
 - feature: split the large files of webhooks, auth, uploads, aws and lambda
