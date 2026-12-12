@@ -98,7 +98,7 @@ final class MkResponse {
 
   /// The media type of the body, or `null` if the body has no `Content-Type`.
   MediaType? get contentType => switch (response.body.contentType) {
-    final type? => MediaType.parse(type),
+    final type? => MediaType.tryParse(type),
     null => null,
   };
 

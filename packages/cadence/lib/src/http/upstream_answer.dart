@@ -68,7 +68,7 @@ Duration? retryAfterOf(String? header, {Clock clock = const Clock.system()}) {
   final text = header?.trim();
   if (text == null || text.isEmpty) return null;
   if (_seconds.hasMatch(text)) return Duration(seconds: int.parse(text));
-  final date = parseHttpDate(text, now: clock.now());
+  final date = tryParseHttpDate(text, now: clock.now());
   if (date == null) return null;
   final wait = date.difference(clock.now());
   return wait.isNegative ? Duration.zero : wait;

@@ -89,7 +89,7 @@ final class RouteTable<D> {
   /// The table splits and decodes the path one time, and tries only the routes that have the same number of
   /// segments. Use the result for each question about the path, for example the allowed methods and the route.
   RouteMatches<D> matches(String path) {
-    final parsed = RequestPath.parse(path);
+    final parsed = RequestPath.tryParse(path);
     if (parsed == null) return RouteMatches._([]);
     final candidates = _bySegmentCount[parsed.segments.length] ?? [];
     return RouteMatches._([

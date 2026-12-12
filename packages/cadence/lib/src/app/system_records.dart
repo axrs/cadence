@@ -110,7 +110,7 @@ extension _RecordSteps<R, D> on App<R, D> {
   /// The result keeps the `tracestate` header of [request], if the header is correct.
   SpanContext? _parentSpan(RawRequest request) {
     try {
-      return SpanContext.parse(request.header('traceparent'), tracestate: request.header('tracestate'));
+      return SpanContext.tryParse(request.header('traceparent'), tracestate: request.header('tracestate'));
     } on Object {
       // The safety net cannot see this step. Use the trace id of the adapter.
       return null;
@@ -190,7 +190,7 @@ extension _RecordSteps<R, D> on App<R, D> {
         if ('${info.version}' == text && info.deprecated != null) _versionUse(info, version: info.version),
     ],
     NoteRecorded(key: 'deprecated_used', value: {'field': final String field} && final data) => [
-      DeprecatedUse(field: field, since: parseIsoDate(data['since']), sunset: parseIsoDate(data['sunset'])),
+      DeprecatedUse(field: field, since: tryParseIsoDate(data['since']), sunset: tryParseIsoDate(data['sunset'])),
     ],
     // The loop reads only some notes of the trace. Each other step has no use.
     // ignore: avoid-wildcard-cases-with-sealed-classes

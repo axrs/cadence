@@ -62,7 +62,7 @@ EntityTag? _strongTag(RawPayload payload, RawResponse response) {
   final headers = response.headers;
   if (!payload.ranges || response.status != 200 || response.body.length == null) return null;
   if (headers.contains('content-range')) return null;
-  final etag = EntityTag.parse(headers.first('etag') ?? '');
+  final etag = EntityTag.tryParse(headers.first('etag') ?? '');
   return etag == null || etag.weak ? null : etag;
 }
 
@@ -113,11 +113,11 @@ bool _ifRangeMatches(String? value, EntityTag etag, String? lastModified) {
   if (value == null) return true;
   final text = value.trim();
   if (text.startsWith('"') || text.startsWith('W/')) {
-    final given = EntityTag.parse(text);
+    final given = EntityTag.tryParse(text);
     return given != null && etag.strongMatch(given);
   }
-  final date = parseHttpDate(text);
-  final modified = lastModified == null ? null : parseHttpDate(lastModified);
+  final date = tryParseHttpDate(text);
+  final modified = lastModified == null ? null : tryParseHttpDate(lastModified);
   return date != null && modified != null && date == modified;
 }
 

@@ -28,7 +28,7 @@ final class MediaType {
   /// Parses [text], for example the value of a `Content-Type` header.
   ///
   /// If [text] is not a media type, returns `null`. A parameter with no `=` is ignored. This method does not throw.
-  static MediaType? parse(String text) {
+  static MediaType? tryParse(String text) {
     final parts = text.split(';');
     final essence = parts.first.trim().toLowerCase().split('/');
     // The check above keeps the index in the range of the list.

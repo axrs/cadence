@@ -41,7 +41,7 @@ final class EffectContext {
   /// The span of this try, from [traceparent] and [tracestate], or `null` if the context has no `traceparent`.
   ///
   /// To send the trace to another system, use [outboundHeaders].
-  SpanContext? get trace => SpanContext.parse(traceparent, tracestate: tracestate);
+  SpanContext? get trace => SpanContext.tryParse(traceparent, tracestate: tracestate);
 
   /// The time when the handler recorded the effect.
   final DateTime recordedAt;

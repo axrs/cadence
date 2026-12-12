@@ -14,7 +14,7 @@ final class SpanContext {
   /// Makes the context of the span [spanId] in the trace [traceId].
   ///
   /// The [tracestate] is the W3C `tracestate` text of the trace, or `null`. This constructor does not check it.
-  /// Use [parse] or [tracestateOf] to check a text from a request.
+  /// Use [tryParse] or [tracestateOf] to check a text from a request.
   const SpanContext(this.traceId, this.spanId, {this.tracestate});
 
   /// Makes the context of a new span in the trace [traceId]. See [traceIdOf] for the trace id.
@@ -54,7 +54,7 @@ final class SpanContext {
   ///
   /// The result has the [tracestate] if [tracestateOf] accepts it. A `tracestate` without a correct `traceparent`
   /// does not apply, as the W3C specification tells.
-  static SpanContext? parse(String? traceparent, {String? tracestate}) {
+  static SpanContext? tryParse(String? traceparent, {String? tracestate}) {
     final match = traceparent == null ? null : _traceparent.firstMatch(traceparent.trim());
     if (match == null || match[2] == '0' * 32 || match[3] == '0' * 16) return null;
     if (match[1] == 'ff' || (match[1] == '00' && match[4] != null)) return null;

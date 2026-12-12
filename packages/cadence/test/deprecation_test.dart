@@ -165,12 +165,12 @@ void main() {
     });
   });
 
-  test('parseIsoDate reads a month, a day and a time, and gives null for other values', () {
-    expect(parseIsoDate('2026-12'), DateTime.utc(2026, 12));
-    expect(parseIsoDate('2027-06-01'), DateTime.utc(2027, 6));
-    expect(parseIsoDate('2027-06-01T10:00:00Z'), DateTime.utc(2027, 6, 1, 10));
-    expect(parseIsoDate('June'), isNull);
-    expect(parseIsoDate(7), isNull);
+  test('tryParseIsoDate reads a month, a day and a time, and gives null for other values', () {
+    expect(tryParseIsoDate('2026-12'), DateTime.utc(2026, 12));
+    expect(tryParseIsoDate('2027-06-01'), DateTime.utc(2027, 6));
+    expect(tryParseIsoDate('2027-06-01T10:00:00Z'), DateTime.utc(2027, 6, 1, 10));
+    expect(tryParseIsoDate('June'), isNull);
+    expect(tryParseIsoDate(7), isNull);
   });
 
   test('hasDeprecatedField finds a deprecated field at any depth', () {

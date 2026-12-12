@@ -144,7 +144,7 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
   /// Gives the `ETag` of the body with the content [coding]: the strong tag with the coding, or a weak tag.
   ///
   /// A weak tag, or a value that does not parse, does not change.
-  static String _codedTag(String etag, String coding) => switch (EntityTag.parse(etag)) {
+  static String _codedTag(String etag, String coding) => switch (EntityTag.tryParse(etag)) {
     final tag? when !tag.weak => '${tag.withCoding(coding.toLowerCase()) ?? EntityTag(tag.opaque, weak: true)}',
     _ => etag,
   };

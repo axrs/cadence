@@ -100,23 +100,23 @@ void main() {
 
   group('RequestPath', () {
     test('splits the path at each slash and decodes each segment one time', () {
-      expect(RequestPath.parse('/caf%C3%A9/a%2Fb/')?.segments, ['café', 'a/b', '']);
-      expect(RequestPath.parse('/')?.segments, isEmpty);
+      expect(RequestPath.tryParse('/caf%C3%A9/a%2Fb/')?.segments, ['café', 'a/b', '']);
+      expect(RequestPath.tryParse('/')?.segments, isEmpty);
     });
 
     test('a segment with an escape that does not decode is null, and parse does not throw', () {
-      expect(RequestPath.parse('/products/%zz/%FF')?.segments, ['products', null, null]);
+      expect(RequestPath.tryParse('/products/%zz/%FF')?.segments, ['products', null, null]);
     });
 
     test('a path that does not start with a slash gives null', () {
-      expect(RequestPath.parse('products'), isNull);
-      expect(RequestPath.parse(''), isNull);
+      expect(RequestPath.tryParse('products'), isNull);
+      expect(RequestPath.tryParse(''), isNull);
     });
 
     for (final path in ['/orders/o%201/lines/l1', '/orders/o1/lines', '/orders/%zz/lines/l1', '/orders//lines/l1']) {
       test('matchPath gives the same result as match for $path', () {
         final line = template('/orders/:orderId/lines/:lineId');
-        expect(line.matchPath(RequestPath.parse(path)!), line.match(path));
+        expect(line.matchPath(RequestPath.tryParse(path)!), line.match(path));
       });
     }
   });

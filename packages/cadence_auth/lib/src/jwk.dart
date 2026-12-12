@@ -33,7 +33,7 @@ enum JwsAlgorithm {
   final String id;
 
   /// Gives the algorithm with the [id], or `null` if the verifier does not accept that algorithm.
-  static JwsAlgorithm? parse(Object? id) => values.where((algorithm) => algorithm.id == id).firstOrNull;
+  static JwsAlgorithm? tryParse(Object? id) => values.where((algorithm) => algorithm.id == id).firstOrNull;
 }
 
 /// A public key of a JWK set. It verifies the signatures of one key type.

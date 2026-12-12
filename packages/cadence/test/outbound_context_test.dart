@@ -109,7 +109,7 @@ void main() {
     });
 
     test('parse keeps a correct tracestate, with no spaces at the ends', () {
-      expect(SpanContext.parse(_caller.traceparent, tracestate: ' a=1,b=2 ')?.tracestate, 'a=1,b=2');
+      expect(SpanContext.tryParse(_caller.traceparent, tracestate: ' a=1,b=2 ')?.tracestate, 'a=1,b=2');
     });
 
     for (final (name, tracestate) in [
@@ -118,12 +118,12 @@ void main() {
       ('a tracestate that is too long', 'a=${'x' * 512}'),
     ]) {
       test('parse drops $name', () {
-        expect(SpanContext.parse(_caller.traceparent, tracestate: tracestate)?.tracestate, isNull);
+        expect(SpanContext.tryParse(_caller.traceparent, tracestate: tracestate)?.tracestate, isNull);
       });
     }
 
     test('parse gives null for a bad traceparent with a tracestate', () {
-      expect(SpanContext.parse('bad', tracestate: 'a=1'), isNull);
+      expect(SpanContext.tryParse('bad', tracestate: 'a=1'), isNull);
     });
 
     test('the tracestate is part of the equality', () {

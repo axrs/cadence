@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: rename each public parse that gives null to tryParse
+
 ## 0.7.0
 
 - feature: move the test helpers of treble to cadence_treble_test

@@ -95,13 +95,13 @@ void main() {
     test('a line gives the same record', () {
       final record = CoverageRecord(suite: 's', endpoint: 'E', status: 409, codes: ['b', 'a']);
       expect(record.codes, ['a', 'b']);
-      expect(CoverageRecord.parse(record.toLine()), record);
+      expect(CoverageRecord.tryParse(record.toLine()), record);
     });
 
     test('parse gives null for a line that is not a record', () {
-      expect(CoverageRecord.parse('not json'), isNull);
-      expect(CoverageRecord.parse('{"suite": "s"}'), isNull);
-      expect(CoverageRecord.parse('{"suite": "s", "endpoint": "E", "status": 409, "codes": [1]}'), isNull);
+      expect(CoverageRecord.tryParse('not json'), isNull);
+      expect(CoverageRecord.tryParse('{"suite": "s"}'), isNull);
+      expect(CoverageRecord.tryParse('{"suite": "s", "endpoint": "E", "status": 409, "codes": [1]}'), isNull);
     });
   });
 

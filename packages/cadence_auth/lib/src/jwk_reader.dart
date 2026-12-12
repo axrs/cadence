@@ -14,7 +14,7 @@ Checked<Jwk?> _parseEntry(IssuePath at, Object? entry) => entry is Map<String, O
 Checked<Jwk?> _parseKey(IssuePath at, Map<String, Object?> data) {
   final use = data['use'];
   if (use != null && use != 'sig') return const Pass(null);
-  final algorithm = JwsAlgorithm.parse(data['alg']);
+  final algorithm = JwsAlgorithm.tryParse(data['alg']);
   if (data['alg'] != null && algorithm == null) return const Pass(null);
   final reader = _KeyReader(at, data, algorithm);
   final Jwk? key;

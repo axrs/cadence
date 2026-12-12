@@ -69,7 +69,7 @@ final class JwtVerifier {
     final parsed = _parse(token);
     if (parsed == null) return Fail(JwtFailure.malformed.issues);
     final (:header, :claims, :signed) = parsed;
-    final algorithm = JwsAlgorithm.parse(header['alg']);
+    final algorithm = JwsAlgorithm.tryParse(header['alg']);
     if (algorithm == null || !rules.algorithms.contains(algorithm)) return Fail(JwtFailure.algorithm.issues);
     final failure = _keyFailure(keys, header, algorithm: algorithm, signed: signed) ?? _checkClaims(header, claims);
     if (failure != null) return Fail(failure.issues);

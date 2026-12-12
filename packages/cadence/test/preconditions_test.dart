@@ -287,34 +287,34 @@ void main() {
 
   group('EntityTag', () {
     test('parses a weak tag', () {
-      expect('${EntityTag.parse('W/"a"')}', 'W/"a"');
+      expect('${EntityTag.tryParse('W/"a"')}', 'W/"a"');
     });
 
     test('parses a list of strong and weak tags, with a comma in a tag', () {
-      expect(EntityTag.parseList(' "a" ,W/"b,c"')!.map((tag) => '$tag'), ['"a"', 'W/"b,c"']);
+      expect(EntityTag.tryParseList(' "a" ,W/"b,c"')!.map((tag) => '$tag'), ['"a"', 'W/"b,c"']);
     });
 
     test('a text without quotes is not a tag', () {
-      expect(EntityTag.parse('a'), isNull);
+      expect(EntityTag.tryParse('a'), isNull);
     });
 
     test('two tags with no comma are not a list', () {
-      expect(EntityTag.parseList('"a" "b"'), isNull);
+      expect(EntityTag.tryParseList('"a" "b"'), isNull);
     });
 
     for (final list in ['"a",', ',"a"', '"a",,"b"', ' , "a" , , ']) {
       test('skips the empty elements of the list $list', () {
-        expect(EntityTag.parseList(list)?.first.opaque, 'a');
+        expect(EntityTag.tryParseList(list)?.first.opaque, 'a');
       });
     }
 
     test('keeps each tag between empty elements', () {
-      expect(EntityTag.parseList('"a",,"b"')!.map((tag) => tag.opaque), ['a', 'b']);
+      expect(EntityTag.tryParseList('"a",,"b"')!.map((tag) => tag.opaque), ['a', 'b']);
     });
 
     for (final list in [',', '']) {
       test('a list with no tag, "$list", is null', () {
-        expect(EntityTag.parseList(list), isNull);
+        expect(EntityTag.tryParseList(list), isNull);
       });
     }
 
@@ -331,23 +331,26 @@ void main() {
     });
   });
 
-  group('parseHttpDate', () {
+  group('tryParseHttpDate', () {
     final expected = DateTime.utc(1994, 11, 6, 8, 49, 37);
 
     test('accepts the three formats of RFC 9110', () {
-      expect(parseHttpDate('Sun, 06 Nov 1994 08:49:37 GMT'), expected);
-      expect(parseHttpDate('Sunday, 06-Nov-94 08:49:37 GMT', now: DateTime.utc(2026)), expected);
-      expect(parseHttpDate('Sun Nov  6 08:49:37 1994'), expected);
+      expect(tryParseHttpDate('Sun, 06 Nov 1994 08:49:37 GMT'), expected);
+      expect(tryParseHttpDate('Sunday, 06-Nov-94 08:49:37 GMT', now: DateTime.utc(2026)), expected);
+      expect(tryParseHttpDate('Sun Nov  6 08:49:37 1994'), expected);
     });
 
     test('gives null for other text and for dates that do not exist', () {
-      expect(parseHttpDate('2026-12-06T09:30:15Z'), isNull);
-      expect(parseHttpDate('Sat, 31 Feb 2026 00:00:00 GMT'), isNull);
-      expect(parseHttpDate('Sun, 06 Foo 1994 08:49:37 GMT'), isNull);
+      expect(tryParseHttpDate('2026-12-06T09:30:15Z'), isNull);
+      expect(tryParseHttpDate('Sat, 31 Feb 2026 00:00:00 GMT'), isNull);
+      expect(tryParseHttpDate('Sun, 06 Foo 1994 08:49:37 GMT'), isNull);
     });
 
-    test('formatHttpDate and parseHttpDate agree', () {
-      expect(parseHttpDate(formatHttpDate(DateTime.utc(2026, 12, 6, 9, 30, 15))), DateTime.utc(2026, 12, 6, 9, 30, 15));
+    test('formatHttpDate and tryParseHttpDate agree', () {
+      expect(
+        tryParseHttpDate(formatHttpDate(DateTime.utc(2026, 12, 6, 9, 30, 15))),
+        DateTime.utc(2026, 12, 6, 9, 30, 15),
+      );
     });
   });
 }

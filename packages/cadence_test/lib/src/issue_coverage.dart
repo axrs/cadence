@@ -20,7 +20,7 @@ final class CoverageRecord {
     : codes = List.unmodifiable([...codes]..sort());
 
   /// Reads a record from a line of a coverage file. If the line is not a record, gives `null`.
-  static CoverageRecord? parse(String line) {
+  static CoverageRecord? tryParse(String line) {
     final Object? json;
     try {
       json = jsonDecode(line);
@@ -133,7 +133,7 @@ final class IssueCoverage {
     return [
       for (final entity in folder.listSync()..sort((a, b) => a.path.compareTo(b.path)))
         if (entity is File && entity.path.endsWith('.jsonl'))
-          for (final line in entity.readAsLinesSync()) ?CoverageRecord.parse(line),
+          for (final line in entity.readAsLinesSync()) ?CoverageRecord.tryParse(line),
     ];
   }
 

@@ -32,7 +32,7 @@ final class ApiKey {
   final String secret;
 
   /// Reads the parts of [text]. Gives `null` if [text] does not have the format of a key.
-  static ApiKey? parse(String text) => switch (_format.firstMatch(text)) {
+  static ApiKey? tryParse(String text) => switch (_format.firstMatch(text)) {
     final match? => .new(environment: match.group(1)!, keyId: match.group(2)!, secret: match.group(3)!),
     null => null,
   };
@@ -200,7 +200,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
   Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     final text = _credential(request);
     if (text == null) return Anonymous(challenges: challenges);
-    final key = ApiKey.parse(text);
+    final key = ApiKey.tryParse(text);
     if (key == null) return _refuse('malformed');
     final found = await lookup(key.keyId, deps);
     if (found case Fail(:final issues)) return Refused(issues);

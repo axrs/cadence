@@ -55,8 +55,8 @@ void main() {
   group('SpanContext', () {
     test('traceparent and parse go both ways', () {
       expect(_request.traceparent, '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01');
-      expect(SpanContext.parse(_request.traceparent), _request);
-      expect(SpanContext.parse(' ${_request.traceparent} '), _request);
+      expect(SpanContext.tryParse(_request.traceparent), _request);
+      expect(SpanContext.tryParse(' ${_request.traceparent} '), _request);
       expect('$_request', _request.traceparent);
     });
 
@@ -72,7 +72,7 @@ void main() {
       ('a higher version with bad flags', '01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01x'),
     ]) {
       test('parse gives null for $name', () {
-        expect(SpanContext.parse(text), isNull);
+        expect(SpanContext.tryParse(text), isNull);
       });
     }
 
@@ -81,7 +81,7 @@ void main() {
       ('with more fields', '01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra'),
     ]) {
       test('parse reads the first fields of a higher version $name', () {
-        expect(SpanContext.parse(text), _request);
+        expect(SpanContext.tryParse(text), _request);
       });
     }
 

@@ -51,7 +51,7 @@ void main() {
     test('the HTTP date functions are part of the public API', () {
       final time = DateTime.utc(1994, 11, 6, 8, 49, 37);
       expect(formatHttpDate(time), 'Sun, 06 Nov 1994 08:49:37 GMT');
-      expect(parseHttpDate('Sun, 06 Nov 1994 08:49:37 GMT'), time);
+      expect(tryParseHttpDate('Sun, 06 Nov 1994 08:49:37 GMT'), time);
     });
 
     test('keeps repeated values in order', () {

@@ -56,7 +56,7 @@ void main() {
   test('the issuer makes a key in the format', () {
     final (:key, :stored) = issuer.issue(owner: 'acct_1', scopes: {'orders:read'});
     expect('$key', matches(RegExp(r'^sk_live_[0-9a-z]{20}_[0-9A-Za-z]{43}$')));
-    expect(ApiKey.parse('$key')?.secret, key.secret);
+    expect(ApiKey.tryParse('$key')?.secret, key.secret);
   });
 
   test('the issuer keeps only the hash of the secret, with the owner, the time and the scopes', () {
@@ -74,8 +74,8 @@ void main() {
     'sk_live_abcdefgh_short',
     'sk_LIVE_abcdefgh_${'a' * 32}',
   ]) {
-    test('ApiKey.parse refuses "$text", which is not a key', () {
-      expect(ApiKey.parse(text), isNull);
+    test('ApiKey.tryParse refuses "$text", which is not a key', () {
+      expect(ApiKey.tryParse(text), isNull);
     });
   }
 

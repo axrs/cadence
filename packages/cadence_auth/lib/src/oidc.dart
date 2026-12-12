@@ -111,7 +111,7 @@ abstract final class Oidc {
     final jwksUri = config['jwks_uri'] is String ? Uri.tryParse(config['jwks_uri']! as String) : null;
     if (jwksUri == null || !jwksUri.hasScheme) issues.add(Issue(const Required(), at: IssuePath.root / 'jwks_uri'));
     final supported = switch (config['id_token_signing_alg_values_supported']) {
-      final List<Object?> ids => {for (final id in ids) ?JwsAlgorithm.parse(id)},
+      final List<Object?> ids => {for (final id in ids) ?JwsAlgorithm.tryParse(id)},
       _ => algorithms,
     };
     final accepted = algorithms.intersection(supported);

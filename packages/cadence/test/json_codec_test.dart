@@ -33,7 +33,7 @@ void main() {
 
   group('MediaType', () {
     test('parse gives the type, the subtype and the parameters', () {
-      final type = MediaType.parse('Application/JSON; Charset="UTF-8" ; q')!;
+      final type = MediaType.tryParse('Application/JSON; Charset="UTF-8" ; q')!;
       expect((type.type, type.subtype, type.essence), ('application', 'json', 'application/json'));
       expect(type.parameters, {'charset': 'UTF-8'});
       expect(type.toString(), 'application/json; charset=UTF-8');
@@ -41,14 +41,14 @@ void main() {
 
     for (final text in ['', 'json', 'a/b/c', 'a /b', '/json', 'text/']) {
       test('"$text" is not a media type, so it gives null', () {
-        expect(MediaType.parse(text), isNull);
+        expect(MediaType.tryParse(text), isNull);
       });
     }
 
     test('equality uses the essence and the parameters', () {
-      expect(MediaType.parse('application/json'), MediaType.json);
-      expect(MediaType.parse('application/json').hashCode, MediaType.json.hashCode);
-      expect(MediaType.parse('application/json; charset=utf-8'), isNot(MediaType.json));
+      expect(MediaType.tryParse('application/json'), MediaType.json);
+      expect(MediaType.tryParse('application/json').hashCode, MediaType.json.hashCode);
+      expect(MediaType.tryParse('application/json; charset=utf-8'), isNot(MediaType.json));
       expect(MediaType.problemJson.suffix, 'json');
       expect(MediaType.json.suffix, isNull);
     });

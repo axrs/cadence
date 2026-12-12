@@ -40,7 +40,7 @@ final class AcceptHeader {
     if (header == null || header.trim().isEmpty) return any;
     final ranges = [
       for (final part in header.split(','))
-        if (MediaType.parse(part) case final type?) _rangeOf(type),
+        if (MediaType.tryParse(part) case final type?) _rangeOf(type),
     ];
     return AcceptHeader._(header, List.unmodifiable(ranges));
   }

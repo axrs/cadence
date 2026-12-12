@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: rename each public parse that gives null to tryParse
+
 ## 0.12.0
 
 - feature: move the test kit of AWS Lambda to cadence_lambda_test

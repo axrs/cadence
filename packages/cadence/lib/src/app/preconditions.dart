@@ -49,7 +49,7 @@ Issues? _versionMismatch(Endpoint<Object?> endpoint, Reply reply, ApiVersion ver
     trace.visit(.hasIfUnmodifiedSince, .no);
     return null;
   }
-  final date = parseHttpDate(request.header('if-unmodified-since')!);
+  final date = tryParseHttpDate(request.header('if-unmodified-since')!);
   if (date == null || lastModified == null) {
     trace.visit(.hasIfUnmodifiedSince, .skipped);
     return null;
@@ -92,7 +92,7 @@ Issues? _versionMismatch(Endpoint<Object?> endpoint, Reply reply, ApiVersion ver
     trace.visit(.hasIfModifiedSince, .no);
     return null;
   }
-  final date = parseHttpDate(request.header('if-modified-since')!);
+  final date = tryParseHttpDate(request.header('if-modified-since')!);
   if (!_isRead(request) || date == null || lastModified == null) {
     trace.visit(.hasIfModifiedSince, .skipped);
     return null;
@@ -112,7 +112,7 @@ typedef _Version = ({String? etag, DateTime? lastModified});
 bool _tagMatches(RawRequest request, String name, String? etag, {required bool strong}) {
   final value = request.headers.values(name).join(', ').trim();
   if (value == '*') return true;
-  final (current, tags) = (etag == null ? null : EntityTag.parse(etag), EntityTag.parseList(value));
+  final (current, tags) = (etag == null ? null : EntityTag.tryParse(etag), EntityTag.tryParseList(value));
   if (current == null || tags == null) return false;
   return tags.any(strong ? current.strongMatchAnyCoding : current.weakMatchAnyCoding);
 }
@@ -159,7 +159,7 @@ Issues? _missingPrecondition(RawRequest request, Preconditions preconditions) {
   // The engine ignores an `If-Unmodified-Since` that is not an HTTP date (RFC 9110). Thus such a header does not
   // meet the requirement.
   final since = request.header('if-unmodified-since');
-  final hasDate = since != null && parseHttpDate(since) != null;
+  final hasDate = since != null && tryParseHttpDate(since) != null;
   return switch (preconditions) {
     .ifMatchRequired when !has('if-match') => _ifMatchRequired(null),
     .ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !hasDate => _ifMatchRequired(

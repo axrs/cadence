@@ -95,7 +95,7 @@ final class _StaticHandler extends ActionHandler<Object?> {
     final copy = '$path${files.precompressed[coding] ?? ''}';
     return (await files.source.stat(copy)).map((found) {
       if (found == null) return null;
-      final tag = EntityTag.parse(found.etag)?.withCoding(coding)?.toString() ?? found.etag;
+      final tag = EntityTag.tryParse(found.etag)?.withCoding(coding)?.toString() ?? found.etag;
       return (copy, FileInfo(size: found.size, modified: found.modified, etag: tag), coding);
     });
   }
@@ -157,12 +157,12 @@ final class _StaticHandler extends ActionHandler<Object?> {
     final match = headers.values('if-none-match').join(', ').trim();
     if (match.isNotEmpty) {
       if (match == '*') return true;
-      final current = EntityTag.parse(info.etag);
-      final tags = EntityTag.parseList(match);
+      final current = EntityTag.tryParse(info.etag);
+      final tags = EntityTag.tryParseList(match);
       return current != null && tags != null && tags.any(current.weakMatch);
     }
     final since = headers.first('if-modified-since');
-    final date = since == null ? null : parseHttpDate(since);
+    final date = since == null ? null : tryParseHttpDate(since);
     return date != null && !_seconds(info.modified).isAfter(date);
   }
 

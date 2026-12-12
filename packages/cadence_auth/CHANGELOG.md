@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: rename each public parse that gives null to tryParse
+
 ## 0.5.0
 
 - feature: move the key of LocalIssuer to LocalIssuerKey

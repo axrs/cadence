@@ -153,7 +153,7 @@ extension _ContentSteps<R, D> on App<R, D> {
     if (endpoint.incoming.body == .none) return const Pass(DecodedBody(null));
     final contentType = request.header('content-type');
     return codecs.forContentType(contentType).andThen((codec) {
-      final parameters = MediaType.parse(contentType!)?.parameters ?? const <String, String>{};
+      final parameters = MediaType.tryParse(contentType!)?.parameters ?? const <String, String>{};
       return codec.decode(bytes, charset: parameters['charset'], parameters: parameters).andThen((value) {
         final depth = security.limits.depth;
         if (_deeperThan(value, depth)) return Fail(Issues.single(TooDeep(depth), source: .body));
@@ -206,8 +206,8 @@ extension _ContentSteps<R, D> on App<R, D> {
   /// If the endpoint has [consumes], the media type must be one of them. A codec must also decode the media type.
   Issues? _unsupported(String? contentType, Set<String>? consumes) {
     if (consumes != null) {
-      final essence = contentType == null ? null : MediaType.parse(contentType)?.essence;
-      final accepted = {for (final type in consumes) MediaType.parse(type)?.essence ?? type.toLowerCase()};
+      final essence = contentType == null ? null : MediaType.tryParse(contentType)?.essence;
+      final accepted = {for (final type in consumes) MediaType.tryParse(type)?.essence ?? type.toLowerCase()};
       if (!accepted.contains(essence)) {
         return Issues.single(UnsupportedMediaType(contentType, [...accepted]..sort()));
       }

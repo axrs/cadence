@@ -125,12 +125,12 @@ final class PathTemplate {
   /// If the path matches, returns the decoded value of each parameter. Otherwise returns `null`. A path with an
   /// escape that does not decode does not match. A segment with no escape is used as it is. This method does not
   /// throw.
-  Map<String, String>? match(String path) => switch (RequestPath.parse(path)) {
+  Map<String, String>? match(String path) => switch (RequestPath.tryParse(path)) {
     final parsed? => matchPath(parsed),
     null => null,
   };
 
-  /// Matches [path], a path that `RequestPath.parse` split and decoded, with the rules of [match].
+  /// Matches [path], a path that `RequestPath.tryParse` split and decoded, with the rules of [match].
   ///
   /// Use this method to match one path with many templates. The path is split and decoded only one time.
   Map<String, String>? matchPath(RequestPath path) {

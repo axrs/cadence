@@ -28,7 +28,7 @@ String formatHttpDate(DateTime time) {
 /// - asctime: `Sun Nov  6 08:49:37 1994`.
 ///
 /// The name of the day is not checked. The result is in UTC.
-DateTime? parseHttpDate(String text, {DateTime? now}) {
+DateTime? tryParseHttpDate(String text, {DateTime? now}) {
   final value = text.trim();
   if (_imf.firstMatch(value) case final m?) return _date(year: m[3]!, month: m[2]!, day: m[1]!, time: _time(m, 4));
   if (_rfc850.firstMatch(value) case final m?) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: rename each public parse that gives null to tryParse
+
 ## 0.14.0
 
 - feature: replace chains through objects with getters

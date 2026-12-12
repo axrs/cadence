@@ -13,7 +13,7 @@ final class EntityTag {
   final bool weak;
 
   /// Parses one tag, for example the value of `ETag`. Gives `null` if [text] is not a tag.
-  static EntityTag? parse(String text) => switch (parseList(text)) {
+  static EntityTag? tryParse(String text) => switch (tryParseList(text)) {
     [final tag] => tag,
     _ => null,
   };
@@ -23,7 +23,7 @@ final class EntityTag {
   /// A comma can be in a tag, so the parser reads each tag to its closing quote. The parser skips an empty element,
   /// for example in `"a",,"b"` or `"a",`, as RFC 9110 section 5.6.1 tells a recipient to do. A list with no tag
   /// gives `null`.
-  static List<EntityTag>? parseList(String text) {
+  static List<EntityTag>? tryParseList(String text) {
     final tags = <EntityTag>[];
     var i = 0;
     while (true) {

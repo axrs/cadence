@@ -75,7 +75,7 @@ final class CadenceClient {
   ///
   /// A codec agrees with its accepted media types and with its problem type.
   cadence.Codec? codecFor(String? contentType) {
-    final type = contentType == null ? null : cadence.MediaType.parse(contentType);
+    final type = contentType == null ? null : cadence.MediaType.tryParse(contentType);
     if (type == null) return null;
     for (final codec in codecs) {
       if (!codec.canDecode) continue;

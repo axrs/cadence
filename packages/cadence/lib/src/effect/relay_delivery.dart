@@ -76,7 +76,7 @@ extension _DeliverySteps<R, D> on OutboxRelay<R, D> {
   /// Gives the span of one delivery of the [entry].
   Span _spanOf(SpanContext span, OutboxEntry entry, {required DateTime started, required bool failed}) {
     final envelope = entry.envelope;
-    final request = SpanContext.parse(envelope.traceparent);
+    final request = SpanContext.tryParse(envelope.traceparent);
     return Span(
       name: 'cadence.effect.deliver ${envelope.type}',
       kind: .producer,

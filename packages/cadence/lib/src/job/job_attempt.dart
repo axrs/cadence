@@ -228,7 +228,7 @@ extension _AttemptSteps<R, D> on JobRunner<R, D> {
   /// Gives the span of the attempt [result], which started at [started].
   Span _spanOf(SpanContext span, JobAttempt result, {required DateTime started}) {
     final job = result.job;
-    final link = SpanContext.parse(job.traceparent);
+    final link = SpanContext.tryParse(job.traceparent);
     return Span(
       name: 'cadence.job ${job.name}',
       kind: .consumer,

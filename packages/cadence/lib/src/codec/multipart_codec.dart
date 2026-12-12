@@ -138,7 +138,7 @@ final class MultipartCodec implements Codec {
   /// Gives the value of one part: a `DataFile`, a decoded JSON object, or a text.
   static Checked<Object?> _value((String, String?) disposition, String? type, Uint8List content) {
     final (name, filename) = disposition;
-    final declared = type == null ? null : MediaType.parse(type);
+    final declared = type == null ? null : MediaType.tryParse(type);
     if (filename != null) return Pass(_file(filename, declared, content));
     if (name == 'json' && declared != null && declared.type == 'application' && declared.subtype == 'json') {
       // The JSON codec refuses arrays and objects deeper than `JsonCodec.maxDepth`, as for a body of JSON.

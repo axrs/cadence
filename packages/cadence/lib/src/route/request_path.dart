@@ -12,7 +12,7 @@ final class RequestPath {
   ///
   /// If [path] does not start with `/`, returns `null`. No template matches such a path. The path `/` has no
   /// segments.
-  static RequestPath? parse(String path) {
+  static RequestPath? tryParse(String path) {
     if (!path.startsWith('/')) return null;
     final texts = path == '/' ? const <String>[] : path.substring(1).split('/');
     return RequestPath._(List.unmodifiable(texts.map(_decode)));

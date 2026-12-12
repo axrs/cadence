@@ -88,8 +88,8 @@ Iterable<DeprecatedUse> _walk(_Where where, SchemaDescription description, Objec
     yield DeprecatedUse(
       field: where.at.pointer,
       fieldPattern: where.pattern.pointer,
-      since: parseIsoDate(constraints.deprecatedSince),
-      sunset: parseIsoDate(constraints.sunset),
+      since: tryParseIsoDate(constraints.deprecatedSince),
+      sunset: tryParseIsoDate(constraints.sunset),
     );
   }
   for (final (place, child, value) in _childrenOf(where, description, data)) {
@@ -130,7 +130,7 @@ final _yearMonth = RegExp(r'^(\d{4})-(\d{2})$');
 /// Parses an ISO 8601 date of a rule, for example `2027-06-01` or `2026-12`, as a time in UTC.
 ///
 /// A year and a month give the first day of the month. A value that does not parse gives `null`.
-DateTime? parseIsoDate(Object? text) {
+DateTime? tryParseIsoDate(Object? text) {
   if (text is! String) return null;
   if (_yearMonth.firstMatch(text) case final match?) {
     return DateTime.utc(int.parse(match[1]!), int.parse(match[2]!));

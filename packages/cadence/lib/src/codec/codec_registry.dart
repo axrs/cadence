@@ -58,7 +58,7 @@ final class CodecRegistry {
   /// If [contentType] is `null`, does not parse, or no codec accepts it, returns a `Fail` with
   /// `UnsupportedMediaType` (415).
   Checked<Codec> forContentType(String? contentType) {
-    final type = contentType == null ? null : MediaType.parse(contentType);
+    final type = contentType == null ? null : MediaType.tryParse(contentType);
     if (type != null) {
       for (final codec in codecs) {
         if (codec.canDecode && codec.accepts.any((accepted) => _agrees(accepted, type))) return Pass(codec);

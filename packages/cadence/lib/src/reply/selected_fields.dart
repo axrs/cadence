@@ -58,7 +58,7 @@ final class SelectedFields {
   /// selection gives another tag. A weak tag stays weak. If [isAll] is `true` or [etag] is not a tag, gives [etag].
   String etag(String etag) {
     if (isAll) return etag;
-    final tag = EntityTag.parse(etag);
+    final tag = EntityTag.tryParse(etag);
     if (tag == null) return etag;
     // A selection with no excluded path keeps the tag that it had before the excluded paths.
     final removed = excluded.isEmpty ? '' : '\n-${excluded.join(',')}';
