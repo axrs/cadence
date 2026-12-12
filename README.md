@@ -7,6 +7,8 @@ each response comes from one set of rules, and each request has a trace that tel
 > **Status: pre-release.** The API can change before 1.0, and the packages are not on pub.dev yet. Until they are,
 > [install the command from a checkout](documentation/getting-started/installation.md).
 
+cadence needs [Dart](https://dart.dev/get-dart) 3.11 or later: each package says `sdk: ^3.11.0`.
+
 ## A service
 
 <!-- sample: documentation/samples/lib/front_page/hello_notes.dart#app -->
@@ -93,7 +95,7 @@ The [examples](examples/) folder has a shop, a CQRS service and a showcase that 
 ## Working in this repository
 
 This is a [pub workspace](https://dart.dev/tools/pub/workspaces): every package resolves its dependencies from the
-root.
+root. It needs Dart 3.11 or later, as each package does.
 
 The checks are the tasks of `Taskfile.yml`. Install [task](https://taskfile.dev/installation) 3.55 or later. CI
 calls the same tasks, one after the other:
