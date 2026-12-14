@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - feature: serve sockets on shelf, the cadence server and relic
 

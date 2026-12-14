@@ -3,7 +3,7 @@
 import 'project_template.dart';
 
 /// The version of `cadence_cli`, from its `pubspec.yaml`. `cadence --version` writes it.
-const cliVersion = '0.12.0';
+const cliVersion = '1.0.0';
 
 /// The template of a service on shelf, for `cadence create --runtime shelf`.
 const shelfTemplate = ProjectTemplate('shelf', {
@@ -32,7 +32,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli 0.12.0
+      - run: dart pub global activate cadence_cli 1.0.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -190,7 +190,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.14.0
+  cadence_contract: ^1.0.0
 ''',
   '__name___service/bin/server.dart': r'''
 /// Serves the __name__ service on a local machine.
@@ -417,13 +417,13 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_contract: ^0.14.0
-  cadence_shelf: ^0.14.0
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_shelf: ^1.0.0
   __name___contracts: any
 
 dev_dependencies:
-  cadence_test: ^0.14.0
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -587,7 +587,7 @@ formatter:
 # Restart the analysis server after you change the plugins.
 plugins:
   cadence_lints:
-    version: ^0.4.0
+    version: ^1.0.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -634,7 +634,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli 0.12.0
+      - run: dart pub global activate cadence_cli 1.0.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -792,7 +792,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.14.0
+  cadence_contract: ^1.0.0
 ''',
   '__name___service/bin/server.dart': r'''
 /// Serves the __name__ service on a local machine.
@@ -1180,15 +1180,15 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_contract: ^0.14.0
-  cadence_shelf: ^0.14.0
-  cadence_sql: ^0.7.0
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_shelf: ^1.0.0
+  cadence_sql: ^1.0.0
   __name___contracts: any
   postgres: ^3.5.0
 
 dev_dependencies:
-  cadence_test: ^0.14.0
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -1379,7 +1379,7 @@ formatter:
 # Restart the analysis server after you change the plugins.
 plugins:
   cadence_lints:
-    version: ^0.4.0
+    version: ^1.0.0
 ''',
   'compose.yaml': r'''
 # A database for the dev loop, if you have Docker or Podman. The service does not need this file: it runs in memory
@@ -1462,7 +1462,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli 0.12.0
+      - run: dart pub global activate cadence_cli 1.0.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -1620,7 +1620,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.14.0
+  cadence_contract: ^1.0.0
 ''',
   '__name___service/bin/server.dart': r'''
 /// Serves the __name__ service on a local machine.
@@ -1990,14 +1990,14 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_contract: ^0.14.0
-  cadence_shelf: ^0.14.0
-  cadence_sqlite: ^0.5.0
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_shelf: ^1.0.0
+  cadence_sqlite: ^1.0.0
   __name___contracts: any
 
 dev_dependencies:
-  cadence_test: ^0.14.0
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -2209,7 +2209,7 @@ formatter:
 # Restart the analysis server after you change the plugins.
 plugins:
   cadence_lints:
-    version: ^0.4.0
+    version: ^1.0.0
 ''',
   'compose.yaml': r'''
 # Makes the SQLite file of the dev loop with Flyway, if you have Docker or Podman. The service does not need this
@@ -2279,7 +2279,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli 0.12.0
+      - run: dart pub global activate cadence_cli 1.0.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -2444,7 +2444,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.14.0
+  cadence_contract: ^1.0.0
 ''',
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
@@ -2681,16 +2681,16 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_contract: ^0.14.0
-  cadence_dart_frog: ^0.8.0
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_dart_frog: ^1.0.0
   __name___contracts: any
   dart_frog: ^1.2.8
 
 dev_dependencies:
   # cadence dev serves the app on shelf, with the trace explorer.
-  cadence_shelf: ^0.14.0
-  cadence_test: ^0.14.0
+  cadence_shelf: ^1.0.0
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ''',
   '__name___service/routes/[...path].dart': r'''
@@ -2945,7 +2945,7 @@ formatter:
 # Restart the analysis server after you change the plugins.
 plugins:
   cadence_lints:
-    version: ^0.4.0
+    version: ^1.0.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -2993,7 +2993,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli 0.12.0
+      - run: dart pub global activate cadence_cli 1.0.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -3162,7 +3162,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.14.0
+  cadence_contract: ^1.0.0
 ''',
   '__name___service/bin/bootstrap.dart': r'''
 /// The bootstrap of the __name__ service on AWS Lambda, with the custom runtime `provided.al2023`.
@@ -3405,14 +3405,14 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_contract: ^0.14.0
-  cadence_lambda: ^0.7.0
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_lambda: ^1.0.0
   __name___contracts: any
 
 dev_dependencies:
-  cadence_shelf: ^0.14.0
-  cadence_test: ^0.14.0
+  cadence_shelf: ^1.0.0
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -3614,7 +3614,7 @@ formatter:
 # Restart the analysis server after you change the plugins.
 plugins:
   cadence_lints:
-    version: ^0.4.0
+    version: ^1.0.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -3661,7 +3661,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli 0.12.0
+      - run: dart pub global activate cadence_cli 1.0.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -3832,7 +3832,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.14.0
+  cadence_contract: ^1.0.0
 ''',
   '__name___service/bin/server.dart': r'''
 /// Serves the __name__ service with the cadence HTTP server.
@@ -4062,13 +4062,13 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_contract: ^0.14.0
-  cadence_server: ^0.7.0
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_server: ^1.0.0
   __name___contracts: any
 
 dev_dependencies:
-  cadence_test: ^0.14.0
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -4252,7 +4252,7 @@ formatter:
 # Restart the analysis server after you change the plugins.
 plugins:
   cadence_lints:
-    version: ^0.4.0
+    version: ^1.0.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -4299,7 +4299,7 @@ jobs:
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli 0.12.0
+      - run: dart pub global activate cadence_cli 1.0.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -4460,7 +4460,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.14.0
+  cadence_contract: ^1.0.0
 ''',
   '__name___service/bin/server.dart': r'''
 /// Serves the __name__ service with relic.
@@ -4687,13 +4687,13 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_contract: ^0.14.0
-  cadence_relic: ^0.8.0
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_relic: ^1.0.0
   __name___contracts: any
 
 dev_dependencies:
-  cadence_test: ^0.14.0
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -4877,7 +4877,7 @@ formatter:
 # Restart the analysis server after you change the plugins.
 plugins:
   cadence_lints:
-    version: ^0.4.0
+    version: ^1.0.0
 ''',
   'gitignore': r'''
 .dart_tool/

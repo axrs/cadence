@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.0.0
+
 ## 0.5.0
 
 - feature: wrap the hash of a session in a value type

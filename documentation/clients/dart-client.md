@@ -19,7 +19,7 @@ service package:
 ```yaml
 dependencies:
   notes_contracts: ^1.0.0
-  cadence_treble: ^0.7.0
+  cadence_treble: ^1.0.0
   treble: ^1.0.0
 ```
 

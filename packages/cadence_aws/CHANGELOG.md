@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - feature: keep connections in DynamoDB and send with PostToConnection
 

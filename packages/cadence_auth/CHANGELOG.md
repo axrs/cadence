@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - feature: rename each public parse that gives null to tryParse
 

@@ -1,6 +1,6 @@
 name: cadence_test
 description: Test tools for cadence. Mocks, fakes, matchers and conformance suites.
-version: 0.14.0
+version: 1.0.0
 # Do not publish until the package name is final.
 publish_to: none
 
@@ -10,12 +10,12 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.14.0
-  cadence_auth: ^0.5.0
-  cadence_contract: ^0.14.0
-  cadence_io: ^0.6.0
-  cadence_uploads: ^0.7.0
-  cadence_webhooks: ^0.8.0
+  cadence: ^1.0.0
+  cadence_auth: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_io: ^1.0.0
+  cadence_uploads: ^1.0.0
+  cadence_webhooks: ^1.0.0
   crypto: ^3.0.6
   glados: ^1.1.7
   matcher: ^0.12.20

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - fix: keep the connection of a socket when onOpen records an effect
 - feature: serve sockets on shelf, the cadence server and relic

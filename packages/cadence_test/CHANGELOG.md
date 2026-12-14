@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - feature: test a socket handler with MkSocket
 - feature: run the open of a socket through the decision diagram

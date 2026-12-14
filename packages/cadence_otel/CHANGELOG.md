@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.0.0
+
 ## 0.5.0
 
 - feature: give each class of core a modifier

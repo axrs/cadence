@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - feature: run the open of a socket through the decision diagram
 - feature: declare a socket endpoint with its message contracts

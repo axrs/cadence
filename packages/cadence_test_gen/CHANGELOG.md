@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.0.0
+
 ## 0.2.0
 
 - feature: name the optional arguments of the issue kinds

@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.0.0
+
 ## 0.4.0
 
 - feature: put the data last in the arguments of the servers, adapters, codecs and generators

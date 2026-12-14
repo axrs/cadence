@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - feature: run the open of a socket through the decision diagram
 - feature: rename each public parse that gives null to tryParse

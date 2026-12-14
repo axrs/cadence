@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.0.0
+
 ## 0.8.0
 
 - feature: move the routes of OutgoingWebhooks to a webhookRoutes function

@@ -24,7 +24,7 @@ Add the generator and `build_runner` to `dev_dependencies` of the contracts pack
 ```yaml
 dev_dependencies:
   build_runner: ^2.15.1
-  cadence_contract_gen: ^0.4.0
+  cadence_contract_gen: ^1.0.0
 ```
 
 Write the rules as `const` values, because an annotation accepts only a constant. The lint `rules_must_be_const`

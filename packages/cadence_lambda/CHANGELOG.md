@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - feature: warn about socket limits that API Gateway does not allow
 - feature: read the WebSocket events of API Gateway
