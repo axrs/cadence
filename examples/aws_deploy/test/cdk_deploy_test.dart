@@ -80,8 +80,7 @@ void main() {
         root = await Directory.systemTemp.createTemp('cadence_cdk_deploy_');
         link = Link('${root.path}/node_modules');
         await link.create(_modules!);
-        await compileBootstrap(package, '${root.path}/bootstrap');
-        await writeBootstrapZip(await File('${root.path}/bootstrap').readAsBytes(), '${root.path}/function.zip');
+        await buildFunctionZip(package, '${root.path}/function.zip');
         await exportInfra(package, root.path, ['--format', 'cdk', '--name', deployName]);
         await File('${root.path}/app.ts').writeAsString(_appTs);
         await File('${root.path}/tsconfig.json').writeAsString(jsonEncode(_tsconfig));

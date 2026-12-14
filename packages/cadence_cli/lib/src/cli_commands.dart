@@ -8,6 +8,7 @@ typedef _Command = Future<int> Function(_Cli cli, String command, List<String> r
 /// The other commands read `cadence.yaml` and their options in [runCli].
 _Command? _standalone(String command, List<String> rest) => switch (command) {
   'add' => _add,
+  'build' => _build,
   'create' => _create,
   'explorer' => _envTraces,
   'trace' when rest.contains('--env') => _envTraces,
@@ -27,6 +28,13 @@ Future<int> _add(_Cli cli, String command, List<String> rest) async {
     return exitConfig;
   }
   return add(options, directory: cli.directory, package: package, out: cli.out, err: cli.err);
+}
+
+/// The command `cadence build lambda`.
+Future<int> _build(_Cli cli, String command, List<String> rest) async {
+  final options = BuildLambdaOptions.tryParse(rest);
+  if (options == null) return cli.wrong(command, rest);
+  return buildLambda(options, directory: cli.directory, out: cli.out, err: cli.err);
 }
 
 /// The command `cadence create`.

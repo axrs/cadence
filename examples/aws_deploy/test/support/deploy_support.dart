@@ -4,7 +4,6 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cadence_aws/cadence_aws.dart';
 import 'package:test/test.dart';
@@ -52,18 +51,9 @@ Future<T> eventually<T>(Future<T?> Function() attempt, {Duration limit = const D
   fail('No result after $limit. The last error: $last');
 }
 
-/// Compiles the bootstrap of the [package] for Linux on arm64 to the [file].
-Future<void> compileBootstrap(String package, String file) => runOk(Platform.resolvedExecutable, [
-  'compile',
-  'exe',
-  'bin/bootstrap.dart',
-  '-o',
-  file,
-  '--target-os',
-  'linux',
-  '--target-arch',
-  'arm64',
-], package);
+/// Runs `cadence build lambda` in the [package]. The zip with the program `bootstrap` goes to the [file].
+Future<void> buildFunctionZip(String package, String file) =>
+    runOk(Platform.resolvedExecutable, ['run', 'cadence_cli:cadence', 'build', 'lambda', '--out', file], package);
 
 /// Runs `cadence infra export` in the [package] with the [arguments], and moves the files to the folder `infra` of
 /// the [root].
@@ -74,70 +64,6 @@ Future<void> exportInfra(String package, String root, List<String> arguments) as
     file.copySync('${infra.path}/${file.uri.pathSegments.last}');
   }
   Directory('$package/infra').deleteSync(recursive: true);
-}
-
-/// Writes a zip with one file, `bootstrap`, with the [bytes] and the mode 0755.
-///
-/// A zip that a tool makes on Windows has no mode for the program. Then Lambda cannot run the bootstrap.
-Future<void> writeBootstrapZip(List<int> bytes, String file) async {
-  final name = utf8.encode('bootstrap');
-  final crc = _crc32(bytes);
-  final local = BytesBuilder()
-    ..add(_le32(0x04034b50))
-    ..add(_le16(20))
-    ..add(_le16(0))
-    ..add(_le16(0))
-    ..add(_le32(0))
-    ..add(_le32(crc))
-    ..add(_le32(bytes.length))
-    ..add(_le32(bytes.length))
-    ..add(_le16(name.length))
-    ..add(_le16(0))
-    ..add(name);
-  final central = BytesBuilder()
-    ..add(_le32(0x02014b50))
-    ..add(_le16(0x031e))
-    ..add(_le16(20))
-    ..add(_le16(0))
-    ..add(_le16(0))
-    ..add(_le32(0))
-    ..add(_le32(crc))
-    ..add(_le32(bytes.length))
-    ..add(_le32(bytes.length))
-    ..add(_le16(name.length))
-    ..add(_le16(0))
-    ..add(_le16(0))
-    ..add(_le16(0))
-    ..add(_le16(0))
-    ..add(_le32(0x81ed << 16))
-    ..add(_le32(0))
-    ..add(name);
-  final offset = local.length + bytes.length;
-  final end = BytesBuilder()
-    ..add(_le32(0x06054b50))
-    ..add(_le16(0))
-    ..add(_le16(0))
-    ..add(_le16(1))
-    ..add(_le16(1))
-    ..add(_le32(central.length))
-    ..add(_le32(offset))
-    ..add(_le16(0));
-  await File(file).writeAsBytes([...local.takeBytes(), ...bytes, ...central.takeBytes(), ...end.takeBytes()]);
-}
-
-List<int> _le16(int value) => [value & 0xff, (value >> 8) & 0xff];
-
-List<int> _le32(int value) => [value & 0xff, (value >> 8) & 0xff, (value >> 16) & 0xff, (value >> 24) & 0xff];
-
-int _crc32(List<int> bytes) {
-  var crc = 0xffffffff;
-  for (final byte in bytes) {
-    crc ^= byte;
-    for (var bit = 0; bit < 8; bit++) {
-      crc = (crc & 1) == 1 ? (crc >> 1) ^ 0xedb88320 : crc >> 1;
-    }
-  }
-  return crc ^ 0xffffffff;
 }
 
 /// An AWS API with the JSON protocol: the name for SigV4, the start of the host, the prefix of the header

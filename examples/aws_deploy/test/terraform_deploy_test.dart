@@ -14,24 +14,17 @@ import 'support/deploy_support.dart';
 /// The program `terraform`.
 final _terraform = environment['CADENCE_TERRAFORM'] ?? 'terraform';
 
-/// The root module: the zip of the bootstrap with the mode 0755, and the module of the export with the tag `run`.
+/// The root module: the module of the export, with the zip of `cadence build lambda` and the tag `run`.
 String _mainTf(String run) =>
     '''
 provider "aws" {
   region = "$deployRegion"
 }
 
-data "archive_file" "code" {
-  type             = "zip"
-  source_file      = "\${path.root}/bootstrap"
-  output_path      = "\${path.root}/function.zip"
-  output_file_mode = "0755"
-}
-
 module "deploy" {
   source     = "./infra"
   name       = "$deployName"
-  lambda_zip = data.archive_file.code.output_path
+  lambda_zip = "\${path.root}/function.zip"
   tags       = { project = "cadence", run = "$run" }
 }
 
@@ -59,7 +52,7 @@ void main() {
 
       setUpAll(() async {
         root = await Directory.systemTemp.createTemp('cadence_deploy_');
-        await compileBootstrap(package, '${root.path}/bootstrap');
+        await buildFunctionZip(package, '${root.path}/function.zip');
         await exportInfra(package, root.path, ['--format', 'terraform', '--name', deployName]);
         await File('${root.path}/main.tf').writeAsString(_mainTf(run));
         await runOk(_terraform, ['init', '-input=false', '-no-color'], root.path);

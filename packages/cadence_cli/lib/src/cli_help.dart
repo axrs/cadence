@@ -12,6 +12,12 @@ Commands:
            Write a job and its test to lib/jobs and test/jobs, and write the lines to add to the app.
   add webhook <provider>
            Write a webhook endpoint and its test to lib/webhooks and test/webhooks. The providers are: stripe.
+  build lambda [--arch arm64|x64] [--out <file>]
+           Compile bin/bootstrap.dart for Linux, and write the zip of the function for AWS Lambda with the
+           runtime provided.al2023. The program bootstrap in the zip has the mode 0755 on each operating
+           system, also on Windows.
+           --arch <arch>   The architecture of the function: arm64 (the default) or x64.
+           --out <file>    The path of the zip. The default is build/function.zip.
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
            --suggest-issues  Find the issue kinds that each handler can give, and write each kind that its
                              endpoint does not document, with the line to add.
@@ -139,6 +145,7 @@ Commands:
 /// The commands of [usage].
 const _commands = {
   'add',
+  'build',
   'check',
   'config',
   'contracts',
@@ -164,6 +171,7 @@ const _commands = {
 /// The example of each command that needs an argument.
 const _examples = {
   'add': 'cadence add job SendReminder',
+  'build': 'cadence build lambda',
   'create': 'cadence create my_notes',
   'diff': 'cadence diff main',
   'explain': 'cadence explain GET /notes/nte_1',

@@ -16,6 +16,15 @@ Write a job and its test to lib/jobs and test/jobs, and write the lines to add t
 
 Write a webhook endpoint and its test to lib/webhooks and test/webhooks. The providers are: stripe.
 
+## `cadence build lambda [--arch arm64|x64] [--out <file>]`
+
+Compile bin/bootstrap.dart for Linux, and write the zip of the function for AWS Lambda with the runtime provided.al2023. The program bootstrap in the zip has the mode 0755 on each operating system, also on Windows.
+
+| Option | What it does |
+|---|---|
+| `--arch <arch>` | The architecture of the function: arm64 (the default) or x64. |
+| `--out <file>` | The path of the zip. The default is build/function.zip. |
+
 ## `cadence check`
 
 Build the app with the tooling root, and compare the contract snapshots with their files.

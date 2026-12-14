@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence build lambda, with a zip that Lambda can run on each operating system
 - fix: delete the table of the connections with the CDK stack
 - fix: let the policy to deploy tag the stages of API Gateway
 - feature: write the policy to deploy the Terraform module, and tag each resource

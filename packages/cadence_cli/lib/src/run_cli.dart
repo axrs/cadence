@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'add_command.dart';
 import 'app_runner.dart';
+import 'build_command.dart';
 import 'cadence_config.dart';
 import 'check_command.dart';
 import 'config_command.dart';

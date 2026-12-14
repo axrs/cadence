@@ -17,12 +17,16 @@ Compile `bin/bootstrap.dart` for Linux on arm64, and put the program in a zip. L
 runtime `provided.al2023`:
 
 ```sh
-mkdir -p build
-dart compile exe bin/bootstrap.dart -o build/bootstrap --target-os linux --target-arch arm64
-cd build && zip function.zip bootstrap
+cadence build lambda                  # writes build/function.zip
+cadence build lambda --arch x64       # for a function on x86_64, in a template of your own
+cadence build lambda --out dist/api.zip
 ```
 
 The Dart SDK compiles for Linux from macOS, Windows or Linux. The handler setting of the function is not used.
+
+Lambda runs `bootstrap` only if the zip gives it the Unix mode of a program. `cadence build lambda` writes the mode
+`0755` on each operating system. Do not make the zip with `Compress-Archive` or the compressed folders of Windows,
+or with a CDK folder asset on Windows: these zips have no Unix mode, and each request of the function then fails.
 
 ## The layout
 

@@ -3026,9 +3026,7 @@ dart test                      # in __name___service
 ## Deploy it
 
 ```sh
-mkdir -p build
-dart compile exe bin/bootstrap.dart -o build/bootstrap --target-os linux --target-arch arm64
-cd build && zip function.zip bootstrap && cd ..
+cadence build lambda                     # writes build/function.zip, on macOS, Linux or Windows
 cadence infra export --format cdk        # or --format terraform: writes infra/
 ```
 
@@ -3169,12 +3167,10 @@ dependencies:
   '__name___service/bin/bootstrap.dart': r'''
 /// The bootstrap of the __name__ service on AWS Lambda, with the custom runtime `provided.al2023`.
 ///
-/// Build the binary for Lambda on arm64, and put it in a zip:
+/// Compile the program for Lambda on arm64, and put it in `build/function.zip`:
 ///
 /// ```sh
-/// mkdir -p build
-/// dart compile exe bin/bootstrap.dart -o build/bootstrap --target-os linux --target-arch arm64
-/// cd build && zip function.zip bootstrap
+/// cadence build lambda
 /// ```
 ///
 /// The environment variable `CADENCE_SERVE` chooses the loop. The infrastructure of `cadence infra export` sets it:
