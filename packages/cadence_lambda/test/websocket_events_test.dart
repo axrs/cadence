@@ -90,13 +90,14 @@ final class _Sent implements SocketSender {
 
 typedef _Chat = ({App<Object?, Object?> app, InMemoryConnectionStore store, _Sent sent});
 
-_Chat _app({List<Route<Object?, Object?>>? routes}) {
+_Chat _app({List<Route<Object?, Object?>>? routes, SocketLimits sockets = const SocketLimits()}) {
   final (store, sent) = (InMemoryConnectionStore(), _Sent());
   final built = App.build<Object?, Object?>(
     routes: routes ?? [Route.of(_chat, (deps) => const _ChatHandler())],
     root: null,
     work: const UnitOfWork.none(reason: 'a test'),
     authenticator: const _BearerAuth(),
+    security: SecurityPolicy.strict(limits: RequestLimits.standard(sockets: sockets)),
     sockets: Sockets(store: store, sender: sent),
   );
   return switch (built) {
@@ -283,6 +284,37 @@ void main() {
     test('a name of no socket endpoint is an issue', () {
       final issues = const WebSocketEvents(endpoint: 'Talk').socketOf(_app().app).issuesOrNull;
       expect(issues?.first.code, 'cadence.not_found');
+    });
+  });
+
+  group('socketLimitWarnings', () {
+    test('the default limits fit API Gateway', () {
+      expect(socketLimitWarnings(_app().app), isEmpty);
+    });
+
+    test('a larger message and a longer idle time are warnings', () {
+      final app = _app(
+        sockets: const SocketLimits(messageBytes: 256 * 1024, idle: Duration(minutes: 30)),
+      ).app;
+      expect(
+        [for (final warning in socketLimitWarnings(app)) warning.kind],
+        [
+          isA<Inconsistent>().having((kind) => kind.fields, 'fields', ['sockets.messageBytes']),
+          isA<Inconsistent>().having((kind) => kind.fields, 'fields', ['sockets.idle']),
+        ],
+      );
+    });
+
+    test('an app with no socket endpoint gets no warning', () {
+      final app = App.build<Object?, Object?>(
+        routes: const [],
+        root: null,
+        work: const UnitOfWork.none(reason: 'a test'),
+        security: const SecurityPolicy.strict(
+          limits: RequestLimits.standard(sockets: SocketLimits(messageBytes: 256 * 1024)),
+        ),
+      ).valueOrNull!;
+      expect(socketLimitWarnings(app), isEmpty);
     });
   });
 }

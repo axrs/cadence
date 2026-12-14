@@ -15,6 +15,7 @@ import 'lambda_error.dart';
 import 'payload_limits.dart';
 import 'response_stream.dart';
 import 'runtime_client.dart';
+import 'socket_limit_warnings.dart';
 import 'websocket_events.dart';
 
 part 'lambda_reply.dart';
@@ -95,7 +96,8 @@ final class LambdaRuntime {
   /// streams each response as `httpIntegrationResponseType`. The default is `InvokeMode.buffered`. In that mode,
   /// the runtime writes a warning to `stderr` for each streaming route after [init], from `bufferedStreamWarnings`.
   /// In each mode, the runtime also writes a warning for each body limit above the Lambda payload, from
-  /// `bodyLimitWarnings`.
+  /// `bodyLimitWarnings`. It writes a warning for each socket limit that API Gateway does not allow, from
+  /// `socketLimitWarnings`.
   ///
   /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
   /// `/invocation/{id}/error`. Such an event is not an object, no format recognises it, or it is not correct.
@@ -145,6 +147,7 @@ final class LambdaRuntime {
   static _Served _warned(_Served state, InvokeMode invokeMode) {
     final warnings = [
       ...bodyLimitWarnings(state.app),
+      ...socketLimitWarnings(state.app),
       if (invokeMode == .buffered) ...bufferedStreamWarnings(state.app.describe()),
     ];
     for (final warning in warnings) {

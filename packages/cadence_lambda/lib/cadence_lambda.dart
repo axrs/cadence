@@ -41,5 +41,6 @@ export 'src/response_stream.dart' show InvokeMode, describeOnLambda, httpIntegra
 export 'src/runtime_client.dart' show HttpLambdaRuntimeClient, LambdaRuntimeClient;
 export 'src/scheduler_jobs.dart' show SchedulerEvent, answerSchedulerEvent;
 export 'src/serve_scheduled.dart' show ServeScheduled;
+export 'src/socket_limit_warnings.dart' show apiGatewayIdle, apiGatewayMessageBytes, socketLimitWarnings;
 export 'src/sqs_jobs.dart' show DeadLetter, ServeJobs, SqsJobMessage, answerJobs, answerSqsBatch, isSqsBatch;
 export 'src/websocket_events.dart' show WebSocketEventType, WebSocketEvents, answerWebSocket, webSocketEventTypeOf;
