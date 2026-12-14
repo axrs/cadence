@@ -162,9 +162,10 @@ A job or a normal handler that sends to `socket.id` reaches the same `MkSocket`.
 
 ## Limits
 
-- One server process. A send goes to a socket of the same process. A shared `ConnectionStore` and a bus for many
+- One server process. On a server, a send goes to a socket of the same process. A shared `ConnectionStore` and a bus for many
   processes are later work.
-- dart_frog does not serve sockets.
+- On AWS Lambda, an API Gateway WebSocket API holds the sockets, and the path parameters of the open come from the
+  query. See [WebSockets on Lambda](../runtimes/lambda.md#websockets). dart_frog does not serve sockets.
 - Text messages only, as JSON.
 - The OpenAPI document gives the open endpoint, but not the messages. There is no AsyncAPI document.
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_doc_samples/concepts/architecture.dart';
 import 'package:cadence_doc_samples/guides/streaming.dart';
@@ -56,6 +57,45 @@ void main() {
     expect(ratesTimeouts(_ctx(soon)).request, lessThanOrEqualTo(const Duration(milliseconds: 1750)));
     expect(ratesTimeouts(_ctx(later)).request, const Duration(seconds: 10));
   });
+
+  group('the chat socket on Lambda', () {
+    Map<String, Object?> event(String type, {Map<String, String>? query, String? body}) => {
+      'headers': {'Authorization': 'Bearer tok_ada'},
+      'queryStringParameters': ?query,
+      'requestContext': {
+        'routeKey': type == 'CONNECT' ? r'$connect' : r'$default',
+        'eventType': type,
+        'connectionId': 'abc=',
+        'requestId': 'req-1',
+        'domainName': 'ws.example.com',
+      },
+      'body': ?body,
+    };
+
+    test('the room comes from the query, and a line gets an answer', () async {
+      final sent = <String>[];
+      final store = InMemoryConnectionStore();
+      final api = MkRuntimeApi()
+        ..enqueue(event('CONNECT', query: {'room': 'lobby'}))
+        ..enqueue(event('MESSAGE', body: '{"text":"hello"}'));
+      await serveChat(LambdaRuntime(api), Pass(Sockets(store: store, sender: _Recorded(sent))));
+      expect(api.takeResponse(), isPass({'statusCode': 200}));
+      expect(api.takeResponse(), isPass({'statusCode': 200}));
+      expect(sent, [
+        jsonEncode({'text': 'welcome to lobby'}),
+        jsonEncode({'text': 'ada: hello'}),
+      ]);
+    });
+
+    test('with no callback URL, the sockets give the variable as an issue', () {
+      final made = lambdaSockets(const {
+        'AWS_ACCESS_KEY_ID': 'a',
+        'AWS_SECRET_ACCESS_KEY': 'b',
+        'AWS_REGION': 'eu-west-1',
+      });
+      expect(made.issuesOrNull?.first.at.pointer, '/environment/${ApiGatewaySockets.variable}');
+    });
+  });
 }
 
 RequestContext _ctx(DateTime deadline) =>
@@ -75,4 +115,20 @@ final class _Feed implements NoteFeed {
 
   @override
   Stream<Checked<Note>> all() => Stream.fromIterable([for (final note in notes) Pass(note)]);
+}
+
+/// Records the text of each message that the app sends.
+final class _Recorded implements SocketSender {
+  _Recorded(this.texts);
+
+  final List<String> texts;
+
+  @override
+  Future<Checked<void>> send(ConnectionId id, String text) async {
+    texts.add(text);
+    return Checked.ok;
+  }
+
+  @override
+  Future<Checked<void>> close(ConnectionId id) async => Checked.ok;
 }

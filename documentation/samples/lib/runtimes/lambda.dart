@@ -2,6 +2,7 @@
 library;
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
 import 'package:cadence_treble/cadence_treble.dart';
@@ -9,6 +10,7 @@ import 'package:treble/treble.dart' as treble;
 
 import '../concepts/architecture.dart';
 import '../guides/streaming.dart';
+import '../guides/websockets.dart';
 
 // #docregion bootstrap
 /// Serves the notes on Lambda. `bin/bootstrap.dart` calls it with `LambdaRuntime.fromEnvironment()`.
@@ -50,3 +52,23 @@ Future<Checked<void>> serveExports(LambdaRuntime runtime, NoteFeed feed) => runt
 treble.Timeouts ratesTimeouts(RequestContext ctx) =>
     ctx.timeouts(policy: const treble.Timeouts(request: Duration(seconds: 10)));
 // #enddocregion deadline
+
+// #docregion sockets
+/// Serves the chat socket behind an API Gateway WebSocket API. The function gets `$connect`, each message and
+/// `$disconnect`.
+Future<Checked<void>> serveChat(LambdaRuntime runtime, Checked<Sockets> sockets) =>
+    runtime.serve(init: () async => sockets.andThen(chatAppWith));
+
+/// Gives the sockets of the chat on Lambda. Each event can run in another execution environment, so the
+/// connections are in DynamoDB, in the table that the templates give in `CADENCE_CONNECTIONS_TABLE`. The messages go
+/// out with `PostToConnection`.
+Checked<Sockets> lambdaSockets(Map<String, String> environment) =>
+    DynamoDbClient.fromEnvironment(environment: environment).andThen((client) {
+      final table = environment['CADENCE_CONNECTIONS_TABLE'] ?? 'cadence_connections';
+      final store = DynamoConnectionStore(client: client, table: table);
+      return ApiGatewaySockets.fromEnvironment(
+        store: store,
+        environment: environment,
+      ).map((sender) => Sockets(store: store, sender: sender));
+    });
+// #enddocregion sockets

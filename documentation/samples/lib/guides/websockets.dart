@@ -96,3 +96,12 @@ Checked<App<Object?, Object?>> buildChatApp() =>
       sockets: Sockets(store: InMemoryConnectionStore(), sender: LocalSockets()),
     );
 // #enddocregion app
+
+/// Builds the chat app with the [sockets], for example the sockets of API Gateway on Lambda.
+Checked<App<Object?, Object?>> chatAppWith(Sockets sockets) => App.build<Object?, Object?>(
+  routes: [Route.of(openChat, (deps) => const ChatHandler())],
+  root: null,
+  work: const UnitOfWork.none(reason: 'the chat keeps no data'),
+  authenticator: const ChatAuthenticator(),
+  sockets: sockets,
+);

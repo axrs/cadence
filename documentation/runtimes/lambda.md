@@ -56,6 +56,7 @@ cannot decode goes to `/invocation/{id}/error`.
 | Function URL | `ApiGatewayV2Format` | The same payload as API Gateway 2.0 |
 | API Gateway REST API, payload 1.0 | `ApiGatewayV1Format` | Merges `multiValueHeaders`. Add `binaryMediaTypes` for CBOR |
 | Application Load Balancer | `AlbFormat` | Single-value or multi-value headers, as the target group sends them |
+| API Gateway WebSocket API | `answerWebSocket` | `$connect`, each message and `$disconnect` of a [socket endpoint](../guides/websockets.md). See [WebSockets](#websockets) |
 
 `EventFormats.auto()` knows each of them, and is the default. A body that is not text, for example CBOR, goes as
 base64 with `isBase64Encoded: true`.
@@ -63,6 +64,58 @@ base64 with `isBase64Encoded: true`.
 The address of the client comes from `requestContext`, which API Gateway sets and a client cannot change. The
 request counts as HTTPS. A JWT authorizer of API Gateway gives its claims to `GatewayClaimsAuthenticator`, which
 the app can use only on Lambda.
+
+## WebSockets
+
+An API Gateway WebSocket API holds the sockets, and calls the function for each event. The same
+[socket handler](../guides/websockets.md) runs as on a server: each event is one run of the engine.
+
+| Event | What the runtime does | The answer to API Gateway |
+|---|---|---|
+| `$connect` | Runs a `GET` with `Upgrade: websocket` to the socket endpoint through the decision diagram | `101` gives `200`, and the socket opens. Another response refuses the open with its status |
+| `$default`, or another route | Gives the body to `SocketRunner.message` | `200`. A refused message gets an `error` message on the socket |
+| `$disconnect` | Runs `onClose`, and removes the connection | `200` |
+
+One WebSocket API serves one socket endpoint: the only socket endpoint of the app, or the one that
+`CADENCE_SOCKET_ENDPOINT` names. The `$connect` event has no path, so each path parameter comes from the query
+parameter with the same name. A client of `/chat/:room` opens `wss://<api>/<stage>?room=lobby`. A path parameter that
+is not in the query gets `422`.
+
+The connections are in DynamoDB, because each event can run in another execution environment. The messages go out
+with `PostToConnection` of the API Gateway Management API:
+
+<!-- sample: ../samples/lib/runtimes/lambda.dart#sockets -->
+```dart
+/// Serves the chat socket behind an API Gateway WebSocket API. The function gets `$connect`, each message and
+/// `$disconnect`.
+Future<Checked<void>> serveChat(LambdaRuntime runtime, Checked<Sockets> sockets) =>
+    runtime.serve(init: () async => sockets.andThen(chatAppWith));
+
+/// Gives the sockets of the chat on Lambda. Each event can run in another execution environment, so the
+/// connections are in DynamoDB, in the table that the templates give in `CADENCE_CONNECTIONS_TABLE`. The messages go
+/// out with `PostToConnection`.
+Checked<Sockets> lambdaSockets(Map<String, String> environment) =>
+    DynamoDbClient.fromEnvironment(environment: environment).andThen((client) {
+      final table = environment['CADENCE_CONNECTIONS_TABLE'] ?? 'cadence_connections';
+      final store = DynamoConnectionStore(client: client, table: table);
+      return ApiGatewaySockets.fromEnvironment(
+        store: store,
+        environment: environment,
+      ).map((sender) => Sockets(store: store, sender: sender));
+    });
+```
+
+`cadence infra export` makes the WebSocket API, its routes, the table and the variables of each function. See
+[deploying to AWS Lambda](lambda-deploy.md#export).
+
+| Variable | What it gives |
+|---|---|
+| `CADENCE_SOCKET_ENDPOINT` | The name of the socket endpoint of the WebSocket API. Needed only if the app has more than one |
+| `AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI` | The callback URL of the WebSocket API, with its stage: `https://<api-id>.execute-api.<region>.amazonaws.com/<stage>` |
+| `CADENCE_CONNECTIONS_TABLE` | The table of `DynamoConnectionStore` |
+
+A `410 Gone` from API Gateway means that the socket closed. `ApiGatewaySockets` removes the connection from the
+store, and a send gives `NotFound`.
 
 ## Layouts
 
@@ -132,6 +185,11 @@ test('a function for one route reports an unknown route at init', () async {
 - A buffered response is 6 MB at most, as JSON. For a larger body, use streaming with a Function URL.
 - A function serves static files only from its deployment package, which is read-only. See
   [static files on Lambda](../guides/static-files.md#on-lambda).
+- An API Gateway WebSocket API carries a message of 128 KB at most, closes a socket after 10 minutes with no message,
+  and closes each socket after two hours. `LambdaRuntime.serve` warns if `SocketLimits.messageBytes` or
+  `SocketLimits.idle` is larger.
+- A message that `onOpen` sends can arrive before API Gateway has opened the socket. Then `PostToConnection` fails
+  with `410`. Send a first message after the open, for example as an answer to the first message of the client.
 - One environment serves one request at a time. Keep one database connection for each environment, and use RDS
   Proxy to limit the connections of many environments.
 
