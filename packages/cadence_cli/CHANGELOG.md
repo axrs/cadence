@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: let the policy to deploy tag the stages of API Gateway
 - feature: write the policy to deploy the Terraform module, and tag each resource
 - fix: give each SQS queue of the templates a name that SQS accepts
 - feature: create the WebSocket API in the CDK and Terraform templates

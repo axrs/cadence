@@ -61,6 +61,7 @@ void main() {
       ]),
     );
     expect(statements['CadenceQueues']!['Resource'], 'arn:aws:sqs:*:*:shop-*');
+    expect(statements['CadenceApis']!['Action'], contains('apigateway:TagResource'));
     expect(
       statements['CadenceList']!['Action'],
       containsAll(['tag:GetResources', 'sqs:ListQueues', 'scheduler:ListSchedules', 'dynamodb:ListTables']),

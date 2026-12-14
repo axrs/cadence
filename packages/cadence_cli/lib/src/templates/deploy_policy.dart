@@ -170,10 +170,18 @@ Map<String, Object?> _tableStatement(String name) => _statement('CadenceConnecti
   'dynamodb:UntagResource',
 ], 'arn:aws:dynamodb:*:*:table/$name-*');
 
-// API Gateway gives each API a random id. Thus the statement cannot use the prefix of the names.
+// API Gateway gives each API a random id. Thus the statement cannot use the prefix of the names. API Gateway also
+// checks `apigateway:TagResource` when it makes a stage with tags. The HTTP methods do not give that action.
 Map<String, Object?> _apiStatement() => _statement(
   'CadenceApis',
-  const ['apigateway:GET', 'apigateway:POST', 'apigateway:PUT', 'apigateway:PATCH', 'apigateway:DELETE'],
+  const [
+    'apigateway:GET',
+    'apigateway:POST',
+    'apigateway:PUT',
+    'apigateway:PATCH',
+    'apigateway:DELETE',
+    'apigateway:TagResource',
+  ],
   const ['arn:aws:apigateway:*::/apis', 'arn:aws:apigateway:*::/apis/*', 'arn:aws:apigateway:*::/tags/*'],
 );
 
