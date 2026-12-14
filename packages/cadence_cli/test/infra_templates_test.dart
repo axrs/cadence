@@ -59,6 +59,7 @@ module "shop" {
   authorizer_id = "abc123"
   secrets       = { DATABASE_SECRET = "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf" }
   parameters    = { SHOP_PARAMETERS = "/shop/prod/" }
+  tags          = { project = "shop", owner = "team-a" }
 }
 ''';
 
@@ -135,6 +136,48 @@ void main() {
     expect(await File('$infra/cadence_infra.tf').readAsString(), startsWith('# The `cadence infra export` command'));
   });
 
+  test('with terraform, writes the policy to deploy the module, for the resources of --name', () async {
+    final code = await runCli(
+      ['infra', 'export', '--format', 'terraform', '--name', 'shop-prod'],
+      directory: dir,
+      out: out,
+      err: err,
+      runner: FakeAppRunner(Pass(_withSocket)),
+    );
+    expect(code, exitOk);
+    final policy =
+        jsonDecode(await File('${dir.path}/infra/deploy_policy.json').readAsString()) as Map<String, Object?>;
+    final resources = [for (final statement in policy['Statement']! as List) (statement as Map)['Resource']];
+    expect(
+      resources,
+      containsAll(['arn:aws:lambda:*:*:function:shop-prod-*', 'arn:aws:dynamodb:*:*:table/shop-prod-*']),
+    );
+    expect(
+      await runCli(
+        ['infra', 'export', '--format', 'terraform', '--wildcard-policy', '--name', 'shop-prod'],
+        directory: dir,
+        out: out,
+        err: err,
+        runner: FakeAppRunner(Pass(_withSocket)),
+      ),
+      exitOk,
+    );
+    final short = await File('${dir.path}/infra/deploy_policy.json').readAsString();
+    expect(short, allOf(contains('"sqs:*"'), contains('arn:aws:sqs:*:*:shop-prod-*'), contains('"iam:CreateRole"')));
+    expect(await export('cdk'), exitOk);
+    expect(await export('json'), exitOk);
+    expect(
+      await runCli(
+        ['infra', 'export', '--format', 'terraform', '--name', ''],
+        directory: dir,
+        out: out,
+        err: err,
+        runner: FakeAppRunner(Pass(_withSocket)),
+      ),
+      exitUsage,
+    );
+  });
+
   test(
     'the CDK template gives each function the secrets and the parameters, and the permission to read them',
     () async {
@@ -204,6 +247,13 @@ void main() {
       ),
     );
     expect(RegExp('local.shared_socket_env').allMatches(template), hasLength(2));
+  });
+
+  test('the Terraform template puts the variable tags on each resource that takes tags', () async {
+    expect(await export('terraform'), exitOk);
+    final template = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+    expect(template, contains('variable "tags" {'));
+    expect(RegExp(r'\n  tags = var.tags\n').allMatches(template), hasLength(12));
   });
 
   test('each template gives a queue a name that SQS accepts', () async {

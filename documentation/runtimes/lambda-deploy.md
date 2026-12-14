@@ -44,7 +44,7 @@ has a function. A function serves at most one socket endpoint, because a WebSock
 
 ```sh
 cadence infra export --format cdk          # writes infra/cadence.infra.json and infra/cadence_infra.ts
-cadence infra export --format terraform    # writes infra/cadence.infra.json and infra/cadence_infra.tf
+cadence infra export --format terraform    # also writes infra/cadence_infra.tf and infra/deploy_policy.json
 ```
 
 The command builds the app with the tooling root, so it needs no AWS account. Run it again after each change of
@@ -95,11 +95,44 @@ module "notes" {
   source     = "./infra"
   name       = "notes-prod"
   lambda_zip = "build/function.zip"
+  tags       = { project = "notes", owner = "team-a" }
 }
 ```
 
 The variables are `name`, `lambda_zip`, `authorizer_id`, `authorization_type` (`JWT` or `CUSTOM`), `memory_size`,
-`timeout`, `environment`, `secrets`, `parameters` and `kms_key_arns`. The output `api_endpoint` is the URL of the API.
+`timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage` and `tags`. The output
+`api_endpoint` is the URL of the API, and `socket_endpoints` gives the URL of each WebSocket API.
+
+### Tags
+
+The module puts `tags` on each resource that takes tags: the roles, the functions, the APIs and their stages, the
+queues, the event sources of the queues and the table of the connections. The schedules of EventBridge Scheduler do
+not take tags. To give the same tags to each resource of your own configuration too, use `default_tags` in the
+provider `aws` instead.
+
+### The policy to deploy
+
+`deploy_policy.json` is the IAM policy that a user or a pipeline needs to apply and destroy the module. Give the
+`name` of the module to the export, so that the policy gives access only to the resources with that prefix:
+
+```sh
+cadence infra export --format terraform --name notes-prod
+```
+
+Without `--name`, the policy gives access to the resources with each name. The policy has a statement only for the
+parts that the app has: queues, schedules and sockets. It also lets the user:
+
+- tag each resource, and read its tags;
+- list the resources, for example with `tag:GetResources` to find each resource with a tag;
+- delete the log groups `/aws/lambda/<name>-*` that Lambda makes. Terraform does not delete them.
+
+The policy lists each action that Terraform uses, so a review can approve it. For a shorter policy, add
+`--wildcard-policy`: each statement then gives all the actions of its service, for example `sqs:*`, still only for
+the resources with the prefix. The statements of the roles stay exact: with `iam:*`, a user could attach a policy to a
+role and give the role to a function, and thus get more access. The statements for all resources (`*`) also stay
+exact.
+
+The policy is not for the state of Terraform. If the state is in S3, also give access to its bucket.
 
 ## Secrets and parameters
 

@@ -8,6 +8,7 @@ import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
 import 'runner_result.dart';
+import 'templates/deploy_policy.dart';
 import 'templates/infra_templates.dart';
 
 part 'infra_layout.dart';
@@ -105,6 +106,9 @@ enum InfraFormat {
 /// - With [InfraFormat.json] and no [outDirectory], the command writes the export to [out].
 /// - Else the command writes [infraJsonFile] to [outDirectory], and with [InfraFormat.cdk] or
 ///   [InfraFormat.terraform] also the template that reads it. The default [outDirectory] is `infra` in [directory].
+/// - With [InfraFormat.terraform], the command also writes [deployPolicyFile]: the IAM policy that a user needs to
+///   apply and destroy the module. The [name] is the prefix of the resources in the policy. The default is `*`.
+///   If [wildcardPolicy] is `true`, the policy gives all the actions of each service. See [deployPolicyOf].
 ///
 /// The export has:
 ///
@@ -137,6 +141,8 @@ Future<int> infraExport(
   required StringSink err,
   InfraFormat format = .json,
   String? outDirectory,
+  String name = '*',
+  bool wildcardPolicy = false,
 }) async {
   final (result, code) = await runRunner(
     config,
@@ -157,7 +163,12 @@ Future<int> infraExport(
   }
   if (format != .json && !_expressed(export, err)) return exitProblem;
   final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
-  return _writeExport(folder, _filesOf(format, text), out: out, err: err);
+  return _writeExport(
+    folder,
+    _filesOf(format, text, deployPolicyOf(export, name: name, wildcard: wildcardPolicy)),
+    out: out,
+    err: err,
+  );
 }
 
 /// Gives the export of the [result]: the functions, the WebSocket APIs, the queues and the schedules.
@@ -286,11 +297,13 @@ bool _expressed(Map<String, Object?> export, StringSink err) {
   return false;
 }
 
-/// Gives the files of the export in the [format]: the JSON [text], and the template of the format.
-Map<String, String> _filesOf(InfraFormat format, String text) => {
+/// Gives the files of the export in the [format]: the JSON [text], and the template of the format. With Terraform,
+/// the files also have the [policy] to deploy the module.
+Map<String, String> _filesOf(InfraFormat format, String text, Map<String, Object?> policy) => {
   infraJsonFile: '$text\n',
   if (format == .cdk) 'cadence_infra.ts': cdkTemplate.trimLeft(),
   if (format == .terraform) 'cadence_infra.tf': terraformTemplate.trimLeft(),
+  if (format == .terraform) deployPolicyFile: '${const JsonEncoder.withIndent('  ').convert(policy)}\n',
 };
 
 /// Writes the [files] to the [folder], and gives the exit code.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: write the policy to deploy the Terraform module, and tag each resource
 - fix: give each SQS queue of the templates a name that SQS accepts
 - feature: create the WebSocket API in the CDK and Terraform templates
 - feature: warn about socket limits that API Gateway does not allow

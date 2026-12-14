@@ -244,10 +244,14 @@ const terraformTemplate = r'''
 #   WebSocket API, each function and the jobs function also get the callback URL and the table;
 # - for each secret of Secrets Manager and each path of SSM Parameter Store in the variables, an environment variable
 #   and the permission to read it, on each function.
+#
+# The variable `tags` goes on each resource that takes tags: the roles, the functions, the APIs and their stages, the
+# queues, the event sources and the table. The schedules of EventBridge Scheduler do not take tags.
+# The file deploy_policy.json next to this file gives the IAM policy to apply and destroy the module.
 
 terraform {
   required_providers {
-    aws = { source = "hashicorp/aws", version = ">= 5.0" }
+    aws = { source = "hashicorp/aws", version = ">= 5.80" }
   }
 }
 
@@ -315,6 +319,12 @@ variable "kms_key_arns" {
   default     = []
 }
 
+variable "tags" {
+  description = "The tags of each resource that takes tags, for example { project = \"shop\", owner = \"team-a\" }."
+  type        = map(string)
+  default     = {}
+}
+
 locals {
   infra        = jsondecode(file("${path.module}/cadence.infra.json"))
   functions    = { for fn in local.infra.functions : fn.name => fn }
@@ -368,6 +378,8 @@ data "aws_iam_policy_document" "lambda_assume" {
 resource "aws_iam_role" "lambda" {
   name               = "${var.name}-lambda"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+
+  tags = var.tags
 }
 
 resource "aws_iam_role_policy_attachment" "lambda_logs" {
@@ -434,6 +446,8 @@ resource "aws_lambda_function" "http" {
   environment {
     variables = merge(var.environment, local.config, local.queue_urls, local.shared_socket_env, try(local.socket_env_of[each.key], {}), { CADENCE_SERVE = "http", CADENCE_FUNCTION = each.key })
   }
+
+  tags = var.tags
 }
 
 resource "aws_lambda_function" "jobs" {
@@ -450,17 +464,23 @@ resource "aws_lambda_function" "jobs" {
   environment {
     variables = merge(var.environment, local.config, local.queue_urls, local.shared_socket_env, { CADENCE_SERVE = "jobs", CADENCE_QUEUES = join(",", keys(local.queues)) })
   }
+
+  tags = var.tags
 }
 
 resource "aws_apigatewayv2_api" "api" {
   name          = var.name
   protocol_type = "HTTP"
+
+  tags = var.tags
 }
 
 resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.api.id
   name        = "$default"
   auto_deploy = true
+
+  tags = var.tags
 }
 
 resource "aws_apigatewayv2_integration" "http" {
@@ -502,6 +522,8 @@ resource "aws_dynamodb_table" "connections" {
     attribute_name = "ttl"
     enabled        = true
   }
+
+  tags = var.tags
 }
 
 resource "aws_apigatewayv2_api" "socket" {
@@ -509,6 +531,8 @@ resource "aws_apigatewayv2_api" "socket" {
   name                       = "${var.name}-${each.key}"
   protocol_type              = "WEBSOCKET"
   route_selection_expression = each.value.routeSelectionExpression
+
+  tags = var.tags
 }
 
 resource "aws_apigatewayv2_stage" "socket" {
@@ -516,6 +540,8 @@ resource "aws_apigatewayv2_stage" "socket" {
   api_id      = aws_apigatewayv2_api.socket[each.key].id
   name        = var.socket_stage
   auto_deploy = true
+
+  tags = var.tags
 }
 
 resource "aws_apigatewayv2_integration" "socket" {
@@ -562,6 +588,8 @@ resource "aws_sqs_queue" "dead" {
   for_each                  = local.queues
   name                      = "${var.name}-${replace(each.key, "/[^A-Za-z0-9_-]/", "-")}-dead"
   message_retention_seconds = 1209600
+
+  tags = var.tags
 }
 
 resource "aws_sqs_queue" "jobs" {
@@ -572,6 +600,8 @@ resource "aws_sqs_queue" "jobs" {
     deadLetterTargetArn = aws_sqs_queue.dead[each.key].arn
     maxReceiveCount     = coalesce(each.value.maxReceiveCount, 3)
   })
+
+  tags = var.tags
 }
 
 resource "aws_lambda_event_source_mapping" "jobs" {
@@ -579,6 +609,8 @@ resource "aws_lambda_event_source_mapping" "jobs" {
   event_source_arn        = aws_sqs_queue.jobs[each.key].arn
   function_name           = aws_lambda_function.jobs[0].arn
   function_response_types = ["ReportBatchItemFailures"]
+
+  tags = var.tags
 }
 
 data "aws_iam_policy_document" "scheduler_assume" {
@@ -595,6 +627,8 @@ resource "aws_iam_role" "scheduler" {
   count              = length(local.schedules) > 0 ? 1 : 0
   name               = "${var.name}-scheduler"
   assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+
+  tags = var.tags
 }
 
 resource "aws_iam_role_policy" "scheduler" {

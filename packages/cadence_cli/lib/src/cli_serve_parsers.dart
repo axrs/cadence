@@ -149,9 +149,11 @@ _Run? _parseDiff(_Cli cli, List<String> rest) => switch (rest) {
 _Run? _parseInfra(_Cli cli, List<String> rest) {
   if (rest case ['export', ...final more]) {
     final (format, afterFormat) = _value(more, '--format');
-    final (outDirectory, left) = _value(afterFormat, '--out');
+    final (outDirectory, afterOut) = _value(afterFormat, '--out');
+    final (name, afterName) = _value(afterOut, '--name');
+    final left = [...afterName]..remove('--wildcard-policy');
     final infraFormat = InfraFormat.values.where((value) => value.name == format).firstOrNull;
-    if (infraFormat == null || outDirectory == '' || left.isNotEmpty) return null;
+    if (infraFormat == null || outDirectory == '' || name == '' || left.isNotEmpty) return null;
     return _known(
       'infra',
       const [],
@@ -163,6 +165,8 @@ _Run? _parseInfra(_Cli cli, List<String> rest) {
         err: cli.err,
         format: infraFormat,
         outDirectory: outDirectory,
+        name: name ?? '*',
+        wildcardPolicy: afterName.contains('--wildcard-policy'),
       ),
     );
   }

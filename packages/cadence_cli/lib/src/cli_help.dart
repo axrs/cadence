@@ -60,6 +60,12 @@ Commands:
            reads the JSON.
            --out <dir>     The folder of the files. The default for cdk and terraform is infra. Without it,
                            json writes to the standard output.
+           --name <name>   With terraform, the variable name of the module. The command also writes
+                           deploy_policy.json: the IAM policy to apply and destroy the module, for the resources
+                           with this prefix. The default is *: the resources with each name.
+           --wildcard-policy
+                           Give all the actions of each service in deploy_policy.json, for example sqs:*, for a
+                           shorter policy. The statements of the roles and of all resources stay exact.
   invoke <event.json>
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
