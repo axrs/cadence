@@ -13,6 +13,10 @@ const cdkTemplate = r'''
 // - one HTTP API, with a route for each route key, and the authorizer on each route that requires authentication;
 // - for each job queue, an SQS queue, a dead-letter queue and an event source on the jobs function;
 // - for each scheduled job, an EventBridge Scheduler schedule that invokes the jobs function (CADENCE_SERVE=jobs);
+// - for each socket endpoint, a WebSocket API with the routes $connect, $default and $disconnect to its function,
+//   a stage, and a DynamoDB table of the connections. The function of the socket gets CADENCE_SOCKET_ENDPOINT, the
+//   callback URL in AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI, the table in CADENCE_CONNECTIONS_TABLE, and the
+//   permission to send. With one WebSocket API, each function and the jobs function can also send to its sockets;
 // - for each secret of Secrets Manager and each path of SSM Parameter Store in the props, an environment variable
 //   and the permission to read it, on each function.
 import * as fs from 'fs';
@@ -20,6 +24,7 @@ import * as path from 'path';
 import { Duration, Stack } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -57,11 +62,20 @@ export interface CadenceInfraProps {
   readonly parameters?: Record<string, string>;
   /** The KMS keys of the SecureString parameters, if they are not the AWS managed key `aws/ssm`. */
   readonly parameterKeys?: kms.IKey[];
+  /** The name of the stage of each WebSocket API. The default is `live`. */
+  readonly socketStage?: string;
 }
 
 interface Route { endpoint: string; method: string; path: string; routeKey: string; authentication: string; scopes: string[]; }
+interface WebSocketApi {
+  endpoint: string;
+  routeSelectionExpression: string;
+  routes: { routeKey: string; function: string }[];
+  environment: Record<string, string>;
+}
 interface Export {
   functions: { name: string; routes: Route[] }[];
+  webSocketApis?: WebSocketApi[];
   queues: { name: string; visibilityTimeoutSeconds: number | null; maxReceiveCount: number | null }[];
   schedules: { job: string; queue: string; zone: string; expressions: string[] | null }[];
 }
@@ -71,6 +85,8 @@ export class CadenceInfra extends Construct {
   readonly functions: Record<string, lambda.Function> = {};
   readonly queues: Record<string, sqs.Queue> = {};
   readonly jobs?: lambda.Function;
+  readonly sockets: Record<string, apigw.WebSocketApi> = {};
+  readonly connections?: dynamodb.Table;
 
   constructor(scope: Construct, id: string, props: CadenceInfraProps) {
     super(scope, id);
@@ -152,6 +168,37 @@ export class CadenceInfra extends Construct {
         });
       }
     }
+    const sockets = infra.webSocketApis ?? [];
+    if (sockets.length > 0) {
+      this.connections = new dynamodb.Table(this, 'Connections', {
+        partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+        billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+        timeToLiveAttribute: 'ttl',
+      });
+    }
+    const stageName = props.socketStage ?? 'live';
+    const senders = [...Object.values(this.functions), ...(this.jobs ? [this.jobs] : [])];
+    for (const socket of sockets) {
+      const fn = this.functions[socket.routes[0].function];
+      const integration = new integrations.WebSocketLambdaIntegration(`${socket.endpoint}-socket-integration`, fn);
+      const made = new apigw.WebSocketApi(this, `${socket.endpoint}-socket`, {
+        routeSelectionExpression: socket.routeSelectionExpression,
+        connectRouteOptions: { integration },
+        defaultRouteOptions: { integration },
+        disconnectRouteOptions: { integration },
+      });
+      new apigw.WebSocketStage(this, `${socket.endpoint}-stage`, { webSocketApi: made, stageName, autoDeploy: true });
+      this.sockets[socket.endpoint] = made;
+      const callbackUrl = `https://${made.apiId}.execute-api.${Stack.of(this).region}.amazonaws.com/${stageName}`;
+      // With one WebSocket API, each function can send to its sockets. Else only the function of the socket can.
+      for (const sender of sockets.length === 1 ? senders : [fn]) {
+        sender.addEnvironment('AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI', callbackUrl);
+        sender.addEnvironment('CADENCE_CONNECTIONS_TABLE', this.connections!.tableName);
+        made.grantManageConnections(sender);
+        this.connections!.grantReadWriteData(sender);
+      }
+      for (const [name, value] of Object.entries(socket.environment)) fn.addEnvironment(name, value);
+    }
     if (this.jobs) {
       for (const queue of Object.values(this.queues)) queue.grantSendMessages(this.jobs);
       this.jobs.addEnvironment('CADENCE_QUEUES', Object.keys(this.queues).join(','));
@@ -188,6 +235,10 @@ const terraformTemplate = r'''
 # - one HTTP API, with a route for each route key, and the authorizer on each route that requires authentication;
 # - for each job queue, an SQS queue, a dead-letter queue and an event source on the jobs function;
 # - for each scheduled job, an EventBridge Scheduler schedule that invokes the jobs function (CADENCE_SERVE=jobs);
+# - for each socket endpoint, a WebSocket API with the routes $connect, $default and $disconnect to its function,
+#   a stage, and a DynamoDB table of the connections. The function of the socket gets CADENCE_SOCKET_ENDPOINT, the
+#   callback URL in AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI and the table in CADENCE_CONNECTIONS_TABLE. With one
+#   WebSocket API, each function and the jobs function also get the callback URL and the table;
 # - for each secret of Secrets Manager and each path of SSM Parameter Store in the variables, an environment variable
 #   and the permission to read it, on each function.
 
@@ -249,6 +300,12 @@ variable "parameters" {
   default     = {}
 }
 
+variable "socket_stage" {
+  description = "The name of the stage of each WebSocket API."
+  type        = string
+  default     = "live"
+}
+
 variable "kms_key_arns" {
   description = "The KMS keys of the secrets and the SecureString parameters, if they are not the AWS managed keys."
   type        = list(string)
@@ -269,6 +326,19 @@ locals {
   ]) : item.key => item }
   queue_urls = { for name, queue in aws_sqs_queue.jobs : "CADENCE_QUEUE_URL_${upper(replace(name, "/[^A-Za-z0-9]/", "_"))}" => queue.url }
   config     = merge(var.parameters, var.secrets)
+
+  sockets = { for api in try(local.infra.webSocketApis, []) : api.endpoint => api }
+  socket_routes = { for item in flatten([
+    for name, api in local.sockets : [for route in api.routes : { key = "${name} ${route.routeKey}", api = name, routeKey = route.routeKey }]
+  ]) : item.key => item }
+  # The callback URL of each WebSocket API, and the table of the connections, for the functions that send.
+  socket_send = { for name, api in local.sockets : name => {
+    AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI = "https://${aws_apigatewayv2_api.socket[name].id}.execute-api.${data.aws_region.current.id}.amazonaws.com/${var.socket_stage}"
+    CADENCE_CONNECTIONS_TABLE                = aws_dynamodb_table.connections[0].name
+  } }
+  # With one WebSocket API, each function and the jobs function can send to its sockets.
+  shared_socket_env = merge({}, [for name, send in local.socket_send : send if length(local.sockets) == 1]...)
+  socket_env_of     = { for name, api in local.sockets : api.routes[0].function => merge(api.environment, local.socket_send[name]) }
   # The account is `*`: a role reads only the parameters of its own account. Thus plan needs no call to STS.
   parameter_arns = flatten([
     for value in values(var.parameters) : [
@@ -359,7 +429,7 @@ resource "aws_lambda_function" "http" {
   memory_size      = var.memory_size
   timeout          = var.timeout
   environment {
-    variables = merge(var.environment, local.config, local.queue_urls, { CADENCE_SERVE = "http", CADENCE_FUNCTION = each.key })
+    variables = merge(var.environment, local.config, local.queue_urls, local.shared_socket_env, try(local.socket_env_of[each.key], {}), { CADENCE_SERVE = "http", CADENCE_FUNCTION = each.key })
   }
 }
 
@@ -375,7 +445,7 @@ resource "aws_lambda_function" "jobs" {
   memory_size      = var.memory_size
   timeout          = local.jobs_timeout
   environment {
-    variables = merge(var.environment, local.config, local.queue_urls, { CADENCE_SERVE = "jobs", CADENCE_QUEUES = join(",", keys(local.queues)) })
+    variables = merge(var.environment, local.config, local.queue_urls, local.shared_socket_env, { CADENCE_SERVE = "jobs", CADENCE_QUEUES = join(",", keys(local.queues)) })
   }
 }
 
@@ -414,6 +484,75 @@ resource "aws_lambda_permission" "api" {
   function_name = aws_lambda_function.http[each.key].function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.api.execution_arn}/*/*"
+}
+
+resource "aws_dynamodb_table" "connections" {
+  count        = length(local.sockets) > 0 ? 1 : 0
+  name         = "${var.name}-connections"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "pk"
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+  ttl {
+    attribute_name = "ttl"
+    enabled        = true
+  }
+}
+
+resource "aws_apigatewayv2_api" "socket" {
+  for_each                   = local.sockets
+  name                       = "${var.name}-${each.key}"
+  protocol_type              = "WEBSOCKET"
+  route_selection_expression = each.value.routeSelectionExpression
+}
+
+resource "aws_apigatewayv2_stage" "socket" {
+  for_each    = local.sockets
+  api_id      = aws_apigatewayv2_api.socket[each.key].id
+  name        = var.socket_stage
+  auto_deploy = true
+}
+
+resource "aws_apigatewayv2_integration" "socket" {
+  for_each         = local.sockets
+  api_id           = aws_apigatewayv2_api.socket[each.key].id
+  integration_type = "AWS_PROXY"
+  integration_uri  = aws_lambda_function.http[each.value.routes[0].function].invoke_arn
+}
+
+resource "aws_apigatewayv2_route" "socket" {
+  for_each  = local.socket_routes
+  api_id    = aws_apigatewayv2_api.socket[each.value.api].id
+  route_key = each.value.routeKey
+  target    = "integrations/${aws_apigatewayv2_integration.socket[each.value.api].id}"
+}
+
+resource "aws_lambda_permission" "socket" {
+  for_each      = local.sockets
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.http[each.value.routes[0].function].function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.socket[each.key].execution_arn}/*/*"
+}
+
+data "aws_iam_policy_document" "sockets" {
+  count = length(local.sockets) > 0 ? 1 : 0
+  statement {
+    actions   = ["execute-api:ManageConnections"]
+    resources = [for api in aws_apigatewayv2_api.socket : "${api.execution_arn}/*"]
+  }
+  statement {
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"]
+    resources = [aws_dynamodb_table.connections[0].arn]
+  }
+}
+
+resource "aws_iam_role_policy" "sockets" {
+  count  = length(local.sockets) > 0 ? 1 : 0
+  role   = aws_iam_role.lambda.id
+  policy = data.aws_iam_policy_document.sockets[0].json
 }
 
 resource "aws_sqs_queue" "dead" {
@@ -481,5 +620,9 @@ resource "aws_scheduler_schedule" "jobs" {
 
 output "api_endpoint" {
   value = aws_apigatewayv2_api.api.api_endpoint
+}
+
+output "socket_endpoints" {
+  value = { for name, stage in aws_apigatewayv2_stage.socket : name => stage.invoke_url }
 }
 ''';

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: create the WebSocket API in the CDK and Terraform templates
 - feature: warn about socket limits that API Gateway does not allow
 - feature: export the WebSocket API of the infrastructure
 - feature: read the WebSocket events of API Gateway

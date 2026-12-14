@@ -58,7 +58,7 @@ the routes, the jobs or the layout. Do not change the files that it writes.
 | One SQS queue and a dead-letter queue for each job queue | The jobs |
 | One schedule of EventBridge Scheduler for each scheduled job, to the jobs function with `CADENCE_SERVE=jobs` | `ScheduledJob` |
 | The streams and the rate limits of each route | The endpoints |
-| In the JSON only, `webSocketApis`: one WebSocket API for each socket endpoint, with its routes `$connect`, `$default` and `$disconnect`, the function of each route, and `CADENCE_SOCKET_ENDPOINT`. The CDK and Terraform templates do not create it | `Endpoint.socket` |
+| One WebSocket API for each socket endpoint, with the routes `$connect`, `$default` and `$disconnect` to its function, a stage (`live` by default), and one DynamoDB table of the connections with `ttl`. The function of the socket gets `CADENCE_SOCKET_ENDPOINT`, the callback URL in `AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI`, the table in `CADENCE_CONNECTIONS_TABLE`, and the permission to send. With one WebSocket API, each function and the jobs function can also send | `Endpoint.socket` |
 
 A cron expression with values for the day of the month and the day of the week cannot be a schedule of EventBridge.
 The command then fails, and names the job.

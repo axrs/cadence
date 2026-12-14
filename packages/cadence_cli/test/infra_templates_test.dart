@@ -18,6 +18,25 @@ final cdkModules = Platform.environment['CADENCE_CDK_NODE_MODULES'];
 
 const _yaml = 'lambda:\n  functions:\n    public: [GetProduct]\n    api: "*"\n';
 
+/// The routes of the shop, and a chat socket in the function `api`.
+final _withSocket = {
+  ...infraResult,
+  'routes': [
+    ...infraResult['routes']!,
+    {
+      'endpoint': 'Chat',
+      'method': 'GET',
+      'path': '/chat/{room}',
+      'routeKey': 'GET /chat/{room}',
+      'authentication': 'required',
+      'scopes': <Object?>[],
+      'streams': false,
+      'rateLimits': <Object?>[],
+      'socket': true,
+    },
+  ],
+};
+
 /// The root module of Terraform that uses the module of the export, with fake credentials for a plan.
 const _mainTf = r'''
 provider "aws" {
@@ -96,7 +115,7 @@ void main() {
     directory: dir,
     out: out,
     err: err,
-    runner: FakeAppRunner(Pass(result ?? infraResult)),
+    runner: FakeAppRunner(Pass(result ?? _withSocket)),
   );
 
   Future<ProcessResult> run(String executable, List<String> arguments, String directory) =>
@@ -151,6 +170,36 @@ void main() {
       expect(RegExp('merge\\(var.environment, local.config,').allMatches(template), hasLength(2));
     },
   );
+
+  test('the CDK template makes a WebSocket API for each socket endpoint, and lets the functions send', () async {
+    expect(await export('cdk'), exitOk);
+    final template = await File('${dir.path}/infra/cadence_infra.ts').readAsString();
+    expect(
+      template,
+      allOf(
+        contains('new apigw.WebSocketApi('),
+        contains('new apigw.WebSocketStage('),
+        contains("timeToLiveAttribute: 'ttl'"),
+        contains("addEnvironment('AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI', callbackUrl)"),
+        contains('made.grantManageConnections(sender)'),
+      ),
+    );
+  });
+
+  test('the Terraform template makes a WebSocket API for each socket endpoint, and lets the functions send', () async {
+    expect(await export('terraform'), exitOk);
+    final template = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+    expect(
+      template,
+      allOf(
+        contains('protocol_type              = "WEBSOCKET"'),
+        contains('resource "aws_dynamodb_table" "connections"'),
+        contains('"execute-api:ManageConnections"'),
+        contains('output "socket_endpoints"'),
+      ),
+    );
+    expect(RegExp('local.shared_socket_env').allMatches(template), hasLength(2));
+  });
 
   test('with --out, json writes the file and not the standard output', () async {
     final code = await runCli(
@@ -223,7 +272,8 @@ void main() {
       expect(
         plan.stdout,
         allOf(
-          contains('Plan: 22 to add'),
+          contains('Plan: 31 to add'),
+          contains('"WEBSOCKET"'),
           contains('"secretsmanager:GetSecretValue"'),
           contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'),
           contains('cron(0 3 * * ? *)'),
@@ -274,9 +324,18 @@ void main() {
           contains(':parameter/shop/prod/*'),
         ),
       );
+      final routes = of('AWS::ApiGatewayV2::Route');
+      expect(
+        {for (final route in routes) route['RouteKey']},
+        containsAll([r'$connect', r'$default', r'$disconnect']),
+      );
+      expect(of('AWS::ApiGatewayV2::Api').where((api) => api['ProtocolType'] == 'WEBSOCKET'), hasLength(1));
+      expect(of('AWS::DynamoDB::Table'), hasLength(1));
       expect(
         Map.fromEntries(
-          of('AWS::ApiGatewayV2::Route').map((route) => MapEntry(route['RouteKey'], route['AuthorizationType'])),
+          routes
+              .where((route) => !'${route['RouteKey']}'.startsWith(r'$'))
+              .map((route) => MapEntry(route['RouteKey'], route['AuthorizationType'])),
         ),
         {'GET /products/{productId}': 'NONE', 'POST /products': 'JWT', 'GET /products/export': 'JWT'},
       );
