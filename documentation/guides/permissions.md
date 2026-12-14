@@ -1,8 +1,7 @@
 # Permissions, also for each field
 
 Decide what an authenticated caller can do: check the permissions of the app in the gates of a handler, refuse
-one field of a request, hide a resource of another team, and show a field only to some callers. This page
-describes cadence 0.1, a pre-release.
+one field of a request, hide a resource of another team, and show a field only to some callers.
 
 ## When to use it
 
@@ -225,4 +224,3 @@ void main() {
 - No rule hides a field of a response for you. The handler decides.
 - The gates run before `handle`, but after the request parsed. A request that does not parse gets 400 or 422,
   also when the caller has no permission.
-

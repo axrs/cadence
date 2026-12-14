@@ -1,7 +1,7 @@
 # The project layout and the dev loop
 
 The files that `cadence create` writes, what each one does, and the commands that you use each day: `cadence
-check`, `cadence routes`, `cadence dev` and `dart test`. This page describes cadence 0.1, a pre-release.
+check`, `cadence routes`, `cadence dev` and `dart test`.
 
 The page uses the project of [the first service](first-service.md), `my_notes`.
 

@@ -2,7 +2,7 @@
 
 shelf and containers, AWS Lambda, dart_frog, relic, `cadence_server`, and SQLite.
 
-For: A user who deploys. This section describes cadence 0.1, a pre-release. Back to the [documentation home](../README.md).
+For: A user who deploys. Back to the [documentation home](../README.md).
 
 ## Pages
 

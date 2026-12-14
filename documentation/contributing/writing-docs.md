@@ -1,7 +1,7 @@
 # Writing the documentation
 
 How to write a page of the documentation, how to add a sample, and how a change to cadence keeps the pages
-correct. This page describes cadence 0.1, a pre-release.
+correct.
 
 The documentation is Markdown in `documentation/`, read on the host of the repository. There is no generated site.
 The documentation says how to use cadence. Each page stands on its own.
@@ -34,7 +34,7 @@ Write in a plain style:
 - Use a table to compare options, statuses or settings.
 - Give examples in Dart, from the samples package (see [Samples](#samples)).
 - Link to other pages with relative links.
-- Use the words of the API and of the glossary. Use one word for one thing.
+- Use the words of the API and of the [glossary](../reference/glossary.md). Use one word for one thing.
 - Write `Pass` and `Fail`, not "success" and "error". Write "issue" for one problem and "problem document" for the
   response body.
 - Describe only what is built. Do not promise a feature.
@@ -42,8 +42,7 @@ Write in a plain style:
 ASD-STE100 is the rule for code comments only, so the comments in a sample are in STE and the prose is not.
 `dart run tool/check_ste.dart` checks some of its rules in the comments: see [The STE check](#the-ste-check).
 
-Each page starts with a title, one paragraph that says what the page is for, and the version of cadence that it
-describes: "This page describes cadence 0.1, a pre-release."
+Each page starts with a title and one paragraph that says what the page is for.
 
 ## The kinds of page
 
@@ -56,7 +55,7 @@ One idea for each page, in `concepts/`.
 ```markdown
 # <The concept>
 
-<One paragraph: what the idea is, and why a user cares.> This page describes cadence 0.1, a pre-release.
+<One paragraph: what the idea is, and why a user cares.>
 
 ## The idea
 <The terms, each defined one time. A sample.>
@@ -67,6 +66,8 @@ One idea for each page, in `concepts/`.
 ## Where to use it
 <Links to the guides that use it.>
 
+## See also
+<Links to the pages that the reader needs next.>
 ```
 
 ### A guide
@@ -76,7 +77,7 @@ One feature for each page, in `guides/`, `testing/`, `operations/` or `clients/`
 ```markdown
 # <The feature>
 
-<One paragraph: the task that the feature does.> This page describes cadence 0.1, a pre-release.
+<One paragraph: the task that the feature does.>
 
 ## When to use it
 ## Setup
@@ -87,6 +88,7 @@ One feature for each page, in `guides/`, `testing/`, `operations/` or `clients/`
 ## Tests
 <A sample test with the Mk* and Fake* kit.>
 ## Limits
+## See also
 ```
 
 ### A tutorial step
@@ -126,7 +128,7 @@ One problem for each page, in `cookbook/`. A recipe is complete: the reader can 
 ```markdown
 # <The problem, as the reader says it>
 
-<One paragraph: the problem and the result.> This page describes cadence 0.1, a pre-release.
+<One paragraph: the problem and the result.>
 
 ## The recipe
 ## How it works

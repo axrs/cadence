@@ -1,7 +1,7 @@
 # Static files
 
 Serve the files of a front end, for example a single-page app, from the same app as its API: with validators,
-`304`, ranges, compressed copies and a cache rule for each file. This page describes cadence 0.1, a pre-release.
+`304`, ranges, compressed copies and a cache rule for each file.
 
 ## When to use it
 
@@ -13,7 +13,7 @@ Serve the files of a front end, for example a single-page app, from the same app
 | Many files, large files, or files of many apps | A CDN in front of the app, or a bucket of the cloud |
 
 An API for mobile apps and servers does not need static files. A large file goes through a storage
-URL. `StaticFiles` is for the few files of a front end that a backend for a front end serves.
+URL: see [uploads](uploads.md). `StaticFiles` is for the few files of a front end that a backend for a front end serves.
 
 ## Setup
 
@@ -267,4 +267,3 @@ expect((plain.response.body.contentEncoding, utf8.decode(plain.bytes)), (null, '
 - The routes do not compress a file. They send only the copies of `precompressed:` that the build made.
 - The routes have no authentication. Put a private file behind an endpoint of the app.
 - Each depth of a path is one route: `maxDepth: 8` gives 9 routes.
-

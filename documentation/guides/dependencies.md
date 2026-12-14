@@ -1,7 +1,7 @@
 # Dependencies, roots and configuration
 
 Give the handlers their stores and clients, read the configuration of a service, and build the same app for the
-server, the tests and the `cadence` command. This page describes cadence 0.1, a pre-release.
+server, the tests and the `cadence` command.
 
 ## When to use it
 
@@ -181,4 +181,3 @@ The [tutorial](../tutorial/step-01.md) does this in each step.
 - One `D` for all routes. A route that needs only one store still gets the whole `D`; its factory takes what it
   needs.
 - Interceptors see the root `R`, not the bound `D` of a request.
-

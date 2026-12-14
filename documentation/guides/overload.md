@@ -1,8 +1,7 @@
 # Overload protection: protect a slow endpoint
 
 Keep a service fast when a few requests are slow or when too many arrive at once: limit the requests in flight of
-a slow endpoint and of each tenant, and let a full process refuse work early with `503`. This page describes cadence
-0.1, a pre-release.
+a slow endpoint and of each tenant, and let a full process refuse work early with `503`.
 
 ## When to use it
 
@@ -221,4 +220,3 @@ not work across instances either; use a [rate limit](rate-limits.md) with a shar
 - A streamed body keeps its slot until the client reads it to the end or closes the connection. A slow reader of an
   export holds a slot; `Timeouts.write` closes a connection that does not read.
 - A request with no route, and a preflight, are not counted by `inFlight`.
-

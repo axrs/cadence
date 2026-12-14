@@ -1,7 +1,7 @@
 # Incoming webhooks
 
 Take events from a provider such as Stripe: verify the signature, refuse old deliveries, process each event one
-time, return `202` at once, and do the work later in a job. This page describes cadence 0.1, a pre-release.
+time, return `202` at once, and do the work later in a job.
 
 ## When to use it
 
@@ -268,4 +268,3 @@ void main() {
   with a public key, are not built.
 - The Stripe contract knows `payment_intent.succeeded` and `charge.refunded`. Each other type is an
   `UnknownStripeEvent`.
-

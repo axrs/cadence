@@ -1,7 +1,7 @@
 # A benchmark of the local servers
 
 How fast each local server of cadence serves the same app on one machine: shelf, relic, dart_frog in modes A and
-B, and `cadence_server`. This page describes cadence 0.1, a pre-release.
+B, and `cadence_server`.
 
 ## The numbers
 
@@ -71,4 +71,3 @@ dart run benchmark/local_servers.dart --rounds 4 --workers 8
 
 The runner starts each server in its own process with `benchmark/load.dart`, and stops it before the next. To
 measure one server, run `benchmark/load.dart --script <script>`. It also gives the cost of the trace.
-

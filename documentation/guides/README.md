@@ -2,7 +2,7 @@
 
 One feature for each page: when to use it, the setup, the options, the issues and statuses, the tests and the limits.
 
-For: A user with a task. This section describes cadence 0.1, a pre-release. Back to the [documentation home](../README.md).
+For: A user with a task. Back to the [documentation home](../README.md).
 
 ## Pages
 
@@ -37,3 +37,5 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Generated contracts](generated-contracts.md) | Annotate a class, and let `build_runner` write its contract, its `toData` and its members |
 | [The problem format](problem-details.md) | What an error response holds, why cadence uses RFC 9457, and how a client reads it |
 
+The guides to [testing](../testing/README.md), [operations](../operations/README.md) and
+[clients](../clients/README.md) are in their own sections.

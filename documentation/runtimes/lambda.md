@@ -1,8 +1,7 @@
 # Running on AWS Lambda
 
 Run the same app on AWS Lambda with the custom runtime `provided.al2023`: a native program that asks the Runtime
-API for each event, changes it into a request, and sends the response back. This page describes cadence 0.1, a
-pre-release.
+API for each event, changes it into a request, and sends the response back.
 
 ## When to use it
 
@@ -77,7 +76,8 @@ An API Gateway WebSocket API holds the sockets, and calls the function for each 
 | `$disconnect` | Runs `onClose`, and removes the connection | `200` |
 
 One WebSocket API serves one socket endpoint: the only socket endpoint of the app, or the one that
-`CADENCE_SOCKET_ENDPOINT` names. The `$connect` event has no path, so each path parameter comes from the query
+`CADENCE_SOCKET_ENDPOINT` names. To name it in the code, give `serve(sockets: WebSocketEvents(endpoint: 'OpenChat'))`.
+The `$connect` event has no path, so each path parameter comes from the query
 parameter with the same name. A client of `/chat/:room` opens `wss://<api>/<stage>?room=lobby`. A path parameter that
 is not in the query gets `422`.
 
@@ -192,4 +192,3 @@ test('a function for one route reports an unknown route at init', () async {
   with `410`. Send a first message after the open, for example as an answer to the first message of the client.
 - One environment serves one request at a time. Keep one database connection for each environment, and use RDS
   Proxy to limit the connections of many environments.
-

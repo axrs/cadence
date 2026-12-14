@@ -1,8 +1,7 @@
 # Running on cadence_server
 
 Serve a cadence app straight from `dart:io`, with no shelf and no web framework around it. `serveCadence`
-runs the app in several worker processes under one supervisor, so the service uses more than one core. This page
-describes cadence 0.1, a pre-release.
+runs the app in several worker processes under one supervisor, so the service uses more than one core.
 
 ## When to use it
 
@@ -147,4 +146,3 @@ needs no server. `ServerWorker.start(app, port: 0)` serves one worker in the tes
 - No job workers, outbox relay or admin port in the process. Run them with [`serveShelf`](shelf.md) in their own
   program, or on Lambda.
 - No `SO_REUSEPORT`. `dart:io` cannot adopt a socket that is made outside it.
-

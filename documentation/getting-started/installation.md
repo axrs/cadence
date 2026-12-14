@@ -1,7 +1,6 @@
 # Installation
 
-Install the Dart SDK and the `cadence` command, and check that they work. This page describes cadence 0.1, a
-pre-release.
+Install the Dart SDK and the `cadence` command, and check that they work.
 
 ## The Dart SDK
 

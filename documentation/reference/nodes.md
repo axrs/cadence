@@ -1,6 +1,6 @@
 # Decision nodes
 
-Each node of the decision diagram, and each step that cadence adds to it, in the order of the engine. `tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence 0.1, a pre-release.
+Each node of the decision diagram, and each step that cadence adds to it, in the order of the engine. `tool/gen_reference.dart` writes this page from the code. Do not change it.
 
 The wire name is the name in traces, logs and metrics, for example the `terminalNode` of a summary line. The hook is the declaration of the app that controls the node. See [the request flow](../concepts/request-flow.md).
 

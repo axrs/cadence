@@ -56,6 +56,9 @@ final _source = RegExp(r'defaultSource => (?:IssueSource)?\.(\w+)');
 final _visibility = RegExp(r'Visibility get visibility => (?:Visibility)?\.(\w+);');
 final _reference = RegExp(r'\[([\w.]+)\]');
 
+/// A number in brackets at the end of a sentence of a doc comment. The pages do not show it.
+final _decision = RegExp(r' \(D\d+(?:, D\d+)*\)');
+
 /// Gives each issue kind that the libraries of the packages in [root] declare, in the order of the codes.
 ///
 /// A kind is a class with `static const info = IssueInfo<...>(...)`. The rows come from the source, so a new kind
@@ -157,7 +160,10 @@ String _summaryBefore(String source, int offset) {
   final text = comment.takeWhile((line) => line.isNotEmpty).join(' ');
   final end = text.indexOf('. ');
   final sentence = end < 0 ? text : text.substring(0, end + 1);
-  return sentence.replaceAll('|', r'\|').replaceAllMapped(_reference, (match) => '`${match.group(1) ?? ''}`');
+  return sentence
+      .replaceAll(_decision, '')
+      .replaceAll('|', r'\|')
+      .replaceAllMapped(_reference, (match) => '`${match.group(1) ?? ''}`');
 }
 
 /// Gives the Markdown of the page of the issue kinds.
@@ -167,8 +173,7 @@ String issuesPage(List<IssueKindRow> rows) {
     ..writeln()
     ..writeln(
       'Each issue kind of the cadence packages: its code, its status, its params and whether a client can see '
-      'it. `tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes '
-      'cadence 0.1, a pre-release.',
+      'it. `tool/gen_reference.dart` writes this page from the code. Do not change it.',
     )
     ..writeln()
     ..writeln(
@@ -279,7 +284,11 @@ String _commentBefore(String source, int offset) {
     if (!trimmed.startsWith('///')) break;
     comment.insert(0, trimmed.substring(3).trim());
   }
-  return comment.join(' ').replaceAll('|', r'\|').replaceAllMapped(_reference, (match) => '`${match.group(1) ?? ''}`');
+  return comment
+      .join(' ')
+      .replaceAll(_decision, '')
+      .replaceAll('|', r'\|')
+      .replaceAllMapped(_reference, (match) => '`${match.group(1) ?? ''}`');
 }
 
 /// Gives the Markdown of the page of the decision nodes.
@@ -289,8 +298,7 @@ String nodesPage(List<NodeRow> rows) {
     ..writeln()
     ..writeln(
       'Each node of the decision diagram, and each step that cadence adds to it, in the order of the engine. '
-      '`tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence '
-      '0.1, a pre-release.',
+      '`tool/gen_reference.dart` writes this page from the code. Do not change it.',
     )
     ..writeln()
     ..writeln(
@@ -419,8 +427,7 @@ String cliPage(List<CommandRow> rows) {
     ..writeln()
     ..writeln(
       'Each command of `cadence` and its options. `tool/gen_reference.dart` writes this page from the usage text '
-      'of `cadence_cli`, which `cadence` writes with no command. Do not change it. This page describes cadence '
-      '0.1, a pre-release.',
+      'of `cadence_cli`, which `cadence` writes with no command. Do not change it.',
     )
     ..writeln()
     ..writeln(
@@ -704,8 +711,7 @@ String runtimePage(Map<String, List<PolicySetting>> policies, List<MetricRow> me
     ..writeln()
     ..writeln(
       'The defaults of each policy, each header that cadence reads or writes, and each standard metric. '
-      '`tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence '
-      '0.1, a pre-release.',
+      '`tool/gen_reference.dart` writes this page from the code. Do not change it.',
     )
     ..writeln()
     ..writeln('## Policies')
@@ -812,7 +818,7 @@ String _paragraphBefore(String source, int offset) {
     if (!trimmed.startsWith('///')) break;
     comment.insert(0, trimmed.length > 3 ? trimmed.substring(4) : '');
   }
-  return comment.skipWhile((line) => line.isNotEmpty).join('\n').trim();
+  return comment.skipWhile((line) => line.isNotEmpty).join('\n').trim().replaceAll(_decision, '');
 }
 
 /// Gives the [text] with `<` and `>` as entities, so that Markdown does not read a tag.
@@ -825,7 +831,7 @@ String lintsPage(List<LintRow> rows) {
     ..writeln()
     ..writeln(
       'Each rule of `cadence_lints`, with its severity and its fix. `tool/gen_reference.dart` writes this page '
-      'from the code. Do not change it. This page describes cadence 0.1, a pre-release.',
+      'from the code. Do not change it.',
     )
     ..writeln()
     ..writeln(
@@ -896,7 +902,7 @@ String packagesPage(List<PackageRow> rows) {
     ..writeln(
       'Each package of cadence, the cadence packages that it depends on, and the imports that it must not use. '
       '`tool/gen_reference.dart` writes this page from each `pubspec.yaml` and from the rules of '
-      '`tool/check_imports.dart`. Do not change it. This page describes cadence 0.1, a pre-release.',
+      '`tool/check_imports.dart`. Do not change it.',
     )
     ..writeln()
     ..writeln(

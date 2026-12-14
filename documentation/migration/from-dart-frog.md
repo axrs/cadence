@@ -1,8 +1,7 @@
 # Moving from dart_frog
 
 Keep the dart_frog project, its file routes and its `dart_frog dev`, and move the routes to cadence one file at a
-time. Each moved route gets a contract, the problems of cadence, `405` with `Allow`, and the tests of cadence. This
-page describes cadence 0.1, a pre-release.
+time. Each moved route gets a contract, the problems of cadence, `405` with `Allow`, and the tests of cadence.
 
 ## When to use it
 
@@ -130,4 +129,3 @@ The full test is `documentation/samples/test/migration_dart_frog_test.dart`.
 - The response of a moved route changes: its errors are problems. Tell the clients before you move a route, or
   keep the old shape in a route that you have not moved.
 - dart_frog serves with `shelf_io`. It adds `X-Powered-By`, and writes the values of a repeated header on one line.
-

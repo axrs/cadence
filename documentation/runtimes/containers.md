@@ -1,7 +1,7 @@
 # Containers and Cloud Run
 
 Compile a service to one native program, put it in a small image, and run it where an orchestrator checks its
-health: Docker, Kubernetes or Cloud Run. This page describes cadence 0.1, a pre-release.
+health: Docker, Kubernetes or Cloud Run.
 
 ## When to use it
 
@@ -173,4 +173,3 @@ With `docker`, the test compiles the server for Linux on x64, and runs it in an 
 - The test does not build the image from `dart:stable`. It builds an image from a program that it compiled for
   Linux, with the same `ENTRYPOINT`.
 - One process uses one CPU core. Give each container one core, and run more containers for more load.
-

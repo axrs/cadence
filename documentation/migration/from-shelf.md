@@ -1,7 +1,7 @@
 # Moving from shelf
 
 Keep the shelf server, and move its routes to cadence one path at a time. When each route is moved, change the
-server to `serveShelf`. This page describes cadence 0.1, a pre-release.
+server to `serveShelf`.
 
 ## When to use it
 
@@ -137,4 +137,3 @@ test('during the move, cadence serves the moved paths and the old handler serves
   the old body, tell it before you move the path.
 - `movedPaths` compares the start of each path. Give a start that only the moved routes have, for example `notes/`
   and not `note`.
-

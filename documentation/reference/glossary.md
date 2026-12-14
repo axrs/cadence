@@ -1,7 +1,6 @@
 # Glossary
 
-The words that the documentation uses with one meaning. Each term links to the page that explains it. This page
-describes cadence 0.1, a pre-release.
+The words that the documentation uses with one meaning. Each term links to the page that explains it.
 
 | Term | Meaning | See |
 |---|---|---|

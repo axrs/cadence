@@ -1,7 +1,7 @@
 # Rate limits for each tenant
 
 Give each tenant a rate and a monthly quota from its plan, keep one user from using all of the rate of the
-tenant, and give an expensive endpoint its own limit. This page describes cadence 0.1, a pre-release. The code is
+tenant, and give an expensive endpoint its own limit. The code is
 in [`examples/cookbook/tenant_rate_limits`](../../examples/cookbook/tenant_rate_limits).
 
 ## The problem
@@ -180,3 +180,6 @@ headers with the sizes of the plan.
   bad key gets `401` and does not count for the owner of the key. To stop a flood of bad keys, add
   `RateLimit.perIp`.
 
+## See also
+
+- [Rate limits and quotas](../guides/rate-limits.md).

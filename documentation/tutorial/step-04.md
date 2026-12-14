@@ -1,7 +1,6 @@
 # Step 4: Postgres and one transaction
 
-Keep the products in Postgres, with one transaction for each request. The handlers do not change. This page
-describes cadence 0.1, a pre-release.
+Keep the products in Postgres, with one transaction for each request. The handlers do not change.
 
 At the start you have [step 3](step-03.md): products in memory. At the end the service uses Postgres when it has a
 database, and memory in the tests.

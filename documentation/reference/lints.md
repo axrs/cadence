@@ -1,6 +1,6 @@
 # Lint rules
 
-Each rule of `cadence_lints`, with its severity and its fix. `tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence 0.1, a pre-release.
+Each rule of `cadence_lints`, with its severity and its fix. `tool/gen_reference.dart` writes this page from the code. Do not change it.
 
 Each rule is on when the plugin is on. To turn a rule off, set it to `false` in the `diagnostics` of the plugin in `analysis_options.yaml`. See the [`cadence_lints` README](../../packages/cadence_lints/README.md).
 

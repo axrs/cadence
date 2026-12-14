@@ -1,7 +1,7 @@
 # The request flow
 
 How the app answers a request: the phases of the decision diagram, the node that decides each status, the
-interceptors, the settle step and the safety net. This page describes cadence 0.1, a pre-release.
+interceptors, the settle step and the safety net.
 
 ## The idea
 
@@ -196,10 +196,11 @@ The safety net is for bugs. A handler that expects a failure gives `Reply.fail` 
 ## How it fits
 
 - [The architecture](architecture.md): the app, the adapters, `R` and `D`.
+- [`Checked` and issues](checked-and-issues.md): `Checked`, the issues and the status of a problem.
+- [Units of work](units-of-work.md): units of work and effects.
 
 ## Where to use it
 
 - The [guides](../guides/README.md) set up the nodes one at a time: authentication, rate limits, idempotency and
   preconditions.
 - The [testing](../testing/README.md) section reads the trace of a request in a test.
-

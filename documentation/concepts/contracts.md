@@ -1,8 +1,7 @@
 # Contracts, rules and schemas
 
 How cadence reads a request and writes a response: a contract with a `const` rule for each field, the issues
-that the rules give, and the description that clients and the OpenAPI document use. This page describes cadence
-0.1, a pre-release.
+that the rules give, and the description that clients and the OpenAPI document use.
 
 ## The idea
 
@@ -355,4 +354,3 @@ a new optional field, writes the file again. A breaking change, such as a remove
 - The guides to the conventions read pages and filters with `r.page` and `r.filters`.
 - The [clients](../clients/README.md) section uses the same contracts in a Dart client.
 - The [testing](../testing/README.md) section has the contract snapshots.
-

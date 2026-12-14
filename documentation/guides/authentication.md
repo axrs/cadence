@@ -1,7 +1,7 @@
 # Authentication and identities
 
 Find out who calls an endpoint: verify a token, a key or a session cookie, make an `Identity`, and give the
-handler the user of the app. This page describes cadence 0.1, a pre-release.
+handler the user of the app.
 
 ## When to use it
 
@@ -117,8 +117,7 @@ Authenticator<ClubDeps> jwtOrApiKey(BearerJwtAuthenticator<ClubDeps> jwt, ApiKey
 ```
 
 `Access` has more checks than scopes: `credentials` (the kinds of credential that can call), and `freshAuth` (the
-maximum age of the sign-in). `permissions` and `feature` are for the gates of the handler; see
-declaring what an endpoint needs.
+maximum age of the sign-in). `permissions` and `feature` are for the gates of the handler; see [permissions](permissions.md).
 
 The engine checks `scopes`, `credentials` and `freshAuth` only for a caller with an identity. Thus an endpoint that
 has one of them must use `Authentication.required`. If it uses `optional` or `none`, `App.build` fails with
@@ -415,4 +414,3 @@ example `alg: none`, `HS256` signed with the public key, a forged `kid` and an e
   `SameSite=Lax` keeps the cookie out of a `POST` from another site.
 - `InMemorySessionStore` keeps the sessions of one instance, and loses them at a restart. For more than one
   instance, use a store in a database (see [Browser sessions](#browser-sessions)).
-

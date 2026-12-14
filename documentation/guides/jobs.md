@@ -1,8 +1,7 @@
 # Background jobs and schedules
 
 Do slow or unreliable work after the response: send an email, call a slow service, clean old data each night. A
-job retries with backoff, and a job that cannot pass goes to the dead letters. This page describes cadence 0.1, a
-pre-release.
+job retries with backoff, and a job that cannot pass goes to the dead letters.
 
 ## When to use it
 
@@ -232,4 +231,3 @@ each job contract gives its input back.
 - A job can record at most 1 000 effects in one attempt. Split a large job into pages, and return `retryLater` with
   a cursor.
 - A named queue has its own workers on shelf. On Lambda, each named queue needs its own SQS queue.
-

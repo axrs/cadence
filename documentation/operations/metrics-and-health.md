@@ -1,7 +1,7 @@
 # Metrics, health checks and admin routes
 
 Count and time each request with no code of the app, add metrics of your own, check the parts of the app for a
-load balancer, and read it all on admin routes. This page describes cadence 0.1, a pre-release.
+load balancer, and read it all on admin routes.
 
 ## When to use it
 
@@ -197,4 +197,3 @@ test('an operator reads the metrics as JSON', () async {
   down. Use a check that runs a statement.
 - The stores have no counts of the outbox backlog or of the dead jobs. Give `threshold` a count function of your
   app.
-

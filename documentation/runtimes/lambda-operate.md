@@ -1,7 +1,7 @@
 # Operating on AWS Lambda
 
 Try an event on your machine with `cadence invoke`, read the logs in CloudWatch, stream large responses, and keep
-the outbound calls inside the deadline of the invocation. This page describes cadence 0.1, a pre-release.
+the outbound calls inside the deadline of the invocation.
 
 ## When to use it
 
@@ -124,4 +124,3 @@ deadline. The outbox relay delivers the entries that it did not reach.
 
 - One execution environment serves one invocation at a time. A long stream holds the environment.
 - The timeout of an HTTP API is 29 seconds, also for a function with a longer timeout.
-

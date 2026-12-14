@@ -1,7 +1,7 @@
 # A backend for a front end
 
 Serve a browser app and its API from one app on shelf. The app keeps the token of an upstream API in a session,
-and calls that API for the browser with `package:http`. This page describes cadence 0.1, a pre-release. The code is
+and calls that API for the browser with `package:http`. The code is
 in [`examples/cookbook/bff`](../../examples/cookbook/bff).
 
 ## The problem
@@ -385,3 +385,8 @@ The recipe also tests that a new sign-in replaces the old session, and that a wr
 - **Another client.** Implement `NotesApi` with the `HttpClient` of `dart:io`, or with treble through
   `cadence_treble`.
 
+## See also
+
+- [A backend for a front end](../guides/backend-for-frontend.md): the guide.
+- [Outbound calls](../guides/outbound-calls.md), [Cookies](../guides/cookies.md) and
+  [Static files](../guides/static-files.md).

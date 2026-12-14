@@ -2,7 +2,7 @@
 
 Check that a runtime adapter gives the same responses as the engine, and that a store keeps the contract of its
 interface. Each adapter and each store of cadence passes the same suites, and a new adapter or store of yours
-must pass them too. This page describes cadence 0.1, a pre-release.
+must pass them too.
 
 ## When to use it
 
@@ -175,4 +175,3 @@ test('an event of API Gateway goes through the Lambda loop to the app', () async
 
 - The adapter suite compares responses. It does not measure speed: see the benchmark of the local servers.
 - A store suite needs a real database for a real store. The tests of `cadence_sql` use Postgres in Docker.
-

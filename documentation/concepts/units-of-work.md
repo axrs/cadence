@@ -2,7 +2,6 @@
 
 How cadence keeps the data of a request and its side effects together: one transaction for each request, a
 settle step that commits or rolls back, effects that go out only after a commit, and the work after the response.
-This page describes cadence 0.1, a pre-release.
 
 ## The idea
 
@@ -212,4 +211,3 @@ the response. A test calls it itself, as the test of this sample does.
 - The [tutorial](../tutorial/README.md) moves a service to Postgres with one transaction for each request.
 - The [guides](../guides/README.md) cover idempotency keys and background jobs, which use the same work.
 - The [operations](../operations/README.md) section covers the relay and the dead letters in production.
-

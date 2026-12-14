@@ -1,8 +1,7 @@
 # Testing handlers with MkApp
 
 Send requests through the whole engine in memory, with mocks for the dependencies of the app, and check the
-status, the data, the issues, the trace and the logs of each response. This page describes cadence 0.1, a
-pre-release.
+status, the data, the issues, the trace and the logs of each response.
 
 ## When to use it
 
@@ -303,4 +302,3 @@ type, the message and the first five frames of the stack of the exception, from 
 
 - `MkApp` does not open a port. To test an adapter, use `runAdapterConformance`.
 - `MkRequest.version` with no source uses the first source of the version policy.
-

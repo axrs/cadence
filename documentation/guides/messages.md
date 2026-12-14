@@ -1,7 +1,7 @@
 # The messages of the problems
 
 Change the text of the messages that a client reads in a problem, and add languages, with the translation files of
-[Slang](https://pub.dev/packages/slang). This page describes cadence 0.1, a pre-release.
+[Slang](https://pub.dev/packages/slang).
 
 ## When to use it
 
@@ -123,4 +123,3 @@ removed.
 - `slangLanguages` loads each locale at the start, so all languages are in memory.
 - The app function is then `async`. `cadence dev`, `cadence check` and the other commands await it. In a test, write
   `expectPass(await buildTranslatedNotesApp(root))`.
-

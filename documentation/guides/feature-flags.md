@@ -1,7 +1,6 @@
 # Feature flags
 
-Turn a feature on for some callers, or off in an incident, with no deploy. This page describes cadence 0.1, a
-pre-release.
+Turn a feature on for some callers, or off in an incident, with no deploy.
 
 ## When to use it
 
@@ -147,4 +146,3 @@ In a unit test of a handler, a `RequestContext` with no flags gives each flag it
 - cadence has no LaunchDarkly, Unleash or OpenFeature integration. Implement `FlagSource` for your service.
 - There is no admin page for the flags.
 - The OpenAPI document does not show the flags. An endpoint that a flag turns off is still in it.
-

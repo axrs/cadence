@@ -1,7 +1,7 @@
 # Domain events on a broker
 
 Publish the events of your app to EventBridge, SNS, SQS or a broker of your own, after the commit, at least one time,
-with an id that a consumer can deduplicate. This page describes cadence 0.1, a pre-release.
+with an id that a consumer can deduplicate.
 
 ## When to use it
 
@@ -165,4 +165,3 @@ test('an added product goes to the publisher as a CloudEvent, after the commit',
 - cadence has no client of Kafka, NATS, RabbitMQ or Google Pub/Sub. Write a publisher, as above.
 - DynamoDB streams do not wake the relay. On DynamoDB, the relay finds an event at its poll.
 - No schema registry. The AsyncAPI document describes the events.
-

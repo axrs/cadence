@@ -1,8 +1,7 @@
 # Security defaults, CORS and limits
 
 Run with safe settings from the first request: security headers on each response, limits on each request, no
-detail of an internal error in a response, and CORS only for the sites that you name. This page describes
-cadence 0.1, a pre-release.
+detail of an internal error in a response, and CORS only for the sites that you name.
 
 ## When to use it
 
@@ -400,4 +399,3 @@ read a trace with it. The traces go to the trace store, after the redaction.
 > with your other secrets. If a value leaks, change the key: each value of the old key then fails.
 
 See [Traces](../operations/traces.md#the-debug-header).
-

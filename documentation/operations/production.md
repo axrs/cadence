@@ -1,7 +1,6 @@
 # The checklist for production
 
-Check these settings before a service takes traffic. Each line links to the page that explains the setting. This
-page describes cadence 0.1, a pre-release.
+Check these settings before a service takes traffic. Each line links to the page that explains the setting.
 
 ## Serve
 
@@ -100,4 +99,3 @@ Make an alert on each of these signals:
 - [ ] Do not serve `/_cadence` in production. A production app never serves it: it writes traces to a store, and
       you read them with `cadence explorer --env prod`. See [the explorer](traces.md#the-explorer).
 - [ ] Do not trust `X-Request-Id` from the client unless a proxy that you control sets it.
-

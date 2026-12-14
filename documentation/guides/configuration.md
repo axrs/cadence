@@ -2,7 +2,7 @@
 
 Read the configuration of a service one time at the start, with a contract: the port, the URL of the database, a
 password from AWS Secrets Manager. A missing or bad value is an issue, all the issues come at once, and the service
-does not start. This page describes cadence 0.1, a pre-release.
+does not start.
 
 ## When to use it
 
@@ -203,4 +203,3 @@ image `aws-emulator`, is not on the machine, the test is skipped.
   start on Lambda. Secrets Manager keeps the previous version valid during a rotation.
 - There is no reader of a `.env` file, and no source for GCP Secret Manager or Azure Key Vault.
 - A secret of Secrets Manager with binary data and no text fails the source.
-

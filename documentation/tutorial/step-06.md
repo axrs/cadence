@@ -1,7 +1,6 @@
 # Step 6: Authentication and permissions
 
-Let anyone read the products, but only the staff change them, and only an admin delete them. This page describes
-cadence 0.1, a pre-release.
+Let anyone read the products, but only the staff change them, and only an admin delete them.
 
 At the start you have [step 5](step-05.md): every endpoint is open. At the end the writes need a bearer token with
 the scope `products:write`, and a delete also needs the role `admin`.
@@ -210,7 +209,6 @@ cadence check
 dart test
 ```
 
-Authentication presets in the design describes JWT, OIDC, API keys
-and HTTP Basic.
+The [authentication guide](../guides/authentication.md) describes JWT, OIDC, API keys and HTTP Basic.
 
 Next: [Step 7: Idempotency keys and effects](step-07.md).

@@ -2,7 +2,7 @@
 
 Keep the data, the outbox, the idempotency keys and the rate limits of an app in DynamoDB, the uploads and the
 traces in S3, and write the metrics in the CloudWatch Embedded Metric Format (EMF). `cadence_aws` signs its own
-requests and uses no AWS SDK. This page describes cadence 0.1, a pre-release.
+requests and uses no AWS SDK.
 
 ## When to use it
 
@@ -182,4 +182,3 @@ SDKs) to the `fromEnvironment` constructors, and call `release` in `tearDownAll`
 - `BatchedUnitOfWork` has no read in the transaction. Use a condition on the write, for example
   `attribute_not_exists(pk)`, to check a value at the commit.
 - The package has no store for jobs on DynamoDB. The jobs on Lambda use SQS. See [jobs](../guides/jobs.md).
-

@@ -1,7 +1,7 @@
 # Inspirations and related frameworks
 
 The frameworks that cadence takes ideas from, and other frameworks that solve the same problems in a similar way.
-Read it to map what you know from another language onto cadence. This page describes cadence 0.1, a pre-release.
+Read it to map what you know from another language onto cadence.
 
 ## The idea
 
@@ -36,4 +36,3 @@ other systems.
 - Coming from Ring, Pedestal or Reitit: read [The request flow](request-flow.md) and [Endpoints, routes and handlers](handlers.md).
 - Coming from Tapir, Servant or Smithy: read [Contracts, rules and schemas](contracts.md) and the
   [Clients](../clients/README.md) section.
-

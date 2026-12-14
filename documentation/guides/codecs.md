@@ -1,7 +1,7 @@
 # CBOR, XML, forms and compression
 
 Accept and send more formats than JSON: CBOR for small clients, XML for old systems, HTML forms for browsers, and
-`gzip` for large responses. The handler does not change. This page describes cadence 0.1, a pre-release.
+`gzip` for large responses. The handler does not change.
 
 ## When to use it
 
@@ -11,7 +11,7 @@ Accept and send more formats than JSON: CBOR for small clients, XML for old syst
 | CBOR | Devices and mobile apps that want small bodies, bytes and exact decimals | `cadence_cbor` |
 | XML | A client that cannot read JSON | `cadence_xml` |
 | A form, `application/x-www-form-urlencoded` | An HTML form with no script | `cadence` |
-| `multipart/form-data` | Files; see uploads | `cadence` |
+| `multipart/form-data` | Files; see [uploads](uploads.md) | `cadence` |
 
 [Codecs and content negotiation](../concepts/negotiation.md) explains how the engine chooses a codec. This page
 is the setup.
@@ -155,4 +155,3 @@ void main() {
 
 - `XmlCodec` has no schema of its own and no attributes: each value is an element.
 - `FormCodec` reads flat fields: a name that occurs more than one time gives a list. Use JSON for nested data.
-

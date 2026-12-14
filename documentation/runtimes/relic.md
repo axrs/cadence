@@ -2,7 +2,7 @@
 
 Serve a cadence app with [relic](https://pub.dev/packages/relic), a web server shaped like shelf, with typed
 headers and a trie router. Serve the app alone with `serveRelic`, or put it inside a `RelicApp` beside other
-routes. This page describes cadence 0.1, a pre-release.
+routes.
 
 ## When to use it
 
@@ -110,4 +110,3 @@ with the app under `/api` on a free port. For the handlers, use `MkApp`: it need
 ## Performance
 
 See [the benchmark of the local servers](benchmark.md): the servers with one process are close.
-

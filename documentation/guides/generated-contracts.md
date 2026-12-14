@@ -1,8 +1,7 @@
 # Generated contracts
 
 Annotate a class, and `cadence_contract_gen` writes its contract with `build_runner`: the rule that reads Data, the
-`toData` that writes it, the descriptions, and the members of a value class. This page describes cadence 0.1, a
-pre-release.
+`toData` that writes it, the descriptions, and the members of a value class.
 
 ## When to use it
 
@@ -290,4 +289,3 @@ to the generated code that changes the API makes that test fail.
 - A body that the handler reads into a `String` or a record, and a request that uses `r.page`, stay hand-written.
 - The lint `prefer_generated_contracts` shows a hand-written contract as info. Its quick fix converts a
   `RequestContract` into an annotated class. Turn the lint off for a contract that you keep by hand.
-

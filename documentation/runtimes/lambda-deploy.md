@@ -2,7 +2,6 @@
 
 Build the bootstrap program, describe the layout of the functions in `cadence.yaml`, and let `cadence infra
 export` write what CDK or Terraform needs: the functions, the routes of the HTTP API, the queues and the schedules.
-This page describes cadence 0.1, a pre-release.
 
 ## When to use it
 
@@ -144,4 +143,3 @@ region. Give each environment the names that the deployment made.
   with your own template.
 - The templates do not make the database, the secrets, the parameters or the domain name. They give the functions
   the permission to read the secrets and the parameters that you name.
-

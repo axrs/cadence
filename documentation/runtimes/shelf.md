@@ -1,7 +1,7 @@
 # Running on shelf
 
 Serve an app with `serveShelf` from `cadence_shelf`: one process, one port, a graceful shutdown, and the admin
-routes on a private port. This page describes cadence 0.1, a pre-release.
+routes on a private port.
 
 ## When to use it
 
@@ -157,4 +157,3 @@ For the behaviour of each request, test the app with `MkApp`, with no server. Se
 ## Performance
 
 See [the benchmark of the local servers](benchmark.md): the servers with one process are close.
-

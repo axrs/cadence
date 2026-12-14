@@ -1,7 +1,7 @@
 # An export as a long-running operation
 
 Start the export of the orders of a month, answer at once, and let the client read the status until the export
-is ready. This page describes cadence 0.1, a pre-release. The code is in
+is ready. The code is in
 [`examples/cookbook/export_operation`](../../examples/cookbook/export_operation).
 
 ## The problem
@@ -205,3 +205,7 @@ starts the operation, and an SQS batch runs the job.
   not finished.
 - **Remove old operations.** Call `OperationStore.purge` in a scheduled job, for example with a retention of 7 days.
 
+## See also
+
+- [Long-running operations](../guides/long-running-operations.md).
+- [Background jobs and schedules](../guides/jobs.md).

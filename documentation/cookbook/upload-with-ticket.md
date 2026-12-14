@@ -1,7 +1,7 @@
 # A file upload with a ticket
 
 Let a user send a receipt for an expense: the file goes to the storage with a ticket, not through a request of the
-app, and a request of the app claims it one time. This page describes cadence 0.1, a pre-release. The code is in
+app, and a request of the app claims it one time. The code is in
 [`examples/cookbook/upload_with_ticket`](../../examples/cookbook/upload_with_ticket).
 
 ## The problem
@@ -214,3 +214,6 @@ large or of an other type gets no ticket, and, on POSIX, the mode of the directo
 - **A local server in production.** The route of the local store is for development only, and `App.build` fails
   for it in production. Use a store of a cloud storage for a production server.
 
+## See also
+
+- [Uploads and upload tickets](../guides/uploads.md): the guide to each option.

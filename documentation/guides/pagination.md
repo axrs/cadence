@@ -1,7 +1,7 @@
 # Pagination, filters and sorts
 
 Give a large list one page at a time, let the client choose the sort and filter the items, and keep each page
-correct while other clients add and remove items. This page describes cadence 0.1, a pre-release.
+correct while other clients add and remove items.
 
 ## When to use it
 
@@ -284,4 +284,3 @@ A client can also ask for only some fields of each item, with `?fields=name`. Se
 - `total` counts all the rows, which is slow on a large table.
 - A cursor is valid only with the same filters and sort. A client that changes a filter starts from the first
   page.
-

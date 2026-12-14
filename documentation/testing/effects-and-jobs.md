@@ -1,7 +1,7 @@
 # Testing effects, jobs and webhooks
 
 Check the effects that a handler records, the work after the response, the outbox and its relay, the jobs, and
-the deliveries of a webhook provider. This page describes cadence 0.1, a pre-release.
+the deliveries of a webhook provider.
 
 ## When to use it
 
@@ -206,4 +206,3 @@ rule of the convention. The [guide to webhooks](../guides/webhooks.md#tests) has
 - `MkApp` runs no workers. A test runs the jobs and the relay with `app.jobs`.
 - `FakeOutboxStore` and `FakeJobStore` are not shared between two `MkApp` values, unless you give the same store to
   each.
-

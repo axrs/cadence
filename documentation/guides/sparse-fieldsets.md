@@ -1,8 +1,7 @@
 # Sparse fieldsets
 
 Let a client ask for only some fields of a response, or for a response with no field that it does not need, so
-that the response is smaller. This page describes cadence
-0.1, a pre-release.
+that the response is smaller.
 
 ## When to use it
 
@@ -124,4 +123,3 @@ void main() {
 - The handler reads the whole resource. The selection does not change the query to the store.
 - There is no JSON:API form (`fields[type]=a,b`) and no Google form (`fields=a,b(c)`).
 - A problem always has all its fields.
-

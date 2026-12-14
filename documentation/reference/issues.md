@@ -1,6 +1,6 @@
 # Issue kinds
 
-Each issue kind of the cadence packages: its code, its status, its params and whether a client can see it. `tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence 0.1, a pre-release.
+Each issue kind of the cadence packages: its code, its status, its params and whether a client can see it. `tool/gen_reference.dart` writes this page from the code. Do not change it.
 
 An internal kind goes to the logs only. The client gets `cadence.internal` with status 500 in its place. A param with `?` is not in each problem. The source is the part of the request that the issue names when the code does not give one: `Any` means that the code always gives it. An app with a namespace, `App.build(namespace: "shop")`, gives each `cadence.` code with its namespace, for example `shop.not_found`. See [Checked and issues](../concepts/checked-and-issues.md).
 

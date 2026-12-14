@@ -5,7 +5,7 @@ server (shelf), on AWS Lambda, on dart_frog and on relic. Each request follows t
 status of each response comes from one set of rules. Public APIs give a `Checked` value (`Pass` or `Fail`) and do
 not throw. Each failure is a list of issues, and each response of a failure is a problem document.
 
-This documentation describes cadence 0.1, a pre-release. The API can change before 1.0.
+The API can change before 1.0.
 
 ## Sections
 

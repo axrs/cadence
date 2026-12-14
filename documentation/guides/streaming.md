@@ -1,8 +1,7 @@
 # Streamed responses and exports
 
 Send a read that is too large for one page as a stream of items, and move a longer read to an export job. A
-browser can read the same stream as Server-Sent Events. This
-page describes cadence 0.1, a pre-release.
+browser can read the same stream as Server-Sent Events.
 
 ## When to use it
 
@@ -436,4 +435,3 @@ test('a range after the end gives 416', () async {
 - A deadline that ends a long stream with a cursor to continue (`StreamPolicy.maxDuration`) is planned, not built.
 - `MkResponse` does not read a CBOR sequence yet.
 - The server does not choose a `retry:` time. An item gives it with `SseEvent.retry`.
-

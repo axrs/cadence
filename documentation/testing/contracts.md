@@ -1,7 +1,7 @@
 # Contract tests and snapshots
 
 Check that each contract gives its Data back through each codec, that it refuses each wrong input with the correct
-issue, and that a change to the API does not break a client. This page describes cadence 0.1, a pre-release.
+issue, and that a change to the API does not break a client.
 
 ## When to use it
 
@@ -186,4 +186,3 @@ each media type. Compare the Data with `hasData`, not the bytes.
 
 - A rule with its own test, for example `Refine`, can refuse more values than the generator knows.
 - `MkResponse` does not read a CBOR sequence yet.
-

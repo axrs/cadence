@@ -1,7 +1,7 @@
 # Step 3: Create a resource
 
 Add `POST /products`: a JSON body with rules, a `201` with `Location`, and an issue of your own domain for a name
-that is taken. This page describes cadence 0.1, a pre-release.
+that is taken.
 
 At the start you have [step 2](step-02.md): a service that reads products. At the end a client can create one.
 

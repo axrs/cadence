@@ -1,7 +1,7 @@
 # WebSockets
 
 Keep a socket open to a client, and send messages in both directions, each with a contract. A chat, live updates
-and notifications use a socket. This page describes cadence 0.1, a pre-release.
+and notifications use a socket.
 
 ## When to use it
 
@@ -162,10 +162,10 @@ A job or a normal handler that sends to `socket.id` reaches the same `MkSocket`.
 
 ## Limits
 
-- One server process. On a server, a send goes to a socket of the same process. A shared `ConnectionStore` and a bus for many
-  processes are later work.
+- On a server, `LocalSockets` holds the sockets of one process, and a send goes to a socket of the same process.
+  There is no bus between the processes of a server.
 - On AWS Lambda, an API Gateway WebSocket API holds the sockets, and the path parameters of the open come from the
   query. See [WebSockets on Lambda](../runtimes/lambda.md#websockets). dart_frog does not serve sockets.
 - Text messages only, as JSON.
-- The OpenAPI document gives the open endpoint, but not the messages. There is no AsyncAPI document.
-
+- The OpenAPI document gives the open endpoint, but not the messages. The AsyncAPI document of
+  `cadence openapi --asyncapi` has the events of the outbox, not the messages of a socket.

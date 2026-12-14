@@ -1,7 +1,7 @@
 # Logs, the request logger and redaction
 
 Write structured log lines from handlers, effects and jobs, get one summary line for each request, send the lines
-to more than one place, and keep secrets out of them. This page describes cadence 0.1, a pre-release.
+to more than one place, and keep secrets out of them.
 
 ## When to use it
 
@@ -175,4 +175,3 @@ test('a 404 is not routine, so the person gets the summary line too', () async {
   `serveShelf` write it and its stack trace to `err`, the standard error by default, and the client gets a `500`.
 - Shelf does not accept a query with an escape that is not UTF-8, for example `?q=%FF`. The shelf server gives a
   `400` before the engine sees the request, so the request has no log line.
-

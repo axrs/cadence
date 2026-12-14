@@ -1,7 +1,7 @@
 # Checked, issues and problems
 
 How cadence reports what went wrong: functions give `Checked` and never throw, every issue comes back at once, and
-the app turns the issues into one problem response. This page describes cadence 0.1, a pre-release.
+the app turns the issues into one problem response.
 
 ## The idea
 
@@ -193,8 +193,9 @@ its stack to a client.
 
 - [The request flow](request-flow.md): the node that gives each status.
 - [The architecture](architecture.md): where the contracts and the kinds go.
+- [Contracts](contracts.md): the rules of a contract make most of the issues of a request.
 
 ## Where to use it
 
+- [The problem format](../guides/problem-details.md): what a client reads in a problem document.
 - The [testing](../testing/README.md) section checks the issues of a response.
-

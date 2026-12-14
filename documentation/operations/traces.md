@@ -1,8 +1,7 @@
 # Traces, sampling and the explorer
 
 See why a request got its status: the path through the decision diagram, the issues, the unit of work and the
-effects. Keep the traces that matter in production, and read them in the explorer on your own machine. This page
-describes cadence 0.1, a pre-release.
+effects. Keep the traces that matter in production, and read them in the explorer on your own machine.
 
 ## When to use it
 
@@ -171,4 +170,3 @@ In a test, `res.trace` is the trace of each `MkResponse`, and a matcher that fai
 - The explorer of a deployed environment reads the store of the environment. It does not show the requests that
   the rules did not keep.
 - A dry run does not run the handler, so it does not know the answer of a `ResourceHandler` lookup.
-

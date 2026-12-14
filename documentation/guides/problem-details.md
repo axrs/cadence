@@ -2,7 +2,7 @@
 
 Each error response of a cadence service has the same shape: a problem document of RFC 9457, with a list of
 issues. This page is for the authors of an API and for its clients. It tells what the format is, why cadence uses
-it, and how to read it. This page describes cadence 0.1, a pre-release.
+it, and how to read it.
 
 ## An example
 
@@ -422,4 +422,3 @@ The response also has `Allow: GET, HEAD, OPTIONS`.
 A `429` has the code `cadence.rate_limited`, a `Retry-After` header and the `RateLimit` headers. The showcase has
 no golden response of it: its key is the address of the client, which is different on each runtime. See
 [Rate limits](rate-limits.md#the-response).
-

@@ -2,7 +2,7 @@
 
 The rules of the code and of the documentation, and how to check them.
 
-For: The authors of cadence. This section describes cadence 0.1, a pre-release. Back to the [documentation home](../README.md).
+For: The authors of cadence. Back to the [documentation home](../README.md).
 
 ## Pages
 

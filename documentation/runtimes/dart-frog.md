@@ -1,7 +1,7 @@
 # Running on dart_frog
 
 Serve a cadence app from a dart_frog project. dart_frog finds the route files and runs the server; cadence runs
-the request flow of each route. This page describes cadence 0.1, a pre-release.
+the request flow of each route.
 
 ## When to use it
 
@@ -128,4 +128,3 @@ The plugins of the `dart_frog` command are not part of cadence.
 ## Performance
 
 See [the benchmark of the local servers](benchmark.md): the servers with one process are close.
-

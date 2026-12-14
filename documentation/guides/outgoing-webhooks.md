@@ -1,8 +1,7 @@
 # Outgoing webhooks
 
 Send the events of your app to the endpoints of your customers: sign each delivery as Standard Webhooks, send it
-in a job, try again with a backoff, and disable an endpoint that fails for days. This page describes cadence 0.1, a
-pre-release.
+in a job, try again with a backoff, and disable an endpoint that fails for days.
 
 ## When to use it
 
@@ -240,4 +239,3 @@ test('a shipped order goes to each subscription of order.shipped, signed', () as
 - The AsyncAPI document shows only the events of `WebhookEvent`, not the types that `ctx.effects.webhook` sends.
 - No portal for the customers, and no fan-out to more than one region.
 - `DynamoWebhookStore` finds the subscriptions of a type with a `Scan`. It fits some thousands of subscriptions.
-

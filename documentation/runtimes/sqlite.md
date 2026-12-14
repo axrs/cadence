@@ -1,8 +1,7 @@
 # Running on SQLite
 
 A service that keeps its data in one SQLite file, on one host: the unit of work, the stores of the idempotency
-keys, the outbox and the jobs, and the paging and the filters of a list. This page describes cadence 0.1, a
-pre-release.
+keys, the outbox and the jobs, and the paging and the filters of a list.
 
 ## When to use it
 
@@ -213,4 +212,3 @@ server and no container. The tests of `cadence create --db sqlite` do this with 
 - A request that can write holds the write connection for its whole handler. Keep the handlers short, and do slow
   calls in a [job](../guides/jobs.md) or as an effect (see [units of work](../concepts/units-of-work.md)).
 - No replication. Back the file up, or copy it with a tool such as Litestream.
-

@@ -1,7 +1,7 @@
 # Uploads and upload tickets
 
 Take files from clients: a small file in the body of a request, or a large file that goes straight to storage
-with a ticket and that a later request claims. This page describes cadence 0.1, a pre-release.
+with a ticket and that a later request claims.
 
 ## When to use it
 
@@ -10,7 +10,7 @@ with a ticket and that a later request claims. This page describes cadence 0.1, 
 | Small: under 5 MB, and not near the 6 MB limit of AWS Lambda | `multipart/form-data` in the request, read with the `FileUpload` rule of the contract |
 | Large, or on Lambda | An upload ticket: the client sends the bytes to storage, not through the API |
 
-This page is about tickets.
+This page is about tickets. For a small file, read the part with the `FileUpload` rule of the contract.
 A browser sends an empty part with `filename=""` for a file input that the user did not fill. `MultipartCodec`
 leaves that part out, so a nullable `UploadedFile?` field is `null`.
 
@@ -194,4 +194,3 @@ store too: give it an `UploadStoreUnderTest` that sends the bytes to the URL of 
 - Resumable and multipart uploads of very large files are not in this version.
 - The local disk store is for one server. Two servers do not share its directory.
 - cadence has no scanner for malware.
-

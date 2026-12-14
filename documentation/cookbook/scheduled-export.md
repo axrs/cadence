@@ -1,7 +1,6 @@
 # A scheduled export to download
 
-Make an export of the sales of each day at night, and let a client download its rows as CSV or NDJSON. This page
-describes cadence 0.1, a pre-release. The code is in
+Make an export of the sales of each day at night, and let a client download its rows as CSV or NDJSON. The code is in
 [`examples/cookbook/scheduled_export`](../../examples/cookbook/scheduled_export).
 
 ## The problem
@@ -155,3 +154,6 @@ The recipe also tests that a second run of a slot replaces the export, and that 
   `Schedule.cron('0 2 * * *', zone: 'Australia/Brisbane')`.
 - **Tell the team.** Record an event effect at the end of the job, for example to send an email with the link.
 
+## See also
+
+- [Background jobs and schedules](../guides/jobs.md).

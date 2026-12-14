@@ -1,8 +1,7 @@
 # Outbound calls, circuit breakers and bulkheads
 
 Call another service from a handler with the HTTP client of the app: send the trace, stop before the deadline,
-turn the status of the answer into an issue, and stop the calls to a service that fails. This page describes
-cadence 0.1, a pre-release.
+turn the status of the answer into an issue, and stop the calls to a service that fails.
 
 ## When to use it
 
@@ -196,4 +195,3 @@ test('after 5 failed calls the breaker opens, and the app answers 503 with no ca
 - A call that the breaker or the bulkhead refuses is still an `OutboundCall` step, with a client span and a metric
   with the status `error`.
 - There are no retries inside a handler. The client of the app, or a job, decides to try again.
-

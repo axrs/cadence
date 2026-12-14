@@ -1,7 +1,7 @@
 # `cadence.yaml`
 
 The configuration of a service for the `cadence` command. It names the function that builds the app, the roots of
-the commands, and the settings of the environments. This page describes cadence 0.1, a pre-release.
+the commands, and the settings of the environments.
 
 `cadence create` writes the file. Each command reads it from the current folder, except `create`, `add`, `explain`,
 and `trace` with no `--env`. If the file has a problem, the command writes each issue at its path, for example
@@ -73,4 +73,3 @@ Each key is the name of a function, and its value is a list of endpoint names, o
 other function has. Without `lambda.functions`, one function serves each route. `cadence infra export` checks that
 each name is an endpoint, that no endpoint is in two functions, and that each route has a function. See
 [deploying to AWS Lambda](../runtimes/lambda-deploy.md#the-layout).
-

@@ -1,8 +1,7 @@
 # Rate limits and quotas
 
 Stop one client from using all of a service: limit the requests of an address, an account, a caller or a tenant
-in a window of time, limit the requests in flight of a slow endpoint, and sell larger quotas with larger plans. This
-page describes cadence 0.1, a pre-release.
+in a window of time, limit the requests in flight of a slow endpoint, and sell larger quotas with larger plans.
 
 ## When to use it
 
@@ -240,4 +239,3 @@ is not about limits, use `MkRateLimits.none(reason:)`.
   store.
 - A limit counts requests, not bytes or time.
 - A concurrent limit counts in each process, not across the instances.
-

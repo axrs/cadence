@@ -1,7 +1,7 @@
 # Step 7: Idempotency keys and effects
 
 Let a client send a `POST` again without a second product, and announce each new product to the team after the
-commit. This page describes cadence 0.1, a pre-release.
+commit.
 
 At the start you have [step 6](step-06.md). A client that loses the response of a `POST` cannot know if the product
 exists. At the end the client sends the request again with the same `Idempotency-Key` and gets the first response,

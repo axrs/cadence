@@ -1,7 +1,6 @@
 # The mock server for front-end teams
 
-Serve the endpoints of the app before the handlers exist, with the same contracts as the service. This page
-describes cadence 0.1, a pre-release.
+Serve the endpoints of the app before the handlers exist, with the same contracts as the service.
 
 ## When to use it
 
@@ -100,4 +99,3 @@ test('the mock gives the first example, and Prefer chooses an other response', (
 - The mock keeps no state between requests. A `POST` does not change the answer of a later `GET`.
 - The mock serves the app's own endpoints. It does not read the OpenAPI document of another service.
 - The OpenAPI document does not show the examples yet.
-

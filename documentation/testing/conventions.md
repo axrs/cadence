@@ -2,7 +2,7 @@
 
 Run one check that tests each convention of an app: the secure defaults, the redaction of secrets, the contract
 snapshots, the rate-limit headers, idempotency, pagination and the job contracts. Then see which paths and which
-issues your tests cover. This page describes cadence 0.1, a pre-release.
+issues your tests cover.
 
 ## When to use it
 
@@ -216,4 +216,3 @@ is a metric registry on an `MkClock`, with the matchers `hasTimer`, `hasMeter`, 
 - `expectRedacted` checks the log lines in `app.logs` and the traces. If you give `MkApp(observability:)`, it
   checks only the traces.
 - `expectConventions` does not test the logic of a handler. It tests that the handler follows the conventions.
-

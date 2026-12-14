@@ -1,7 +1,7 @@
 # Shared contracts and safe changes
 
 Share one contracts package between the service and its Dart clients, and change it without a break: know which
-changes are safe, and let the tests find the others. This page describes cadence 0.1, a pre-release.
+changes are safe, and let the tests find the others.
 
 ## When to use it
 
@@ -159,4 +159,3 @@ Give the contracts package a version of its own, and follow semver:
   needs a new version or a note in the changelog.
 - A new value of an `enum` in a response is breaking: an old client refuses it. Add the value in a new API
   version.
-

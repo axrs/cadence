@@ -1,7 +1,7 @@
 # Step 5: Update and delete with ETags
 
 Add `PUT` and `DELETE` for one product, with an `ETag` for each version, so that two clients cannot overwrite the
-changes of the other client. This page describes cadence 0.1, a pre-release.
+changes of the other client.
 
 At the start you have [step 4](step-04.md): a client can create and read products. At the end it can change and
 delete them, and a client with an old copy gets 412.

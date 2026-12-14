@@ -1,7 +1,6 @@
 # Writing the code
 
-How code in cadence is shaped, why, and how the style check keeps it so. This page describes cadence 0.1, a
-pre-release.
+How code in cadence is shaped, why, and how the style check keeps it so.
 
 The rules are in [GUIDELINES.md](../../GUIDELINES.md); this page links to each section and does not copy it.
 [AGENTS.md](../../AGENTS.md) has the rules of the workflow and the rules that come from the design (no throwing,
@@ -223,7 +222,7 @@ these kinds.
 | `positional-parameters` | 13 | `describeMismatch` of a matcher of `cadence_test` | `package:matcher` fixes the four parameters of `Matcher.describeMismatch` | [`_HasIssue.describeMismatch`](../../packages/cadence_test/lib/src/issue_matchers.dart) |
 | `setter` | 1 | A setter that an interface of the Dart SDK requires | `Socket` has the setter `encoding`, so its implementation must have it | `_ProxiedSocket.encoding=` in [proxied_socket.dart](../../packages/cadence_server/lib/src/proxied_socket.dart) |
 
-The rules that only warn need no entry. The counts after a later change are these:
+The rules that only warn need no entry. The counts are these:
 
 | Rule | Count | Where it stays |
 |---|---|---|
@@ -356,4 +355,3 @@ The stores of `cadence`, `cadence_sql`, `cadence_sqlite`, `cadence_aws`, `cadenc
 - [ ] Comments say why, in STE, and each public API has a doc comment.
 - [ ] Each test checks one behaviour, has no logic, and has 20 lines or fewer.
 - [ ] `task analysis` passes, and the baseline of the style check did not grow, or the pull request gives the reason.
-

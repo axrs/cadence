@@ -1,6 +1,6 @@
 # Policies, headers and metrics
 
-The defaults of each policy, each header that cadence reads or writes, and each standard metric. `tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence 0.1, a pre-release.
+The defaults of each policy, each header that cadence reads or writes, and each standard metric. `tool/gen_reference.dart` writes this page from the code. Do not change it.
 
 ## Policies
 

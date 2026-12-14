@@ -2,7 +2,7 @@
 
 Describe the API for clients that do not use Dart: an OpenAPI 3.1 document for each version, a JSON Schema for
 each contract, CDDL for the CBOR bodies, and AsyncAPI for the events. Each one comes from the contracts, so it
-cannot disagree with the code. This page describes cadence 0.1, a pre-release.
+cannot disagree with the code.
 
 ## When to use it
 
@@ -145,4 +145,3 @@ breaking change. See [contract snapshots](../testing/contracts.md#snapshots).
 - There is no generator of TypeScript or other clients in cadence. Give the OpenAPI document to a generator of
   your choice.
 - The CDDL writer is in the command line only.
-

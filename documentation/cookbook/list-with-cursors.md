@@ -1,7 +1,7 @@
 # A list with filters and cursors
 
 Give a long list one page at a time, with filters and a sort that the client chooses, and cursors that stay correct
-when items change. This page describes cadence 0.1, a pre-release. The code is in
+when items change. The code is in
 [`examples/cookbook/list_with_cursors`](../../examples/cookbook/list_with_cursors).
 
 ## The problem
@@ -279,3 +279,6 @@ test('an unknown filter, an operator that the field does not have, and an unknow
 - **A caller of each list.** If the endpoint has authentication, the cursor is also bound to the subject, so a
   caller cannot use the cursor of an other caller.
 
+## See also
+
+- [Pagination, filters and sorts](../guides/pagination.md): the guide to each option.

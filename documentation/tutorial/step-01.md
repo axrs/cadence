@@ -1,7 +1,6 @@
 # Step 1: A first endpoint and its test
 
-Write one endpoint, `GET /products/:productId`, with its contract, its handler and its tests. This page describes
-cadence 0.1, a pre-release.
+Write one endpoint, `GET /products/:productId`, with its contract, its handler and its tests.
 
 The tutorial builds one service, a small shop, in eight steps. Each step is a folder in
 [`examples/tutorial`](../../examples/tutorial/), and each folder passes `cadence check` and `dart test`. To

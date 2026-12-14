@@ -1,6 +1,6 @@
 # The packages
 
-Each package of cadence, the cadence packages that it depends on, and the imports that it must not use. `tool/gen_reference.dart` writes this page from each `pubspec.yaml` and from the rules of `tool/check_imports.dart`. Do not change it. This page describes cadence 0.1, a pre-release.
+Each package of cadence, the cadence packages that it depends on, and the imports that it must not use. `tool/gen_reference.dart` writes this page from each `pubspec.yaml` and from the rules of `tool/check_imports.dart`. Do not change it.
 
 The rules keep the core free of a runtime: `cadence_contract` runs in a browser or in Flutter, and `cadence` runs on each runtime. See [the architecture](../concepts/architecture.md#the-packages).
 

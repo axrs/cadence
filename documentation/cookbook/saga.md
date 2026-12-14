@@ -1,7 +1,7 @@
 # A saga across two effects
 
 Charge a card and reserve the items of an order in two other systems, with no transaction across them. If the
-second step fails for good, give the money of the first step back. This page describes cadence 0.1, a pre-release.
+second step fails for good, give the money of the first step back.
 The code is in [`examples/cookbook/saga`](../../examples/cookbook/saga).
 
 ## The problem
@@ -262,3 +262,6 @@ The recipe also tests a declined card, and that a client sees the state of the s
   of the next step commit together, in the transaction of the attempt.
 - **Tell the client.** Record an event effect when the saga ends, for example to send an email or a push message.
 
+## See also
+
+- [Background jobs and schedules](../guides/jobs.md): the retries, the outcomes and the dead letters.

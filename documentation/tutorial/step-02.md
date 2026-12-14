@@ -1,8 +1,7 @@
 # Step 2: Validation and problem responses
 
 Add a search, `GET /products?q=lamp`, with a rule for each query parameter and a check of two parameters together.
-See how cadence gives every issue of a request in one problem response. This page describes cadence 0.1, a
-pre-release.
+See how cadence gives every issue of a request in one problem response.
 
 At the start you have [step 1](step-01.md): one endpoint, `GetProduct`. At the end the service can also search the
 products by name and price.

@@ -1,6 +1,6 @@
 # Cookies
 
-Set a cookie in a response with safe defaults, and remove it again. This page describes cadence 0.1, a pre-release.
+Set a cookie in a response with safe defaults, and remove it again.
 
 ## When to use it
 
@@ -142,4 +142,3 @@ void main() {
 - For a session with a store, use `Sessions` (see
   [Browser sessions](authentication.md#browser-sessions)). The engine then refuses a write from another site (see
   [Writes from another site](authentication.md#writes-from-another-site)).
-

@@ -1,7 +1,7 @@
 # A webhook that starts a job
 
 Take the events of a payment provider: verify each delivery, answer at once, and do the work in a job with retries.
-A second delivery of the same event does nothing. This page describes cadence 0.1, a pre-release. The code is in
+A second delivery of the same event does nothing. The code is in
 [`examples/cookbook/webhook_to_job`](../../examples/cookbook/webhook_to_job).
 
 ## The problem
@@ -202,3 +202,6 @@ The recipe also tests a job for an unknown order, which is cancelled, and a requ
 - **An other provider.** `cadence add webhook stripe` writes this route and job for a new service. For an other
   provider, see [the providers](../guides/webhooks.md#providers) of the guide to incoming webhooks.
 
+## See also
+
+- [Background jobs and schedules](../guides/jobs.md): the retries and the outcomes of a job.

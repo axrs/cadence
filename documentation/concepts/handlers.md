@@ -1,7 +1,7 @@
 # Endpoints, routes and handlers
 
 The three parts of each operation of an API: the endpoint that describes it, the handler that does it, and the
-route that connects them. This page describes cadence 0.1, a pre-release.
+route that connects them.
 
 ## The idea
 
@@ -245,4 +245,3 @@ dependencies, as for the `handle` method of a class.
 - The [tutorial](../tutorial/README.md) builds a service from these parts, one endpoint at a time.
 - The [guides](../guides/README.md) set up authentication, preconditions and idempotency on an endpoint.
 - The [testing](../testing/README.md) section tests a handler with `MkApp`.
-

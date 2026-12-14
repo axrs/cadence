@@ -1,7 +1,7 @@
 # Preconditions, ETags and caching
 
 Let clients keep responses, ask again only when a resource changed, and change a resource without losing the
-change of another client. This page describes cadence 0.1, a pre-release.
+change of another client.
 
 ## When to use it
 
@@ -241,4 +241,3 @@ void main() {
   [step 5](../tutorial/step-05.md) do.
 - cadence is not a cache. It sends the rules; the browser, the CDN or a proxy keeps the responses.
 - A list endpoint has no `ETag` by default.
-

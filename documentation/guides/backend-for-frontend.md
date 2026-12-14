@@ -1,8 +1,7 @@
 # A backend for a front end
 
 Build a backend for a front end (BFF): one app that serves the files of a browser app and its API, keeps the
-tokens of the upstream services in a session, and calls those services for the browser. This page describes cadence
-0.1, a pre-release.
+tokens of the upstream services in a session, and calls those services for the browser.
 
 ## When to use it
 
@@ -412,3 +411,7 @@ test('a page of the front end gets index.html with its Content-Security-Policy',
 - A breaker keeps its state in the process. Each instance of the BFF opens its own breaker.
 - A cross-site check trusts `Sec-Fetch-Site` and `Origin`. There is no double-submit token.
 
+## See also
+
+- The recipe [A backend for a front end](../cookbook/backend-for-frontend.md) runs this BFF on shelf, with
+  `package:http` and a folder of files.

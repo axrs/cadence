@@ -1,8 +1,7 @@
 # API versions and deprecation
 
 How a cadence API changes without breaking its clients: versions of the whole API, endpoints and contracts that
-change between versions, and the headers that tell a client about a deprecation and a sunset. This page describes
-cadence 0.1, a pre-release.
+change between versions, and the headers that tell a client about a deprecation and a sunset.
 
 ## The idea
 
@@ -161,4 +160,3 @@ the `released` date of a version, its snapshot is frozen: a breaking change to i
 
 - The [clients](../clients/README.md) section covers the safe changes of a shared contract.
 - The [testing](../testing/README.md) section runs a test for each version with `forEachVersion`.
-

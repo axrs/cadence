@@ -1,8 +1,7 @@
 # Upgrades between versions
 
 Move a service to a newer version of cadence: read the changelogs, run `cadence upgrade`, generate the contracts
-again, and let the snapshots show each change that a client can see. This page describes cadence 0.1, a
-pre-release.
+again, and let the snapshots show each change that a client can see.
 
 ## When to use it
 
@@ -110,4 +109,3 @@ field or a version for your clients.
   constraint, change the constraint first, then run the command.
 - A codemod changes text. It does not know the types, so review each changed file.
 - Before 1.0, a change to the API of cadence can come in any version. The changelog tells it.
-

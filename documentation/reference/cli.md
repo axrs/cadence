@@ -1,6 +1,6 @@
 # The `cadence` command
 
-Each command of `cadence` and its options. `tool/gen_reference.dart` writes this page from the usage text of `cadence_cli`, which `cadence` writes with no command. Do not change it. This page describes cadence 0.1, a pre-release.
+Each command of `cadence` and its options. `tool/gen_reference.dart` writes this page from the usage text of `cadence_cli`, which `cadence` writes with no command. Do not change it.
 
 Run each command in the folder of the service. Most commands read [`cadence.yaml`](cadence-yaml.md). The exit code is 0 for success, 1 for a problem, 64 for a wrong command or option, and 78 for a problem in `cadence.yaml`.
 

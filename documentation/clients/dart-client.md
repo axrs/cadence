@@ -1,8 +1,7 @@
 # The Dart client through cadence_treble
 
 Call a cadence service from Dart with the same contracts as the server. The client checks nothing twice, never
-throws, and gives each outcome as a value: a documented success, a problem with typed issues, or no answer. This
-page describes cadence 0.1, a pre-release.
+throws, and gives each outcome as a value: a documented success, a problem with typed issues, or no answer.
 
 ## When to use it
 
@@ -383,4 +382,3 @@ group('with answers of MkWire', () {
 
 - There is no `expectHandlesEveryStatus` and no `MkAnswer.timeout()` yet.
 - `ResponseMeta` has no typed `RateLimit` headers. Read them from `meta.headers`.
-

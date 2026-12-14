@@ -1,8 +1,7 @@
 # Codecs and content negotiation
 
 How cadence reads and writes bodies in more than one format: a handler gives a neutral payload, a codec turns it
-into bytes, and the request headers choose the codec, the language and the compression. This page describes
-cadence 0.1, a pre-release.
+into bytes, and the request headers choose the codec, the language and the compression.
 
 ## The idea
 
@@ -154,4 +153,3 @@ The response has the media type of the codec.
 
 - The [guides](../guides/README.md) set up CBOR, XML, forms and compression.
 - The [clients](../clients/README.md) section reads a problem in each format.
-

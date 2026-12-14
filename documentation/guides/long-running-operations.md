@@ -1,7 +1,6 @@
 # Long-running operations
 
-Start work that takes minutes, answer at once, and let the client read the status until the work ends. This page
-describes cadence 0.1, a pre-release.
+Start work that takes minutes, answer at once, and let the client read the status until the work ends.
 
 ## When to use it
 
@@ -187,5 +186,5 @@ void main() {
 
 - The status has no result Data. A result has its own resource and contract, at `location`.
 - There is no push of the result with a webhook or Server-Sent Events. The client reads the status again.
-- The store of DynamoDB comes in a later ticket.
-
+- The stores are `InMemoryOperationStore` and `PgOperationStore`. There is no store on SQLite or DynamoDB: implement
+  `OperationStore` for another database.

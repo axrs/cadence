@@ -1,8 +1,7 @@
 # Each response in a Flutter app
 
 Show the right screen for each status that a cadence service can give: a form with an issue at each field, an
-upgrade prompt, a page to sign in again, or a message with a reference for support. This page describes cadence
-0.1, a pre-release.
+upgrade prompt, a page to sign in again, or a message with a reference for support.
 
 ## When to use it
 
@@ -259,4 +258,3 @@ test('a status that the endpoint does not document is a failure, not a crash', (
 - The samples package has no Flutter SDK, so this page has no widget code. The states and `stateOf` are the part
   that a test checks.
 - There is no widget for issues in cadence, and no `expectHandlesEveryStatus` yet.
-

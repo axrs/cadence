@@ -1,7 +1,7 @@
 # Moving contracts to the generator
 
 Change hand-written contracts into annotated classes one at a time, with no change that a client can see. The
-contract snapshots prove it. This page describes cadence 0.1, a pre-release.
+contract snapshots prove it.
 
 ## When to use it
 
@@ -170,4 +170,3 @@ Remove the hand-written contract when the move is complete.
   and for a `Contract`, annotate the class by hand.
 - An outgoing contract that leaves out a `null` key changes its Data if you move it: the generated contract writes
   the key with `null`. Keep that contract by hand.
-

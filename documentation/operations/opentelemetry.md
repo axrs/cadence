@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 Send a span for each request, each effect delivery and each job attempt to an OpenTelemetry collector, so the
-requests of cadence show in the same traces as the other services. This page describes cadence 0.1, a pre-release.
+requests of cadence show in the same traces as the other services.
 
 ## When to use it
 
@@ -246,4 +246,3 @@ There is no `isSpan` matcher yet, and `MkTelemetry` does not keep spans. Read th
   make no client span. The bridge to treble does not send `traceparent`: give `ctx.outboundHeaders()` to the call.
 - There is no OTLP export of metrics or logs. Use the [metric exports](metrics-and-health.md#exports) and the
   [log outputs](logs.md).
-

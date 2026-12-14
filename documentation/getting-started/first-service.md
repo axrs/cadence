@@ -1,7 +1,7 @@
 # The first service
 
 Make a service with `cadence create`, serve it on your computer, send it requests, and read the trace of a request
-in the explorer. This page describes cadence 0.1, a pre-release.
+in the explorer.
 
 Before you start, [install cadence](installation.md). The page uses the folder `~/cadence` for the checkout of
 cadence.

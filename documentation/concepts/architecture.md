@@ -1,7 +1,7 @@
 # The architecture
 
 How a cadence service is put together: the packages, the transport-neutral core, the app, and the dependencies
-that the app gives to its handlers. This page describes cadence 0.1, a pre-release.
+that the app gives to its handlers.
 
 ## The idea
 
@@ -208,4 +208,3 @@ of the client.
 - The [getting started](../getting-started/README.md) section makes a project with this layout.
 - The [runtimes](../runtimes/README.md) section has a page for each adapter.
 - The [testing](../testing/README.md) section calls the app as this page does.
-

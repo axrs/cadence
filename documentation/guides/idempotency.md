@@ -1,7 +1,6 @@
 # Idempotency keys
 
-Let a client send a `POST` again after a timeout, and be sure that the operation happens one time. This page
-describes cadence 0.1, a pre-release.
+Let a client send a `POST` again after a timeout, and be sure that the operation happens one time.
 
 ## When to use it
 
@@ -210,4 +209,3 @@ void main() {
   `content-location` and the headers of the response contract.
 - A retry after the retention runs as a new request. A client must not retry for longer than the retention.
 - A key from the body cannot be tested with `expectIdempotent`. Use `expectWebhookConvention` of `cadence_webhooks`.
-

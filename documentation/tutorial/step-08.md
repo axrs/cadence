@@ -1,7 +1,6 @@
 # Step 8: Pagination and a container
 
-List the catalog one page at a time, and run the service in a container. This page describes cadence 0.1, a
-pre-release.
+List the catalog one page at a time, and run the service in a container.
 
 At the start you have [step 7](step-07.md). At the end `GET /catalog` gives the products by name, a page at a time,
 with a signed cursor for the next page, and the service runs as one native program in a small container.
