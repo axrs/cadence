@@ -21,7 +21,7 @@ const cdkTemplate = r'''
 //   and the permission to read it, on each function.
 import * as fs from 'fs';
 import * as path from 'path';
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -177,6 +177,8 @@ export class CadenceInfra extends Construct {
         partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
         billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
         timeToLiveAttribute: 'ttl',
+        // The table keeps only the open sockets. Thus a delete of the stack also deletes the table.
+        removalPolicy: RemovalPolicy.DESTROY,
       });
     }
     const stageName = props.socketStage ?? 'live';

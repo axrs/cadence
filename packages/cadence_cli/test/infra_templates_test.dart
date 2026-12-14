@@ -396,6 +396,8 @@ void main() {
       );
       expect(of('AWS::ApiGatewayV2::Api').where((api) => api['ProtocolType'] == 'WEBSOCKET'), hasLength(1));
       expect(of('AWS::DynamoDB::Table'), hasLength(1));
+      final tables = resources.where((resource) => resource['Type'] == 'AWS::DynamoDB::Table');
+      expect(tables.single['DeletionPolicy'], 'Delete', reason: 'a delete of the stack deletes the table');
       expect(
         Map.fromEntries(
           routes

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: delete the table of the connections with the CDK stack
 - fix: let the policy to deploy tag the stages of API Gateway
 - feature: write the policy to deploy the Terraform module, and tag each resource
 - fix: give each SQS queue of the templates a name that SQS accepts
