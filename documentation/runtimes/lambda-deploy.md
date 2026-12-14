@@ -169,6 +169,9 @@ region. Give each environment the names that the deployment made.
 - `cadence invoke event.json` gives the event of a file to the app through the Lambda adapter, on your machine.
 - `cadence infra export --format json` in a test or a pipeline fails when the layout does not agree with the
   routes.
+- The repository has a deploy test in `examples/aws_deploy`. It applies the Terraform module on AWS with only
+  `deploy_policy.json` and `sqs:SendMessage`, checks an HTTP route, a socket and a job, and destroys the module. It
+  runs only if `CADENCE_AWS_DEPLOY=1` and `CADENCE_TERRAFORM` are set.
 
 ## Limits
 

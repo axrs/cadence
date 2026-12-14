@@ -35,6 +35,7 @@ workspace:
   - packages/cadence_xml
   - examples/cqrs/cqrs_contracts
   - examples/cqrs/cqrs_service
+  - examples/aws_deploy
   - examples/shop/shop_contracts
   - examples/shop/shop_service
   - documentation/samples

@@ -1,0 +1,11 @@
+# The configuration of the deploy test for the `cadence` command.
+app: package:aws_deploy/deploy_app.dart#buildDeployApp
+roots:
+  tooling: package:aws_deploy/deploy_app.dart#toolingRoot
+# One function serves the HTTP route and the socket.
+lambda:
+  functions:
+    api: '*'
+# The prefix of the queues is the name of the Terraform module.
+environments:
+  deploy: { region: ap-southeast-2, queues: cadence-deploy }

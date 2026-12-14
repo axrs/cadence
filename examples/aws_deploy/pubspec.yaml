@@ -1,0 +1,22 @@
+name: aws_deploy
+description: The app of the deploy test of the templates of `cadence infra export`, on AWS Lambda.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+resolution: workspace
+
+dependencies:
+  cadence: ^0.14.0
+  cadence_aws: ^0.5.0
+  cadence_contract: ^0.14.0
+  cadence_lambda: ^0.7.0
+  # The stores in memory: `FakeUnitOfWork`, `FakeOutboxStore` and `FakeJobStore`. The app keeps no data. The jobs
+  # come from SQS, so the job store only lets the app build.
+  cadence_test: ^0.14.0
+
+dev_dependencies:
+  # The command `cadence`, for `infra export` and `job enqueue`.
+  cadence_cli: ^0.12.0
+  test: ^1.31.1
