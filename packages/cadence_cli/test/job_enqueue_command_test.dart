@@ -65,6 +65,12 @@ void main() {
     expect((options.action, options.jobId, options.input), ('enqueue', 'SendReceipt', '{"a":1}'));
   });
 
+  test('the name of a queue has only the characters that SQS accepts, as in the templates', () {
+    expect(sqsQueueName('shop-prod', 'mail'), 'shop-prod-mail');
+    expect(sqsQueueName('shop-prod', 'cadence.outbox'), 'shop-prod-cadence-outbox');
+    expect(sqsQueueName('shop-prod', 'mail_low'), 'shop-prod-mail_low');
+  });
+
   test('the runner checks the input of the job with its contract, after the tooling root builds the app', () {
     final source = enqueueRunnerSource(config, r'Send$Receipt', r'{"note":"$x"}');
     expect(source, contains(r"const name = 'Send\$Receipt';".replaceAll("'", '"')));

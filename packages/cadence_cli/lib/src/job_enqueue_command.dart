@@ -96,7 +96,7 @@ Future<int> enqueueJob(
   if (result == null) return code;
   if (buildFailed(err, result, 'the job was not enqueued') || _refused(err, job, result)) return exitProblem;
   final checked = result['job']! as Map<String, Object?>;
-  final queue = '$prefix-${checked['queue'] ?? ''}';
+  final queue = sqsQueueName(prefix, '${checked['queue'] ?? ''}');
   final jobId = _jobId(random ?? Random.secure());
   final body = _messageOf(jobId, job, checked, at: now().toUtc());
   if (await _send(client, queue, body) case Fail(:final issues)) {
@@ -154,3 +154,9 @@ Future<Checked<String>> _send(SqsClient client, String queue, String body) async
   Pass(:final value) => client.send(value, body),
   Fail(:final issues) => Fail<String>(issues),
 };
+
+/// Gives the name of the SQS queue of the [queue] of the jobs, with the [prefix] of the environment.
+///
+/// SQS accepts only letters, digits, `-` and `_` in the name of a queue. Thus each other character becomes `-`, as in
+/// the CDK and Terraform templates: the queue `cadence.outbox` of `shop-prod` is `shop-prod-cadence-outbox`.
+String sqsQueueName(String prefix, String queue) => '$prefix-${queue.replaceAll(RegExp('[^A-Za-z0-9_-]'), '-')}';

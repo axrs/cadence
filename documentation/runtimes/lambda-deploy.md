@@ -54,7 +54,7 @@ the routes, the jobs or the layout. Do not change the files that it writes.
 |---|---|
 | One function for each function of the layout, with `CADENCE_SERVE=http` | `lambda.functions` |
 | One route of the HTTP API for each route key, with the authorizer and its scopes | The routes and their `Access` |
-| One SQS queue and a dead-letter queue for each job queue | The jobs |
+| One SQS queue and a dead-letter queue for each job queue, named `<name>-<queue>` and `<name>-<queue>-dead`. SQS accepts only letters, digits, `-` and `_`, so each other character becomes `-`: the queue `cadence.outbox` is `<name>-cadence-outbox` | The jobs |
 | One schedule of EventBridge Scheduler for each scheduled job, to the jobs function with `CADENCE_SERVE=jobs` | `ScheduledJob` |
 | The streams and the rate limits of each route | The endpoints |
 | One WebSocket API for each socket endpoint, with the routes `$connect`, `$default` and `$disconnect` to its function, a stage (`live` by default), and one DynamoDB table of the connections with `ttl`. The function of the socket gets `CADENCE_SOCKET_ENDPOINT`, the callback URL in `AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI`, the table in `CADENCE_CONNECTIONS_TABLE`, and the permission to send. With one WebSocket API, each function and the jobs function can also send | `Endpoint.socket` |

@@ -67,6 +67,9 @@ export interface CadenceInfraProps {
 }
 
 interface Route { endpoint: string; method: string; path: string; routeKey: string; authentication: string; scopes: string[]; }
+// SQS takes only letters, digits, `-` and `_` in the name of a queue, so `cadence.outbox` is `cadence-outbox`.
+// The command `cadence job` uses the same names.
+const sqsName = (queue: string): string => queue.replace(/[^A-Za-z0-9_-]/g, '-');
 interface WebSocketApi {
   endpoint: string;
   routeSelectionExpression: string;
@@ -132,11 +135,11 @@ export class CadenceInfra extends Construct {
     }
     for (const queue of infra.queues) {
       const dead = new sqs.Queue(this, `${queue.name}-dead`, {
-        queueName: props.name ? `${props.name}-${queue.name}-dead` : undefined,
+        queueName: props.name ? `${props.name}-${sqsName(queue.name)}-dead` : undefined,
         retentionPeriod: Duration.days(14),
       });
       const made = new sqs.Queue(this, `${queue.name}-queue`, {
-        queueName: props.name ? `${props.name}-${queue.name}` : undefined,
+        queueName: props.name ? `${props.name}-${sqsName(queue.name)}` : undefined,
         visibilityTimeout: Duration.seconds(Math.max(jobsTimeout, queue.visibilityTimeoutSeconds ?? 0)),
         deadLetterQueue: { queue: dead, maxReceiveCount: queue.maxReceiveCount ?? 3 },
       });
@@ -557,13 +560,13 @@ resource "aws_iam_role_policy" "sockets" {
 
 resource "aws_sqs_queue" "dead" {
   for_each                  = local.queues
-  name                      = "${var.name}-${each.key}-dead"
+  name                      = "${var.name}-${replace(each.key, "/[^A-Za-z0-9_-]/", "-")}-dead"
   message_retention_seconds = 1209600
 }
 
 resource "aws_sqs_queue" "jobs" {
   for_each                   = local.queues
-  name                       = "${var.name}-${each.key}"
+  name                       = "${var.name}-${replace(each.key, "/[^A-Za-z0-9_-]/", "-")}"
   visibility_timeout_seconds = max(local.jobs_timeout, coalesce(each.value.visibilityTimeoutSeconds, 0))
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dead[each.key].arn

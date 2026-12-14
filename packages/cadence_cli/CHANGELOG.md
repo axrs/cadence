@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each SQS queue of the templates a name that SQS accepts
 - feature: create the WebSocket API in the CDK and Terraform templates
 - feature: warn about socket limits that API Gateway does not allow
 - feature: export the WebSocket API of the infrastructure

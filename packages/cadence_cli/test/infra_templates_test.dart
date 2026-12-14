@@ -18,9 +18,14 @@ final cdkModules = Platform.environment['CADENCE_CDK_NODE_MODULES'];
 
 const _yaml = 'lambda:\n  functions:\n    public: [GetProduct]\n    api: "*"\n';
 
-/// The routes of the shop, and a chat socket in the function `api`.
+/// The routes of the shop, a chat socket in the function `api`, and the queue of the outbox. The name of that queue
+/// has a `.`, which SQS does not accept.
 final _withSocket = {
   ...infraResult,
+  'queues': [
+    ...infraResult['queues']!,
+    {'name': 'cadence.outbox', 'concurrency': 1},
+  ],
   'routes': [
     ...infraResult['routes']!,
     {
@@ -201,6 +206,15 @@ void main() {
     expect(RegExp('local.shared_socket_env').allMatches(template), hasLength(2));
   });
 
+  test('each template gives a queue a name that SQS accepts', () async {
+    expect(await export('cdk'), exitOk);
+    expect(await export('terraform'), exitOk);
+    final cdk = await File('${dir.path}/infra/cadence_infra.ts').readAsString();
+    final terraform = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+    expect(cdk, contains("queue.replace(/[^A-Za-z0-9_-]/g, '-')"));
+    expect(RegExp(r'replace\(each.key, "/\[\^A-Za-z0-9_-\]/", "-"\)').allMatches(terraform), hasLength(2));
+  });
+
   test('with --out, json writes the file and not the standard output', () async {
     final code = await runCli(
       ['infra', 'export', '--format', 'json', '--out', '${dir.path}/deploy'],
@@ -272,7 +286,8 @@ void main() {
       expect(
         plan.stdout,
         allOf(
-          contains('Plan: 31 to add'),
+          contains('Plan: 34 to add'),
+          contains('"shop-cadence-outbox-dead"'),
           contains('"WEBSOCKET"'),
           contains('"secretsmanager:GetSecretValue"'),
           contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'),
@@ -340,7 +355,7 @@ void main() {
         {'GET /products/{productId}': 'NONE', 'POST /products': 'JWT', 'GET /products/export': 'JWT'},
       );
       expect(of('AWS::Scheduler::Schedule').single['ScheduleExpression'], 'cron(0 3 * * ? *)');
-      expect(of('AWS::SQS::Queue'), hasLength(2));
+      expect(of('AWS::SQS::Queue'), hasLength(4));
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );
