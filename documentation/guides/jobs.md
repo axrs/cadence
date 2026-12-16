@@ -147,10 +147,10 @@ A dead letter keeps its input and the issues of each attempt. See it in `/_caden
 | `catchUp` | `CatchUp.latestOnly` | After downtime: `none`, `latestOnly` (one run) or `all` (up to `maxCatchUp`). The overlap rule also applies between the missed slots |
 
 `ctx.effects.enqueue(job, input, delay:, dedupeKey:)` waits before the job runs, and makes a second job with the
-same key do nothing while the first job is in the queue. In Postgres, a unique index keeps this true for two
-requests at the same time. A worker that claims the job clears its key, so a new job with the key can wait in the
-queue while the first job runs. If your table is older, change the index `cadence_jobs_dedupe` to a unique index,
-as in `cadence_jobs.sql`. The id of a scheduled run is the name and the slot, so two schedulers make only one run. A new
+same key do nothing while the first job is queued, runs, or waits for a retry. The key is free again when the job is
+done, cancelled or dead. In Postgres and SQLite, a unique index keeps this true for two requests at the same time.
+If your table is older, change the index `cadence_jobs_dedupe` as `cadence_jobs.sql` says. A job that goes through
+SQS on Lambda carries its key, but SQS does not check it. The id of a scheduled run is the name and the slot, so two schedulers make only one run. A new
 scheduled job starts at its next slot, and does not run the slots before it.
 
 ## Issues and statuses

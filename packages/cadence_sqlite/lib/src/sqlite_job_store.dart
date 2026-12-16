@@ -42,7 +42,7 @@ final class SqliteJobStore implements JobStore {
 INSERT OR IGNORE INTO cadence_jobs ($_columns, ready_at)
 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11
 WHERE ?5 IS NULL OR NOT EXISTS (
-  SELECT 1 FROM cadence_jobs WHERE name = ?2 AND dedupe_key = ?5 AND state = 'queued')''';
+  SELECT 1 FROM cadence_jobs WHERE name = ?2 AND dedupe_key = ?5 AND state IN ('queued', 'claimed'))''';
 
   // ?1 queue, ?2 now, ?3 limit, ?4 end of the lease.
   // A job is free if it is queued and ready, or claimed with an ended lease.
@@ -82,8 +82,8 @@ LIMIT 1''';
   /// Adds the [job] as a queued job in the transaction.
   ///
   /// The store can have a job with the same `jobId`, or a job with the same name and `scheduledFor`. Then the method
-  /// gives `Pass` and does not add the job. If a queued job has the same name and `dedupeKey`, also gives `Pass` and
-  /// does not add the job. If the input is not Data, gives the `Fail` of the JSON codec.
+  /// gives `Pass` and does not add the job. If a queued or claimed job has the same name and `dedupeKey`, also gives
+  /// `Pass` and does not add the job (D154). If the input is not Data, gives the `Fail` of the JSON codec.
   @override
   Future<Checked<void>> enqueue(QueuedJob job) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);

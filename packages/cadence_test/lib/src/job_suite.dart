@@ -119,7 +119,27 @@ final class _JobSuite {
     await enqueue(job('job_3', name: 'SendSms', dedupeKey: 'ada'));
     expect(await claimIds(), unorderedEquals(['job_1', 'job_3']));
     await enqueue(job('job_4', dedupeKey: 'ada'));
-    expect(await claimIds(), ['job_4'], reason: 'the first job is claimed, so it does not wait in the queue');
+    underTest.advance(_lease * 2);
+    expect(
+      await claimIds(),
+      unorderedEquals(['job_1', 'job_3']),
+      reason: 'the first jobs run, so a new job with their key is not added (D154)',
+    );
+  }
+
+  /// The test: a dedupe key stops a new job after the first job goes back to the queue, and frees after it ends.
+  Future<void> dedupeKeyFreesWhenJobEnds() async {
+    await enqueue(job('job_1', dedupeKey: 'ada'));
+    await claim();
+    await passes(store.requeue(const JobId('job_1'), at: underTest.now));
+    await enqueue(job('job_2', dedupeKey: 'ada'));
+    expect(await claimIds(), ['job_1'], reason: 'the retry keeps the key, and the new job is not added');
+    await passes(store.finish(const JobId('job_1'), state: .done));
+    await enqueue(job('job_3', dedupeKey: 'ada'));
+    expect(await claimIds(), ['job_3'], reason: 'the first job is done, so the key is free');
+    await passes(store.dead(const JobId('job_3'), issues: Issues.single(const UpstreamFailed('mail'))));
+    await enqueue(job('job_4', dedupeKey: 'ada'));
+    expect(await claimIds(), ['job_4'], reason: 'the second job is dead, so the key is free');
   }
 
   /// The test: a claim gives the due jobs of one queue, in the sequence of their due time, to the limit.

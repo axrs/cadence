@@ -87,7 +87,10 @@ final class FakeJobStore implements JobStore {
         jobs.containsKey(job.jobId) ||
         (job.dedupeKey != null &&
             jobs.values.any(
-              (other) => other.state == .queued && other.job.name == job.name && other.job.dedupeKey == job.dedupeKey,
+              (other) =>
+                  (other.state == .queued || other.state == .claimed) &&
+                  other.job.name == job.name &&
+                  other.job.dedupeKey == job.dedupeKey,
             ));
     if (!duplicate) jobs[job.jobId] = FakeJob._(job);
     log.add('enqueue ${job.jobId}${duplicate ? ' skipped' : ''}');

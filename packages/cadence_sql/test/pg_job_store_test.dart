@@ -194,7 +194,7 @@ void main() {
       expect(await queuedIds(), ['a']);
     });
 
-    test('a claim clears the dedupeKey, so a retry does not conflict with a new job of the same key', () async {
+    test('a claim and a retry keep the dedupeKey, so no new job with the key is added (D154)', () async {
       await enqueue([keyed('a')]);
       final worker = await storeIn();
       final [claimed] = (await worker.claim(queue: 'standard', limit: 1, lease: lease)).valueOrNull!;
@@ -204,9 +204,9 @@ void main() {
       final retry = await storeIn();
       expect((await retry.requeue(const JobId('a'), at: start, attempt: 1)).isPass, isTrue);
       expect((await retry.tx.commit()).isPass, isTrue);
-      expect(await queuedIds(), ['a', 'b']);
+      expect(await queuedIds(), ['a'], reason: 'the job a has the key while it runs and after the retry');
       await enqueue([keyed('c')]);
-      expect(await queuedIds(), ['a', 'b'], reason: 'the queued job b has the key');
+      expect(await queuedIds(), ['a']);
     });
 
     test('a rolled back claim leaves the job free', () async {

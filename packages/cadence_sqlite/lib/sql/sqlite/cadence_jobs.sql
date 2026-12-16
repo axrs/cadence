@@ -29,5 +29,8 @@ CREATE UNIQUE INDEX cadence_jobs_slot ON cadence_jobs (name, scheduled_for)
 CREATE INDEX cadence_jobs_open ON cadence_jobs (queue, ready_at, job_id)
   WHERE state IN ('queued', 'claimed');
 
-CREATE INDEX cadence_jobs_dedupe ON cadence_jobs (name, dedupe_key)
-  WHERE state = 'queued' AND dedupe_key IS NOT NULL;
+-- Only one queued or claimed job can have a name and a dedupe key. A claim and a retry keep the key (D154).
+-- To change the index of an older table, run `DROP INDEX cadence_jobs_dedupe;` and then the statement below. If two
+-- live jobs have the same name and key, the statement fails. Then set the key of one of them to NULL.
+CREATE UNIQUE INDEX cadence_jobs_dedupe ON cadence_jobs (name, dedupe_key)
+  WHERE state IN ('queued', 'claimed') AND dedupe_key IS NOT NULL;

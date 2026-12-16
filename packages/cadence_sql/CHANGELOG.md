@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: PgJobStore keeps the dedupe key of a claimed job, so a key is unique among the queued and claimed jobs
 - fix: write Postgres webhook records inside the request's transaction
 - fix: write Postgres sessions inside the request's transaction
 

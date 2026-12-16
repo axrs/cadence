@@ -11,11 +11,12 @@ import 'pg_pool.dart';
 ///
 /// - [enqueue] adds a job in the transaction. A second job with the same `jobId`, or a second slot of a scheduled job
 ///   with the same name and time, is not added. The table has a unique key for each. Thus when two servers
-///   enqueue the same slot, the slot runs one time. Only one queued job can have a name and a `dedupeKey`, also when
-///   two transactions enqueue it at the same time.
+///   enqueue the same slot, the slot runs one time. Only one queued or claimed job can have a name and a `dedupeKey`,
+///   also when two transactions enqueue it at the same time (D154).
 /// - [claim] locks the jobs that it gives with `FOR UPDATE SKIP LOCKED`. Thus two workers do not claim the same job.
-///   Each claim has a lease. If a worker stops, another worker claims the job when the lease ends. A claim clears
-///   the `dedupeKey` in the row, so a new job with the same key can go into the queue while the job runs.
+///   Each claim has a lease. If a worker stops, another worker claims the job when the lease ends. A claim and a
+///   requeue keep the `dedupeKey`, so a new job with the same key is not added while the job runs or waits for a
+///   retry. The key is free when the job is done, cancelled or dead.
 /// - [finish], [requeue] and [dead] record the result of an attempt.
 ///
 /// Make the table before the first job.
@@ -42,7 +43,7 @@ INSERT INTO cadence_jobs (job_id, name, input, queue, dedupe_key, request_id, tr
 SELECT @jobId, @name, @input:jsonb, @queue, @dedupeKey::text, @requestId, @traceId, @traceparent,
   @scheduledFor, @enqueuedAt, @dueAt, @dueAt
 WHERE @dedupeKey::text IS NULL OR NOT EXISTS (
-  SELECT 1 FROM cadence_jobs WHERE name = @name AND dedupe_key = @dedupeKey::text AND state = 'queued')
+  SELECT 1 FROM cadence_jobs WHERE name = @name AND dedupe_key = @dedupeKey::text AND state IN ('queued', 'claimed'))
 ON CONFLICT DO NOTHING''');
 
   // A job is free if it is queued and ready, or claimed with an ended lease.
@@ -55,7 +56,7 @@ WITH free AS (
   LIMIT @limit
   FOR UPDATE SKIP LOCKED
 )
-UPDATE cadence_jobs j SET state = 'claimed', lease_until = @leaseUntil, attempts = j.attempts + 1, dedupe_key = NULL
+UPDATE cadence_jobs j SET state = 'claimed', lease_until = @leaseUntil, attempts = j.attempts + 1
 FROM free WHERE j.job_id = free.job_id
 RETURNING j.job_id, j.name, j.input, j.queue, free.dedupe_key, j.request_id, j.trace_id, j.traceparent, j.scheduled_for,
   j.enqueued_at, j.due_at, j.ready_at, j.attempts, j.issues''');
@@ -91,8 +92,8 @@ LIMIT 1''');
   /// Adds the [job] as a queued job in the transaction.
   ///
   /// The store can have a job with the same `jobId`, or a job with the same name and `scheduledFor`. Then the method
-  /// gives `Pass` and does not add the job. If a queued job has the same name and `dedupeKey`, also gives `Pass` and
-  /// does not add the job. If two concurrent transactions add a job with the same `dedupeKey`, the unique key keeps the
+  /// gives `Pass` and does not add the job. If a queued or claimed job has the same name and `dedupeKey`, also gives
+  /// `Pass` and does not add the job. If two concurrent transactions add a job with the same `dedupeKey`, the unique key keeps the
   /// first commit. The second transaction waits for the first, and then does not add its job. If the input is not Data,
   /// gives the
   /// `Fail` of the JSON codec.

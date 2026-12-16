@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: FakeJobStore skips a job with the dedupe key of a claimed job, and the job store conformance checks the rule
 - fix: FakeOutboxStore removes the records of a work that does not commit
 - fix: FakeIdempotencyStore keeps the Data of a response as JSON text, as the real stores do
 - feature: the server conformance suite checks that a response has no default headers of dart:io

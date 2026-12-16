@@ -33,7 +33,8 @@ abstract interface class JobStoreUnderTest {
 ///
 /// - The store keeps each field of a `QueuedJob`, and the input as Data.
 /// - A second job with the same `jobId` is not added. Thus a slot of a scheduled job runs one time.
-/// - A `dedupeKey` stops a second job with the same name while the first job is queued.
+/// - A `dedupeKey` stops a second job with the same name while the first job is queued or claimed, also after a
+///   retry. After the first job is done or dead, the key is free (D154).
 /// - A claim gives the due jobs of one queue, in the sequence of their due time, to a limit.
 /// - A claim holds a job for its lease. After the lease, another claim gets the job with the next attempt.
 /// - `finish`, `requeue` and `dead` change the job, and give `NotFound` for a job that is not there.
@@ -64,8 +65,12 @@ void _claimTests(_JobSuite suite) {
   );
   test('a second job with the same jobId is not added', () => suite.sameJobIdIsNotAdded());
   test(
-    'a dedupeKey stops a second job with the same name while the first job is queued',
+    'a dedupeKey stops a second job with the same name while the first job is queued or claimed',
     () => suite.dedupeKeyStopsSecondJob(),
+  );
+  test(
+    'a dedupeKey stops a new job after a retry, and is free after the job is done or dead',
+    () => suite.dedupeKeyFreesWhenJobEnds(),
   );
   test(
     'a claim gives the due jobs of one queue, in the sequence of their due time, to the limit',
