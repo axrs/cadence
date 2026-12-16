@@ -117,10 +117,25 @@ Future<File> _writeAnonymousRunner(Directory service, String name, String Functi
 }
 
 /// Serves the [script] of [service] on a free port, and gives the port and the output to [body]. Then stops it.
-Future<void> _serving(Directory service, File script, Future<void> Function(int port, StringBuffer out) body) async {
+///
+/// The runner also gets the variables of [environment].
+Future<void> _serving(
+  Directory service,
+  File script,
+  Future<void> Function(int port, StringBuffer out) body, {
+  Map<String, String> environment = const {},
+}) async {
   final port = await _freePort();
   final out = StringBuffer();
-  final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
+  final server = DevServer(
+    script,
+    service,
+    dart: Platform.resolvedExecutable,
+    out: out,
+    err: out,
+    port: port,
+    environment: environment,
+  );
   final running = server.run();
   try {
     await _until(
@@ -167,6 +182,24 @@ Future<(WebSocket, StreamIterator<Object?>)> _chat(int port, String text) async 
   expect(await answers.moveNext().timeout(const Duration(seconds: 10)), isTrue);
   expect(jsonDecode(answers.current as String), {'text': 'usr_ada in lobby: $text'});
   return (socket, answers);
+}
+
+/// Gives an IPv4 address of this machine that is not a loopback address, or `null` if the machine has none.
+Future<String?> _networkAddress() async {
+  final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+  final addresses = [
+    for (final interface in interfaces)
+      for (final address in interface.addresses)
+        if (!address.isLoopback && !address.isLinkLocal) address.address,
+  ];
+  return addresses.firstOrNull;
+}
+
+/// Sends a GET to [path] of the server at [host] and [port]. Gives the status.
+Future<int> _statusAt(HttpClient client, String host, int port, String path) async {
+  final response = await (await client.get(host, port, path)).close();
+  await response.drain<void>();
+  return response.statusCode;
 }
 
 /// Gives a token of `cadence token` in [service] for [subject], with the scope products:write.
@@ -282,6 +315,51 @@ void main() {
     expect(runner.environments.single, isEmpty);
   });
 
+  // Runs `cadence` with the [arguments] and the [environment] in the folder of the shop. Gives the exit code.
+  Future<int> devWith(
+    List<String> arguments,
+    FakeAppRunner runner, {
+    Map<String, String> environment = const {},
+  }) async {
+    await File('${dir.path}/cadence.yaml').writeAsString(shop);
+    return runCli(arguments, directory: dir, out: StringBuffer(), err: err, runner: runner, environment: environment);
+  }
+
+  for (final host in ['localhost', '127.0.0.1', '::1']) {
+    test('--host $host is a loopback host, so it needs no --expose', () async {
+      final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+      expect(await devWith(['dev', '--host', host], runner), exitOk);
+      expect(runner.environments.single, {'HOST': host});
+    });
+  }
+
+  for (final (arguments, environment) in [
+    (['dev', '--host', '0.0.0.0'], <String, String>{}),
+    (['dev', '--host=192.168.1.20'], <String, String>{}),
+    (['dev', '--host', 'devbox.local'], <String, String>{}),
+    (['dev'], {'HOST': '0.0.0.0'}),
+  ]) {
+    test('${arguments.join(' ')} with $environment and no --expose does not start, and gives 64', () async {
+      final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+      expect(await devWith(arguments, runner, environment: environment), exitUsage);
+      expect(runner.runs, isEmpty);
+      expect('$err', allOf(contains('lets other machines reach the app'), contains('give --expose too')));
+    });
+  }
+
+  test('--host 0.0.0.0 --expose gives the host to the runner', () async {
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    expect(await devWith(['dev', '--host', '0.0.0.0', '--expose', '--port', '9000'], runner), exitOk);
+    expect(runner.environments.single, {'PORT': '9000', 'HOST': '0.0.0.0'});
+    expect(runner.runs.single.$2, allOf(contains('bindServer(host, port)'), contains('Exposed (--expose)')));
+  });
+
+  test('--host gives the host in place of HOST', () async {
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    expect(await devWith(['dev', '--host', 'localhost'], runner, environment: {'HOST': '0.0.0.0'}), exitOk);
+    expect(runner.environments.single, {'HOST': 'localhost'});
+  });
+
   for (final arguments in [
     ['dev', '--clock-speed'],
     ['dev', '--clock-speed', 'fast'],
@@ -291,6 +369,9 @@ void main() {
     ['dev', '--port', 'x'],
     ['dev', '--port', '70000'],
     ['dev', '--port'],
+    ['dev', '--host'],
+    ['dev', '--host', 'a', '--host', 'b'],
+    ['mock', '--expose'],
     ['routes', '--clock-speed', '2'],
   ]) {
     test('${arguments.join(' ')} gives 64', () async {
@@ -726,6 +807,40 @@ $marker
         final client = HttpClient();
         try {
           expect(await _createProduct(client, port, token: 'local-publisher'), 401);
+        } finally {
+          client.close(force: true);
+        }
+      });
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'with HOST 0.0.0.0, the network address of the machine reaches the app, but not the explorer',
+    tags: 'e2e',
+    () async {
+      final address = await _networkAddress();
+      if (address == null) {
+        markTestSkipped('This machine has no network address.');
+        return;
+      }
+      final service = shopDirectory.absolute;
+      final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
+      final script = File('${service.path}/.dart_tool/cadence/dev_host_test.dart');
+      await script.parent.create(recursive: true);
+      await script.writeAsString(devRunnerSource(config, devRoot: config.dev!));
+      await _serving(service, script, environment: {'HOST': '0.0.0.0'}, (port, out) async {
+        await _until(
+          () => '$out'.contains('Exposed (--expose)'),
+          limit: const Duration(seconds: 30),
+          what: 'The server did not warn',
+          out: out,
+        );
+        final client = HttpClient();
+        try {
+          expect(await _statusAt(client, address, port, '/products/prd_1'), 200);
+          expect(await _statusAt(client, address, port, '/_cadence/api/routes'), 403);
+          expect(await _statusAt(client, 'localhost', port, '/_cadence/api/routes'), 200);
         } finally {
           client.close(force: true);
         }

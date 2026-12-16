@@ -51,13 +51,7 @@ Future<void> _serve<R, D>(
   var sockets = ServedSockets.of(app, source: 'dev');
   var workers = _work(app);{{clockLine}}{{issuerLine}}
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
-  final HttpServer server;
-  try {
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
-  } on Object catch (error) {
-    stderr.writeln('The server did not open localhost:\$port: \$error');
-    exit(1);
-  }
+  final server = await _open(Platform.environment['HOST'] ?? 'localhost', port);
   _port = server.port;
   // Give the open of a socket to the sockets of the app before shelf. Shelf cannot upgrade a connection. The open
   // of a socket does not go through the handler, so the explorer does not show its trace.
@@ -84,8 +78,32 @@ Future<void> _serve<R, D>(
     }
   });
   stdout
-    ..writeln('Listening on http://localhost:\${server.port}')
+    ..writeln('Listening on http://\${_hostOf(server.address)}:\${server.port}')
     ..writeln('Explorer: http://localhost:\${server.port}/_\${app.namespace}');
+  if (!server.address.isLoopback) {
+    stdout.writeln(
+      'Exposed (--expose): other machines can reach port \${server.port}: the routes of the app, its devOnly '
+      'routes, and the internal causes of its problems. The explorer answers this machine only.',
+    );
+  }
+}
+
+/// Opens the server on the address of [host] and on [port]. If the server does not open, writes why and exits with 1.
+Future<HttpServer> _open(String host, int port) async {
+  switch (await bindServer(host, port)) {
+    case Fail(:final issues):
+      stderr.writeln('The server did not open \$host:\$port: \${issues.map((issue) => issue.describe()).join(' ')}');
+      exit(1);
+    case Pass(value: final socket):
+      return HttpServer.listenOn(socket);
+  }
+}
+
+/// Gives the host of the URL of the server on [address]: `localhost` if this machine can use that name, else the
+/// address.
+String _hostOf(InternetAddress address) {
+  final any = address == InternetAddress.anyIPv4 || address == InternetAddress.anyIPv6;
+  return address.isLoopback || any ? 'localhost' : address.host;
 }
 
 /// Writes the [namespace] of the app to `{{namespaceRecordPath}}`, for `cadence trace` and `cadence explain`.

@@ -69,6 +69,8 @@ Serve the app and its WebSockets on localhost with the dev root.
 | `--port <port>` | The port. The default is PORT, or 8080. |
 | `--clock-speed <n>` | Make n seconds pass in each second for the jobs and the stores. |
 | `--auth local` | Use the authenticator of auth.local with the local issuer. |
+| `--host <address>` | The address to listen on. The default is HOST, or localhost. An address that is not a loopback address needs --expose. |
+| `--expose` | Let other machines reach the app: its routes, its devOnly routes and the internal causes of its problems. The explorer answers this machine only. |
 
 ## `cadence explorer --env <name>`
 

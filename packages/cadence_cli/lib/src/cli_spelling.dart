@@ -5,7 +5,7 @@ const _options = {
   'check': {'--suggest-issues', '--issues', '--fail', '--samples'},
   'config': {'--json'},
   'contracts': <String>{},
-  'dev': <String>{},
+  'dev': {'--expose'},
   'infra': <String>{},
   'invoke': <String>{},
   'job': {'--json'},

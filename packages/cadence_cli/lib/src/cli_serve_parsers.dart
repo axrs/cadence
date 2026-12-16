@@ -36,22 +36,44 @@ _Run? _parseDev(_Cli cli, List<String> rest) {
   final (speed, afterSpeed) = _value(rest, '--clock-speed');
   final clockSpeed = speed == null ? null : _clockSpeed(speed);
   final (auth, afterAuth) = _value(afterSpeed, '--auth');
-  final (port, wrongPort, left) = _port(afterAuth);
-  if ((speed != null && clockSpeed == null) || (auth != null && auth != 'local') || wrongPort) return null;
+  final (port, wrongPort, afterPort) = _port(afterAuth);
+  final (host, left) = _value(afterPort, '--host');
+  final wrong = (speed != null && clockSpeed == null) || (auth != null && auth != 'local') || wrongPort || host == '';
+  if (wrong) return null;
   return _known(
     'dev',
     left,
+    _devRun(
+      cli,
+      clockSpeed: clockSpeed,
+      localAuth: auth == 'local',
+      port: port,
+      host: host ?? (cli.environment ?? Platform.environment)['HOST'],
+      expose: left.contains('--expose'),
+    ),
+  );
+}
+
+/// Gives the run of `cadence dev` with the options of the command line.
+_Run _devRun(
+  _Cli cli, {
+  required num? clockSpeed,
+  required bool localAuth,
+  required int? port,
+  required String? host,
+  required bool expose,
+}) =>
     (config) => dev(
       config,
       directory: cli.directory,
       runner: cli.runner,
       err: cli.err,
       clockSpeed: clockSpeed,
-      localAuth: auth == 'local',
+      localAuth: localAuth,
       port: port,
-    ),
-  );
-}
+      host: host,
+      expose: expose,
+    );
 
 /// Parses the options of `cadence mock`.
 _Run? _parseMock(_Cli cli, List<String> rest) {
