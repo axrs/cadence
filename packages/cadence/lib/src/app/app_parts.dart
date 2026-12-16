@@ -79,4 +79,26 @@ final class _AppParts<R, D> {
   final OperationStore Function(D deps)? operationsBuilder;
   final int maxEffects;
   final Sockets sockets;
+
+  /// The counters of the process. Each copy of the app with other routes, for example `App.only`, shares them.
+  final _ProcessCounters counters = _ProcessCounters();
+
+  /// The requests in flight for the `concurrent` rate limits. Each copy of the app shares them. Each change goes to
+  /// the gauge `cadence.rate_limit.in_flight`.
+  late final ConcurrencyLimits concurrency = ConcurrencyLimits(
+    onCount: (endpoint, policy, count) =>
+        observability.metrics.record(StandardMetrics.inFlightOf(endpoint: endpoint, policy: policy, count: count)),
+  );
+}
+
+/// The counters of the process: the requests in flight and the local rate store.
+///
+/// `RequestLimits.inFlight` is a limit of the process (D129). Thus each copy of an app with other routes uses the same
+/// counters.
+final class _ProcessCounters {
+  /// The number of requests in flight that `RequestLimits.inFlight` counts.
+  int inFlight = 0;
+
+  /// The store for `RateLimitFailure.local`, if the rate store fails.
+  final InMemoryRateLimitStore localRates = InMemoryRateLimitStore();
 }

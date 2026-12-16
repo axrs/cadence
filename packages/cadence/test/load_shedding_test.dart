@@ -63,6 +63,23 @@ void main() {
     }
   }
 
+  test('two views of one app with App.only share the limit of the process', () async {
+    // dart_frog makes one `App.only` for each file route. `inFlight` is a limit of the process (D129).
+    final whole = app(inFlight: 1).app;
+    final views = [
+      whole.only([run]).valueOrNull!,
+      whole.only([run]).valueOrNull!,
+    ];
+    Future<Handled> send(App<String, String> view, String path) =>
+        view.handle(MkRequest.get(path).toRaw(codecs: view.codecs, versions: view.versions).valueOrNull!);
+
+    final first = send(views.first, '/run/hold');
+    await pumpEventQueue();
+    final second = await send(views.last, '/run/fast');
+    releaseAll();
+    expect(((await first).response.status, second.response.status), (204, 503));
+  });
+
   group('a full process', () {
     late Gauges gauges;
     late MkApp<String> shop;

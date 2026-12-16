@@ -441,13 +441,7 @@ final class App<R, D> {
 
   /// The requests in flight for the `concurrent` rate limits. Each change goes to the gauge
   /// `cadence.rate_limit.in_flight`.
-  late final ConcurrencyLimits _concurrency = ConcurrencyLimits(
-    onCount: (endpoint, policy, count) =>
-        observability.metrics.record(StandardMetrics.inFlightOf(endpoint: endpoint, policy: policy, count: count)),
-  );
-
-  /// The number of requests in flight that `RequestLimits.inFlight` counts.
-  int _processInFlight = 0;
+  ConcurrencyLimits get _concurrency => _parts.concurrency;
 
   /// The codes of the documented issues of each endpoint, by the name of the endpoint.
   late final Map<String, Set<String>> _documentedCodes = {
@@ -461,8 +455,8 @@ final class App<R, D> {
   /// Each endpoint and code that has a warning for an undeclared issue in the log.
   final _undeclaredWarned = <String>{};
 
-  /// The store for `RateLimitFailure.local`, if [_rateStore] fails.
-  final InMemoryRateLimitStore _localRates = InMemoryRateLimitStore();
+  /// The store for `RateLimitFailure.local`, if [_rateStore] fails. Each copy of the app shares it.
+  InMemoryRateLimitStore get _localRates => _parts.counters.localRates;
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
   List<Issue> get warnings => _parts.warnings;

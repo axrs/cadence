@@ -166,9 +166,9 @@ extension _AppRateLimits<R, D> on App<R, D> {
 
   /// Adds the [change] to the count of the requests in flight, and records the new count as a metric.
   void _countInFlight(int change) {
-    _processInFlight += change;
+    final count = _parts.counters.inFlight += change;
     try {
-      observability.metrics.record(StandardMetrics.serverInFlightOf(_processInFlight));
+      observability.metrics.record(StandardMetrics.serverInFlightOf(count));
     } on Object {
       // Drop the measurement. A metric must not change the response.
     }
@@ -222,7 +222,7 @@ extension _AppRateLimits<R, D> on App<R, D> {
       trace.visit(.isOverloaded, .skipped);
       return null;
     }
-    if (_processInFlight >= max) {
+    if (_parts.counters.inFlight >= max) {
       trace.note('in_flight.limit', max);
       return Issues.single(Unavailable(retryAfter: security.limits.inFlightRetryAfter));
     }

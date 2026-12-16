@@ -1,10 +1,12 @@
 {
   "packages/cadence/lib/src/app/app.dart": {
-    "App._processInFlight": {
-      "mutable-field": 1
-    },
     "App.build": {
       "function-length": 59
+    }
+  },
+  "packages/cadence/lib/src/app/app_parts.dart": {
+    "_ProcessCounters.inFlight": {
+      "mutable-field": 1
     }
   },
   "packages/cadence/lib/src/app/handled.dart": {

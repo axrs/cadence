@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: share the requests in flight, the concurrency limits and the local rate store between App.only and mapRoutes views of an app
 - fix: give a startup issue for a root that the unit of work does not take, instead of a TypeError
 - fix: read the outbox, the job store, the operations and the unbound function of an App held as App<Object?, Object?> (outboxOf, jobStoreOf, operationsOf, unboundOf); JobRunner.of and OutboxRelay.of no longer throw
 - feature: add warnings to Authenticated; the engine logs them and the request continues
