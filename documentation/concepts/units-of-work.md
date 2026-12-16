@@ -197,6 +197,9 @@ The handler wrote before it refused, and the engine still kept nothing. `commitW
 app, or for one route with `Route.of(commitWhen:)`: `Commit.always()` commits a 4xx too, for example to keep a
 record of a refused attempt. If the commit fails, the response becomes a `500`, and no effect goes out.
 
+A store that keeps a change outside the transaction can undo it with `Work.onRollback`. If the work rolls back, or
+its commit fails, the engine runs each action, the last action first. `Uploads.claim` uses it to release the claim.
+
 ## The work after the response
 
 `App.handle` gives a `Handled` with the response and `afterResponse`: the work to do after the response, such as

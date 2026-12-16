@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
@@ -218,6 +219,22 @@ void main() {
     Future<Checked<Upload>> claim(String id, {String purpose = 'product-image', String subject = 'ann'}) =>
         uploads.claim(UploadId(id), store, purpose: purpose, subject: subject, at: IssuePath.body / 'uploadId');
 
+    test('a request that claims and then fails releases the upload, so the retry claims it', () async {
+      final id = await ready();
+      final app = MkApp<FakeUploadStore>(
+        routes: [_attach(uploads)],
+        deps: store,
+        authenticator: MkAuthenticator.as('ann'),
+        work: FakeUnitOfWork<FakeUploadStore>(),
+      );
+
+      final failed = await app.send(MkRequest.post('/attach/$id/fail'));
+      expect((failed.status, store.uploads[id]!.state), (409, UploadState.ready));
+
+      final retried = await app.send(MkRequest.post('/attach/$id/pass'));
+      expect((retried.status, store.uploads[id]!.state), (204, UploadState.claimed));
+    });
+
     test('claims a ready upload one time', () async {
       final id = await ready();
       expect(await claim(id), isPass());
@@ -278,4 +295,41 @@ final class _FailingFind implements UploadStore {
 
   @override
   Future<Checked<void>> save(Upload upload, {UploadState? expected}) => inner.save(upload, expected: expected);
+}
+
+/// The route `POST /attach/:uploadId/:mode`. It claims the upload, then fails if the mode is `fail`.
+Route<Object?, FakeUploadStore> _attach(Uploads<FakeUploadStore> uploads) => Route<_Attach, FakeUploadStore>.of(
+  const Endpoint<_Attach>.post(
+    '/attach/:uploadId/:mode',
+    name: 'Attach',
+    authentication: .required,
+    idempotency: Idempotency.notApplicable(reason: 'a test route'),
+    incoming: RequestContract<_Attach>(name: 'IncomingAttach', read: _readAttach),
+    responses: {
+      204: ResponseSpec.empty(),
+      409: ResponseSpec.problem(issues: {Conflict.info}),
+    },
+  ),
+  (FakeUploadStore deps) => _AttachHandler(uploads, deps),
+);
+
+typedef _Attach = ({String uploadId, String mode});
+
+Checked<_Attach> _readAttach(RequestReader r) {
+  final (id, mode) = (r.path('uploadId', const TextRule()), r.path('mode', const TextRule()));
+  return r.build(() => (uploadId: id.value, mode: mode.value));
+}
+
+final class _AttachHandler extends ActionHandler<_Attach> {
+  const _AttachHandler(this.uploads, this.deps);
+
+  final Uploads<FakeUploadStore> uploads;
+  final FakeUploadStore deps;
+
+  @override
+  Future<Reply> handle(_Attach incoming, RequestContext ctx) async {
+    final claimed = await uploads.claim(UploadId(incoming.uploadId), deps, purpose: 'product-image', subject: 'ann');
+    if (claimed case Fail(:final issues)) return Reply.fail(issues.first.kind);
+    return incoming.mode == 'fail' ? Reply.fail(const Conflict()) : const Reply.noContent();
+  }
 }

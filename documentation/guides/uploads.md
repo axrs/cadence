@@ -74,6 +74,10 @@ final class SetAvatarHandler extends ActionHandler<IncomingSetAvatar> {
 The claim checks that the upload belongs to the caller, is `ready`, has the purpose, and was not claimed before.
 Give `at:` the path of the field, so an issue points at it.
 
+The store keeps the claim at once, outside the transaction. If the work of the request does not commit, for example
+because a later step refuses the request, the engine sets the upload back to `ready`. Then the client can send the
+request again, and the retry claims the upload.
+
 ## Storage
 
 | Store | Package | Notes |

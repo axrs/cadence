@@ -146,6 +146,7 @@ final class _Attempt<R, D> {
     final commit = await begun.commit();
     trace.work(.commit, workId: begun.id, issues: commit.issuesOrNull);
     if (commit case Fail(:final issues)) {
+      await app._undo(begun, request);
       if (claim case final claim?) await _release(claim, trace);
       return _fail(issues, discarded, again: _isConcurrentUpdate(issues));
     }

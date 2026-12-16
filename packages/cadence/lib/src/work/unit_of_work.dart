@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../support/retry_policy.dart';
+import 'rollback_actions.dart';
 import 'work_options.dart';
 
 /// The id of a unit of work. The trace and the logs show it.
@@ -111,6 +112,19 @@ abstract interface class Work<D> {
   /// If [onRefused] is not `null`, it receives each call that a work refused in the zone.
   static T runIn<T>(Work<Object?> work, T Function() body, {WorkRefused? onRefused}) =>
       runZoned(body, zoneValues: {_workKey: work, _refusedKey: onRefused});
+
+  /// Runs [action] if the work of the current zone does not commit: after its rollback, or after a commit that failed.
+  ///
+  /// Use it for a change that a store keeps outside the transaction, for example the claim of an upload. The engine
+  /// runs the actions of a request after the response, the last action first. A failed action goes to the log.
+  ///
+  /// If the code does not run in the zone of a work, the result is `false`, and the engine does not keep [action].
+  static bool onRollback(RollbackAction action) {
+    final work = current;
+    if (work == null) return false;
+    addRollbackAction(work, action);
+    return true;
+  }
 
   /// Does the [check] of the [work]. Use it to write the `check` method of a new type of work.
   ///

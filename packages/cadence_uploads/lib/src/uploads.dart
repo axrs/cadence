@@ -88,6 +88,9 @@ final class Uploads<D> {
   /// - `upload_purpose_mismatch` if the upload has a different purpose.
   /// - `upload_not_ready` if the upload is pending or rejected.
   /// - `upload_already_claimed` if a request claimed it before.
+  ///
+  /// The store keeps the claim at once. If the work of the request does not commit, the engine sets the upload back
+  /// to `ready`.
   Future<Checked<Upload>> claim(
     UploadId uploadId,
     D deps, {
@@ -102,13 +105,20 @@ final class Uploads<D> {
     if (_claimProblem(upload, purpose) case final problem?) return Fail(Issues.single(problem, at: at));
     final claimed = upload.withState(.claimed);
     return switch (await uploads.save(claimed, expected: .ready)) {
-      Pass() => Pass(claimed),
+      Pass() => _releasedOnRollback(uploads, upload, claimed),
       // Another request changed the state after the read, for example a claim at the same time.
       Fail(:final issues) when issues.any((issue) => issue.kind is Conflict) => Fail(
         Issues.single(UploadAlreadyClaimed(uploadId), at: at),
       ),
       Fail(:final issues) => Fail(issues),
     };
+  }
+
+  /// Gives the [claimed] upload. If the work of the request does not commit, the engine sets the [upload] back to
+  /// `ready`. Then a retry of the request can claim it again.
+  static Checked<Upload> _releasedOnRollback(UploadStore uploads, Upload upload, Upload claimed) {
+    Work.onRollback(() => uploads.save(upload, expected: .claimed));
+    return Pass(claimed);
   }
 
   /// Gives the problem of a claim of the [upload] for the [purpose], or `null` if the upload is ready to claim.

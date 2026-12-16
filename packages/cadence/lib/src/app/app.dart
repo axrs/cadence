@@ -81,6 +81,7 @@ import '../trace/trace_store.dart';
 import '../version/deprecation.dart';
 import '../version/version_policy.dart';
 import '../version/version_resolution.dart';
+import '../work/rollback_actions.dart';
 import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';

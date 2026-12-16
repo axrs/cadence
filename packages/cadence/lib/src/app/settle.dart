@@ -96,6 +96,7 @@ extension _Settle<R, D> on App<R, D> {
     held.phase = .settled;
     final work = held.work;
     final settled = commit ? await work.commit() : await work.rollback();
+    if (!commit || settled is Fail) await _undo(work, held.request);
     if (settled case Fail(:final issues)) {
       _logger.error(
         'The work of a stream did not settle.',
@@ -265,12 +266,23 @@ extension _Settle<R, D> on App<R, D> {
   Future<void> _rollback(Work<D> begun, RawRequest request, TraceRecorder trace) async {
     final rolledBack = await begun.rollback();
     trace.work(.rollback, workId: begun.id, issues: rolledBack.issuesOrNull);
+    await _undo(begun, request);
     if (rolledBack case Fail(:final issues)) {
       _logger.error(
         'The unit of work did not roll back. The response does not change.',
         fields: {'requestId': request.meta.requestId, 'workId': begun.id, 'issues': _logger.redaction.codes(issues)},
       );
     }
+  }
+
+  /// Runs the `Work.onRollback` actions of the [work] that did not commit. A failed action goes to the log.
+  Future<void> _undo(Work<D> work, RawRequest request) async {
+    final failed = await runRollbackActions(work);
+    if (failed == 0) return;
+    _logger.error(
+      'An action after the rollback failed. The change outside the transaction stays.',
+      fields: {'requestId': request.meta.requestId, 'workId': work.id, 'failed': failed},
+    );
   }
 
   /// Adds the [pending] operations to the store of [deps]. If the app has no store, gives a `Fail`.

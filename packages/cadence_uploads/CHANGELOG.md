@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: release a claimed upload when the work of the request rolls back
 ## 0.7.0
 
 - feature: give a folder to its owner only with one function in cadence_io

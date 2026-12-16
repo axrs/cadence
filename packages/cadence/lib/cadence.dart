@@ -168,6 +168,7 @@ export 'src/trace/trace_store.dart';
 export 'src/version/deprecation.dart';
 export 'src/version/version_policy.dart';
 export 'src/version/version_resolution.dart' hide resolveVersionWith;
+export 'src/work/rollback_actions.dart' show RollbackAction;
 export 'src/work/settlement.dart';
 export 'src/work/unit_of_work.dart';
 export 'src/work/work_options.dart';
