@@ -143,8 +143,10 @@ final class _ShelfServe<R, D> {
   }
 
   /// Listens on the tracked [sockets]. Then the server can close the connection of a client that does not read.
+  ///
+  /// The server sends no default headers of `dart:io`. The `SecurityPolicy` of the app gives the security headers.
   HttpServer _listen(TrackedServerSocket sockets) {
-    final server = HttpServer.listenOn(sockets);
+    final server = HttpServer.listenOn(sockets)..defaultResponseHeaders.clear();
     options.timeouts.applyTo(server);
     return server;
   }

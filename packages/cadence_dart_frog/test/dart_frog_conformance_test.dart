@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:cadence/cadence.dart' hide RequestContext;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_dart_frog/cadence_dart_frog.dart';
+import 'package:cadence_dart_frog/src/frog_server.dart';
+import 'package:cadence_io/cadence_io.dart' show ServerTimeouts;
 import 'package:cadence_test/cadence_test.dart';
-import 'package:dart_frog/dart_frog.dart' show HandlerUse, serve;
+import 'package:dart_frog/dart_frog.dart' show HandlerUse;
 
 /// Serves the app in mode B of dart_frog, `cadenceProvider` with `cadenceApp`, on a local port. Sends each request
 /// through a real HTTP connection.
@@ -13,25 +15,19 @@ final class DartFrogAdapter implements AdapterUnderTest {
   final HttpClient _client = HttpClient()..autoUncompress = false;
   final queue = AfterResponseQueue();
 
-  /// The headers that `dart:io` and dart_frog add to each response.
+  /// The headers that `dart:io` and dart_frog add to each response. `serveFrog` clears the default headers of
+  /// `dart:io`.
   @override
-  Set<String> get transportHeaders => {
-    'date',
-    'content-length',
-    'transfer-encoding',
-    'x-frame-options',
-    'x-content-type-options',
-    'x-xss-protection',
-    'x-powered-by',
-  };
+  Set<String> get transportHeaders => {'date', 'content-length', 'transfer-encoding', 'x-powered-by'};
 
   @override
   Future<void> start(App<Object?, Object?> app) async {
-    _server = await serve(
+    _server = (await serveFrog(
       cadenceApp.use(cadenceProvider(() => Pass(app), afterResponse: queue)),
       InternetAddress.loopbackIPv4,
       0,
-    );
+      timeouts: ServerTimeouts.standard,
+    )).valueOrNull;
   }
 
   @override

@@ -107,7 +107,8 @@ Future<(HttpServer, TrackedServerSocket)> _open(String host, int port) async {
       exit(1);
     case Pass(value: final socket):
       final connections = TrackedServerSocket(socket);
-      final server = HttpServer.listenOn(connections);
+      // The `SecurityPolicy` of the app gives the security headers, not `dart:io`.
+      final server = HttpServer.listenOn(connections)..defaultResponseHeaders.clear();
       ServerTimeouts.standard.applyTo(server);
       return (server, connections);
   }

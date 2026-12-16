@@ -11,20 +11,14 @@ final class ShelfAdapter implements AdapterUnderTest {
   final HttpClient _client = HttpClient()..autoUncompress = false;
   final queue = AfterResponseQueue();
 
-  /// The headers that `dart:io` adds to each response.
+  /// The headers that `dart:io` adds to each response. The server clears the default headers, as `serveShelf` does.
   @override
-  Set<String> get transportHeaders => {
-    'date',
-    'content-length',
-    'transfer-encoding',
-    'x-frame-options',
-    'x-content-type-options',
-    'x-xss-protection',
-  };
+  Set<String> get transportHeaders => {'date', 'content-length', 'transfer-encoding'};
 
   @override
   Future<void> start(App<Object?, Object?> app) async {
-    final server = _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final server = _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+      ..defaultResponseHeaders.clear();
     final handler = toShelf(app, afterResponse: queue);
     server.listen((request) => handleHttpRequest(handler, request));
   }

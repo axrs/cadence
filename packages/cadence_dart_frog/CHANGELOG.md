@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: clear the default response headers of dart:io in serveFrog
 ## 0.8.0
 
 - feature: wrap the id of a job in a value type

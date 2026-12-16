@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- feature: the server conformance suite checks that a response has no default headers of dart:io
 - fix: MkApp.of reads the operations and the unbound function of the app without a type check
 - fix: keep the redaction of the app in MkApp.of, and send the standard names with expectRedacted
 - feature: send a canary in each extra name of the redaction with expectRedacted

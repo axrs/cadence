@@ -17,6 +17,9 @@ import 'package:dart_frog/dart_frog.dart';
 /// - `serveWith` gives each response the write time of the app. If a client does not read the response for longer
 ///   than this time, the server closes the connection.
 ///
+/// The server sends no default headers of `dart:io`, for example `x-frame-options`. The `SecurityPolicy` of the app
+/// gives the security headers.
+///
 /// `close` on the server also closes the port. If the port does not open, the result is a `Fail` with
 /// `Unavailable`. This function does not throw.
 Future<Checked<HttpServer>> serveFrog(
@@ -27,6 +30,8 @@ Future<Checked<HttpServer>> serveFrog(
 }) async {
   try {
     final server = await IOOverrides.runWithIOOverrides(() => serve(handler, ip, port), FrogConnections());
+    // The `SecurityPolicy` of the app gives the security headers, not `dart:io`.
+    server.defaultResponseHeaders.clear();
     timeouts.applyTo(server);
     return Pass(server);
   } on Object catch (error) {

@@ -59,7 +59,8 @@ set:
 | `Cache-Control` | `no-store` for an authenticated caller, unless the endpoint has a [cache policy](preconditions.md) |
 
 It removes `Server` and `X-Powered-By`. An HTML page gets a `Content-Security-Policy` that allows its own
-resources.
+resources. Each server of cadence clears the default headers of `dart:io` (`X-Frame-Options`, `X-XSS-Protection`), so
+a response has the same security headers on each runtime.
 
 ## CORS
 

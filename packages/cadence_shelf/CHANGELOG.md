@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: clear the default response headers of dart:io in serveShelf
 - feature: serve sockets on shelf, the cadence server and relic
 
 ## 0.14.0

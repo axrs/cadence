@@ -96,6 +96,8 @@ Future<void> _serve<R, D>(
   final HttpServer server;
   try {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    // The `SecurityPolicy` of the app gives the security headers, not `dart:io`.
+    server.defaultResponseHeaders.clear();
   } on Object catch (error) {
     stderr.writeln('The mock did not open localhost:\$port: \$error');
     exit(1);

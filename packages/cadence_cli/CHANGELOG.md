@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: clear the default response headers of dart:io in cadence dev and cadence mock
 - fix: accept an async app function in cadence mock
 - fix: apply the idle timeout, the write timeout and the wait for an unread body of serveShelf in cadence dev
 - fix: run the outbox relay in cadence dev for an app with an outbox and no relay job

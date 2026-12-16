@@ -48,6 +48,7 @@ void runServerConformance(
   ServerUnderTest Function() underTest, {
   Set<ServerGroup> groups = const {...ServerGroup.values},
 }) => group(name, () {
+  _securityHeaders(underTest);
   if (groups.contains(ServerGroup.bodyTimeout)) _bodyTimeout(underTest);
   if (groups.contains(ServerGroup.idleTimeout)) _idleTimeout(underTest);
   if (groups.contains(ServerGroup.writeTimeout)) _writeTimeout(underTest);
@@ -55,6 +56,23 @@ void runServerConformance(
   if (groups.contains(ServerGroup.jobWorkers)) runJobWorkersGroup(underTest);
   if (groups.contains(ServerGroup.relayWorker)) runRelayWorkerGroup(underTest);
 });
+
+/// The server sends the security headers of the app only. `dart:io` adds `x-frame-options` and `x-xss-protection` to
+/// each response, if the server does not clear them.
+void _securityHeaders(ServerUnderTest Function() underTest) =>
+    test('a response has the security headers of the app, and not the default headers of dart:io', () async {
+      final (_, port) = await startedForTest(underTest, _pingApp());
+
+      final text = (await _waitForClose(
+        port,
+        'GET /ping HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n',
+      )).toLowerCase();
+
+      expect(text, startsWith('http/1.1 204'));
+      expect(text, contains('x-content-type-options: nosniff'));
+      expect(text, isNot(contains('x-frame-options')));
+      expect(text, isNot(contains('x-xss-protection')));
+    });
 
 void _bodyTimeout(ServerUnderTest Function() underTest) => group('body timeout', () {
   _stoppedBody(underTest);
