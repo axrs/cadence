@@ -14,11 +14,12 @@ const redactionCanary = 'cadence-canary-';
 /// Fails the test if a sink of [app] gets a secret of a request.
 ///
 /// The function sends one request to each route, with a canary value in each place that the redaction of the app
-/// covers:
+/// covers. It also sends the standard names, so it finds a redaction whose `headers:` or `queryParams:` replaced
+/// them:
 ///
-/// - each header of `Redaction.headers`, for example `authorization` and `x-api-key`;
+/// - each header of `Redaction.standardHeaders` and of the redaction, for example `authorization` and `x-api-key`;
 /// - a cookie;
-/// - each query parameter of `Redaction.queryParams`, for example `token`;
+/// - each query parameter of `Redaction.standardQueryParams` and of the redaction, for example `token`;
 /// - one name for each exact, prefix and suffix matcher of `Redaction.headerMatchers` and
 ///   `Redaction.queryParamMatchers`. A custom matcher has no sample name, so test it in a unit test;
 /// - each `SensitiveField` of the body, at any depth: in an object, a list, the values of a map and the variants of
@@ -90,14 +91,18 @@ Iterable<String> _leaksIn(String name, Map<String, String> sinks) => [
 MkRequest _request(Endpoint<Object?> endpoint, Redaction redaction, {required bool credentials}) {
   final path = endpoint.path.replaceAllMapped(RegExp(r':(\w+)'), (match) => 'x');
   final query = [
-    for (final name in {...redaction.allQueryParams, ..._samples(redaction.queryParamMatchers)})
+    for (final name in {
+      ...Redaction.standardQueryParams,
+      ...redaction.allQueryParams,
+      ..._samples(redaction.queryParamMatchers),
+    })
       '${Uri.encodeQueryComponent(name)}=${redactionCanary}query-${Uri.encodeQueryComponent(name)}',
   ].join('&');
   final body = endpoint.incoming.body == .none
       ? null
       : (_sensitive(endpoint.incoming.describe().children['body']) ?? const <String, Object?>{});
   var request = MkRequest(endpoint.method, query.isEmpty ? path : '$path?$query', data: body);
-  for (final name in {...redaction.allHeaders, ..._samples(redaction.headerMatchers)}) {
+  for (final name in {...Redaction.standardHeaders, ...redaction.allHeaders, ..._samples(redaction.headerMatchers)}) {
     if (name == 'cookie' || (!credentials && name == 'authorization')) continue;
     request = request.header(name, '${redactionCanary}header-$name');
   }

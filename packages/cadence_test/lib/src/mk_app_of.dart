@@ -2,7 +2,9 @@ part of 'mk_app.dart';
 
 /// Makes the app with `App.build`. [MkApp.new] and [MkApp.of] use this method.
 ///
-/// The [operations] function, the [unbound] function and the [sockets] have the same meaning as in `App.build`.
+/// The [operations] function, the [unbound] function and the [sockets] have the same meaning as in `App.build`. If
+/// there is no [observability], the test app keeps its log lines in [MkApp.logs], with the redaction and the log
+/// settings of [from], the observability of the real app.
 MkApp<T> _make<T>({
   required List<Route<Object?, T>> routes,
   required T deps,
@@ -32,6 +34,7 @@ MkApp<T> _make<T>({
   required OperationStore Function(T deps)? operations,
   required Sockets sockets,
   T Function(T root)? unbound,
+  Observability? from,
 }) {
   final logs = MkLogger();
   final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
@@ -60,7 +63,7 @@ MkApp<T> _make<T>({
     security: security,
     outgoing: strict ? .fail : outgoing,
     languages: languages,
-    observability: observability ?? Observability(logs: LogPolicy(outputs: [logs.output])),
+    observability: observability ?? _observabilityOf(logs, from),
     interceptors: interceptors,
     rateLimits: limits.withClock(time),
     clock: time,
@@ -179,4 +182,15 @@ EffectHandling<T> _withOutbox<T>(EffectHandling<T> effects, OutboxStore? outbox)
   outbox: outbox == null ? null : (_) => outbox,
   relay: effects.relay,
   maxEffects: effects.maxEffects,
+);
+
+/// The observability of a test app: the [logs] keep each log line. The redaction, the summary and the log of the
+/// bad requests come from [from], the observability of the real app, if there is one.
+Observability _observabilityOf(MkLogger logs, Observability? from) => Observability(
+  logs: LogPolicy(
+    outputs: [logs.output],
+    summary: from?.logs.summary ?? true,
+    logBadRequests: from?.logs.logBadRequests ?? false,
+  ),
+  redaction: from?.redaction ?? const Redaction.standard(),
 );

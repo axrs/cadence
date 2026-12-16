@@ -164,6 +164,31 @@ void main() {
     );
   });
 
+  test(
+    'MkApp.of keeps the redaction of the app, so the check finds a redaction that lost the standard names',
+    () async {
+      // `headers:` replaces the standard names, so `authorization` is not redacted.
+      final built = App.build<String, String>(
+        routes: [Route.of(profile, (_) => const _Leaky())],
+        root: 'deps',
+        authenticator: MkAuthenticator<String>.as('sam'),
+        observability: const Observability(redaction: Redaction.standard(headers: {'x-shop-token'})),
+      ).valueOrNull!;
+      final app = MkApp.of(built);
+      expect(app.app.observability.redaction.headers, {'x-shop-token'});
+      await expectLater(
+        expectRedacted(app),
+        throwsA(
+          isA<TestFailure>().having(
+            (failure) => failure.message,
+            'message',
+            contains('GetProfile: the trace has ${redactionCanary}header-x-api-key'),
+          ),
+        ),
+      );
+    },
+  );
+
   test('the canaries reach the sensitive fields at each depth of the body', () async {
     final app = appWith(const _Quiet(), leakLogin: true);
     await expectLater(

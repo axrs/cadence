@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: keep the redaction of the app in MkApp.of, and send the standard names with expectRedacted
 - feature: send a canary in each extra name of the redaction with expectRedacted
 - fix: find a duplicate secret with expectRedacted, and name the outer rule
 - fix: carry the sockets of an app through MkApp.of, and take sockets in MkApp

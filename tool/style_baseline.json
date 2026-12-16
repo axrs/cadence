@@ -509,7 +509,7 @@
       "function-length": 28
     },
     "MkApp.of": {
-      "function-length": 35
+      "function-length": 36
     }
   },
   "packages/cadence_test/lib/src/mk_app_of.dart": {

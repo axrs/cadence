@@ -170,7 +170,8 @@ final class MkApp<D> {
   /// `MkApp.of` replaces these settings with the parts of a test, the same as [MkApp.new]:
   ///
   /// - The observability: [logs] keeps the log lines. The metrics, the spans and the traces of the [app] do not go
-  ///   out.
+  ///   out. The redaction of the [app], its summary line and its log of the bad requests stay, so `expectRedacted`
+  ///   checks the redaction of the [app].
   /// - The clock: an [MkClock], or the [clock] that you give.
   /// - The store of the rate limits: an [MkRateLimits], or the [rateLimits] that you give.
   /// - The idempotency store, the outbox store and the job store: the store that you give. Else a fake store for
@@ -234,6 +235,7 @@ final class MkApp<D> {
       outgoing: app.contracts.outgoing,
       languages: Languages(messages: app.messages, others: app.languages, defaultLanguage: app.defaultLanguage),
       observability: observability,
+      from: app.observability,
       interceptors: interceptors,
       rateLimits: rateLimits ?? _testRateLimits(app.rateLimits),
       afterResponse: afterResponse,
