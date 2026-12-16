@@ -92,14 +92,16 @@ void main() {
       expect(await count('cadence_sessions'), 1);
     });
 
-    test('two sign-ins at the same time on a pool of two connections pass within one second', () async {
+    test('two sign-ins at the same time on a pool of two connections do not wait for a connection', () async {
       final watch = Stopwatch()..start();
       final responses = await Future.wait([
         app.send(MkRequest.post('/sign-in')),
         app.send(MkRequest.post('/sign-in')),
       ]);
       expect(responses, everyElement(hasStatus(204)));
-      expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+      // A wait for a second connection takes the 5 s of `acquireTimeout`, or more. The limit leaves time for a
+      // busy machine.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
       expect(await count('cadence_sessions'), 2);
     });
 
