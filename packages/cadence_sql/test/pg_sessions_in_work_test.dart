@@ -39,6 +39,15 @@ const _addItem = Endpoint.post(
   responses: {204: ResponseSpec.empty()},
 );
 
+const _signInFails = Endpoint.post(
+  '/sign-in-fails',
+  name: 'SignInFails',
+  incoming: _incoming,
+  authentication: .optional,
+  idempotency: Idempotency.notApplicable(reason: 'a test'),
+  responses: {204: ResponseSpec.empty()},
+);
+
 const _signOut = Endpoint.post(
   '/sign-out',
   name: 'SignOut',
@@ -57,7 +66,8 @@ void main() {
 
     setUpAll(() async {
       container = await PgContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
+      // Two connections: two requests that each hold one cannot wait for a second one.
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await applySqlFiles(pool, ['cadence_sessions.sql']);
       await pool.pool.execute('CREATE TABLE items (name text NOT NULL)');
     });
@@ -82,13 +92,31 @@ void main() {
       expect(await count('cadence_sessions'), 1);
     });
 
+    test('two sign-ins at the same time on a pool of two connections pass within one second', () async {
+      final watch = Stopwatch()..start();
+      final responses = await Future.wait([
+        app.send(MkRequest.post('/sign-in')),
+        app.send(MkRequest.post('/sign-in')),
+      ]);
+      expect(responses, everyElement(hasStatus(204)));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+      expect(await count('cadence_sessions'), 2);
+    });
+
+    test('a sign-in that rolls back leaves no session', () async {
+      expect(await app.send(MkRequest.post('/sign-in-fails')), hasStatus(503));
+      expect(await count('cadence_sessions'), 0);
+      expect(await count('items'), 0);
+    });
+
     test('after touchInterval, a write of a signed-in user passes, and the touch is stored', () async {
       final id = await signIn();
       clock.advance(const Duration(minutes: 2));
       expect(await app.send(MkRequest.post('/items').cookie('__Host-session', id)), hasStatus(204));
       final session = (await PgSessionStore(pool).find(Session.hashOf(id), now: clock.now())).valueOrNull!;
       expect(session.touchedAt, clock.now());
-      expect(await count('items'), 1);
+      // One row of the sign-in, and one of the write.
+      expect(await count('items'), 2);
     });
 
     test('a sign-out in a work that writes passes, and removes the session', () async {
@@ -100,21 +128,21 @@ void main() {
   });
 }
 
-/// Makes the app on [pool]. The sessions use the pool, not the transaction of the request. Postgres has more than one
-/// write connection, so a write of a session does not wait for the request.
+/// Makes the app on [pool]. The sessions of each request write in the transaction of the request.
 App<_Root, _Deps> _build(PgPool pool, Clock clock) {
   final sessions = Sessions(store: PgSessionStore(pool), clock: clock);
   return App.build<_Root, _Deps>(
     routes: [
       const Route.of(_signIn, _SignIn.new),
       const Route.of(_addItem, _AddItem.new),
+      const Route.of(_signInFails, _SignInFails.new),
       const Route.of(_signOut, _SignOut.new),
     ],
     root: (pool: pool, sessions: sessions),
-    authenticator: sessions.authenticator(),
+    authenticator: sessions.authenticator(storeOf: (deps) => PgSessionStore(pool, tx: deps.tx)),
     work: PgUnitOfWork(
       begin: (root, options) => root.pool.begin(options),
-      bind: (root, tx, work) => (sessions: root.sessions, tx: tx),
+      bind: (root, tx, work) => (sessions: root.sessions.withStore(PgSessionStore(root.pool, tx: tx)), tx: tx),
       commit: (tx) => tx.commit(),
       rollback: (tx) => tx.rollback(),
       unbound: (root) => (sessions: root.sessions, tx: null),
@@ -128,18 +156,42 @@ String _idOf(MkResponse response) {
   return header.substring(header.indexOf('=') + 1, header.indexOf(';'));
 }
 
-/// Starts a session, and sets its cookie.
+/// Adds a row to the table `items`, then starts a session and sets its cookie.
+///
+/// The row makes the transaction of the request take its connection before the session write.
 final class _SignIn extends ActionHandler<int> {
   const _SignIn(this.deps);
 
   final _Deps deps;
 
   @override
-  Future<Reply> handle(int incoming, RequestContext ctx) async => Reply.from(
-    await deps.sessions.start('usr_1', replacing: ctx.identity),
-    (started) => const Reply.noContent().cookie(started.cookie),
-  );
+  Future<Reply> handle(int incoming, RequestContext ctx) async {
+    final added = await _addRow(deps);
+    if (added case Fail(:final issues)) return Reply.from(Fail<void>(issues), (_) => const Reply.noContent());
+    return Reply.from(
+      await deps.sessions.start('usr_1', replacing: ctx.identity),
+      (started) => const Reply.noContent().cookie(started.cookie),
+    );
+  }
 }
+
+/// Starts a session, and then fails. Thus the work rolls back.
+final class _SignInFails extends ActionHandler<int> {
+  const _SignInFails(this.deps);
+
+  final _Deps deps;
+
+  @override
+  Future<Reply> handle(int incoming, RequestContext ctx) async {
+    await _addRow(deps);
+    await deps.sessions.start('usr_1', replacing: ctx.identity);
+    return Reply.from(Fail<void>(Issues.single(const Unavailable())), (_) => const Reply.noContent());
+  }
+}
+
+/// Adds a row to the table `items` in the transaction of the request.
+Future<Checked<void>> _addRow(_Deps deps) async =>
+    (await deps.tx!.execute('INSERT INTO items (name) VALUES (\$1)', parameters: ['a row'])).map((_) {});
 
 /// Adds a row to the table `items` in the transaction of the request.
 final class _AddItem extends ActionHandler<int> {

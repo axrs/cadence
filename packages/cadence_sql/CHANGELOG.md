@@ -2,6 +2,8 @@
 
 ## 1.0.0
 
+- fix: write Postgres sessions inside the request's transaction
+
 ## 0.7.0
 
 - feature: wrap the hash of a session in a value type

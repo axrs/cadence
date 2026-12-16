@@ -243,8 +243,8 @@ final class SignOutHandler extends ActionHandler<void> {
 | Store | Package | Table |
 |---|---|---|
 | `InMemorySessionStore` | `cadence` | None. One instance, and tests |
-| `PgSessionStore(pool)` | `cadence_sql` | `lib/sql/postgres/cadence_sessions.sql` |
-| `SqliteSessionStore(database)` | `cadence_sqlite` | `lib/sql/sqlite/cadence_sessions.sql` |
+| `PgSessionStore(pool, tx:)` | `cadence_sql` | `lib/sql/postgres/cadence_sessions.sql` |
+| `SqliteSessionStore(database, tx:)` | `cadence_sqlite` | `lib/sql/sqlite/cadence_sessions.sql` |
 | `DynamoSessionStore(client:, table:)` | `cadence_aws` | `DynamoSessionStore.tableDefinition`, with the TTL of `DynamoSessionStore.timeToLive` |
 
 Each store keeps only the hash of the id, and passes `runSessionStoreConformance`. With no transaction, a store calls
@@ -254,7 +254,9 @@ The authenticator and the handlers run inside the work of the request. To write 
 the request, give the deps of each request a copy from `sessions.withStore(store)` in `bind`, with a store of the
 transaction. Then make the authenticator with `sessions.authenticator(storeOf: (deps) => deps.sessions.store)`, so
 that it reads and touches the session in the same store. On SQLite, do this in each app that writes: see
-[Browser sessions](../runtimes/sqlite.md#browser-sessions).
+[Browser sessions](../runtimes/sqlite.md#browser-sessions). On Postgres, do it too: a `PgSessionStore` with no
+transaction takes a second connection from the pool, so a full pool makes the request wait, and a rollback does not
+remove a new session. Give `PgSessionStore(root.pool, tx: tx)` in `bind`, the same way.
 
 The identity of a session has the subject of the session, the kind `user`, `authenticatedAt` at the sign-in, and
 `sessionData`. A request with no cookie, with an id that is not correct, or with a session that ended is

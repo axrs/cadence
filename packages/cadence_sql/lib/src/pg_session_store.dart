@@ -9,20 +9,26 @@ import 'pg_pool.dart';
 
 /// A [SessionStore] on the table `cadence_sessions`.
 ///
-/// Each method runs one statement on a connection of the [pool], not in the transaction of the request. The
-/// authenticator and the sign-in run inside the work of the request, but the store does not get the transaction of the
-/// work. Thus a request can use two connections at the same time: give the pool more than one connection. A rotation is
-/// one `UPDATE` of the key. Of two rotations at the same time, the second waits for the row, and then does not find the
-/// old hash.
+/// If you give a [tx] that writes, each statement runs in that transaction. Give the transaction of the request in
+/// the `bind` of the unit of work, with `Sessions.withStore`. Then a sign-in uses the connection of the request, and a
+/// rollback of the request also removes the new session.
+///
+/// If you do not give a [tx], or the [tx] only reads or is closed, each statement runs in a transaction of its own.
+/// That transaction waits a maximum of `PgPool.acquireTimeout` for a connection, and then gives `Unavailable`. A
+/// rotation is one `UPDATE` of the key. Of two rotations at the same time, the second waits for the row, and then
+/// does not find the old hash.
 ///
 /// Make the table with the file `lib/sql/postgres/cadence_sessions.sql` of this package. Remove the sessions that
 /// ended with `purge` in a scheduled job.
 final class PgSessionStore implements SessionStore {
-  /// Makes the store on the [pool].
-  const PgSessionStore(this.pool);
+  /// Makes the store on the [pool], in the transaction [tx] if you give one.
+  const PgSessionStore(this.pool, {this.tx});
 
   /// The pool of the database.
   final PgPool pool;
+
+  /// The transaction of the request, or `null`.
+  final PgTx? tx;
 
   static const _columns = 'hash, subject, data, created_at, touched_at, idle_ms, expires_at';
 
@@ -115,19 +121,49 @@ RETURNING $_columns''');
   Future<Checked<int>> purge({required DateTime now}) async =>
       (await _run(_purge, {'now': now.toUtc()})).map((result) => result.affectedRows);
 
-  /// Runs one statement on the pool. This method does not throw.
+  /// Runs one statement in the open [tx], or else in a transaction of its own. This method does not throw.
   ///
-  /// A key that exists gives `Conflict`. Each other failure gives `UpstreamFailed`.
+  /// A key that exists gives `SessionStore.sessionExists`. Each other failure of a statement gives `UpstreamFailed`.
   Future<Checked<Result>> _run(Sql statement, Map<String, Object?> parameters) async {
-    try {
-      return Pass(await pool.pool.execute(statement, parameters: parameters));
-    } on Object catch (error) {
-      if (error is ServerException && error.code == _uniqueViolation) {
-        return Fail(Issues.single(SessionStore.sessionExists, source: .store));
-      }
-      return Fail(Issues.single(UpstreamFailed('postgres', cause: error)));
+    final ran = switch (_open) {
+      final tx? => await tx.execute(statement, parameters: parameters),
+      null => await _alone(statement, parameters),
+    };
+    return ran.mapIssues(_storeIssues);
+  }
+
+  /// The [tx], if it is open and does not only read. Else `null`.
+  PgTx? get _open => switch (tx) {
+    final tx? when !tx.closed && tx.options.readOnly != true => tx,
+    _ => null,
+  };
+
+  /// Runs one statement in a transaction of its own, which waits for a connection of the [pool].
+  Future<Checked<Result>> _alone(Sql statement, Map<String, Object?> parameters) async {
+    switch (await pool.begin(const WorkOptions(), lazy: false)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final alone):
+        final ran = await alone.execute(statement, parameters: parameters);
+        final ended = ran is Pass ? await alone.commit() : await alone.rollback();
+        return ended.andThen((_) => ran);
     }
   }
+
+  /// Changes the error of a statement into the issue of the store.
+  ///
+  /// A key that exists gives `SessionStore.sessionExists`. Each other error gives `UpstreamFailed`. The issues of the
+  /// pool, for example `Unavailable`, stay as they are.
+  static Issues _storeIssues(Issues issues) {
+    final [first, ...rest] = [for (final issue in issues) _storeIssue(issue)];
+    return Issues.of(first, rest: rest);
+  }
+
+  static Issue _storeIssue(Issue issue) => switch (issue.kind) {
+    Unexpected(error: ServerException(code: _uniqueViolation)) => Issue(SessionStore.sessionExists, source: .store),
+    Unexpected(:final error) => Issue(UpstreamFailed('postgres', cause: error)),
+    _ => issue,
+  };
 
   static Session? _sessionOf(Result rows) => rows.map(_rowOf).firstOrNull;
 
