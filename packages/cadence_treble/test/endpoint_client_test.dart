@@ -126,6 +126,28 @@ final class _Stock {
   static Object? _toData(_Stock s) => {'count': s.count, 'ok': s.ok};
 }
 
+/// The tags of a search, sent as one CSV query parameter.
+final class _Tags {
+  const _Tags(this.tags);
+  final List<String> tags;
+
+  static Checked<_Tags> _read(RequestReader r) => r.build(() => const _Tags([]));
+
+  static ClientRequestParts _toRequest(_Tags v) =>
+      ClientRequestParts(query: {'tags': ?RequestText.query(v.tags, csv: true)});
+
+  static const contract = RequestContract<_Tags>(name: 'IncomingTags', read: _read, toRequest: _toRequest);
+}
+
+/// `GET /search?tags=a,b`.
+const _search = Endpoint<_Tags>.get(
+  '/search',
+  name: 'Search',
+  incoming: _Tags.contract,
+  authentication: .none,
+  responses: {204: ResponseSpec.empty()},
+);
+
 /// [putProduct] with a body in one of the media types [consumes].
 Endpoint<IncomingProduct> _putAs(Set<String> consumes) => Endpoint<IncomingProduct>.put(
   '/products/:id',
@@ -320,6 +342,16 @@ void main() {
     );
     final result = await getProduct(offline, const IncomingProduct('prd_1'));
     expect((result as treble.Err).failure, isA<treble.TimeoutFailure>());
+  });
+
+  test('refuses a CSV item that the server cannot read back, and sends nothing', () async {
+    final result = await _search(client, const _Tags(['a,b', ' c']));
+
+    expect((result as treble.Err).failure, isA<treble.InvalidRequestFailure>());
+    expect(wire.take(), isA<treble.Err<MkQuery>>(), reason: 'the wire got no request');
+    wire.next(MkAnswer(status: 204));
+    expect(await _search(client, const _Tags(['a', 'b'])), isA<treble.Ok<EndpointResponse>>());
+    expect(wire.take().valueOrNull!.uri.query, 'tags=a%2Cb');
   });
 
   test('reads a number and a boolean from the texts of a text-only codec', () async {

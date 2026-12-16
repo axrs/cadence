@@ -94,6 +94,7 @@ extension EndpointClient<I> on Endpoint<I> {
     } on Object catch (error) {
       return treble.Err(treble.UnexpectedFailure('The toRequest function of $name threw.', cause: error));
     }
+    if (_unsendable(parts) case final message?) return treble.Err(treble.InvalidRequestFailure(message));
     final path = _fill(parts.path);
     if (path == null) {
       return treble.Err(
@@ -101,6 +102,14 @@ extension EndpointClient<I> on Endpoint<I> {
       );
     }
     return treble.Ok((parts, path));
+  }
+
+  /// Gives the message for the first query parameter of the [parts] that the client cannot send, or `null`.
+  String? _unsendable(ClientRequestParts parts) {
+    for (final MapEntry(:key, :value) in parts.query.entries) {
+      if (value is UnsendableText) return 'The query parameter $key of $name cannot be sent: ${value.reason}';
+    }
+    return null;
   }
 
   /// Sends the request of the [found] parts and path through the [client], with the [options] of the call.

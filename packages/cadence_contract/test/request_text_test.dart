@@ -25,6 +25,18 @@ void main() {
     expect(RequestText.query(const <Object?>[null]), isNull);
   });
 
+  test('a CSV list with an item that the server reads differently gives an UnsendableText', () {
+    for (final items in [
+      ['a,b', 'c'],
+      [' c', 'd'],
+      ['e', 'f '],
+    ]) {
+      expect(RequestText.query(items, csv: true), isA<UnsendableText>(), reason: '$items');
+      expect(RequestText.query(items), items, reason: 'repeated parameters keep each item');
+    }
+    expect(RequestText.query(const ['a b', 'c'], csv: true), 'a b,c', reason: 'a space inside an item stays');
+  });
+
   test('cookies gives one header value, with no cookie that has no value', () {
     expect(RequestText.cookies({'a': '1', 'b': null, 'c': 2}), 'a=1; c=2');
     expect(RequestText.cookies({'a': null}), isNull);

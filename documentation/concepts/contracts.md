@@ -243,7 +243,9 @@ can be cleared is nullable. The handler applies each change to the stored value 
 A JSON or CBOR body has types, so the rules are strict: `"7"` for an `Integer` is a `TypeMismatch`. The path, the
 query, the headers, the cookies and a form have only text, so there the rules accept a text that is the correct
 type: `"7"` is `7`, and `"true"` is `true`. The same rule works for both. In the query, a parameter that occurs two
-times is a list for `Many`, and `Many(csv: true)` also splits `a,b,c`.
+times is a list for `Many`, and `Many(csv: true)` also splits `a,b,c` and removes the spaces at the ends of each
+item. Thus a Dart client refuses to send a CSV item with a comma or a space at an end: `RequestText.query` gives an
+`UnsendableText`, and the call gives an `InvalidRequestFailure`.
 
 ## Nested objects and unions
 

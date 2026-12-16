@@ -5,6 +5,20 @@ import 'dart:convert';
 
 import '../data_values.dart';
 
+/// A value of a query parameter that the client cannot send, with the [reason].
+///
+/// `RequestText.query` gives it. Put it in `ClientRequestParts.query` as it is: the client refuses the request.
+final class UnsendableText {
+  /// Makes the value with the [reason].
+  const UnsendableText(this.reason);
+
+  /// Why the client cannot send the value.
+  final String reason;
+
+  @override
+  String toString() => 'UnsendableText($reason)';
+}
+
 /// Changes Data into the texts of a path parameter, a query parameter, a header or a cookie.
 ///
 /// A `toRequest` function uses these functions to make `ClientRequestParts`. The generated `toRequest` uses them,
@@ -30,14 +44,24 @@ abstract final class RequestText {
   /// A list gives a list of texts, one parameter for each item. If [csv] is `true`, a list gives one text with a
   /// comma between the items. An item that has no text, for example `null`, is not in the result. A list with no
   /// text gives `null`, so the parameter is absent.
+  ///
+  /// The server splits a CSV list at each comma, and removes the spaces at the ends of each item. Thus if [csv] is
+  /// `true` and an item has a comma or a space at an end, the result is an [UnsendableText]. The client refuses
+  /// the request, and does not send a different list.
   static Object? query(Object? data, {bool csv = false}) => switch (data) {
     final List<Object?> items => switch ([for (final item in items) ?of(item)]) {
       [] => null,
+      final texts when csv && texts.any(_changedByCsv) => const UnsendableText(
+        'an item of a CSV list has a comma, or a space at an end. The server would read a different list.',
+      ),
       final texts when csv => texts.join(','),
       final texts => texts,
     },
     _ => of(data),
   };
+
+  /// Gives `true` if the server reads the [text] differently in a CSV list.
+  static bool _changedByCsv(String text) => text.contains(',') || text.trim() != text;
 
   /// Gives the value of the header `Cookie` for the [cookies], or `null` if no cookie has a value.
   ///
