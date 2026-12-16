@@ -135,7 +135,7 @@ String _jobId(Random bits) =>
     'job_cli_${List.generate(8, (_) => bits.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 
 /// Gives the body of the SQS message of the [job] with the [jobId]. The [checked] job comes from the runner, and [at] is the time of the enqueue.
-String _messageOf(String jobId, String job, Map<String, Object?> checked, {required DateTime at}) =>
+Checked<String> _messageOf(String jobId, String job, Map<String, Object?> checked, {required DateTime at}) =>
     SqsJobMessage.encode(
       QueuedJob(
         jobId: JobId(jobId),
@@ -147,12 +147,13 @@ String _messageOf(String jobId, String job, Map<String, Object?> checked, {requi
       ),
     );
 
-/// Finds the URL of the [queue] with the [client], and sends the [body] to it.
-Future<Checked<String>> _send(SqsClient client, String queue, String body) async => switch (await client.queueUrl(
-  queue,
-)) {
-  Pass(:final value) => client.send(value, body),
-  Fail(:final issues) => Fail<String>(issues),
+/// Finds the URL of the [queue] with the [client], and sends the [body] to it. If there is no [body], sends nothing.
+Future<Checked<String>> _send(SqsClient client, String queue, Checked<String> body) async => switch (body) {
+  Fail(:final issues) => Fail(issues),
+  Pass(value: final text) => switch (await client.queueUrl(queue)) {
+    Pass(:final value) => await client.send(value, text),
+    Fail(:final issues) => Fail<String>(issues),
+  },
 };
 
 /// Gives the name of the SQS queue of the [queue] of the jobs, with the [prefix] of the environment.

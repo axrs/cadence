@@ -50,9 +50,15 @@ abstract final class MkEvents {
 
   /// Makes the SQS batch event with one message for each of the [jobs]. Each body is `SqsJobMessage.encode`.
   ///
-  /// [receiveCount] is the `ApproximateReceiveCount` of each message, the number of the attempt.
+  /// [receiveCount] is the `ApproximateReceiveCount` of each message, the number of the attempt. If the JSON codec
+  /// cannot write the input of a job, the test fails.
   static Map<String, Object?> sqs(List<QueuedJob> jobs, {int receiveCount = 1}) =>
-      sqsMessages([for (final job in jobs) SqsJobMessage.encode(job)], receiveCount: receiveCount);
+      sqsMessages([for (final job in jobs) _bodyOf(job)], receiveCount: receiveCount);
+
+  static String _bodyOf(QueuedJob job) => switch (SqsJobMessage.encode(job)) {
+    Pass(:final value) => value,
+    Fail(:final issues) => fail('MkEvents.sqs: the input of the job ${job.name} is not JSON: $issues'),
+  };
 
   /// Makes the SQS batch event with one message for each of the [bodies]. The id of each message is `msg-N`, from
   /// 1.

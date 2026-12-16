@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: encode the input of SQS jobs with the JSON codec; SqsJobMessage.encode gives Checked<String>
 - feature: warn about socket limits that API Gateway does not allow
 - feature: read the WebSocket events of API Gateway
 

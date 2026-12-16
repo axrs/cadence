@@ -39,7 +39,7 @@ Map<String, Object?> _gatewayEvent(String method, String path, {Object? body}) =
 Map<String, Object?> _sqsRecordOf(QueuedJob job) => {
   'messageId': 'msg_${job.jobId}',
   'eventSource': 'aws:sqs',
-  'body': SqsJobMessage.encode(job),
+  'body': SqsJobMessage.encode(job).valueOrNull,
   'attributes': {'ApproximateReceiveCount': '1'},
 };
 

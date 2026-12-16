@@ -66,9 +66,36 @@ void main() {
   setUp(ran.clear);
 
   test('SqsJobMessage gives back the job that it encoded', () {
-    final back = (SqsJobMessage.decode(SqsJobMessage.encode(job('ok'))) as Pass<QueuedJob>).value;
+    final back = (SqsJobMessage.decode(SqsJobMessage.encode(job('ok')).valueOrNull!) as Pass<QueuedJob>).value;
     expect((back.jobId, back.input, back.requestId), ('job_ok', 'ok', 'req_1'));
     expect(back.scheduledFor, DateTime.utc(2026, 12, 9, 3));
+  });
+
+  test('SqsJobMessage writes a timestamp, bytes and a decimal of the input as text', () {
+    final values = QueuedJob(
+      jobId: const JobId('job_values'),
+      name: 'Reindex',
+      input: {
+        'soldAt': DataTimestamp(DateTime.utc(2026, 12, 13, 9, 30)),
+        'receipt': DataBytes([1, 2, 3]),
+        'price': DataDecimal(BigInt.from(1999), 2),
+      },
+      enqueuedAt: DateTime.utc(2026, 12, 9),
+      dueAt: DateTime.utc(2026, 12, 9),
+    );
+    final back = SqsJobMessage.decode(SqsJobMessage.encode(values).valueOrNull!).valueOrNull!;
+    expect(back.input, {'soldAt': '2026-12-13T09:30:00.000Z', 'receipt': 'AQID', 'price': '19.99'});
+  });
+
+  test('SqsJobMessage gives a Fail for an input that JSON cannot write, and does not throw', () {
+    final unwritable = QueuedJob(
+      jobId: const JobId('job_bad'),
+      name: 'Reindex',
+      input: {'ratio': double.infinity},
+      enqueuedAt: DateTime.utc(2026, 12, 9),
+      dueAt: DateTime.utc(2026, 12, 9),
+    );
+    expect(SqsJobMessage.encode(unwritable), isA<Fail<String>>());
   });
 
   for (final (name, text) in [('a text that is not JSON', 'not json'), ('a job with no name', '{"jobId": "j"}')]) {
@@ -122,7 +149,10 @@ void main() {
     });
 
     test('a body that is not a job is reported', () async {
-      final response = await answerSqsBatch(runner, MkEvents.sqsMessages(['nope', SqsJobMessage.encode(job('ok'))]));
+      final response = await answerSqsBatch(
+        runner,
+        MkEvents.sqsMessages(['nope', SqsJobMessage.encode(job('ok')).valueOrNull!]),
+      );
       expect(failedIds(response), ['msg-1']);
       expect(ran, ['ok #1']);
     });

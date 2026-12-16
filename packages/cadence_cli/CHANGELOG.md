@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: send nothing from cadence job enqueue if the input of the job is not JSON
 - feature: add --host and --expose to cadence dev
 - fix: serve WebSockets in cadence dev
 - fix: answer 401 in cadence dev and cadence mock when there is no auth.dev

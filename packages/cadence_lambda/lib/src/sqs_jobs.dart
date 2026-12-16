@@ -20,10 +20,14 @@ typedef DeadLetter = Future<Checked<void>> Function(QueuedJob job, Issues issues
 /// The body of an SQS message that carries one job: the JSON of a [QueuedJob].
 ///
 /// A producer, for example a job store that sends to SQS, writes the body with [encode]. `serveJobs` reads it with
-/// [decode]. The input of the job is Data, so JSON can carry it.
+/// [decode]. The input of the job is Data. The JSON codec of cadence writes it, so a timestamp, bytes and a decimal
+/// become text, as in a JSON response.
 abstract final class SqsJobMessage {
   /// Gives the JSON text of the [job].
-  static String encode(QueuedJob job) => jsonEncode({
+  ///
+  /// If the JSON codec cannot write a value of the input, for example an infinite number, gives the `Fail` of the
+  /// codec. This method does not throw.
+  static Checked<String> encode(QueuedJob job) => StoredData.toText({
     'jobId': job.jobId,
     'name': job.name,
     'input': job.input,
