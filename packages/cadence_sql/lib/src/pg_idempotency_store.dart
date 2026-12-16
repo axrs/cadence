@@ -57,10 +57,15 @@ RETURNING 1''');
   );
 
   @override
-  Future<Checked<IdempotencyClaim>> claim(
+  Future<Checked<IdempotencyClaim>> claim(IdempotencyScopedKey key, String fingerprint, {required Duration lease}) =>
+      _claimKey(key, fingerprint, lease: lease, again: true);
+
+  /// Claims the [key]. If the row of a live key is gone before the find, claims one time [again].
+  Future<Checked<IdempotencyClaim>> _claimKey(
     IdempotencyScopedKey key,
     String fingerprint, {
     required Duration lease,
+    required bool again,
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final now = _clock.now().toUtc();
@@ -76,8 +81,20 @@ RETURNING 1''');
       case Pass():
     }
     // The key has a live row. The row is a claim or a completed request.
-    return (await tx.execute(_find, parameters: _keyOf(key))).map((rows) => _claimOf(fingerprint, rows.single));
+    return switch (await _liveRow(key)) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: final row?) => Pass(_claimOf(fingerprint, row)),
+      Pass() when again => _claimKey(key, fingerprint, lease: lease, again: false),
+      Pass() => Fail(Issues.single(const Unexpected('the row of the idempotency key is gone'))),
+    };
   }
+
+  /// Gives the row of the live [key], or `null` if the row is gone.
+  ///
+  /// The insert of the claim locked the row, so a purge or a release in another work cannot delete it first. The
+  /// `null` is only a safety step.
+  Future<Checked<List<Object?>?>> _liveRow(IdempotencyScopedKey key) async =>
+      (await tx.execute(_find, parameters: _keyOf(key))).map((rows) => rows.firstOrNull);
 
   /// Writes the [response] in the row of the claim. If the [key] has no live claim, gives `Fail` with `NotFound`.
   ///

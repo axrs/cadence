@@ -97,6 +97,23 @@ void main() {
       await second.tx.rollback();
     });
 
+    test('a claim of a live key locks the row, so a delete in another work waits for it', () async {
+      final setup = await storeIn();
+      expect((await setup.claim(key, 'f1', lease: lease)).valueOrNull, isA<Fresh>());
+      await setup.tx.commit();
+      final claimer = await storeIn();
+      expect((await claimer.claim(key, 'f1', lease: lease)).valueOrNull, isA<InProgress>());
+      final deleter = await storeIn();
+      var deleted = false;
+      final delete = deleter.release(key).then((result) => deleted = result.isPass);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(deleted, isFalse, reason: 'the claim holds the lock of the row until its work ends');
+      await claimer.tx.commit();
+      await delete;
+      expect(deleted, isTrue);
+      await deleter.tx.commit();
+    });
+
     test('after a rollback of the first request, a concurrent claim is Fresh', () async {
       final first = await storeIn();
       final second = await storeIn();
