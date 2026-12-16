@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cadence/cadence.dart' as cadence;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_treble/cadence_treble.dart';
 import 'package:test/test.dart';
@@ -38,6 +40,47 @@ final _conflict = MkAnswer(
       ],
     }),
   ),
+);
+
+/// A codec that writes the body as the text `cbor`, with the media type `application/cbor`.
+final class _MkCborCodec implements cadence.Codec {
+  const _MkCborCodec();
+
+  @override
+  cadence.MediaType get mediaType => const cadence.MediaType('application', 'cbor');
+
+  @override
+  Set<cadence.MediaType> get accepts => {mediaType};
+
+  @override
+  cadence.MediaType get problemType => mediaType;
+
+  @override
+  bool get canDecode => false;
+
+  @override
+  bool get canEncode => true;
+
+  @override
+  bool get textOnly => false;
+
+  @override
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) =>
+      const Pass(null);
+
+  @override
+  Checked<cadence.EncodedBody> encode(Object? data) =>
+      Pass(cadence.EncodedBody.bytes(utf8.encode('cbor'), contentType: mediaType.essence));
+}
+
+/// [putProduct] with a body in one of the media types [consumes].
+Endpoint<IncomingProduct> _putAs(Set<String> consumes) => Endpoint<IncomingProduct>.put(
+  '/products/:id',
+  name: 'PutProduct',
+  incoming: IncomingProduct.contract,
+  authentication: .none,
+  consumes: consumes,
+  responses: const {200: ResponseSpec.of(OutgoingProduct.contract)},
 );
 
 void main() {
@@ -224,6 +267,48 @@ void main() {
     );
     final result = await getProduct(offline, const IncomingProduct('prd_1'));
     expect((result as treble.Err).failure, isA<treble.TimeoutFailure>());
+  });
+
+  group('with no codec in the call, the body codec', () {
+    late CadenceClient both;
+    const desk = IncomingProduct('prd_1', name: 'Desk');
+
+    setUp(() {
+      both = CadenceClient(
+        api: treble.Api(base: Uri.parse('https://shop.test/v1'), wire: wire),
+        codecs: const [cadence.JsonCodec(), _MkCborCodec()],
+        retry: const ClientRetry.none(),
+      );
+      wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Desk'}));
+    });
+
+    test('is the first codec of the client that can encode a media type of the consumes of the endpoint', () async {
+      await _putAs({'Application/CBOR'})(both, desk);
+      final query = wire.take().valueOrNull!;
+      expect((query.headers.first('content-type'), query.text.valueOrNull), ('application/cbor', 'cbor'));
+    });
+
+    test('is the first codec of the client that can encode, if the endpoint has no consumes', () async {
+      await putProduct(both, desk);
+      expect(wire.take().valueOrNull!.headers.first('content-type'), startsWith('application/json'));
+    });
+
+    test('is the codec of the call, if the call gives one', () async {
+      await _putAs({'application/cbor'})(both, desk, codec: const cadence.JsonCodec());
+      expect(wire.take().valueOrNull!.headers.first('content-type'), startsWith('application/json'));
+    });
+
+    test('is missing if no codec of the client can encode the consumes, and no request is sent', () async {
+      final result = await _putAs({'multipart/form-data', 'application/x-www-form-urlencoded'})(both, desk);
+      final failure = (result as treble.Err<EndpointResponse>).failure;
+      expect(
+        failure.message,
+        'The client has no codec that can encode a body of PutProduct as '
+        'application/x-www-form-urlencoded, multipart/form-data.',
+      );
+      expect(failure, isA<treble.InvalidRequestFailure>());
+      expect(wire.take().valueOrNull, isNull);
+    });
   });
 
   test('pathOfPointer reads a pointer of a source outside the request', () {

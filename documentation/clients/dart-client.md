@@ -150,7 +150,7 @@ code of the catalog that the server does not send becomes an `UnknownIssue`.
 | `CadenceClient` option | Default | What it does |
 |---|---|---|
 | `api` | None | The treble `Api`: the base URL, the wire, the headers and the timeouts |
-| `codecs` | JSON | The codecs of the bodies. The first one encodes the request |
+| `codecs` | JSON | The codecs of the bodies. The first one that can encode a media type of the `consumes` of the endpoint encodes the request. If the endpoint has no `consumes`, the first one that can encode does. The `codec` of a call overrides it |
 | `issues` | `IssueCatalog.standard()` | The kinds of the issues. Add yours with `withDomain` |
 | `retry` | `ClientRetry.standard()` | When the client sends a request again. `ClientRetry.none()` sends it one time |
 | `apiVersion` | None | The value of the `api-version` header |

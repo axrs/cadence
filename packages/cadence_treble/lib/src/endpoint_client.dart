@@ -33,7 +33,9 @@ extension EndpointClient<I> on Endpoint<I> {
   /// Sends [incoming] to the endpoint through the [client], and reads the response.
   ///
   /// The `toRequest` function of the incoming contract gives the path, the query, the headers and the body. The
-  /// body is encoded with [codec], or with the first codec of the client that can encode. The [ifMatch],
+  /// body is encoded with [codec]. If you give no [codec], the body is encoded with the first codec of the client
+  /// that can encode a media type of the `consumes` of the endpoint. If the endpoint has no `consumes`, any codec of
+  /// the client that can encode agrees. The [ifMatch],
   /// [ifNoneMatch] and [accept] values become headers. If you give [fields], the request has `?fields=` with them,
   /// and the response has only these paths. If you give [excludeFields], `?fields=` also has each of them with a `-`
   /// before it, and the response has no such path. The endpoint must allow each path.
@@ -145,16 +147,31 @@ extension EndpointClient<I> on Endpoint<I> {
     return headers;
   }
 
-  /// Gives the body of the [parts], encoded with the [codec], or with the first codec of the [client] that can encode.
-  static treble.Result<treble.RequestBody> _bodyOf(
-    CadenceClient client,
-    ClientRequestParts parts,
-    cadence.Codec? codec,
-  ) {
+  /// Gives the body of the [parts], encoded with the [codec], or with the codec of the [client] for the endpoint.
+  treble.Result<treble.RequestBody> _bodyOf(CadenceClient client, ClientRequestParts parts, cadence.Codec? codec) {
     if (parts.body == null) return const treble.Ok(treble.EmptyBody());
-    if (codec ?? client.bodyCodec case final encoder?) return treble.Ok(CodecBody(parts.body, encoder));
-    return const treble.Err(treble.InvalidRequestFailure('The client has no codec that can encode a body.'));
+    if (codec ?? _encoderOf(client) case final encoder?) return treble.Ok(CodecBody(parts.body, encoder));
+    return treble.Err(treble.InvalidRequestFailure(_noEncoder));
   }
+
+  /// Gives the first codec of the [client] that can encode a media type of the `consumes` of the endpoint.
+  ///
+  /// If the endpoint has no `consumes`, gives the first codec of the client that can encode.
+  cadence.Codec? _encoderOf(CadenceClient client) {
+    final types = consumes;
+    if (types == null) return client.bodyCodec;
+    final accepted = {for (final type in types) cadence.MediaType.tryParse(type)?.essence ?? type.toLowerCase()};
+    for (final codec in client.codecs) {
+      if (codec.canEncode && accepted.contains(codec.mediaType.essence)) return codec;
+    }
+    return null;
+  }
+
+  /// The text of the failure when no codec of the client can encode the body of the endpoint.
+  String get _noEncoder => switch (consumes) {
+    null => 'The client has no codec that can encode a body.',
+    final types => 'The client has no codec that can encode a body of $name as ${(types.toList()..sort()).join(', ')}.',
+  };
 
   /// Sends the [request] through the [client], and reads the response.
   ///
