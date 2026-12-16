@@ -9,9 +9,11 @@ import 'pg_pool.dart';
 
 /// A [SessionStore] on the table `cadence_sessions`.
 ///
-/// Each method runs one statement on the [pool], not in the work of a request, because the authenticator runs
-/// before the work. A rotation is one `UPDATE` of the key. Of two rotations at the same time, the second waits for
-/// the row, and then does not find the old hash.
+/// Each method runs one statement on a connection of the [pool], not in the transaction of the request. The
+/// authenticator and the sign-in run inside the work of the request, but the store does not get the transaction of the
+/// work. Thus a request can use two connections at the same time: give the pool more than one connection. A rotation is
+/// one `UPDATE` of the key. Of two rotations at the same time, the second waits for the row, and then does not find the
+/// old hash.
 ///
 /// Make the table with the file `lib/sql/postgres/cadence_sessions.sql` of this package. Remove the sessions that
 /// ended with `purge` in a scheduled job.

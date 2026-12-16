@@ -13,9 +13,10 @@ import 'dynamo_tables.dart';
 
 /// A [SessionStore] on a DynamoDB table.
 ///
-/// Each method calls DynamoDB at once, not in the work of a request, because the authenticator runs before the work.
-/// A rotation is one `TransactWriteItems` call: it deletes the old item and puts the new item. The delete needs the
-/// old item with the `touched_at` that the store read, so of two rotations at the same time, only one passes.
+/// Each method calls DynamoDB at once, not in the transaction of the request. The authenticator and the sign-in run
+/// inside the work of the request, but the store does not get the transaction of the work. A rotation is one
+/// `TransactWriteItems` call: it deletes the old item and puts the new item. The delete needs the old item with the
+/// `touched_at` that the store read, so of two rotations at the same time, only one passes.
 ///
 /// The table has the string key `pk`, the hash of the id. Make it with [tableDefinition]. Then make the TTL of
 /// DynamoDB active with [timeToLive], so that DynamoDB deletes each session after its absolute end. Remove the sessions

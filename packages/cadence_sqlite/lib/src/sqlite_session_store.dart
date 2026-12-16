@@ -10,9 +10,14 @@ import 'sqlite_tx.dart';
 
 /// A [SessionStore] on the table `cadence_sessions`.
 ///
-/// Each write is one statement in a transaction of its own, not in the work of a request, because the authenticator
-/// runs before the work. The writes of SQLite go one after the other, so a rotation is atomic. A read uses a read
-/// connection and does not wait for a write.
+/// Each write is one statement in a transaction of its own, not in the transaction of the request. The authenticator
+/// and the sign-in run inside the work of the request, but the store does not get the transaction of the work. The
+/// writes of SQLite go one after the other, so a rotation is atomic. A read uses a read connection and does not wait
+/// for a write.
+///
+/// Do not write a session in a route that writes with `SqliteUnitOfWork`. The work of the route holds the only write
+/// connection, so the write of the session waits [queueTimeout] and gives `Unavailable`. A sign-in, a sign-out, and
+/// the touch of `SessionAuthenticator` after `touchInterval` are writes.
 ///
 /// Make the table with the file `lib/sql/sqlite/cadence_sessions.sql` of this package. Remove the sessions that
 /// ended with `purge` in a scheduled job. The table keeps each time in microseconds since 1970 in UTC. If the table
