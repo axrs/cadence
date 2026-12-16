@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- feature: RequestText.csv gives one text for a list in the path or a header
 - fix: RequestText.query gives an UnsendableText for a CSV item with a comma or a space at an end
 - fix: record no raw value in the issues of Refined and Many
 - feature: run the open of a socket through the decision diagram

@@ -245,7 +245,8 @@ query, the headers, the cookies and a form have only text, so there the rules ac
 type: `"7"` is `7`, and `"true"` is `true`. The same rule works for both. In the query, a parameter that occurs two
 times is a list for `Many`, and `Many(csv: true)` also splits `a,b,c` and removes the spaces at the ends of each
 item. Thus a Dart client refuses to send a CSV item with a comma or a space at an end: `RequestText.query` gives an
-`UnsendableText`, and the call gives an `InvalidRequestFailure`.
+`UnsendableText`, and the call gives an `InvalidRequestFailure`. A list in the path or a header is one text with
+commas too (`RequestText.csv`). If the client cannot send it, the parameter is absent, and the call is refused.
 
 ## Nested objects and unions
 

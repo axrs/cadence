@@ -141,12 +141,17 @@ ${toRequest ?? ''}''';
     final data = _data(field);
     final annotations = _annotationsOf(field);
     String nameOf(String source) => dartLiteral(_string(annotations[source]!.$1, 'name'));
+    final many = field.type.isDartCoreList || field.type.isDartCoreSet;
     if (annotations.containsKey('Path')) {
-      parts.path.add('${nameOf('Path')}: RequestText.of($data)!,');
+      // A list is one text with commas. If the list has no text that the server can read back, the parameter is
+      // absent, and the client refuses the request.
+      parts.path.add(
+        many ? '${nameOf('Path')}: ?RequestText.csv($data),' : '${nameOf('Path')}: RequestText.of($data)!,',
+      );
     } else if (annotations.containsKey('Query')) {
       parts.query.add('${nameOf('Query')}: ?RequestText.query($data${_isCsv(annotations) ? ', csv: true' : ''}),');
     } else if (annotations.containsKey('Header')) {
-      parts.headers.add('${nameOf('Header')}: ?RequestText.of($data),');
+      parts.headers.add('${nameOf('Header')}: ?RequestText.${many ? 'csv' : 'of'}($data),');
     } else if (annotations.containsKey('CookieParam')) {
       parts.cookies.add('${nameOf('CookieParam')}: $data,');
     } else {

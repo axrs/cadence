@@ -196,6 +196,63 @@ mixin _$IncomingItemMembers {
   );
 }
 
+/// The request contract `IncomingCompare` of [IncomingCompare].
+const _$IncomingCompareContract = RequestContract<IncomingCompare>(
+  name: 'IncomingCompare',
+  read: _$IncomingCompareRead,
+  toRequest: _$IncomingCompareToRequest,
+);
+
+Checked<IncomingCompare> _$IncomingCompareRead(RequestReader r) {
+  final ids = r.path(
+    'ids',
+    const Described(Many(TextRule(minLength: 1), csv: true), 'The items to compare, for example `/compare/a,b`.'),
+  );
+  final tags = r.header(
+    'x-tags',
+    const Described(Many(TextRule(), csv: true), 'The tags of the caller, as one header with commas, or `null`.'),
+  );
+  return r.build(() => IncomingCompare(ids: ids.value, tags: tags.value));
+}
+
+/// Gives the parts of a request for [value], for a client.
+ClientRequestParts _$IncomingCompareToRequest(IncomingCompare value) => ClientRequestParts(
+  path: {
+    'ids': ?RequestText.csv(value.ids),
+  },
+  headers: {
+    'x-tags': ?RequestText.csv(value.tags),
+  },
+);
+
+/// The members of [IncomingCompare]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _$IncomingCompareMembers {
+  /// The value as a [IncomingCompare]. Only [IncomingCompare] mixes in this mixin.
+  IncomingCompare get _$value => this as IncomingCompare;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IncomingCompare &&
+          ValueEquality.equals(other.ids, _$value.ids) &&
+          ValueEquality.equals(other.tags, _$value.tags);
+
+  @override
+  int get hashCode => Object.hashAll([ValueEquality.hash(_$value.ids), ValueEquality.hash(_$value.tags)]);
+
+  @override
+  String toString() => 'IncomingCompare(ids: ${_$value.ids}, tags: ${_$value.tags})';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  IncomingCompare copyWith({
+    List<String>? ids,
+    Object? tags = _$keep,
+  }) => IncomingCompare(
+    ids: ids ?? _$value.ids,
+    tags: identical(tags, _$keep) ? _$value.tags : tags as List<String>?,
+  );
+}
+
 /// The request contract `IncomingListItems` of [IncomingListItems].
 const _$IncomingListItemsContract = RequestContract<IncomingListItems>(
   name: 'IncomingListItems',

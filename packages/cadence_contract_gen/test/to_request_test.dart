@@ -75,6 +75,22 @@ void main() {
     expect(_roundTrip(IncomingListItems.contract, none).include, isEmpty);
   });
 
+  test('a list in the path or a header is one text with commas, and reads again', () {
+    const both = IncomingCompare(ids: ['a', 'b'], tags: ['x', 'y']);
+    final client = IncomingCompare.contract.toRequest!(both);
+    expect(client.path, {'ids': 'a,b'});
+    expect(client.headers, {'x-tags': 'x,y'});
+    final read = _roundTrip(IncomingCompare.contract, both);
+    expect(read.ids, ['a', 'b']);
+    expect(read.tags, ['x', 'y']);
+  });
+
+  test('a list in the path that the server cannot read back is absent, so the client refuses the request', () {
+    final client = IncomingCompare.contract.toRequest!(const IncomingCompare(ids: ['a,b']));
+    expect(client.path, isEmpty);
+    expect(client.headers, isEmpty);
+  });
+
   test('a nested body gives the Data of its contract', () {
     final order = IncomingCreateOrder.contract.parse({
       'shipping': {'line1': '1 Queen St'},

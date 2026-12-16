@@ -60,6 +60,15 @@ abstract final class RequestText {
     _ => of(data),
   };
 
+  /// Gives one text for the list [data], with a comma between the items, for a path parameter or a header.
+  ///
+  /// Gives `null` if the list has no text, or if an item has a comma or a space at an end. Then the client does not
+  /// send a value that the server reads differently. A value that is not a list gives the text of [of].
+  static String? csv(Object? data) => switch (query(data, csv: true)) {
+    final String text => text,
+    _ => null,
+  };
+
   /// Gives `true` if the server reads the [text] differently in a CSV list.
   static bool _changedByCsv(String text) => text.contains(',') || text.trim() != text;
 

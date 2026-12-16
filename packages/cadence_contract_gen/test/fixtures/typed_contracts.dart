@@ -106,6 +106,26 @@ final class IncomingItem {
   final DateTime? when;
 }
 
+/// A request with a list in the path and a list in a header.
+@IncomingRequest(name: 'IncomingCompare')
+final class IncomingCompare {
+  /// Makes the request.
+  const IncomingCompare({required this.ids, this.tags});
+
+  /// The contract.
+  static const contract = _$IncomingCompareContract;
+
+  /// The items to compare, for example `/compare/a,b`.
+  @Path('ids')
+  @Rule(Many(TextRule(minLength: 1), csv: true))
+  final List<String> ids;
+
+  /// The tags of the caller, as one header with commas, or `null`.
+  @Header('x-tags')
+  @Rule(Many(TextRule(), csv: true))
+  final List<String>? tags;
+}
+
 /// A request whose rules come from the Dart types.
 @IncomingRequest(name: 'IncomingListItems')
 final class IncomingListItems {
