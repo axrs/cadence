@@ -22,7 +22,8 @@ const redactionCanary = 'cadence-canary-';
 /// - one name for each exact, prefix and suffix matcher of `Redaction.headerMatchers` and
 ///   `Redaction.queryParamMatchers`. A custom matcher has no sample name, so test it in a unit test;
 /// - each `SensitiveField` of the body, at any depth: in an object, a list, the values of a map and the variants of
-///   a union. The check cannot reach a field inside a `Lazy` rule.
+///   a union. The check cannot reach a field inside a `Lazy` rule. A list with `unique` or `uniqueBy` gets two equal
+///   items, so the check of duplicates also sees the canary.
 ///
 /// If you give [authenticate], the function sends a second request to each route, with the credentials of
 /// [authenticate]. Then the request also goes past the authentication.
@@ -51,7 +52,7 @@ Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest reque
   if (leaks.isEmpty) return;
   fail(
     'expectRedacted found ${leaks.length} secret(s) in a sink:\n${leaks.map((leak) => '  - $leak').join('\n')}\n'
-    'Mark the field with SensitiveField, or add the name to Redaction(headers:, queryParams:).',
+    '${_advice(leaks)}',
   );
 }
 
@@ -103,6 +104,18 @@ MkRequest _request(Endpoint<Object?> endpoint, Redaction redaction, {required bo
   return request.header('cookie', 'session=${redactionCanary}cookie');
 }
 
+/// Gives the advice for the [leaks].
+///
+/// A canary of the body is already in a `SensitiveField`. Thus a rule around the field, or the handler, records it.
+String _advice(List<String> leaks) => leaks.any((leak) => leak.contains('${redactionCanary}body'))
+    ? 'Mark the field with SensitiveField, or add the name to Redaction(headers:, queryParams:). '
+          'A canary of the body is already in a SensitiveField: find the rule around the field (for example Refined, '
+          'Many or a custom rule) or the handler that records the value.'
+    : 'Mark the field with SensitiveField, or add the name to Redaction(headers:, queryParams:).';
+
+/// Whether the list of [description] refuses two equal items or two items with an equal field.
+bool _unique(SchemaDescription description) => description.rules.unique || description.constraints['uniqueBy'] != null;
+
 /// One name that each exact, prefix or suffix matcher of [matchers] finds. A custom matcher gives no name.
 Iterable<String> _samples(List<NameMatcher> matchers) => [
   for (final matcher in matchers)
@@ -122,7 +135,7 @@ Object? _sensitive(SchemaDescription? description, {String at = 'body'}) {
     'object' => _sensitiveObject(description, at),
     'list' => switch (_sensitive(description.children.values.firstOrNull, at: '$at.0')) {
       null => null,
-      final found => [found],
+      final found => _unique(description) ? [found, found] : [found],
     },
     'map' => switch (_sensitive(description.children['value'], at: '$at.key')) {
       null => null,

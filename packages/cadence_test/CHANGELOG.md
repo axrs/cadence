@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: find a duplicate secret with expectRedacted, and name the outer rule
 - fix: carry the sockets of an app through MkApp.of, and take sockets in MkApp
 - feature: test a socket handler with MkSocket
 - feature: run the open of a socket through the decision diagram

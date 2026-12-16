@@ -163,4 +163,61 @@ void main() {
     );
     expect(app.sent, isEmpty, reason: 'expectRedacted does not add to MkApp.sent');
   });
+
+  test('a unique list gets two equal canaries, and the advice names the rule around the field', () async {
+    final app = MkApp(routes: [Route.of(_codes, (_) => const _CodesHandler())], deps: 'deps');
+    await expectLater(
+      expectRedacted(app),
+      throwsA(
+        isA<TestFailure>().having(
+          (failure) => failure.message,
+          'message',
+          allOf(
+            contains('SaveCodes: the trace has ${redactionCanary}body.0'),
+            contains('find the rule around the field'),
+          ),
+        ),
+      ),
+    );
+  });
+}
+
+/// A unique list of sensitive codes that records the whole list in the issue of a duplicate, as `Many` did before.
+final class _LeakyUnique extends Schema<List<Object?>> {
+  const _LeakyUnique();
+
+  static const _many = Many(SensitiveField(TextRule()), unique: true);
+
+  @override
+  Checked<List<Object?>> check(ParseContext context, Object? data) => switch (data) {
+    [final first, final second, ...] when first == second => Fail(
+      Issues.of(Issue(const DuplicateItem(0), received: Recorded(data))),
+    ),
+    _ => _many.parse(data, context: context),
+  };
+
+  @override
+  SchemaDescription describe() => _many.describe();
+}
+
+Checked<List<Object?>> _readCodes(RequestReader r) {
+  final body = r.body(const _LeakyUnique());
+  return r.build(() => body.value);
+}
+
+const _codes = Endpoint<List<Object?>>(
+  name: 'SaveCodes',
+  method: HttpMethod.post,
+  path: '/codes',
+  incoming: RequestContract<List<Object?>>(name: 'IncomingCodes', read: _readCodes, body: .required),
+  authentication: .none,
+  idempotency: Idempotency.notApplicable(reason: 'a test'),
+  responses: {204: ResponseSpec.empty()},
+);
+
+final class _CodesHandler extends ActionHandler<List<Object?>> {
+  const _CodesHandler();
+
+  @override
+  Future<Reply> handle(List<Object?> incoming, RequestContext ctx) async => const Reply.noContent();
 }
