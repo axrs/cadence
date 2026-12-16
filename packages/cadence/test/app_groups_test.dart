@@ -125,6 +125,30 @@ void main() {
     });
   });
 
+  test('App.build gives a startup issue, and does not throw, if the root is wider than the root of the work', () {
+    // A root from the configuration can have the static type `Object?`.
+    final built = App.build<Object?, String>(
+      routes: [Route<Object?, String>.handle(_endpoint('Typed'), (_, _, _) async => const Reply.noContent())],
+      root: 'shop',
+      work: FakeUnitOfWork<String>(),
+    );
+    expect(built, isFail());
+    final issue = built.issuesOrNull!.single;
+    expect(issue.kind, isA<Inconsistent>());
+    expect('${issue.at}', contains('work'));
+  });
+
+  test('App.build passes with the types of the work', () {
+    expect(
+      App.build<String, String>(
+        routes: [Route<Object?, String>.handle(_endpoint('Typed'), (_, _, _) async => const Reply.noContent())],
+        root: 'shop',
+        work: FakeUnitOfWork<String>(),
+      ),
+      isPass(),
+    );
+  });
+
   group('a group function', () {
     final deps = _Deps();
     final idempotency = IdempotencyKeys(store: (_Deps deps) => deps.store).storeOf<Object?>()!;

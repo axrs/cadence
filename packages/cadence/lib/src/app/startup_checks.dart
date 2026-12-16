@@ -78,7 +78,13 @@ final class _Build<R, D> {
     (null, _) => null,
   };
 
-  late final D Function(R root)? effectDeps = deps ?? work?.unbound;
+  late final D Function(R root)? effectDeps = deps ?? workUnbound.$1;
+
+  /// The `unbound` function of [work], and `readable: false` if the app cannot read it.
+  ///
+  /// If the static type of the root is wider than the root of the [work], a read of `work.unbound` throws a
+  /// `TypeError`. Then the function is `null`, and `_policyIssues` gives a startup issue.
+  late final (D Function(R root)?, {bool readable}) workUnbound = _unboundOf(work);
   late final bool hasWork = work != null && work is! NoUnitOfWork;
   late final Authenticator<D> appAuthenticator = authenticator ?? NoAuthenticator<D>();
   late final CodecRegistry registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
@@ -107,6 +113,7 @@ final class _Build<R, D> {
     ..._checkNamespace(namespace, routes),
     ...?table.issuesOrNull,
     ..._analyticsIssues(),
+    ..._workRootIssues(),
     ..._policyIssues(),
     for (final route in routes) ..._contractIssues(route),
     ..._workIssues(),
@@ -131,5 +138,17 @@ final class _Build<R, D> {
       [...registry.jobs, relay],
       queues: {RelayJobOptions.queue: const QueueOptions(), ...registry.queues},
     );
+  }
+}
+
+/// Reads the `unbound` function of the [work]. If the read fails with a `TypeError`, gives `readable: false`.
+///
+/// Dart checks the type of the function when the code reads it. The check fails if the root of the [work] is
+/// narrower than [R], for example a work of `String` and an app root of `Object?`.
+(D Function(R root)?, {bool readable}) _unboundOf<R, D>(UnitOfWork<R, D>? work) {
+  try {
+    return (work?.unbound, readable: true);
+  } on TypeError {
+    return (null, readable: false);
   }
 }

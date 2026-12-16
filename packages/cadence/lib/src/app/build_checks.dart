@@ -18,6 +18,17 @@ extension _BuildChecks<R, D> on _Build<R, D> {
     }
   });
 
+  /// Gives an issue if the unit of work does not take a root of the type [R].
+  List<Issue> _workRootIssues() => collectStartupIssues((startup) {
+    if (workUnbound.readable) return;
+    startup.setting(
+      'work',
+      const Inconsistent(['root', 'work'], 'workRoot'),
+      'the unit of work ${work.runtimeType} does not take a root of the type $R. Give App.build the types of '
+          'the work, for example App.build<RootOfTheWork, Deps>.',
+    );
+  });
+
   /// Gives the issues of the job store, the paging keys and the versions.
   List<Issue> _policyIssues() => collectStartupIssues((startup) {
     if (jobRegistry.jobs.isNotEmpty && jobStore == null) {
@@ -180,7 +191,7 @@ extension _BuildChecks<R, D> on _Build<R, D> {
     final name = route.endpoint.name;
     if (route.work?.scope == .attempt) startup.route(name, const NotOneOf(_routeScopes), _attemptOnRoute);
     if (!hasWork || _scopeOf(route, workDefaults) != .none) return;
-    if (work?.unbound == null && deps == null) {
+    if (workUnbound.$1 == null && deps == null) {
       startup.route(
         name,
         const Required(),

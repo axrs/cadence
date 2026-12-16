@@ -77,6 +77,10 @@ The `unbound` function makes `D` with no transaction. The engine uses it for a r
 handlers and for the jobs. `App.build` refuses an app that needs it and does not have it, with an issue at
 `/settings/unbound`.
 
+Give `App.build` the root type of the work. If the root has a wider static type, for example `Object?` from the
+configuration, and the work takes a `String`, `App.build` gives the issue `workRoot` at `/settings/work`. Write
+`App.build<String, Deps>(...)`.
+
 ## Options of the work
 
 | Option | Values | Default |
