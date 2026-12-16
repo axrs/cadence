@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cadence/cadence.dart' hide Headers;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -189,6 +191,15 @@ void main() {
       expect(wire, allAnswersUsed);
     });
 
+    test('of writes a timestamp, bytes and a decimal as text, as the server does', () {
+      final answer = CadenceAnswer.of(200, _Sale.contract, const _Sale());
+      expect(jsonDecode(utf8.decode(answer.body)), {
+        'soldAt': '2026-12-13T09:30:00.000Z',
+        'receipt': 'AQID',
+        'price': '19.99',
+      });
+    });
+
     test('problem gives the body of the server, and the catalog gives the kinds back', () async {
       wire.next(
         CadenceAnswer.problem(409, [
@@ -236,4 +247,24 @@ void main() {
     final answered = (await getProduct(socketClient, const IncomingProduct('prd_1'))).valueOrNull! as Answered<Object?>;
     expect((answered.body as OutgoingProduct).name, 'Lamp');
   });
+}
+
+/// A sale with a timestamp, bytes and a decimal.
+final class _Sale {
+  const _Sale();
+
+  static const contract = Contract<_Sale>(name: 'Sale', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<_Sale> _read(ObjectReader r) {
+    r.required('soldAt', const Timestamp());
+    r.required('receipt', const Bytes());
+    r.required('price', const DecimalRule());
+    return r.build(() => const _Sale());
+  }
+
+  static Object? _toData(_Sale sale) => {
+    'soldAt': DataTimestamp(DateTime.utc(2026, 12, 13, 9, 30)),
+    'receipt': DataBytes([1, 2, 3]),
+    'price': DataDecimal(BigInt.from(1999), 2),
+  };
 }

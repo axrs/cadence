@@ -422,7 +422,8 @@ group('against the real handlers', () {
 ```
 
 treble's `MkWire` plays the server. `CadenceAnswer.of` encodes a body with the real contract, and
-`CadenceAnswer.problem` makes the problem body of the server from issue kinds:
+`CadenceAnswer.problem` makes the problem body of the server from issue kinds. Both write the JSON as the server does,
+so a timestamp, bytes and a decimal become text:
 
 <!-- sample: ../samples/test/clients_dart_client_test.dart#wire -->
 ```dart
