@@ -127,7 +127,7 @@ final class Many<T> extends Schema<List<T>> {
           unique ? first.putIfAbsent(value, () => index) : index,
           index,
           at: IssuePath([ItemIndex(index)]),
-          received: element,
+          received: keptValue(item.describe(), element),
         ),
       ],
       Fail(:final issues) => [...issues.prefixed(ItemIndex(index))],
@@ -143,7 +143,8 @@ final class Many<T> extends Schema<List<T>> {
     if (uniqueBy case final field? when element is Map<String, Object?> && element[field] != null) {
       final original = first.putIfAbsent(element[field], () => index);
       final at = IssuePath([ItemIndex(index), FieldKey(field)]);
-      return [?_duplicate(original, index, at: at, received: element[field], by: field)];
+      final kept = keptValue(item.describe().children[field] ?? const SchemaDescription('object'), element[field]);
+      return [?_duplicate(original, index, at: at, received: kept, by: field)];
     }
     return const [];
   }
@@ -151,13 +152,13 @@ final class Many<T> extends Schema<List<T>> {
   /// Gives a `DuplicateItem` if the item at [index] is not the [original] item with its key, else `null`.
   ///
   /// If the rule compares one field, [by] is the name of the field.
-  static Issue? _duplicate(int original, int index, {required IssuePath at, required Object? received, String? by}) =>
+  static Issue? _duplicate(int original, int index, {required IssuePath at, required Received received, String? by}) =>
       original == index
       ? null
       : Issue(
           DuplicateItem(original, by: by),
           at: at,
-          received: Recorded(received),
+          received: received,
         );
 
   // A list header of HTTP puts a space after each comma (RFC 9110 `#element`). Thus trim each item, as the sort does.

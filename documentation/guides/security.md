@@ -370,6 +370,10 @@ number or a token then goes into a system that does not protect secrets.
 > `SensitiveField(TextRule(minLength: 12))` for a password. Its issues then have no `received` in the problem, the
 > log or the trace. Do this for passwords, PINs, tokens, keys, card numbers and security codes.
 
+A rule around a sensitive field also keeps the value out. The issue of a `Refined` rule, for example a check that a
+password and its confirmation agree, and a duplicate of a `Many` with `unique` or `uniqueBy`, record no map or list.
+They keep only the length of a value of a `SensitiveField`.
+
 ### The logs keep the value of a query parameter with a name that is not on the list
 
 The redaction removes the value of the query parameters `token`, `code`, `signature` and `key`. It compares the

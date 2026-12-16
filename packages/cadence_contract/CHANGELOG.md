@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: record no raw value in the issues of Refined and Many
 - feature: run the open of a socket through the decision diagram
 - feature: declare a socket endpoint with its message contracts
 

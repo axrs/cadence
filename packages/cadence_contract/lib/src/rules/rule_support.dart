@@ -123,3 +123,21 @@ int _distance(String a, String b, int limit) {
   // ignore: avoid-unsafe-collection-methods
   return previous[b.length] < limit ? previous[b.length] : limit;
 }
+
+/// Gives what the issue of an outer rule keeps of the [data] that the [description] parsed.
+///
+/// An outer rule, for example `Refined` or the check of duplicates of `Many`, records the value outside the
+/// `SensitiveField` of an inner rule. Thus:
+///
+/// * A map or a list is not recorded, because it can hold a sensitive field.
+/// * A value of a sensitive rule keeps only the length of its text, as `SensitiveField` does.
+/// * Each other value is recorded.
+Received keptValue(SchemaDescription description, Object? data) => switch (data) {
+  Map() || List() => const Unrecorded(),
+  final String text when _sensitive(description) => Redacted(length: text.length),
+  _ when _sensitive(description) => const Redacted(),
+  _ => Recorded(data),
+};
+
+/// Whether the [description] is of a sensitive rule.
+bool _sensitive(SchemaDescription description) => description.constraints['sensitive'] == true;

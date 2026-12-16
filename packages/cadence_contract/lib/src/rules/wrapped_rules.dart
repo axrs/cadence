@@ -6,6 +6,7 @@ import '../issue.dart';
 import '../issue_kind.dart';
 import '../issues.dart';
 import '../schema.dart';
+import 'rule_support.dart';
 
 /// A rule that accepts `null`, and parses each other value with [schema].
 ///
@@ -58,7 +59,9 @@ final class Mapped<A, B> extends Schema<B> {
 /// A rule that parses with [schema], and then examines the value with [test].
 ///
 /// If [test] gives `false`, the result is a `Fail` with the kind that [issue] makes. The issue records the received
-/// value. The rule examines the value only if [schema] passes.
+/// value if it is not a map or a list, and not a value of a `SensitiveField`. A map or a list can hold a sensitive
+/// field, for example a password and its confirmation, so the issue does not record it. The rule examines the value
+/// only if [schema] passes.
 ///
 /// ```dart
 /// static const evenQuantity = Refined(Integer(min: 2), isEven, OddQuantity.new);
@@ -83,8 +86,11 @@ final class Refined<T> extends Schema<T> {
   Checked<T> check(ParseContext context, Object? data) => schema
       .parse(data, context: context)
       .andThen(
-        (value) => test(value) ? Pass(value) : Fail(Issues.of(Issue(issue(value), received: Recorded(data)))),
+        (value) => test(value) ? Pass(value) : Fail(Issues.of(Issue(issue(value), received: _kept(data)))),
       );
+
+  /// Gives what the issue keeps of the [data].
+  Received _kept(Object? data) => keptValue(schema.describe(), data);
 
   @override
   SchemaDescription describe() => schema.describe();

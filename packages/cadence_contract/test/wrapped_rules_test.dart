@@ -89,6 +89,18 @@ void main() {
       expect(evenQuantity.parse(1).issuesOrNull!.map((i) => i.code), ['cadence.too_small']);
     });
 
+    test('does not record a map, which can hold a sensitive field', () {
+      const passwords = Refined(ObjectRule(_readPasswords), _same, _notSame);
+      final issue = passwords.parse({'password': 'hunter2', 'confirm': 'hunter3'}).issuesOrNull!.single;
+      expect(issue.received, isA<Unrecorded>());
+      expect('${Problem.issueToData(issue, forClient: true)}', isNot(contains('hunter')));
+    });
+
+    test('keeps only the length of a value of a sensitive rule', () {
+      const pin = Refined(SensitiveField(TextRule()), _notAllSame, _weakPin);
+      expect(pin.parse('1111').issuesOrNull!.single.received, isA<Redacted>().having((r) => r.length, 'length', 4));
+    });
+
     test('a test that throws gives Unexpected', () {
       bool throws(int _) => throw StateError('bad');
       expect(causeOf(const Integer().refine(throws, oddQuantity).parse(1)), isA<StateError>());
@@ -135,3 +147,18 @@ void namedWrapperTests() {
     });
   }
 }
+
+/// Reads a password and its confirmation, both sensitive.
+Checked<(String, String)> _readPasswords(ObjectReader f) {
+  final password = f.required('password', const SensitiveField(TextRule()));
+  final confirm = f.required('confirm', const SensitiveField(TextRule()));
+  return f.build(() => (password.value, confirm.value));
+}
+
+bool _same((String, String) passwords) => passwords.$1 == passwords.$2;
+
+IssueKind _notSame((String, String) _) => const Malformed('passwords');
+
+bool _notAllSame(String pin) => pin.split('').toSet().length > 1;
+
+IssueKind _weakPin(String _) => const Malformed('pin');

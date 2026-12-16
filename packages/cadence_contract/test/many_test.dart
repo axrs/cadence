@@ -171,6 +171,38 @@ void main() {
       });
     });
   });
+
+  group('a duplicate', () {
+    test('of a sensitive item keeps only the length of the item', () {
+      const codes = Many(SensitiveField(TextRule()), unique: true);
+      final issue = codes.parse(['s3cret-code', 's3cret-code']).issuesOrNull!.single;
+      expect(issue.received, isA<Redacted>().having((r) => r.length, 'length', 11));
+    });
+
+    test('of a map item is not recorded', () {
+      const items = Many(ObjectRule(_readKey), unique: true);
+      final issue = items
+          .parse([
+            {'apiKey': 'k1'},
+            {'apiKey': 'k1'},
+          ])
+          .issuesOrNull!
+          .single;
+      expect(issue.received, isA<Unrecorded>());
+    });
+
+    test('of a sensitive field of uniqueBy keeps only the length of the value', () {
+      const items = Many(ObjectRule(_readKey), uniqueBy: 'apiKey');
+      final issue = items
+          .parse([
+            {'apiKey': 'k1'},
+            {'apiKey': 'k1'},
+          ])
+          .issuesOrNull!
+          .single;
+      expect(issue.received, isA<Redacted>().having((r) => r.length, 'length', 2));
+    });
+  });
 }
 
 /// A rule that accepts each value as it is.
@@ -182,4 +214,10 @@ final class _Raw extends Schema<Object?> {
 
   @override
   SchemaDescription describe() => const SchemaDescription('any');
+}
+
+/// Reads an item with a sensitive API key.
+Checked<String> _readKey(ObjectReader f) {
+  final key = f.required('apiKey', const SensitiveField(TextRule()));
+  return f.build(() => key.value);
 }
