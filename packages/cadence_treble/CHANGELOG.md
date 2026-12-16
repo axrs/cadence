@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: show the data of a CodecBody with its secrets hidden
 - feature: send multipart bodies from CadenceClient
 - feature: pick the body codec from the consumes of the endpoint
 - feature: run the open of a socket through the decision diagram

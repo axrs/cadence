@@ -157,6 +157,11 @@ code of the catalog that the server does not send becomes an `UnknownIssue`.
 | `onDeprecation` | None | A function that the client calls for each response with `Deprecation` or `Sunset` |
 | `onUnauthorized` | None | A function that the client calls one time after a `401`. If it gives `true`, the client sends the request again |
 
+To log the requests, give the `Api` a treble `VerboseWire`. It shows the body of a request as its media type and its
+Data, for example `<application/json> {email: a@shop.test, password: <hidden>}`. The value of each field of
+`VerboseWire.defaultHiddenFields` is hidden at each depth. A custom `hiddenFields` of the wire does not apply to the
+body.
+
 ## Three outcomes
 
 `endpoint(client, incoming)` gives a `Future<treble.Result<EndpointResponse>>`. It never throws:
