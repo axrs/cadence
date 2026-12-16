@@ -94,6 +94,14 @@ List<String> forbiddenDependenciesFor(String package) => [
   if (package == 'cadence_test') 'cadence_lambda',
 ];
 
+/// Whether [package] must not have [name] as a runtime dependency.
+///
+/// [forbiddenDependenciesFor] gives the fixed rules. A `<app>_contracts` package also depends on no cadence package
+/// but `cadence_contract`: a server and its clients share it, so it must not bring them the framework (D151).
+bool refusedDependency(String package, String name) =>
+    forbiddenDependenciesFor(package).contains(name) ||
+    (package.endsWith('_contracts') && name.startsWith('cadence') && name != 'cadence_contract');
+
 final _section = RegExp(r'^(\S[^:]*):');
 final _entry = RegExp(r'^  (\w+):');
 
@@ -101,14 +109,13 @@ final _entry = RegExp(r'^  (\w+):');
 ///
 /// The check reads only the `dependencies` section. A dev dependency is not part of the package that an app gets.
 List<Violation> checkPubspec(String package, String file, String source) {
-  final forbidden = forbiddenDependenciesFor(package);
   final lines = source.split('\n');
   final violations = <Violation>[];
   String? section;
   for (var i = 0; i < lines.length; i++) {
     section = _section.firstMatch(lines[i])?.group(1) ?? section;
     final name = _entry.firstMatch(lines[i])?.group(1);
-    if (section == 'dependencies' && forbidden.contains(name)) {
+    if (section == 'dependencies' && name != null && refusedDependency(package, name)) {
       violations.add(Violation(file, i + 1, '$package must not depend on $name at runtime'));
     }
   }

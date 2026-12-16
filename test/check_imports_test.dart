@@ -106,6 +106,25 @@ dev_dependencies:
     test('cadence_test must not depend on cadence_lambda', () {
       expect(broken('cadence_test', withTest), ['cadence_test must not depend on cadence_lambda at runtime']);
     });
+
+    test('a contracts package depends on no cadence package but cadence_contract, and a dev dependency is allowed', () {
+      const contracts = '''
+name: shop_contracts
+dependencies:
+  cadence_contract: ^1.0.0
+  cadence_treble: ^1.0.0
+  collection: ^1.19.0
+  cadence: ^1.0.0
+
+dev_dependencies:
+  cadence_contract_gen: ^1.0.0
+''';
+      expect(broken('shop_contracts', contracts), [
+        'shop_contracts must not depend on cadence_treble at runtime',
+        'shop_contracts must not depend on cadence at runtime',
+      ]);
+      expect(broken('shop_client', contracts), isEmpty);
+    });
   });
 
   group('checkWorkspace', () {

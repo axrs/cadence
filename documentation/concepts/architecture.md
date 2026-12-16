@@ -8,7 +8,8 @@ that the app gives to its handlers.
 A cadence service has three layers:
 
 1. **Contracts.** The requests, the responses and the endpoints of the API. They are in their own package, which
-   imports only `cadence_contract`, so a Dart or Flutter client can use the same contracts as the server.
+   imports only `cadence_contract`, so a Dart or Flutter client can use the same contracts as the server. The check
+   of the imports fails if a `*_contracts` package depends on another cadence package at runtime.
 2. **The app.** The routes, the handlers and the settings, built by `App.build`. The app takes a `RawRequest` and
    gives a `RawResponse`. It does not know which server or platform sent the request.
 3. **An adapter.** It turns the request of a platform into a `RawRequest`, calls the app, and turns the
