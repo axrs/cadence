@@ -388,6 +388,55 @@ void main() {
   }
 
   test(
+    'runs the outbox relay of an app with an outbox and no jobs',
+    tags: 'e2e',
+    () async {
+      final service = shopDirectory.absolute;
+      final appFile = File('${service.path}/.dart_tool/cadence_test/dev_outbox_app.dart');
+      final script = File('${service.path}/.dart_tool/cadence/dev_outbox_test.dart');
+      await appFile.create(recursive: true);
+      await appFile.writeAsString(_outboxApp);
+      final config = CadenceConfig(
+        app: FunctionRef(appFile.absolute.uri, 'buildOutboxApp'),
+        tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
+        dev: FunctionRef(appFile.absolute.uri, 'outboxRoot'),
+      );
+      await script.parent.create(recursive: true);
+      await script.writeAsString(devRunnerSource(config, devRoot: config.dev!));
+      final port = await _freePort();
+      final out = StringBuffer();
+      final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
+      final running = server.run();
+      try {
+        await _until(
+          () => '$out'.contains('Listening on'),
+          limit: const Duration(minutes: 3),
+          what: 'No start',
+          out: out,
+        );
+        expect('$out', contains('Outbox relay: batch 50'));
+        final client = HttpClient();
+        final request = await client.postUrl(Uri.parse('http://localhost:$port/ping'));
+        final response = await request.close();
+        await response.drain<void>();
+        client.close();
+        expect(response.statusCode, 204);
+        await _until(
+          () => '$out'.contains('delivered prd_ping'),
+          limit: const Duration(seconds: 30),
+          what: 'No delivery',
+          out: out,
+        );
+      } finally {
+        server.stop();
+        await running;
+        if (appFile.existsSync()) await appFile.delete();
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
     'with --clock-speed 60, a job of each minute runs about one time in each second',
     tags: 'e2e',
     () async {
@@ -1026,4 +1075,55 @@ final class _Tick extends JobHandler<DateTime> {
     return const Pass(JobOutcome.done());
   }
 }
+''';
+
+/// An app of the shop with no jobs. `POST /ping` records an outbox effect that is not eager. Only a relay delivers it.
+const _outboxApp = r'''
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:shop_contracts/shop_contracts.dart';
+import 'package:shop_service/shop_service.dart';
+
+Future<Checked<ShopRoot>> outboxRoot({Clock clock = const Clock.system()}) => localRoot();
+
+const _ping = Endpoint<Object?>.post(
+  '/ping',
+  name: 'Ping',
+  incoming: RequestContract<Object?>(name: 'IncomingPing', read: _readNothing),
+  authentication: .none,
+  idempotency: Idempotency.notApplicable(reason: 'a test'),
+  responses: {204: ResponseSpec.empty()},
+);
+
+Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
+
+Checked<App<ShopRoot, ShopDeps>> buildOutboxApp(
+  ShopRoot root, {
+  required Authenticator<ShopDeps> auth,
+  SecurityPolicy security = const SecurityPolicy.strict(),
+}) => App.build<ShopRoot, ShopDeps>(
+  routes: [
+    Route<Object?, ShopDeps>.handle(_ping, (_, ctx, _) async {
+      ctx.effects.record(const ProductCreated(productId: 'prd_ping', sku: 'PING', name: 'Ping', status: .draft));
+      return const Reply.noContent();
+    }),
+  ],
+  root: root,
+  work: shopWork,
+  unbound: ShopDeps.unbound,
+  effects: EffectHandling(
+    registry: EffectRegistry<ShopDeps>([
+      EffectRoute.outbox<ProductCreated, ShopDeps>(
+        ProductCreated.contract,
+        handle: (event, ctx, deps) async {
+          print('delivered ${event.productId}');
+          return Checked.ok;
+        },
+      ),
+    ]),
+    outbox: (deps) => deps.outbox,
+  ),
+  authenticator: auth,
+  security: security,
+);
 ''';

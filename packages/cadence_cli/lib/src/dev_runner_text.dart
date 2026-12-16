@@ -49,7 +49,8 @@ Future<void> _serve<R, D>(
   final queue = AfterResponseQueue();
   var handler = _handlerOf(app, queue);
   var sockets = ServedSockets.of(app, source: 'dev');
-  var workers = _work(app);{{clockLine}}{{issuerLine}}
+  var workers = _work(app);
+  var relay = _relay(app);{{clockLine}}{{issuerLine}}
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final server = await _open(Platform.environment['HOST'] ?? 'localhost', port);
   _port = server.port;
@@ -74,6 +75,8 @@ Future<void> _serve<R, D>(
         sockets = ServedSockets.of(value, source: 'dev');
         await workers?.stop();
         workers = _work(value);
+        await relay?.stop();
+        relay = _relay(value);
         return ServiceExtensionResponse.result(jsonEncode({'built': true}));
     }
   });
@@ -115,6 +118,18 @@ void _recordNamespace(String namespace) {
   } on Object catch (_) {
     // The record is only a help.
   }
+}
+
+/// Starts the outbox relay of the [app], or gives `null` if the app has no outbox.
+///
+/// If the app has the built-in job of the relay, the workers of the jobs run it, and this function gives `null`.
+RelayWorker<R, D>? _relay<R, D>(App<R, D> app) {
+  if (app.outboxOf<D>() == null) return null;
+  const options = RelayOptions();
+  final made = relayWorkerOf(app, relay: options, jobs: true, out: stdout, err: stderr);
+  final worker = made.valueOrNull;
+  startRelayWorker(worker, relay: made is Pass ? options : null, out: stdout);
+  return worker;
 }
 
 /// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.
