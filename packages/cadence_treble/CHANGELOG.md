@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: read the numbers and booleans of a response of a text-only codec, such as XmlCodec
 - fix: show the data of a CodecBody with its secrets hidden
 - feature: send multipart bodies from CadenceClient
 - feature: pick the body codec from the consumes of the endpoint

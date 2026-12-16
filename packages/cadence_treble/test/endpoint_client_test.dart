@@ -73,6 +73,59 @@ final class _MkCborCodec implements cadence.Codec {
       Pass(cadence.EncodedBody.bytes(utf8.encode('cbor'), contentType: mediaType.essence));
 }
 
+/// A text-only codec, as XML is: it reads a JSON body with each number and boolean as a text.
+final class _MkTextCodec implements cadence.Codec {
+  const _MkTextCodec();
+
+  @override
+  cadence.MediaType get mediaType => const cadence.MediaType('application', 'xml');
+
+  @override
+  Set<cadence.MediaType> get accepts => {mediaType};
+
+  @override
+  cadence.MediaType get problemType => mediaType;
+
+  @override
+  bool get canDecode => true;
+
+  @override
+  bool get canEncode => false;
+
+  @override
+  bool get textOnly => true;
+
+  @override
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) =>
+      Pass(_texts(jsonDecode(utf8.decode(bytes))));
+
+  static Object? _texts(Object? value) => switch (value) {
+    final Map<String, Object?> map => {for (final MapEntry(:key, :value) in map.entries) key: _texts(value)},
+    final List<Object?> list => [for (final item in list) _texts(item)],
+    null => null,
+    _ => '$value',
+  };
+
+  @override
+  Checked<cadence.EncodedBody> encode(Object? data) => Fail(Issues.single(const Unexpected('no encoder')));
+}
+
+/// The count of the stock of a product, with a number and a boolean.
+final class _Stock {
+  const _Stock(this.count, this.ok);
+  final int count;
+  final bool ok;
+
+  static const contract = Contract<_Stock>(name: 'Stock', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<_Stock> _read(ObjectReader f) {
+    final (count, ok) = (f.required('count', const Integer()), f.required('ok', const Flag()));
+    return f.build(() => _Stock(count.value, ok.value));
+  }
+
+  static Object? _toData(_Stock s) => {'count': s.count, 'ok': s.ok};
+}
+
 /// [putProduct] with a body in one of the media types [consumes].
 Endpoint<IncomingProduct> _putAs(Set<String> consumes) => Endpoint<IncomingProduct>.put(
   '/products/:id',
@@ -267,6 +320,33 @@ void main() {
     );
     final result = await getProduct(offline, const IncomingProduct('prd_1'));
     expect((result as treble.Err).failure, isA<treble.TimeoutFailure>());
+  });
+
+  test('reads a number and a boolean from the texts of a text-only codec', () async {
+    final xml = CadenceClient(
+      api: treble.Api(base: Uri.parse('https://shop.test/v1'), wire: wire),
+      codecs: const [cadence.JsonCodec(), _MkTextCodec()],
+      retry: const ClientRetry.none(),
+    );
+    const stock = Endpoint<IncomingProduct>.get(
+      '/products/:id/stock',
+      name: 'GetStock',
+      incoming: IncomingProduct.contract,
+      authentication: .none,
+      responses: {200: ResponseSpec.of(_Stock.contract)},
+    );
+    wire.next(
+      MkAnswer(
+        status: 200,
+        headers: treble.Headers.of({'content-type': 'application/xml'}),
+        body: utf8.encode(jsonEncode({'count': 3, 'ok': true})),
+      ),
+    );
+
+    final result = await stock(xml, const IncomingProduct('prd_1'));
+
+    final answered = (result as treble.Ok<EndpointResponse>).value as Answered<Object?>;
+    expect(((answered.body! as _Stock).count, (answered.body! as _Stock).ok), (3, true));
   });
 
   group('with no codec in the call, the body codec', () {

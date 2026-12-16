@@ -18,6 +18,9 @@ import 'problem_reader.dart';
 /// The context of each response body: a newer server can add fields, so the client ignores them.
 const _response = ParseContext(ignoreUnknownFields: true);
 
+/// The context of a response of a text-only codec, for example XML. Each value is a text, as in a form.
+const _textResponse = ParseContext(coercion: Coercion.fromText, ignoreUnknownFields: true);
+
 /// The options of one call of [EndpointClient.call].
 typedef _CallOptions = ({
   String? ifMatch,
@@ -298,10 +301,11 @@ extension EndpointClient<I> on Endpoint<I> {
       return _unexpected('No codec reads the content type $type.', status);
     }
     // Ignore the fields that the contract does not read. A newer server can add fields, and a new field does not
-    // break a client.
+    // break a client. A text-only codec gives texts, so read its numbers and booleans from the text, as the server
+    // reads such a body.
     final parsed = decoder
         .decode(Uint8List.fromList(response.bytes))
-        .andThen((data) => contract.parse(data, context: _response));
+        .andThen((data) => contract.parse(data, context: decoder.textOnly ? _textResponse : _response));
     return switch (parsed) {
       Pass(:final value) => treble.Ok(Answered<Object?>(status, meta, value)),
       Fail(:final issues) => _unexpected('The body does not agree with the contract ${contract.name}.', status, issues),
