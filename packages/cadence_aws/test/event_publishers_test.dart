@@ -12,16 +12,17 @@ import 'support/aws_emulator.dart';
 
 final _suffix = Random().nextInt(1 << 30);
 
-CloudEvent _event(String topic, {String id = 'eff_1', String? key}) => CloudEvent(
-  id: id,
-  type: 'ProductCreated',
-  source: '/shop_service',
-  time: DateTime.utc(2026, 12, 13, 10),
-  topic: topic,
-  data: const {'productId': 'prd_1'},
-  traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
-  orderingKey: key,
-);
+CloudEvent _event(String topic, {String id = 'eff_1', String? key, Object? data = const {'productId': 'prd_1'}}) =>
+    CloudEvent(
+      id: id,
+      type: 'ProductCreated',
+      source: '/shop_service',
+      time: DateTime.utc(2026, 12, 13, 10),
+      topic: topic,
+      data: data,
+      traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+      orderingKey: key,
+    );
 
 void main() {
   group('on the AWS Emulator', skip: noEmulator, () {
@@ -171,6 +172,68 @@ void main() {
         'Message': jsonEncode(_event(fifo).toData()),
         'MessageGroupId': 'prd_1',
         'MessageDeduplicationId': 'eff_1',
+      });
+    });
+
+    group('the data of an event', () {
+      final values = {
+        'soldAt': DataTimestamp(DateTime.utc(2026, 12, 13, 9, 30)),
+        'receipt': DataBytes([1, 2, 3]),
+        'price': DataDecimal(BigInt.from(1999), 2),
+      };
+      const texts = {'soldAt': '2026-12-13T09:30:00.000Z', 'receipt': 'AQID', 'price': '19.99'};
+      final unwritable = {'ratio': double.infinity};
+
+      /// The three publishers on the local server.
+      List<(String, EventPublisher, String)> publishers() {
+        final events = EventBridgeClient(
+          signer: const SigV4(keys, region: 'us-east-1', service: 'events'),
+          endpoint: endpoint(),
+        );
+        final sns = SnsClient(
+          signer: const SigV4(keys, region: 'us-east-1', service: 'sns'),
+          endpoint: endpoint(),
+        );
+        final sqs = SqsClient(
+          signer: const SigV4(keys, region: 'us-east-1', service: 'sqs'),
+          endpoint: endpoint(),
+        );
+        addTearDown(events.close);
+        addTearDown(sns.close);
+        addTearDown(sqs.close);
+        return [
+          ('EventBridgePublisher', EventBridgePublisher(events), 'shop-events'),
+          ('SnsPublisher', SnsPublisher(sns), 'arn:aws:sns:us-east-1:111122223333:shop'),
+          ('SqsPublisher', SqsPublisher(sqs), 'http://127.0.0.1/queue/shop'),
+        ];
+      }
+
+      /// Gives the data of the CloudEvent in the request [body] of the publisher [name].
+      Object? dataOf(String name, String body) =>
+          (jsonDecode(switch (name) {
+                'EventBridgePublisher' =>
+                  (((jsonDecode(body) as Map)['Entries'] as List).single as Map)['Detail'] as String,
+                'SnsPublisher' => Uri.splitQueryString(body)['Message']!,
+                _ => (jsonDecode(body) as Map)['MessageBody'] as String,
+              })
+              as Map)['data'];
+
+      test('is written with the JSON codec, so a timestamp, bytes and a decimal become text', () async {
+        for (final (name, publisher, topic) in publishers()) {
+          requests.clear();
+          answer = name == 'SnsPublisher'
+              ? (200, '<PublishResponse><PublishResult><MessageId>m1</MessageId></PublishResult></PublishResponse>')
+              : (200, '{"FailedEntryCount":0,"Entries":[{"EventId":"e1"}],"MessageId":"m1"}');
+          expect(await publisher.publish(_event(topic, data: values)), isPass(), reason: name);
+          expect(dataOf(name, requests.single.$2), texts, reason: name);
+        }
+      });
+
+      test('that JSON cannot write gives a Fail, and sends nothing', () async {
+        for (final (name, publisher, topic) in publishers()) {
+          expect(await publisher.publish(_event(topic, data: unwritable)), isFail(), reason: name);
+        }
+        expect(requests, isEmpty);
       });
     });
 

@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: encode published events with the JSON codec
 - feature: keep connections in DynamoDB and send with PostToConnection
 
 ## 0.5.0

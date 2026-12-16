@@ -79,7 +79,9 @@ final class AddProductHandler extends ActionHandler<String> {
 | `SqsPublisher` | `cadence_aws` | The URL of the queue | The group is the ordering key; the deduplication id is the event id |
 | Your own | Your app | Any name | Your choice |
 
-The AWS publishers sign each call with SigV4 and the credentials of the role. They need no SDK:
+The AWS publishers write the CloudEvent with the JSON codec of cadence, so a timestamp, bytes and a decimal of the
+data become text, as in a JSON response. If the codec cannot write a value, the publisher gives a `Fail` and sends
+nothing. The AWS publishers sign each call with SigV4 and the credentials of the role. They need no SDK:
 
 <!-- sample: ../samples/lib/guides/domain_events.dart#aws -->
 ```dart

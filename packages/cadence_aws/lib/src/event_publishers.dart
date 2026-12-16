@@ -28,12 +28,18 @@ final class EventBridgePublisher implements EventPublisher {
   final EventBridgeClient client;
 
   @override
-  Future<Checked<void>> publish(CloudEvent event) async {
+  Future<Checked<void>> publish(CloudEvent event) async => switch (_textOf(event)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: final detail) => await _put(event, detail),
+  };
+
+  /// Sends the [event] with its JSON [detail] to the bus.
+  Future<Checked<void>> _put(CloudEvent event, String detail) async {
     final entry = {
       'EventBusName': event.topic,
       'Source': event.source,
       'DetailType': event.type,
-      'Detail': jsonEncode(event.toData()),
+      'Detail': detail,
       'Time': event.time.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond,
     };
     return switch (await client('PutEvents', {
@@ -67,14 +73,14 @@ final class SnsPublisher implements EventPublisher {
   final SnsClient client;
 
   @override
-  Future<Checked<void>> publish(CloudEvent event) async {
-    final fifo = event.topic.endsWith('.fifo');
-    return (await client('Publish', {
+  Future<Checked<void>> publish(CloudEvent event) async => switch (_textOf(event)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: final message) => (await client('Publish', {
       'TopicArn': event.topic,
-      'Message': jsonEncode(event.toData()),
-      if (fifo) ..._fifo('MessageGroupId', 'MessageDeduplicationId', event),
-    })).map((_) {});
-  }
+      'Message': message,
+      if (event.topic.endsWith('.fifo')) ..._fifo('MessageGroupId', 'MessageDeduplicationId', event),
+    })).map((_) {}),
+  };
 }
 
 /// Publishes each event to a queue of SQS with `SendMessage`.
@@ -92,15 +98,21 @@ final class SqsPublisher implements EventPublisher {
   final SqsClient client;
 
   @override
-  Future<Checked<void>> publish(CloudEvent event) async {
-    final fifo = event.topic.endsWith('.fifo');
-    return (await client('SendMessage', {
+  Future<Checked<void>> publish(CloudEvent event) async => switch (_textOf(event)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: final body) => (await client('SendMessage', {
       'QueueUrl': event.topic,
-      'MessageBody': jsonEncode(event.toData()),
-      if (fifo) ..._fifo('MessageGroupId', 'MessageDeduplicationId', event),
-    })).map((_) {});
-  }
+      'MessageBody': body,
+      if (event.topic.endsWith('.fifo')) ..._fifo('MessageGroupId', 'MessageDeduplicationId', event),
+    })).map((_) {}),
+  };
 }
+
+/// Gives the CloudEvent [event] as JSON text, written with the JSON codec of cadence.
+///
+/// A timestamp, bytes and a decimal of the data become text, as in a JSON response. If the codec cannot write a
+/// value, gives the `Fail` of the codec. Then the publisher sends nothing.
+Checked<String> _textOf(CloudEvent event) => StoredData.toText(event.toData());
 
 /// Gives the group and the deduplication id of an [event] in a FIFO topic or queue.
 ///
