@@ -285,6 +285,25 @@ Future<Map<String, List<Issue>>> submitNote(CadenceClient client, String text) a
 With `cadence_contract_gen`, the builder `client_responses` writes these classes for each endpoint. A status that
 the server adds then stops each `switch` that does not handle it.
 
+Turn the builder on in the client package, not in the contracts package. Name the endpoint libraries of the contracts
+package in the option `endpoints` of the `build.yaml` of the client:
+
+```yaml
+targets:
+  $default:
+    builders:
+      cadence_contract_gen:client_responses:
+        enabled: true
+        options:
+          endpoints:
+            - package:shop_contracts/products/get_product.dart
+```
+
+The builder writes `lib/products/get_product.responses.g.dart` in the client, with `GetProductResponse` and the
+typed call `getProductTyped`. Thus only the client depends on `cadence_treble`: the contracts package and the server
+that shares it depend only on `cadence_contract`. Add `cadence_contract_gen` and `build_runner` to the
+`dev_dependencies` of the client, and run `dart run build_runner build`.
+
 ## Issues on the client
 
 `problem.issues` has the kinds of the server, with their pointers:

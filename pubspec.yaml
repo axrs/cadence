@@ -37,6 +37,7 @@ workspace:
   - examples/cqrs/cqrs_service
   - examples/aws_deploy
   - examples/shop/shop_contracts
+  - examples/shop/shop_client
   - examples/shop/shop_service
   - documentation/samples
   - examples/showcase/showcase_contracts

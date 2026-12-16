@@ -1,0 +1,11 @@
+# The typed client results of the endpoints of shop_contracts. The builder writes them in this package, so
+# shop_contracts depends only on cadence_contract (D151).
+targets:
+  $default:
+    builders:
+      cadence_contract_gen:client_responses:
+        enabled: true
+        options:
+          endpoints:
+            - package:shop_contracts/products/get_product.dart
+            - package:shop_contracts/products/create_product.dart

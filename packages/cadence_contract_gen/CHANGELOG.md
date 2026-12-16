@@ -2,6 +2,8 @@
 
 ## 1.0.0
 
+- feature: generate client responses in the client package, with the option endpoints
+
 ## 0.4.0
 
 - feature: put the data last in the arguments of the servers, adapters, codecs and generators

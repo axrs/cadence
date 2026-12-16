@@ -6,7 +6,8 @@ builders:
     build_extensions: {.dart: [.g.dart]}
     auto_apply: dependents
     build_to: source
-  # The typed client results of the endpoints. Turn it on in the package of the contracts.
+  # The typed client results of the endpoints. Turn it on in the client package, with the option `endpoints`: the
+  # endpoint libraries of the contracts package. Do not turn it on in a contracts package that a server shares (D151).
   client_responses:
     import: package:cadence_contract_gen/builder.dart
     builder_factories: [clientResponsesBuilder]
