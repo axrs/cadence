@@ -16,6 +16,7 @@ import '../trace/span_context.dart';
 import '../work/unit_of_work.dart';
 import 'connection.dart';
 import 'socket_context.dart';
+import 'socket_text.dart';
 
 part 'socket_call.dart';
 

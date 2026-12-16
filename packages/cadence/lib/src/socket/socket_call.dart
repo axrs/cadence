@@ -140,6 +140,8 @@ final class _SocketCall<R, D> {
   }
 
   /// Sends the `error` message with the problem of the [issues] to the client.
+  ///
+  /// The JSON codec writes the message. If the codec cannot write it, the method sends nothing.
   Future<void> sendError(Issues issues) async {
     final sender = app.socketSender;
     if (sender == null) return;
@@ -150,7 +152,9 @@ final class _SocketCall<R, D> {
       showInternal: app.security.problems == .internal,
       namespace: app.namespace,
     );
-    await _guard(() => sender.send(id, jsonEncode({'type': 'error', 'problem': problem})));
+    if (socketText({'type': 'error', 'problem': problem}) case Pass(value: final text)) {
+      await _guard(() => sender.send(id, text));
+    }
   }
 
   /// Records the span of the call, and gives the [result].

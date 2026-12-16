@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: encode socket messages with the JSON codec, so a timestamp, bytes and a decimal arrive
 - fix: keep the connection of a socket when onOpen records an effect
 - feature: serve sockets on shelf, the cadence server and relic
 - feature: read the messages of a socket and send messages as effects

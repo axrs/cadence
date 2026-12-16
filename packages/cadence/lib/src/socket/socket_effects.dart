@@ -1,30 +1,33 @@
 /// The effects that send a message to a socket, and close a socket.
 library;
 
-import 'dart:convert';
-
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
 import 'connection.dart';
 import 'socket_sender.dart';
+import 'socket_text.dart';
 
 /// The effect that sends one message to the connection [connectionId].
 ///
-/// `ctx.effects.send` records it. The `Out` contract encodes the message when the handler records the effect. If the
-/// contract refuses the message, the work fails, and the engine sends nothing.
+/// `ctx.effects.send` records it. The `Out` contract encodes the message when the handler records the effect. The
+/// JSON codec then checks that it can write the Data. If the contract refuses the message, or the codec cannot write
+/// it, the work fails, and the engine sends nothing.
 final class SocketSend {
   /// Makes the effect with the Data of the message, or with the issues of the contract.
   const SocketSend(this.connectionId, this.message, {required this.contract});
 
-  /// Encodes the [message] with the `Out` contract of [messages].
+  /// Encodes the [message] with the `Out` contract of [messages], and checks that the JSON codec can write it.
   static SocketSend of<Out>(SocketMessages<Object?, Out> messages, ConnectionId connectionId, Out message) =>
       SocketSend(
         connectionId,
-        messages.outgoing.encode(message, direction: .effect),
+        messages.outgoing.encode(message, direction: .effect).andThen(_writable),
         contract: messages.outgoing.name,
       );
+
+  /// Gives the [data] if the JSON codec can write it. Else gives the `Fail` of the codec.
+  static Checked<Object?> _writable(Object? data) => socketText(data).map((_) => data);
 
   /// The name of the route of the effect.
   static const routeName = 'cadence.socket_send';
@@ -32,7 +35,7 @@ final class SocketSend {
   /// The connection that gets the message.
   final ConnectionId connectionId;
 
-  /// The Data of the message, or the issues of the `Out` contract.
+  /// The Data of the message, or the issues of the `Out` contract or of the JSON codec.
   final Checked<Object?> message;
 
   /// The name of the `Out` contract.
@@ -80,11 +83,13 @@ Issues? refusedSends(Iterable<Object> effects) => Issues.tryOf([
 ]);
 
 /// The built-in effect routes of the sockets. Each route uses the [sender] after the commit.
+///
+/// The route of [SocketSend] writes the message with the JSON codec of the app, so each kind of Data arrives.
 List<EffectRoute<D>> socketEffectRoutes<D>(SocketSender sender) => [
   EffectRoute.afterCommit<SocketSend, D>(
     name: SocketSend.routeName,
-    handle: (effect, ctx, deps) async => switch (effect.message) {
-      Pass(:final value) => sender.send(effect.connectionId, jsonEncode(value)),
+    handle: (effect, ctx, deps) async => switch (effect.message.andThen(socketText)) {
+      Pass(:final value) => sender.send(effect.connectionId, value),
       Fail(:final issues) => Fail(issues),
     },
   ),

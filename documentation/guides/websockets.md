@@ -25,8 +25,9 @@ send to an open socket.
 3. Each message from the client is read with the `In` contract. `access` and then `onMessage` run, each message in
    its own unit of work. The handler keeps no state in memory between messages: the identity of the open and the
    data of `onOpen` come back from the store.
-4. `ctx.effects.send` records a message to a connection. It goes out after the commit, with the `Out` contract. A
-   message that the `Out` contract refuses fails the work, and nothing goes out.
+4. `ctx.effects.send` records a message to a connection. It goes out after the commit, with the `Out` contract. The
+   JSON codec writes it, as it writes a response, so a timestamp, bytes and a decimal arrive as text. A message that
+   the `Out` contract refuses, or that JSON cannot write, fails the work, and nothing goes out.
 5. When the socket closes, `onClose` runs, and the engine removes the connection from the store.
 
 ## Setup
