@@ -97,6 +97,35 @@ void main() {
     strict: false,
   );
 
+  group('the default outbox store keeps the records of a work only if the work commits', () {
+    late FakeUnitOfWork<String> work;
+    late MkApp<String> shop;
+    setUp(() {
+      work = FakeUnitOfWork<String>();
+      shop = MkApp<String>(
+        routes: [_route],
+        deps: 'deps',
+        effects: EffectHandling(registry: effects()),
+        work: work,
+        strict: false,
+      );
+    });
+
+    List<String> types() => [for (final record in (shop.outbox! as FakeOutboxStore).records) record.envelope.type];
+
+    test('a commit that fails keeps no record', () async {
+      work.failNextCommit();
+      expect(await shop.send(MkRequest.post('/notes/n_1')), hasStatus(500));
+      expect(types(), isEmpty);
+    });
+
+    test('a commit that fails as a concurrent update and passes on the retry keeps each record one time', () async {
+      work.failNextCommitAsRetryable();
+      expect(await shop.send(MkRequest.post('/notes/n_1')), hasStatus(204));
+      expect(types(), ['NoteSaved', 'NoteIndexed']);
+    });
+  });
+
   test('res.effects gives each effect with its delivery and its state after the response', () async {
     final res = await app().send(MkRequest.post('/notes/n_1'));
     expect(

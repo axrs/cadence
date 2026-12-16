@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: FakeOutboxStore removes the records of a work that does not commit
 - fix: FakeIdempotencyStore keeps the Data of a response as JSON text, as the real stores do
 - feature: the server conformance suite checks that a response has no default headers of dart:io
 - fix: MkApp.of reads the operations and the unbound function of the app without a type check

@@ -47,8 +47,9 @@ final class FakeOutboxRecord {
 
 /// An [OutboxStore] in memory, with a claim that has a lease.
 ///
-/// The store has no transaction: [append] adds the entries at once. Give an `MkClock` to `clock`, and move the time
-/// in the test.
+/// The store has no transaction: [append] adds the entries at once. If [append] runs in a work that does not commit,
+/// for example after `FakeUnitOfWork.failNextCommit`, the store removes the entries again, as a rollback of a real
+/// store does. Give an `MkClock` to `clock`, and move the time in the test.
 ///
 /// The claim keeps the sequence of an `orderingKey`. It does not give an entry if an earlier entry with the same key
 /// is pending or claimed. A delivered entry or a dead entry does not stop the next entry.
@@ -56,6 +57,7 @@ final class FakeOutboxRecord {
 /// The [log] records each call:
 ///
 /// - `append <type> <id>`, one item for each envelope.
+/// - `drop <id>`, if the work of the append does not commit.
 /// - `claim <count>`.
 /// - `delivered <id>`, `retry_later <id>` or `dead <id>`.
 ///
@@ -108,6 +110,15 @@ final class FakeOutboxStore implements OutboxStore {
     for (final envelope in envelopes) {
       _records[envelope.effectId] = FakeOutboxRecord._(envelope, envelope.recordedAt);
       _log.add('append ${envelope.type} ${envelope.effectId}');
+    }
+    Work.onRollback(() async => _drop(envelopes));
+    return Checked.ok;
+  }
+
+  /// Removes the entries of the [envelopes], because their work did not commit.
+  Checked<void> _drop(List<EffectEnvelope> envelopes) {
+    for (final envelope in envelopes) {
+      if (_records.remove(envelope.effectId) != null) _log.add('drop ${envelope.effectId}');
     }
     return Checked.ok;
   }

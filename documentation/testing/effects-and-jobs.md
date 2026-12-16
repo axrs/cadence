@@ -95,7 +95,7 @@ final class PostNoteHandler extends ActionHandler<Note> {
 const inboxRoutes = <Route<Object?, InboxDeps>>[Route<Note, InboxDeps>.of(postNote, PostNoteHandler.new)];
 ```
 
-`MkApp(effects: EffectHandling(registry: ))` with an outbox route gets a `FakeOutboxStore` and a `FakeUnitOfWork` if you do not give them.
+`MkApp(effects: EffectHandling(registry: ))` with an outbox route gets a `FakeOutboxStore` and a `FakeUnitOfWork` if you do not give them. The store removes the records of a work that does not commit, as a real rollback does, so a test with `failNextCommit` sees no record.
 Give the store yourself to read it in the test:
 
 <!-- sample: ../samples/test/testing_effects_test.dart#effects -->
