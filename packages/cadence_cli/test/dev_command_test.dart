@@ -869,6 +869,51 @@ $marker
   );
 
   test(
+    'the mock runner serves an async app function',
+    tags: 'e2e',
+    () async {
+      final service = shopDirectory.absolute;
+      // The app is in a hidden folder of the shop. Thus `dart analyze` of the repository does not see it.
+      final appFile = File('${service.path}/.dart_tool/cadence_test/mock_async_app.dart');
+      await appFile.create(recursive: true);
+      await appFile.writeAsString('''
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:shop_service/build_shop_app.dart';
+import 'package:shop_service/shop_service.dart';
+
+Future<Checked<App<ShopRoot, ShopDeps>>> buildAsyncShopApp(
+  ShopRoot root, {
+  required Authenticator<ShopDeps> auth,
+  SecurityPolicy security = const SecurityPolicy.strict(),
+}) async => buildShopApp(root, auth: auth, security: security);
+''');
+      final config = CadenceConfig(
+        app: FunctionRef(appFile.absolute.uri, 'buildAsyncShopApp'),
+        tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
+      );
+      final script = File('${service.path}/.dart_tool/cadence/mock_async_test.dart');
+      await script.parent.create(recursive: true);
+      await script.writeAsString(mockRunnerSource(config));
+      try {
+        await _serving(service, script, (port, _) async {
+          final client = HttpClient();
+          try {
+            final response = await (await client.get('localhost', port, '/products/prd_1')).close();
+            await response.drain<void>();
+            expect(response.statusCode, 200);
+          } finally {
+            client.close(force: true);
+          }
+        });
+      } finally {
+        if (appFile.existsSync()) await appFile.delete();
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
     'with HOST 0.0.0.0, the network address of the machine reaches the app, but not the explorer',
     tags: 'e2e',
     () async {

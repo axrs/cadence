@@ -60,6 +60,7 @@ String mockRunnerSource(CadenceConfig config, {int seed = 0, String? cors}) {
 /// The text of [mockRunnerSource]. The function puts the value of each placeholder `{{name}}` in it.
 const _mockRunnerSourceText = '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
@@ -73,7 +74,8 @@ import '{{toolingLibrary}}' as root_library;
 Future<void> main() => _serve(app_library.{{appName}}{{authArgument}});
 
 Future<void> _serve<R, D>(
-  Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build, {
+  FutureOr<Checked<App<R, D>>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security})
+  build, {
   Authenticator<D> Function(R root)? auth,
 }) async {
   final App<R, D> app;
@@ -107,7 +109,8 @@ Future<void> _serve<R, D>(
 }
 
 Future<Checked<App<R, D>>> _build<R, D>(
-  Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build,
+  FutureOr<Checked<App<R, D>>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security})
+  build,
   Authenticator<D> Function(R root)? auth,
 ) async {
   try {
@@ -127,7 +130,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
     }
     const security = SecurityPolicy.relaxed(environment: Environment.local{{corsArgument}});
     final authenticator = auth?.call(root) ?? _Anonymous<D>();
-    return switch (build(root, auth: authenticator, security: security)) {
+    return switch (await build(root, auth: authenticator, security: security)) {
       Fail(:final issues) => Fail(issues),
       Pass(value: final app) => mockApp(app, seed: {{seed}}),
     };
