@@ -76,6 +76,9 @@ typedef StartedSession = ({String id, Session session, SetCookie cookie});
 ///
 /// Each session has a new random id. The [store] keeps only the hash of the id. A session ends [idle] after its
 /// last use, and [absolute] after the login.
+///
+/// If the store must write in the transaction of the request, make one `Sessions` for the process. Then in `bind`,
+/// give the deps of each request a copy from [withStore], with the store of the transaction.
 final class Sessions {
   /// Makes the sessions with the [store]. The [random] source must be cryptographically secure.
   Sessions({
@@ -171,9 +174,18 @@ final class Sessions {
   /// If the store fails, gives a `Fail`.
   Future<Checked<int>> purge() => store.purge(now: clock.now());
 
-  /// Makes an authenticator that reads the cookie of these sessions from the [store].
-  SessionAuthenticator<D> authenticator<D>({ResolveUser<D>? resolve}) =>
-      .new(cookie: cookie, store: store, resolve: resolve, clock: clock);
+  /// Gives a copy of these sessions that uses the [store]. The copy has the same cookie, ends, clock and random source.
+  ///
+  /// Use it in `bind`, with a store that writes in the transaction of the request.
+  Sessions withStore(SessionStore store) =>
+      Sessions(store: store, cookie: cookie, idle: idle, absolute: absolute, clock: clock, random: _random);
+
+  /// Makes an authenticator that reads the cookie of these sessions.
+  ///
+  /// The authenticator uses the store of [storeOf] with the deps of the request. If [storeOf] is `null`, it uses the
+  /// [store] of these sessions.
+  SessionAuthenticator<D> authenticator<D>({ResolveUser<D>? resolve, SessionStore Function(D deps)? storeOf}) =>
+      .new(cookie: cookie, store: store, storeOf: storeOf, resolve: resolve, clock: clock);
 
   Checked<StartedSession> _started(String id, Session session, DateTime now) =>
       cookie.set(id, maxAge: session.expiresAt.difference(now)).map((set) => (id: id, session: session, cookie: set));
@@ -190,8 +202,9 @@ final class Sessions {
 
 /// Authenticates a browser caller with the id of a session in a cookie.
 ///
-/// The authenticator reads the [cookie], finds the live session with the hash of the id in the [store], and writes
-/// the time of the use. The identity has:
+/// The authenticator reads the [cookie], finds the live session with the hash of the id, and writes the time of the
+/// use. It uses the store of [storeOf] with the deps of the request, or the [store] if [storeOf] is `null`. The
+/// identity has:
 ///
 /// - The subject of the session, and the kind `CredentialKind.user`.
 /// - `authenticatedAt`: the time of the login.
@@ -211,6 +224,7 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
   SessionAuthenticator({
     required this.cookie,
     required this.store,
+    this.storeOf,
     this.resolve,
     this.scopes = noScopes,
     this.issuer = 'session',
@@ -221,8 +235,12 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
   /// The cookie with the id.
   final SessionCookie cookie;
 
-  /// The store of the sessions.
+  /// The store of the sessions, if [storeOf] is `null`.
   final SessionStore store;
+
+  /// Gives the store of the sessions from the deps of the request, for example a store that writes in the
+  /// transaction of the request. If it is `null`, the authenticator uses [store].
+  final SessionStore Function(D deps)? storeOf;
 
   /// Finds the user of the app for the subject, or `null`. If the result is `Pass(null)`, the caller gets `403`
   /// with `IdentityUnresolvable`.
@@ -254,22 +272,32 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
     final id = cookie.read(request);
     if (id == null || !Session.isId(id)) return const Anonymous();
     final hash = Session.hashOf(id);
+    return switch (await _liveSession(storeOf?.call(deps) ?? store, hash)) {
+      Fail(:final issues) => Refused(issues),
+      Pass(value: null) => const Anonymous(),
+      Pass(value: final session?) => _resolved(session, hash, deps),
+    };
+  }
+
+  /// Finds the live session of the [hash] in the [store]. If [touchInterval] passed since the last use, writes the
+  /// time of the use.
+  Future<Checked<Session?>> _liveSession(SessionStore store, SessionHash hash) async {
     final now = clock.now();
     final found = await store.find(hash, now: now);
-    if (found case Fail(:final issues)) return Refused(issues);
     final session = found.valueOrNull;
-    if (session == null) return const Anonymous();
-    if (now.difference(session.touchedAt) >= touchInterval) {
-      if (await store.touch(hash, now: now) case Fail(:final issues)) return Refused(issues);
-    }
-    if (resolve case final resolve?) {
-      return switch (await resolve(session.subject, deps)) {
-        Fail(:final issues) => Refused(issues),
-        Pass(value: null) => Refused(Issues.single(const IdentityUnresolvable())),
-        Pass(:final value) => Authenticated(_identityOf(session, hash, user: value)),
-      };
-    }
-    return Authenticated(_identityOf(session, hash, user: null));
+    if (session == null || now.difference(session.touchedAt) < touchInterval) return found;
+    return (await store.touch(hash, now: now)).map((_) => session);
+  }
+
+  /// Gives the identity of the [session] of the [hash], with the user of [resolve] if there is one.
+  Future<AuthOutcome> _resolved(Session session, SessionHash hash, D deps) async {
+    final resolve = this.resolve;
+    if (resolve == null) return Authenticated(_identityOf(session, hash, user: null));
+    return switch (await resolve(session.subject, deps)) {
+      Fail(:final issues) => Refused(issues),
+      Pass(value: null) => Refused(Issues.single(const IdentityUnresolvable())),
+      Pass(:final value) => Authenticated(_identityOf(session, hash, user: value)),
+    };
   }
 
   /// Gives the identity of the [session] of the [hash], with its [user].

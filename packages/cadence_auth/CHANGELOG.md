@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- feature: let Sessions and SessionAuthenticator take their store from the deps, with withStore and storeOf
 - feature: rename each public parse that gives null to tryParse
 
 ## 0.5.0

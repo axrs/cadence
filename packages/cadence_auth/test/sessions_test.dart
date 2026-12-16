@@ -217,10 +217,70 @@ void main() {
     );
     expect(outcome, isA<Refused>());
   });
+
+  group('a store from the deps', () {
+    late InMemorySessionStore other;
+
+    setUp(() => other = InMemorySessionStore());
+
+    RawRequest withCookie(String id) => MkRequest.get('/me').cookie('__Host-session', id).toRaw().valueOrNull!;
+
+    test('withStore gives sessions with the same settings on the other store', () async {
+      final copy = sessions.withStore(other);
+      final started = (await copy.start('usr_1')).valueOrNull!;
+      expect((other.size, store.size), (1, 0));
+      expect(
+        (copy.cookie, copy.idle, copy.absolute, copy.clock),
+        (sessions.cookie, sessions.idle, sessions.absolute, clock),
+      );
+      expect(started.session.expiresAt, clock.now().add(const Duration(hours: 2)));
+      final identity =
+          (await sessions
+                      .authenticator<SessionStore>(storeOf: (deps) => deps)
+                      .authenticate(
+                        withCookie(started.id),
+                        other,
+                      )
+                  as Authenticated)
+              .identity;
+      expect((await copy.rotate(identity)).valueOrNull?.id, isNot(started.id));
+      expect(await copy.purge(), isA<Pass<int>>());
+    });
+
+    test('the authenticator finds and touches the session in the store of the deps', () async {
+      final started = (await sessions.withStore(other).start('usr_1')).valueOrNull!;
+      final authenticator = sessions.authenticator<SessionStore>(storeOf: (deps) => deps);
+      clock.advance(const Duration(minutes: 2));
+      expect(await authenticator.authenticate(withCookie(started.id), other), isA<Authenticated>());
+      final touched = (await other.find(started.session.hash, now: clock.now())).valueOrNull!;
+      expect(touched.touchedAt, clock.now());
+      expect(await authenticator.authenticate(withCookie(started.id), store), isA<Anonymous>());
+    });
+
+    test('if the touch fails, the authenticator refuses the request', () async {
+      final started = (await sessions.withStore(other).start('usr_1')).valueOrNull!;
+      final authenticator = sessions.authenticator<SessionStore>(storeOf: (deps) => deps);
+      final noTouch = _NoTouchStore(other);
+      expect(await authenticator.authenticate(withCookie(started.id), noTouch), isA<Authenticated>());
+      clock.advance(const Duration(minutes: 2));
+      expect(await authenticator.authenticate(withCookie(started.id), noTouch), isA<Refused>());
+    });
+  });
+}
+
+/// A store that finds the sessions of [inner], but fails each other call.
+final class _NoTouchStore extends _FailingStore {
+  _NoTouchStore(this.inner);
+
+  /// The store that finds the sessions.
+  final InMemorySessionStore inner;
+
+  @override
+  Future<Checked<Session?>> find(String hash, {required DateTime now}) => inner.find(SessionHash(hash), now: now);
 }
 
 /// A store that fails each call.
-final class _FailingStore implements SessionStore {
+base class _FailingStore implements SessionStore {
   static final _down = Fail<Never>(Issues.single(const Unavailable()));
 
   @override

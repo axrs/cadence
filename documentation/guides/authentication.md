@@ -238,6 +238,7 @@ final class SignOutHandler extends ActionHandler<void> {
 | `rotate(identity, data:)` | Gives a new id to the current session, for example after a second factor, and can replace the data |
 | `end(identity)` | Removes the session, and gives the cookie that removes the id |
 | `purge()` | Removes the sessions that ended. Run it from time to time, for example in a scheduled job |
+| `withStore(store)` | Gives a copy of the sessions on another store, with the same cookie, ends and clock |
 
 | Store | Package | Table |
 |---|---|---|
@@ -248,6 +249,11 @@ final class SignOutHandler extends ActionHandler<void> {
 
 Each store keeps only the hash of the id, calls its database outside the work of the request, and passes
 `runSessionStoreConformance`.
+
+The authenticator and the handlers run inside the work of the request. To write the sessions in the transaction of
+the request, give the deps of each request a copy from `sessions.withStore(store)` in `bind`, with a store of the
+transaction. Then make the authenticator with `sessions.authenticator(storeOf: (deps) => deps.sessions.store)`, so
+that it reads and touches the session in the same store.
 
 The identity of a session has the subject of the session, the kind `user`, `authenticatedAt` at the sign-in, and
 `sessionData`. A request with no cookie, with an id that is not correct, or with a session that ended is
