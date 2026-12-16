@@ -299,15 +299,38 @@ void main() {
     });
 
     test('is missing if no codec of the client can encode the consumes, and no request is sent', () async {
-      final result = await _putAs({'multipart/form-data', 'application/x-www-form-urlencoded'})(both, desk);
+      final result = await _putAs({'application/x-www-form-urlencoded', 'text/plain'})(both, desk);
       final failure = (result as treble.Err<EndpointResponse>).failure;
       expect(
         failure.message,
         'The client has no codec that can encode a body of PutProduct as '
-        'application/x-www-form-urlencoded, multipart/form-data.',
+        'application/x-www-form-urlencoded, text/plain.',
       );
       expect(failure, isA<treble.InvalidRequestFailure>());
       expect(wire.take().valueOrNull, isNull);
+    });
+  });
+
+  group('a multipart body', () {
+    const desk = IncomingProduct('prd_1', name: 'Desk');
+
+    setUp(() => wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Desk'})));
+
+    test('is sent if the endpoint consumes multipart/form-data and no codec of the client agrees', () async {
+      await _putAs({'multipart/form-data'})(client, desk);
+      final query = wire.take().valueOrNull!;
+      expect(query.headers.first('content-type'), startsWith('multipart/form-data; boundary='));
+      expect(query.text.valueOrNull, contains('content-disposition: form-data; name="name"\r\n\r\nDesk\r\n'));
+    });
+
+    test('is sent if the codec of the call is the multipart codec', () async {
+      await putProduct(client, desk, codec: const cadence.MultipartCodec());
+      expect(wire.take().valueOrNull!.headers.first('content-type'), startsWith('multipart/form-data; boundary='));
+    });
+
+    test('is not sent if a codec of the client can encode another media type of the consumes', () async {
+      await _putAs({'multipart/form-data', 'application/json'})(client, desk);
+      expect(wire.take().valueOrNull!.headers.first('content-type'), startsWith('application/json'));
     });
   });
 

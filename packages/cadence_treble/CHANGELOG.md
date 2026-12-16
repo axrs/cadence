@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- feature: send multipart bodies from CadenceClient
 - feature: pick the body codec from the consumes of the endpoint
 - feature: run the open of a socket through the decision diagram
 - feature: rename each public parse that gives null to tryParse

@@ -12,6 +12,7 @@ import 'client_retry.dart';
 import 'codec_body.dart';
 import 'converters.dart';
 import 'endpoint_response.dart';
+import 'multipart_parts.dart';
 import 'problem_reader.dart';
 
 /// The context of each response body: a newer server can add fields, so the client ignores them.
@@ -35,7 +36,9 @@ extension EndpointClient<I> on Endpoint<I> {
   /// The `toRequest` function of the incoming contract gives the path, the query, the headers and the body. The
   /// body is encoded with [codec]. If you give no [codec], the body is encoded with the first codec of the client
   /// that can encode a media type of the `consumes` of the endpoint. If the endpoint has no `consumes`, any codec of
-  /// the client that can encode agrees. The [ifMatch],
+  /// the client that can encode agrees. If no codec agrees and the endpoint consumes `multipart/form-data`, the
+  /// body is a multipart body: a `DataFile` becomes a file part. A [codec] with the media type
+  /// `multipart/form-data` also gives a multipart body. The [ifMatch],
   /// [ifNoneMatch] and [accept] values become headers. If you give [fields], the request has `?fields=` with them,
   /// and the response has only these paths. If you give [excludeFields], `?fields=` also has each of them with a `-`
   /// before it, and the response has no such path. The endpoint must allow each path.
@@ -148,19 +151,33 @@ extension EndpointClient<I> on Endpoint<I> {
   }
 
   /// Gives the body of the [parts], encoded with the [codec], or with the codec of the [client] for the endpoint.
+  ///
+  /// If no codec of the client agrees and the endpoint consumes `multipart/form-data`, gives a multipart body.
   treble.Result<treble.RequestBody> _bodyOf(CadenceClient client, ClientRequestParts parts, cadence.Codec? codec) {
     if (parts.body == null) return const treble.Ok(treble.EmptyBody());
-    if (codec ?? _encoderOf(client) case final encoder?) return treble.Ok(CodecBody(parts.body, encoder));
+    if (codec ?? _encoderOf(client) case final encoder?) return _encodedWith(encoder, parts.body);
+    if (_accepted?.contains(cadence.MediaType.multipart.essence) ?? false) return multipartOf(parts.body);
     return treble.Err(treble.InvalidRequestFailure(_noEncoder));
   }
+
+  /// Gives the [body] encoded with the [codec]. A codec of `multipart/form-data` gives a multipart body.
+  static treble.Result<treble.RequestBody> _encodedWith(cadence.Codec codec, Object? body) =>
+      codec.mediaType.essence == cadence.MediaType.multipart.essence
+      ? multipartOf(body)
+      : treble.Ok(CodecBody(body, codec));
+
+  /// The media types of the `consumes` of the endpoint, as essences in lower case, or `null` if it has none.
+  Set<String>? get _accepted => switch (consumes) {
+    null => null,
+    final types => {for (final type in types) cadence.MediaType.tryParse(type)?.essence ?? type.toLowerCase()},
+  };
 
   /// Gives the first codec of the [client] that can encode a media type of the `consumes` of the endpoint.
   ///
   /// If the endpoint has no `consumes`, gives the first codec of the client that can encode.
   cadence.Codec? _encoderOf(CadenceClient client) {
-    final types = consumes;
-    if (types == null) return client.bodyCodec;
-    final accepted = {for (final type in types) cadence.MediaType.tryParse(type)?.essence ?? type.toLowerCase()};
+    final accepted = _accepted;
+    if (accepted == null) return client.bodyCodec;
     for (final codec in client.codecs) {
       if (codec.canEncode && accepted.contains(codec.mediaType.essence)) return codec;
     }

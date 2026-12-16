@@ -339,6 +339,51 @@ or a problem. Give it with `call(..., idempotencyKey:)`.
 | `backoff` | Exponential, from 200 milliseconds to 5 seconds |
 | `maxRetryAfter` | 10 seconds. A longer `Retry-After` goes back to the caller |
 
+## Uploads
+
+An endpoint that consumes `multipart/form-data` gets a multipart body when no codec of the client can encode another
+media type of its `consumes`. The client makes the parts from the body of `toRequest`:
+
+| Field of the body | Part |
+|---|---|
+| A `DataFile` with bytes | A file part, with the filename and the declared type of the file |
+| A list of `DataFile` | One file part for each file, with the same name |
+| A text, a number, a boolean, a timestamp, a decimal or bytes | A text part |
+| `null` | No part |
+| Another value, for example a map or a list of texts | A field of the part `json`, which `MultipartCodec` reads back |
+
+`MultipartCodec` on the server thus reads the same Data. A file with no filename gets the name of its field.
+
+<!-- sample: ../samples/lib/clients/upload.dart#upload -->
+```dart
+/// A photo of a note, as the client sends it.
+typedef NotePhoto = ({String noteId, List<int> bytes, String filename, String caption});
+
+/// The upload of a photo. The endpoint consumes `multipart/form-data`, so the client sends a multipart body.
+final uploadPhoto = Endpoint<NotePhoto>.put(
+  '/notes/:noteId/photo',
+  name: 'UploadNotePhoto',
+  incoming: RequestContract<NotePhoto>(
+    name: 'IncomingNotePhoto',
+    read: (r) => Fail(Issues.single(const Malformed('client only'))),
+    toRequest: (photo) => ClientRequestParts(
+      path: {'noteId': photo.noteId},
+      body: {
+        'photo': DataFile.bytes(photo.bytes, filename: photo.filename, declaredType: 'image/jpeg'),
+        'caption': photo.caption,
+      },
+    ),
+    body: .required,
+  ),
+  authentication: .none,
+  consumes: const {'multipart/form-data'},
+  responses: const {204: ResponseSpec.empty()},
+);
+
+/// Sends the [photo] through the [client]. The file is a file part, and the caption is a text part.
+Future<treble.Result<EndpointResponse>> sendPhoto(CadenceClient client, NotePhoto photo) => uploadPhoto(client, photo);
+```
+
 ## Tests
 
 `mkApp.wire` from the package `cadence_treble_test` sends each request of the client to an `MkApp`, with no
@@ -401,3 +446,4 @@ group('with answers of MkWire', () {
 
 - There is no `expectHandlesEveryStatus` and no `MkAnswer.timeout()` yet.
 - `ResponseMeta` has no typed `RateLimit` headers. Read them from `meta.headers`.
+- A multipart body cannot send a `DataFile.stream`. Read the file into bytes first.
