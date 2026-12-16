@@ -269,8 +269,8 @@ final app = MkApp.of(expectPass(buildMyNotesApp(MyNotesDeps.fake(notes: store)))
 The test app keeps these settings of the app: the routes, the versions, the authenticator, the codecs, the unit of
 work and its options (`workDefaults`, `commitWhen`), the policy of the idempotency keys, the effect routes, the
 options of the outbox relay, the jobs, the paging, the security, the languages, the interceptors, the rules of the
-rate limits, the feature flags, the operation store and the namespace. Thus such a setting that you add to the
-builder is also in the tests.
+rate limits, the feature flags, the operation store, the sockets and the namespace. Thus such a setting that you add
+to the builder is also in the tests.
 
 `MkApp.of` replaces these settings with the parts of a test:
 
@@ -282,7 +282,9 @@ builder is also in the tests.
 | The idempotency store, the outbox store and the job store | A fake store for each store that the routes need, or the store that you give |
 | `outgoing` | `fail` in strict mode |
 
-Give `work` to replace the unit of work, for example with a `FakeUnitOfWork`.
+Give `work` to replace the unit of work, for example with a `FakeUnitOfWork`. Give `sockets` to replace the sockets.
+An app with a socket endpoint builds with its sockets, and `app.send` serves its HTTP routes. To open a socket, use
+`MkSocket`.
 
 If the root `R` of the app is not its dependencies `D`, give `MkApp.of` an `unbound` function that makes a `D` from
 the root. The default is the `unbound` function of the app. The test app calls it one time, and uses the result as

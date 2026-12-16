@@ -2,7 +2,7 @@ part of 'mk_app.dart';
 
 /// Makes the app with `App.build`. [MkApp.new] and [MkApp.of] use this method.
 ///
-/// The [operations] function and the [unbound] function have the same meaning as in `App.build`.
+/// The [operations] function, the [unbound] function and the [sockets] have the same meaning as in `App.build`.
 MkApp<T> _make<T>({
   required List<Route<Object?, T>> routes,
   required T deps,
@@ -30,6 +30,7 @@ MkApp<T> _make<T>({
   required String namespace,
   required FlagSource? flags,
   required OperationStore Function(T deps)? operations,
+  required Sockets sockets,
   T Function(T root)? unbound,
 }) {
   final logs = MkLogger();
@@ -66,6 +67,7 @@ MkApp<T> _make<T>({
     namespace: namespace,
     flags: flags,
     operations: operations,
+    sockets: sockets,
   );
   return switch (built) {
     Pass(:final value) => MkApp._(
@@ -118,9 +120,9 @@ UnitOfWork<T, T>? _rootWork<R, T>(UnitOfWork<R, T>? work, _Roots<R> roots) => sw
 
 /// Gives the effect handling of the [app] for a test, with the [outbox] of the test.
 ///
-/// `App.build` added the relay job and the route of `EnqueueJob` with the stores of the app. The build of the test
-/// app adds them again with the stores of the test, so remove the route. The handler of the relay job keeps the
-/// options of the relay.
+/// `App.build` added the relay job, the route of `EnqueueJob` and the routes of the sockets with the stores of the
+/// app. The build of the test app adds them again with the stores of the test, so remove these routes. The handler
+/// of the relay job keeps the options of the relay.
 EffectHandling<T> _testEffects<R, T>(App<R, T> app, T deps, {required OutboxStore? outbox}) {
   final registry = app.jobRegistry;
   final hasJobs = registry.jobs.isNotEmpty;
@@ -129,17 +131,18 @@ EffectHandling<T> _testEffects<R, T>(App<R, T> app, T deps, {required OutboxStor
     _ => hasJobs ? null : const RelayJobOptions(),
   };
   return EffectHandling(
-    registry: hasJobs
-        ? EffectRegistry([
-            for (final route in app.effectRegistry.routes)
-              if (route.name != EnqueueJob.routeName) route,
-          ])
-        : app.effectRegistry,
+    registry: EffectRegistry([
+      for (final route in app.effectRegistry.routes)
+        if (!_builtInEffects.contains(route.name)) route,
+    ]),
     outbox: outbox == null ? null : (_) => outbox,
     relay: relay,
     maxEffects: app.maxEffects,
   );
 }
+
+/// The names of the effect routes that `App.build` adds.
+const _builtInEffects = {EnqueueJob.routeName, SocketSend.routeName, SocketClose.routeName};
 
 /// Gives the [registry] with no relay job. The build of the test app adds the relay job again.
 JobRegistry<T> _withoutRelay<T>(JobRegistry<T> registry) => registry.jobs.isEmpty

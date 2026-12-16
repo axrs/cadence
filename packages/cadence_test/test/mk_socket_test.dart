@@ -105,6 +105,40 @@ App<Object?, Object?> _built(Checked<App<Object?, Object?>> built) => switch (bu
 const _ada = {'authorization': 'Bearer tok_ada'};
 
 void main() {
+  group('MkApp of an app with a socket endpoint', () {
+    test('MkApp.of builds with the sockets of the app, and sends a request', () async {
+      final app = _app();
+      final test = MkApp.of(app);
+      expect(test.app.connections, same(app.connections));
+      expect(test.app.socketSender, same(app.socketSender));
+      final routes = [for (final route in test.app.effectRegistry.routes) route.name];
+      expect(routes.where((name) => name == SocketSend.routeName), hasLength(1));
+      expect(
+        await test.send(MkRequest.get('/rooms/lobby/chat').header('authorization', 'Bearer tok_ada')),
+        hasStatus(426),
+      );
+    });
+
+    test('MkApp.of takes other sockets in place of the sockets of the app', () {
+      final store = InMemoryConnectionStore();
+      final test = MkApp.of(
+        _app(),
+        sockets: Sockets(store: store, sender: LocalSockets()),
+      );
+      expect(test.app.connections, same(store));
+    });
+
+    test('MkApp.new builds with the sockets', () async {
+      final test = MkApp<Object?>(
+        routes: [Route.of(_chat, (deps) => const _ChatHandler())],
+        deps: null,
+        authenticator: const _BearerAuth(),
+        sockets: Sockets(store: InMemoryConnectionStore(), sender: LocalSockets()),
+      );
+      expect(await test.send(MkRequest.get('/rooms/lobby/chat')), hasStatus(401));
+    });
+  });
+
   group('MkSocket', () {
     test('opens a socket, and records the first message of onOpen', () async {
       final socket = await MkSocket.open(_app(), '/rooms/lobby/chat', headers: _ada);

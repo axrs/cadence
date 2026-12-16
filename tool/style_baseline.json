@@ -506,15 +506,15 @@
   },
   "packages/cadence_test/lib/src/mk_app.dart": {
     "MkApp.new": {
-      "function-length": 27
+      "function-length": 28
     },
     "MkApp.of": {
-      "function-length": 34
+      "function-length": 35
     }
   },
   "packages/cadence_test/lib/src/mk_app_of.dart": {
     "_make": {
-      "function-length": 49
+      "function-length": 50
     }
   },
   "packages/cadence_test/lib/src/mk_clock.dart": {

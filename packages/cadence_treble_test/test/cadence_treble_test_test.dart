@@ -76,6 +76,35 @@ final class _Create extends ActionHandler<IncomingCreate> {
   }
 }
 
+/// The messages of the socket of the test: text in each direction.
+const _texts = SocketMessages<String, String>(
+  incoming: Contract<String>(name: 'Text', schema: TextRule(), toData: _same),
+  outgoing: Contract<String>(name: 'Text', schema: TextRule(), toData: _same),
+);
+
+Object? _same(String text) => text;
+
+Checked<int> _readNothing(RequestReader r) => r.build(() => 0);
+
+const _live = Endpoint<int>.socket(
+  '/live',
+  name: 'Live',
+  incoming: RequestContract<int>(name: 'IncomingLive', read: _readNothing),
+  messages: _texts,
+  authentication: .none,
+);
+
+/// A socket that keeps each message and sends nothing.
+final class _Live extends SocketHandler<int, String, String> {
+  const _Live();
+
+  @override
+  Future<Checked<Map<String, Object?>>> onOpen(int incoming, RequestContext ctx) async => const Pass({});
+
+  @override
+  Future<Checked<void>> onMessage(String message, SocketContext ctx) async => Checked.ok;
+}
+
 void main() {
   late Map<String, String> names;
   late MkApp<Map<String, String>> app;
@@ -189,5 +218,22 @@ void main() {
         expect(problem.issues.single.kind, isA<Conflict>());
       },
     );
+  });
+
+  test('the wire of MkApp.of serves the HTTP routes of an app with a socket endpoint', () async {
+    final built = App.build<Map<String, String>, Map<String, String>>(
+      routes: [
+        const Route<IncomingProduct, Map<String, String>>.of(getProduct, _Get.new),
+        Route.of(_live, (_) => const _Live()),
+      ],
+      root: names,
+      sockets: Sockets(store: InMemoryConnectionStore(), sender: LocalSockets()),
+    );
+    final socketApp = MkApp.of(built.valueOrNull!);
+    final socketClient = CadenceClient(
+      api: treble.Api(base: Uri.parse('https://shop.test'), wire: socketApp.wire),
+    );
+    final answered = (await getProduct(socketClient, const IncomingProduct('prd_1'))).valueOrNull! as Answered<Object?>;
+    expect((answered.body as OutgoingProduct).name, 'Lamp');
   });
 }

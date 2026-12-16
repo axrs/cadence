@@ -81,6 +81,9 @@ final class MkApp<D> {
   ///
   /// The [namespace] goes to `App.build`. It takes the place of `cadence` in the codes of the framework in a
   /// problem. Thus a test of an app with the namespace `shop` expects `shop.not_found`.
+  ///
+  /// The [sockets] go to `App.build`. An app with a socket endpoint needs them to build. `MkApp` does not open a
+  /// socket: use the socket test kit for that.
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D deps,
@@ -108,6 +111,7 @@ final class MkApp<D> {
     String namespace = Problem.defaultNamespace,
     FlagSource? flags,
     OperationStore? operations,
+    Sockets sockets = const Sockets(),
   }) => _make(
     routes: routes,
     deps: deps,
@@ -135,6 +139,7 @@ final class MkApp<D> {
     namespace: namespace,
     flags: flags,
     operations: operations == null ? null : (_) => operations,
+    sockets: sockets,
   );
 
   MkApp._(
@@ -160,6 +165,7 @@ final class MkApp<D> {
   /// - the effect routes, the options of the outbox relay, the jobs and the options of their queues
   /// - the paging, the security, the outgoing policy, the languages and the namespace
   /// - the interceptors, the rules of the rate limits, the feature flags and the operation store
+  /// - the sockets: the store of the connections and the sender of the messages
   ///
   /// `MkApp.of` replaces these settings with the parts of a test, the same as [MkApp.new]:
   ///
@@ -174,8 +180,8 @@ final class MkApp<D> {
   /// `MethodPolicy` is a check of `App.build` only. The [app] passed the check, so the test app does not need it.
   ///
   /// Give [work] to replace the unit of work of the [app]. For example, give a `FakeUnitOfWork` in place of a work on
-  /// a database. Give [operations] to replace the operation store. The other parameters have the same meaning as in
-  /// [MkApp.new].
+  /// a database. Give [operations] to replace the operation store. Give [sockets] to replace the sockets. The other
+  /// parameters have the same meaning as in [MkApp.new].
   ///
   /// The root of the test app is its dependencies [deps]. If the root of the [app] is not a [T], give
   /// [unbound]. This function makes the dependencies from the root of the [app]. The default is the `unbound`
@@ -201,6 +207,7 @@ final class MkApp<D> {
     bool strict = true,
     IssueCoverage? coverage,
     OperationStore? operations,
+    Sockets? sockets,
   }) {
     final (:deps, :appWork, :interceptors, :appUnbound) = _testRootOf(app, unbound);
     final registry = app.jobRegistry;
@@ -235,6 +242,7 @@ final class MkApp<D> {
       namespace: app.namespace,
       flags: app.flags,
       operations: operations == null ? app.operationsBuilder : (_) => operations,
+      sockets: sockets ?? Sockets(store: app.connections, sender: app.socketSender),
     );
   }
 
