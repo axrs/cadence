@@ -140,7 +140,10 @@ typedef ApiKeyLookup<D> = Future<Checked<StoredApiKey?>> Function(String keyId, 
 /// The authenticator calls it inside the work of the request, with the deps of the request. On a database with one
 /// write connection, for example SQLite, write with the transaction of the deps. A write in a transaction of its own
 /// waits for the write connection, which a request that writes holds.
-typedef ApiKeyTouch<D> = Future<void> Function(String keyId, DateTime at, D deps);
+///
+/// Give a `Fail` if the write failed. The request continues, and the next request writes the time again. In a work
+/// that only reads, give `Pass` and do not write, or write in a transaction of your own.
+typedef ApiKeyTouch<D> = Future<Checked<void>> Function(String keyId, DateTime at, D deps);
 
 /// Authenticates a caller with an API key.
 ///
@@ -213,8 +216,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     if (stored == null) return _refuse('unknown_key');
     final now = clock.now();
     if (_refusal(stored, key, matches: matches, now: now) case final reason?) return _refuse(reason);
-    await _recordUse(deps, stored, now);
-    return Authenticated(_identityOf(stored));
+    return Authenticated(_identityOf(stored), warnings: await _recordUse(deps, stored, now));
   }
 
   /// Gives the identity of the [stored] key.
@@ -251,16 +253,18 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     return bearer.isEmpty ? null : (bearer.length == 1 ? bearer.single : '');
   }
 
-  /// Records the last use of the [stored] key at [now] with `touch`.
+  /// Records the last use of the [stored] key at [now] with `touch`. Gives the issues of a failed write, or `null`.
   ///
-  /// The design keeps the last use of a key. A key gets a maximum of one write for each `touchInterval`.
-  Future<void> _recordUse(D deps, StoredApiKey stored, DateTime now) async {
+  /// The design keeps the last use of a key. A key gets a maximum of one write for each `touchInterval`. The time
+  /// is kept only after the write passed, so the next request writes it again after a failure.
+  Future<Issues?> _recordUse(D deps, StoredApiKey stored, DateTime now) async {
     final write = touch;
-    if (write == null) return;
+    if (write == null) return null;
     final last = _touched[stored.keyId] ?? stored.lastUsedAt;
-    if (last != null && now.difference(last) < touchInterval) return;
-    _touched[stored.keyId] = now;
-    await write(stored.keyId, now, deps);
+    if (last != null && now.difference(last) < touchInterval) return null;
+    final written = await write(stored.keyId, now, deps);
+    if (written is Pass) _touched[stored.keyId] = now;
+    return written.issuesOrNull;
   }
 
   Refused _refuse(String reason) => .new(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);

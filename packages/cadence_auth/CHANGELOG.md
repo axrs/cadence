@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: note the last use of an API key only after its write; ApiKeyTouch gives Checked<void>
 - fix: keep the session when its touch fails
 - feature: let Sessions and SessionAuthenticator take their store from the deps, with withStore and storeOf
 - feature: rename each public parse that gives null to tryParse

@@ -116,6 +116,10 @@ Authenticator<ClubDeps> jwtOrApiKey(BearerJwtAuthenticator<ClubDeps> jwt, ApiKey
     AnyOf<ClubDeps>([jwt, ApiKeyAuthenticator<ClubDeps>(lookup: lookup, environment: 'live')]);
 ```
 
+Give `touch:` to keep the time of the last use of a key. It runs at most one time a minute for each key, with the
+deps of the request. If it gives a `Fail`, the request continues with a warning in the log, and the next request
+writes the time again.
+
 `Access` has more checks than scopes: `credentials` (the kinds of credential that can call), and `freshAuth` (the
 maximum age of the sign-in). `permissions` and `feature` are for the gates of the handler; see [permissions](permissions.md).
 

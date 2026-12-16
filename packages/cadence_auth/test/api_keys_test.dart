@@ -40,12 +40,16 @@ void main() {
     touches = [];
   });
 
-  ApiKeyAuthenticator<String> authenticator({String? environment}) => ApiKeyAuthenticator<String>(
-    lookup: (keyId, deps) async => Pass(store[keyId]),
-    touch: (keyId, at, deps) async => touches.add((keyId, at)),
-    environment: environment,
-    clock: clock,
-  );
+  ApiKeyAuthenticator<String> authenticator({String? environment, bool Function()? writes}) =>
+      ApiKeyAuthenticator<String>(
+        lookup: (keyId, deps) async => Pass(store[keyId]),
+        touch: (keyId, at, deps) async {
+          touches.add((keyId, at));
+          return (writes?.call() ?? true) ? Checked.ok : Fail(Issues.single(const Unavailable()));
+        },
+        environment: environment,
+        clock: clock,
+      );
 
   ApiKey add({String owner = 'acct_1', Set<String> scopes = const {}, DateTime? expiresAt}) {
     final issued = issuer.issue(owner: owner, scopes: scopes, expiresAt: expiresAt);
@@ -164,5 +168,17 @@ void main() {
     expect(touches, [(key.keyId, now)]);
     await auth.authenticate(request({'x-api-key': '$key'}), 'd');
     expect(touches.last, (key.keyId, now.add(const Duration(minutes: 1))));
+  });
+
+  test('a failed write keeps the identity, gives a warning, and the next request writes again', () async {
+    final key = add();
+    var writes = false;
+    final auth = authenticator(writes: () => writes);
+    final failed = await auth.authenticate(request({'x-api-key': '$key'}), 'd');
+    expect(failed, isA<Authenticated>().having((a) => a.warnings, 'warnings', isNotNull));
+    writes = true;
+    final passed = await auth.authenticate(request({'x-api-key': '$key'}), 'd');
+    expect(passed, isA<Authenticated>().having((a) => a.warnings, 'warnings', isNull));
+    expect(touches, [(key.keyId, now), (key.keyId, now)]);
   });
 }
