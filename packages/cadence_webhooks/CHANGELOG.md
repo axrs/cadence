@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: encode the data of outgoing webhooks with the JSON codec
 ## 0.8.0
 
 - feature: move the routes of OutgoingWebhooks to a webhookRoutes function

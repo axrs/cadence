@@ -46,19 +46,19 @@ final class WebhookEvent<E extends Object> {
   EffectRoute<D> _route<D>(Job<WebhookMessage, D> fanOut, JobStore Function(D deps) store) => EffectRoute.outbox(
     contract,
     name: type,
-    handle: (value, ctx, deps) async => switch (contract.encode(value)) {
+    handle: (value, ctx, deps) async => switch (contract.encode(value).andThen(StoredData.toText)) {
       Fail(:final issues) => Fail(issues),
-      Pass(value: final data) => await store(deps).enqueue(_queuedJob(fanOut, ctx, data)),
+      Pass(value: final text) => await store(deps).enqueue(_queuedJob(fanOut, ctx, text)),
     },
   );
 
-  /// Gives the job that sends the event [data] to the subscriptions with the [fanOut] job.
+  /// Gives the job that sends the JSON [text] of the event to the subscriptions with the [fanOut] job.
   ///
   /// The job has the id of the effect, and it is due at once.
-  QueuedJob _queuedJob<D>(Job<WebhookMessage, D> fanOut, EffectContext ctx, Object? data) => QueuedJob(
+  QueuedJob _queuedJob<D>(Job<WebhookMessage, D> fanOut, EffectContext ctx, String text) => QueuedJob(
     jobId: JobId(ctx.effectId),
     name: fanOut.name,
-    input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: jsonEncode(data))),
+    input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: text)),
     enqueuedAt: ctx.recordedAt,
     dueAt: ctx.recordedAt,
     queue: fanOut.queue.name,
@@ -279,8 +279,11 @@ List<EffectRoute<D>> webhookRoutes<D>(OutgoingWebhooks<D> webhooks, {required Jo
 extension WebhookEffects on Effects {
   /// Records a message of the [type] with the [data], for the subscriptions of the [webhooks].
   ///
-  /// The [data] must be Data: a `Map`, a `List`, a `String`, a number, a `bool` or `null`. Encode an event with its
-  /// contract first, for example `ProductChanged.contract.encode(event)`.
-  void webhook<D>(OutgoingWebhooks<D> webhooks, String type, Object? data) =>
-      enqueue(webhooks._fanOut, WebhookMessage(type: type, data: jsonEncode(data)));
+  /// The [data] must be Data, for example the result of `ProductChanged.contract.encode(event)`. The JSON codec of
+  /// cadence writes it, so a timestamp, bytes and a decimal become text, as in a JSON response. If the codec cannot
+  /// write the [data], the request fails with the issue of the codec when it settles.
+  void webhook<D>(OutgoingWebhooks<D> webhooks, String type, Object? data) => record(switch (StoredData.toText(data)) {
+    Pass(value: final text) => EnqueueJob.of(webhooks._fanOut, WebhookMessage(type: type, data: text)),
+    Fail(:final issues) => EnqueueJob.refused(webhooks._fanOut, issues),
+  });
 }

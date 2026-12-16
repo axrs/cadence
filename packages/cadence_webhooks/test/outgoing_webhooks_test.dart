@@ -33,6 +33,44 @@ const _changeProduct = Endpoint<void>(
 
 Checked<void> _readNothing(RequestReader r) => r.build(() {});
 
+const _sellProduct = Endpoint<void>(
+  name: 'SellProduct',
+  method: HttpMethod.post,
+  path: '/sales',
+  incoming: RequestContract<void>(name: 'IncomingSellProduct', read: _readNothing),
+  authentication: .none,
+  idempotency: Idempotency.notApplicable(reason: 'a test of the webhooks'),
+  responses: {204: ResponseSpec.empty()},
+);
+
+const _sellBadly = Endpoint<void>(
+  name: 'SellBadly',
+  method: HttpMethod.post,
+  path: '/bad-sales',
+  incoming: RequestContract<void>(name: 'IncomingSellBadly', read: _readNothing),
+  authentication: .none,
+  idempotency: Idempotency.notApplicable(reason: 'a test of the webhooks'),
+  responses: {204: ResponseSpec.empty()},
+);
+
+/// Records a webhook with a timestamp, bytes and a decimal, or with an infinite number that JSON cannot write.
+final class _SellProduct extends ActionHandler<void> {
+  const _SellProduct(this.webhooks, {this.writable = true});
+  final OutgoingWebhooks<_Deps> webhooks;
+  final bool writable;
+
+  @override
+  Future<Reply> handle(void incoming, RequestContext ctx) async {
+    ctx.effects.webhook(webhooks, 'product.sold', {
+      'soldAt': DataTimestamp(DateTime.utc(2026, 12, 13, 9, 30)),
+      'receipt': DataBytes([1, 2, 3]),
+      'price': DataDecimal(BigInt.from(1999), 2),
+      if (!writable) 'ratio': double.infinity,
+    });
+    return const Reply.noContent();
+  }
+}
+
 final class _ChangeProduct extends ActionHandler<void> {
   const _ChangeProduct(this.webhooks);
   final OutgoingWebhooks<_Deps> webhooks;
@@ -79,7 +117,7 @@ void main() {
   late MkApp<_Deps> app;
   late _Deps deps;
 
-  MkApp<_Deps> build({bool allowPrivate = false}) {
+  MkApp<_Deps> build({bool allowPrivate = false, bool strict = true}) {
     final webhooks = OutgoingWebhooks<_Deps>(
       subscriptions: (d) => d.store,
       deliveries: (d) => d.store,
@@ -96,10 +134,15 @@ void main() {
     );
     deps = _Deps(webhooks);
     return MkApp<_Deps>(
-      routes: [Route.of(_changeProduct, (d) => _ChangeProduct(d.webhooks))],
+      routes: [
+        Route.of(_changeProduct, (d) => _ChangeProduct(d.webhooks)),
+        Route.of(_sellProduct, (d) => _SellProduct(d.webhooks)),
+        Route.of(_sellBadly, (d) => _SellProduct(d.webhooks, writable: false)),
+      ],
       deps: deps,
       jobs: Jobs(registry: JobRegistry(webhookJobs(webhooks))),
       clock: clock,
+      strict: strict,
     );
   }
 
@@ -140,6 +183,29 @@ void main() {
     test('the log of the subscription has the delivered attempt', () async {
       final log = (await deps.store.attempts(const SubscriptionId('sub_1'))).valueOrNull!;
       expect(log.map((a) => (a.outcome, a.status, a.attempt)), [(AttemptOutcome.delivered, 204, 1)]);
+    });
+  });
+
+  group('the data of a message', () {
+    setUp(() => deps.store.save(_subscription('sub_1', 'a.example.com', types: const {'*'})));
+
+    test('is written with the JSON codec, so a timestamp, bytes and a decimal become text', () async {
+      expect(await app.send(MkRequest.post('/sales')), hasStatus(204));
+      await app.jobs.runUntilSettled();
+      expect((jsonDecode(sent.single.body) as Map)['data'], {
+        'soldAt': '2026-12-13T09:30:00.000Z',
+        'receipt': 'AQID',
+        'price': '19.99',
+      });
+    });
+
+    test('that JSON cannot write fails the request, and sends nothing', () async {
+      // The 500 is the response that the test checks, so strict mode is off.
+      app = build(strict: false);
+      await deps.store.save(_subscription('sub_1', 'a.example.com', types: const {'*'}));
+      expect(await app.send(MkRequest.post('/bad-sales')), hasStatus(500));
+      await app.jobs.runUntilSettled();
+      expect(sent, isEmpty);
     });
   });
 

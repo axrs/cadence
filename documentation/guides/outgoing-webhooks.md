@@ -89,6 +89,10 @@ Then:
    attempts, with a wait from 30 seconds to 12 hours.
 4. If a subscription has no delivery for 5 days (`disableAfter`), the job disables it and calls `onDisabled`.
 
+The JSON codec of cadence writes the data of each message, as it writes a JSON response. Thus a timestamp, bytes
+and a decimal become text. If the codec cannot write a value, for example an infinite number, the request fails
+with `500` when it settles, and no message goes out.
+
 ## Events with a contract
 
 `ctx.effects.webhook` takes Data, so no tool can show its events. Declare each event with a `WebhookEvent`: its

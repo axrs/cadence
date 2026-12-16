@@ -37,6 +37,13 @@ final class EnqueueJob {
     operation: operation,
   );
 
+  /// Makes the effect for [job] with an input that a step before the effect refused with the [issues].
+  ///
+  /// Use it if the input of the job cannot be made, for example if the JSON codec cannot write a value of it. The
+  /// request fails with the [issues] when it settles, as for an input that does not obey the contract of the job.
+  static EnqueueJob refused(Job<Object?, Object?> job, Issues issues) =>
+      ._(job.name, Fail(issues), delay: .zero, dedupeKey: null);
+
   /// The name of the job.
   final String job;
 

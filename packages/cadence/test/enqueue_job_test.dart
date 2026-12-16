@@ -114,6 +114,12 @@ void main() {
     );
   });
 
+  test('a refused effect keeps the name of the job and the issues', () {
+    final issues = Issues.single(const Malformed('input'));
+    final effect = EnqueueJob.refused(thumbnails, issues);
+    expect((effect.job, effect.input.issuesOrNull, effect.delay), ('GenerateThumbnails', issues, Duration.zero));
+  });
+
   test('a commit stores the jobs in the outbox, and not yet in the job store', () async {
     final handled = await post('1', afterResponse: false);
     expect(handled.response.status, 204);
