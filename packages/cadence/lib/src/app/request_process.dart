@@ -262,6 +262,24 @@ final class _Process<R, D> {
     return Handled(const RawResponse(status: 204), trace.finish(status: 204, terminalNode: .handle));
   }
 
+  /// Gives the [stored] response with the types of its Data, for example a timestamp, bytes and a decimal (D153).
+  ///
+  /// A store keeps the Data as JSON text, so it gives texts back. The contract of the stored status reads them again.
+  /// If the contract does not read them, for example after a change of the contract, the replay sends them as they
+  /// are, and the trace has the note `idempotency.replay_types`.
+  StoredResponse _typed(StoredResponse stored) {
+    final spec = endpoint.responses[stored.status];
+    final contract = spec == null || !spec.isByVersion ? spec?.contract : spec.contractFor(exchange.version);
+    if (contract == null || stored.data == null) return stored;
+    switch (contract.parse(stored.data)) {
+      case Pass(:final value):
+        return stored.withData(contract.dataOf(value));
+      case Fail():
+        trace.note('idempotency.replay_types', 'stored');
+        return stored;
+    }
+  }
+
   /// Claims the idempotency key of the request. Gives the stored response of a key that the store already has.
   Future<Handled?> _claimHalt() async {
     final version = '${exchange.version}';
@@ -275,7 +293,7 @@ final class _Process<R, D> {
       case (final issues?, _, _):
         return _retryWhenInProgress(gate.halt(.checkIdempotency, .fail, issues), issues);
       case (_, final stored?, _):
-        return app._replay(request, trace, stored, accept: accept);
+        return app._replay(request, trace, _typed(stored), accept: accept);
       case (_, _, final fresh):
         claim = fresh;
         if (fresh != null) claimed?.call(fresh);

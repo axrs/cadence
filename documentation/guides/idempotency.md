@@ -205,6 +205,9 @@ void main() {
 ## Limits
 
 - A replay does not record the effects again, because the handler does not run.
+- The store keeps the Data of the response as JSON text. A replay reads it again with the contract of the status, so
+  a timestamp, bytes and a decimal keep their types in CBOR. If the contract changed and does not read the stored
+  Data, the replay sends it as it is, and the trace has the note `idempotency.replay_types`.
 - The engine keeps only the status, the data, and the headers `location`, `etag`, `last-modified`, `api-version`,
   `content-location` and the headers of the response contract.
 - A retry after the retention runs as a new request. A client must not retry for longer than the retention.

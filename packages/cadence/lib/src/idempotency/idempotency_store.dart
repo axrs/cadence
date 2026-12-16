@@ -77,6 +77,10 @@ final class StoredResponse {
     _ => headers,
   };
 
+  /// Gives a copy of this response with the [data].
+  StoredResponse withData(Object? data) =>
+      StoredResponse(status: status, headers: headers, data: data, contract: contract);
+
   @override
   String toString() => 'StoredResponse($status, ${contract ?? 'no contract'})';
 }

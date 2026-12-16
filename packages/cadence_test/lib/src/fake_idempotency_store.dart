@@ -80,8 +80,12 @@ final class FakeIdempotencyStore implements IdempotencyStore {
     if (entry == null || entry.response != null || !_live(entry)) {
       return Fail(Issues.single(NotFound('idempotency claim', id: key.key)));
     }
+    // Keep the Data as JSON text, as the real stores do. Then a replay in a test has the texts that a real replay
+    // reads again with the contract.
+    final text = StoredData.toText(response.data);
+    if (text case Fail(:final issues)) return Fail(issues);
     entry
-      ..response = response
+      ..response = response.withData(StoredData.fromText(text.valueOrNull))
       ..until = _clock.now().add(retention);
     _log.add('complete ${key.key} ${response.status}');
     return Checked.ok;
