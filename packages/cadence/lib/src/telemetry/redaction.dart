@@ -14,15 +14,18 @@ import '../trace/decision_trace.dart';
 /// The pass does these changes:
 ///
 /// * A received value from a cookie becomes `Redacted`.
-/// * A received value from a header in [headers], or a header that a matcher of [headerMatchers] finds, becomes
-///   `Redacted`. The name of the header stays.
-/// * A received value from a query parameter in [queryParams], or a parameter that a matcher of
+/// * A received value from a header in [headers] or [extraHeaders], or a header that a matcher of [headerMatchers]
+///   finds, becomes `Redacted`. The name of the header stays.
+/// * A received value from a query parameter in [queryParams] or [extraQueryParams], or a parameter that a matcher of
 ///   [queryParamMatchers] finds, becomes `Redacted`.
 /// * A text longer than [maxValueLength] characters is cut. It ends with `…` and the length of the original text.
 ///
 /// A field of a `SensitiveField` does not keep its received value, so its issues are already redacted.
 final class Redaction {
-  /// Makes the standard rule. You can add names to [headers] and [queryParams], or change [maxValueLength].
+  /// Makes the standard rule.
+  ///
+  /// To add names to the standard names, give them in [extraHeaders] and [extraQueryParams]. Do not give [headers] or
+  /// [queryParams] for this: they replace the standard names, so `authorization` and `cookie` are then not redacted.
   ///
   /// To redact a family of names, give a [NameMatcher] in [headerMatchers] or [queryParamMatchers]:
   ///
@@ -35,6 +38,8 @@ final class Redaction {
   const Redaction.standard({
     this.headers = standardHeaders,
     this.queryParams = standardQueryParams,
+    this.extraHeaders = const {},
+    this.extraQueryParams = const {},
     this.headerMatchers = const [],
     this.queryParamMatchers = const [],
     this.maxValueLength = 256,
@@ -59,10 +64,26 @@ final class Redaction {
   static const standardQueryParams = {'token', 'code', 'signature', 'key'};
 
   /// The names of the headers whose values the pass redacts. The names are in lowercase.
+  ///
+  /// The default is [standardHeaders]. A value that you give replaces the standard names.
   final Set<String> headers;
 
   /// The names of the query parameters whose values the pass redacts.
+  ///
+  /// The default is [standardQueryParams]. A value that you give replaces the standard names.
   final Set<String> queryParams;
+
+  /// The names of the headers whose values the pass redacts, in addition to [headers]. The names are in lowercase.
+  final Set<String> extraHeaders;
+
+  /// The names of the query parameters whose values the pass redacts, in addition to [queryParams].
+  final Set<String> extraQueryParams;
+
+  /// Each header name that the pass redacts: [headers] and [extraHeaders].
+  Set<String> get allHeaders => {...headers, ...extraHeaders};
+
+  /// Each query parameter name that the pass redacts: [queryParams] and [extraQueryParams].
+  Set<String> get allQueryParams => {...queryParams, ...extraQueryParams};
 
   /// The matchers of the headers whose values the pass redacts, in addition to [headers].
   final List<NameMatcher> headerMatchers;
@@ -77,13 +98,16 @@ final class Redaction {
   bool redactsHeader(String name) {
     final lower = name.toLowerCase();
     return headers.contains(lower) ||
+        extraHeaders.contains(lower) ||
         (headers.contains(DebugHeader.name) && lower.endsWith('-debug')) ||
         headerMatchers.any((matcher) => matcher.matches(lower));
   }
 
   /// Gives `true` if the pass redacts the value of the query parameter [name].
   bool redactsQueryParam(String name) =>
-      queryParams.contains(name) || queryParamMatchers.any((matcher) => matcher.matches(name));
+      queryParams.contains(name) ||
+      extraQueryParams.contains(name) ||
+      queryParamMatchers.any((matcher) => matcher.matches(name));
 
   /// The maximum number of characters of a text. A longer text is cut.
   final int maxValueLength;
@@ -98,6 +122,8 @@ final class Redaction {
   Redaction withNamespace(String namespace) => .standard(
     headers: headers,
     queryParams: queryParams,
+    extraHeaders: extraHeaders,
+    extraQueryParams: extraQueryParams,
     headerMatchers: headerMatchers,
     queryParamMatchers: queryParamMatchers,
     maxValueLength: maxValueLength,

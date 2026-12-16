@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- feature: add extraHeaders and extraQueryParams to Redaction.standard
 - feature: add EnqueueJob.refused, for an input of a job that a step before the effect refused
 - fix: encode socket messages with the JSON codec, so a timestamp, bytes and a decimal arrive
 - fix: keep the connection of a socket when onOpen records an effect

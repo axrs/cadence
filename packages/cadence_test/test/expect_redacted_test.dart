@@ -83,7 +83,7 @@ final class _LeakyPrefix extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     for (final MapEntry(:key, :value) in ctx.headers.entries) {
-      if (key.startsWith('x-secret-')) ctx.note(key, value);
+      if (key.startsWith('x-secret-') || key == 'x-shop-token') ctx.note(key, value);
     }
     return const Reply.noContent();
   }
@@ -140,6 +140,25 @@ void main() {
           (failure) => failure.message,
           'message',
           contains('GetProfile: the trace has ${redactionCanary}header-x-secret-canary'),
+        ),
+      ),
+    );
+  });
+
+  test('the check sends a canary in each extra header of the redaction, and finds its leak', () async {
+    final app = MkApp(
+      routes: [Route.of(profile, (_) => const _LeakyPrefix())],
+      deps: 'deps',
+      authenticator: MkAuthenticator<String>.as('sam'),
+      observability: const Observability(redaction: Redaction.standard(extraHeaders: {'x-shop-token'})),
+    );
+    await expectLater(
+      expectRedacted(app),
+      throwsA(
+        isA<TestFailure>().having(
+          (failure) => failure.message,
+          'message',
+          contains('GetProfile: the trace has ${redactionCanary}header-x-shop-token'),
         ),
       ),
     );

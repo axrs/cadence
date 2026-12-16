@@ -64,6 +64,29 @@ void main() {
     });
   });
 
+  group('the extra names', () {
+    const extra = Redaction.standard(extraHeaders: {'x-shop-token'}, extraQueryParams: {'access_token'});
+
+    test('add to the standard names, and keep them', () {
+      expect(
+        [extra.redactsHeader('X-Shop-Token'), extra.redactsHeader('authorization'), extra.redactsHeader('cookie')],
+        [true, true, true],
+      );
+      expect([extra.redactsQueryParam('access_token'), extra.redactsQueryParam('token')], [true, true]);
+      expect(extra.allHeaders, containsAll(['x-shop-token', ...Redaction.standardHeaders]));
+    });
+
+    test('headers: replaces the standard names', () {
+      const replaced = Redaction.standard(headers: {'x-shop-token'});
+      expect([replaced.redactsHeader('x-shop-token'), replaced.redactsHeader('authorization')], [true, false]);
+    });
+
+    test('a rule with a namespace keeps the extra names', () {
+      final shop = extra.withNamespace('shop');
+      expect([...shop.extraHeaders, ...shop.extraQueryParams], ['x-shop-token', 'access_token']);
+    });
+  });
+
   group('Redaction.namespace', () {
     final issues = Issues.of(Issue(const NotFound('note', id: 'nte_1')));
 

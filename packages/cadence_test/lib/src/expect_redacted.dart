@@ -90,14 +90,14 @@ Iterable<String> _leaksIn(String name, Map<String, String> sinks) => [
 MkRequest _request(Endpoint<Object?> endpoint, Redaction redaction, {required bool credentials}) {
   final path = endpoint.path.replaceAllMapped(RegExp(r':(\w+)'), (match) => 'x');
   final query = [
-    for (final name in {...redaction.queryParams, ..._samples(redaction.queryParamMatchers)})
+    for (final name in {...redaction.allQueryParams, ..._samples(redaction.queryParamMatchers)})
       '${Uri.encodeQueryComponent(name)}=${redactionCanary}query-${Uri.encodeQueryComponent(name)}',
   ].join('&');
   final body = endpoint.incoming.body == .none
       ? null
       : (_sensitive(endpoint.incoming.describe().children['body']) ?? const <String, Object?>{});
   var request = MkRequest(endpoint.method, query.isEmpty ? path : '$path?$query', data: body);
-  for (final name in {...redaction.headers, ..._samples(redaction.headerMatchers)}) {
+  for (final name in {...redaction.allHeaders, ..._samples(redaction.headerMatchers)}) {
     if (name == 'cookie' || (!credentials && name == 'authorization')) continue;
     request = request.header(name, '${redactionCanary}header-$name');
   }

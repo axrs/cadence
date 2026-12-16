@@ -381,8 +381,9 @@ full name, so `access_token`, `id_token`, `api_key`, `client_secret` and `passwo
 on such a parameter puts its value in the logs and the traces.
 
 > **Warning:** Add the name of each query parameter of the app that holds a secret:
-> `Redaction.standard(queryParams: {...Redaction.standardQueryParams, 'access_token', 'api_key'})`. Better, do not
-> put a secret in a query: a URL goes into the logs of proxies and into the history of a browser.
+> `Redaction.standard(extraQueryParams: {'access_token', 'api_key'})`. Do not give `queryParams:` or `headers:` for
+> this: they replace the standard names. Better, do not put a secret in a query: a URL goes into the logs of
+> proxies and into the history of a browser.
 
 To remove a family of names, give a `NameMatcher`. `NameMatcher.exact`, `.prefix` and `.suffix` compare the name
 with no attention to case, and `NameMatcher.custom` calls a function of yours:
