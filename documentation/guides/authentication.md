@@ -247,13 +247,14 @@ final class SignOutHandler extends ActionHandler<void> {
 | `SqliteSessionStore(database)` | `cadence_sqlite` | `lib/sql/sqlite/cadence_sessions.sql` |
 | `DynamoSessionStore(client:, table:)` | `cadence_aws` | `DynamoSessionStore.tableDefinition`, with the TTL of `DynamoSessionStore.timeToLive` |
 
-Each store keeps only the hash of the id, calls its database outside the work of the request, and passes
-`runSessionStoreConformance`.
+Each store keeps only the hash of the id, and passes `runSessionStoreConformance`. With no transaction, a store calls
+its database outside the work of the request.
 
 The authenticator and the handlers run inside the work of the request. To write the sessions in the transaction of
 the request, give the deps of each request a copy from `sessions.withStore(store)` in `bind`, with a store of the
 transaction. Then make the authenticator with `sessions.authenticator(storeOf: (deps) => deps.sessions.store)`, so
-that it reads and touches the session in the same store.
+that it reads and touches the session in the same store. On SQLite, do this in each app that writes: see
+[Browser sessions](../runtimes/sqlite.md#browser-sessions).
 
 The identity of a session has the subject of the session, the kind `user`, `authenticatedAt` at the sign-in, and
 `sessionData`. A request with no cookie, with an id that is not correct, or with a session that ended is

@@ -2,6 +2,8 @@
 
 ## 1.0.0
 
+- fix: write SQLite sessions inside the transaction of the request, with SqliteSessionStore(database, tx: tx)
+
 ## 0.5.0
 
 - feature: wrap the hash of a session in a value type

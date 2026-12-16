@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_doc_samples/runtimes/sqlite/portal_sessions.dart';
 import 'package:cadence_doc_samples/runtimes/sqlite/shop_deps.dart';
 import 'package:cadence_sqlite/cadence_sqlite.dart';
 import 'package:test/test.dart';
@@ -19,6 +20,24 @@ void main() {
     final opened = await openShop('${dir.path}/shop.db', const []);
     expect(opened.isPass, isTrue);
     await opened.valueOrNull?.root.database.close();
+  });
+
+  test('buildPortal gives each request that writes the sessions in its transaction', () async {
+    final database = (await SqliteDatabase.open('${dir.path}/portal.db')).valueOrNull!;
+    addTearDown(database.close);
+    await database.writer.script(File('$kTables/cadence_sessions.sql').readAsStringSync());
+    final app = buildPortal(database, const []).valueOrNull!;
+    final work = (await app.work!.begin(
+      app.root,
+      requestId: 'req_1',
+      options: const WorkOptions(readOnly: false),
+    )).valueOrNull!;
+    final started = await work.deps.sessions.start('usr_1');
+    expect(started.isPass, isTrue);
+    expect('${work.deps.sessions.store}', contains('in the transaction'));
+    expect((await work.commit()).isPass, isTrue);
+    final found = await app.root.sessions.store.find(started.valueOrNull!.session.hash, now: DateTime.now());
+    expect(found.valueOrNull?.subject, 'usr_1');
   });
 
   test('a work that writes adds an outbox entry in its transaction', () async {

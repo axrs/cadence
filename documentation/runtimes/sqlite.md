@@ -111,6 +111,44 @@ migration to a table that a later `cadence_sessions.sql` or `cadence_idempotency
 `cadence create my_notes --db sqlite` writes a starter with this setup, its table in `migrations/`, and tests that
 make a new SQLite file (see [the project layout](../getting-started/project-layout.md#a-database-with-flyway)).
 
+## Browser sessions
+
+SQLite has one write connection. A request that writes holds it until its work ends. The authenticator and the
+handlers run inside that work, so a `SqliteSessionStore` with no transaction waits for the connection: a sign-in, a
+sign-out, or the touch of a session after `touchInterval` gives `503` after `queueTimeout`. Give the sessions of each
+request the transaction of the request:
+
+<!-- sample: lib/runtimes/sqlite/portal_sessions.dart#sessions -->
+```dart
+/// The root of the portal: the database, and the sessions on the database.
+typedef PortalRoot = ({SqliteDatabase database, Sessions sessions});
+
+/// The dependencies of a request: the sessions in the transaction of the request, and the transaction.
+typedef PortalDeps = ({Sessions sessions, SqliteTx? tx});
+
+/// Builds the portal on the SQLite [database].
+///
+/// The sessions of each request, and the authenticator, use the transaction of the request. Thus a sign-in, a
+/// sign-out and a touch do not wait for the write connection that the request holds.
+Checked<App<PortalRoot, PortalDeps>> buildPortal(SqliteDatabase database, List<Route<Object?, PortalDeps>> routes) {
+  final sessions = Sessions(store: SqliteSessionStore(database));
+  return App.build(
+    routes: routes,
+    root: (database: database, sessions: sessions),
+    authenticator: sessions.authenticator(storeOf: (deps) => deps.sessions.store),
+    work: SqliteUnitOfWork(
+      database: (root) => root.database,
+      bind: (root, tx, work) => (sessions: root.sessions.withStore(SqliteSessionStore(root.database, tx: tx)), tx: tx),
+      unbound: (root) => (sessions: root.sessions, tx: null),
+    ),
+  );
+}
+```
+
+A request that only reads holds no write connection. There, the store writes the touch in a transaction of its own. If
+a request rolls back, its writes of sessions roll back too: a sign-in leaves no session, and a touch is lost, which
+does no harm.
+
 ## How a request runs
 
 `SqliteDatabase.open` opens one write connection and two read connections, each on its own isolate. A statement

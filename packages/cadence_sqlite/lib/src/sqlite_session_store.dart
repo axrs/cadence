@@ -10,24 +10,29 @@ import 'sqlite_tx.dart';
 
 /// A [SessionStore] on the table `cadence_sessions`.
 ///
-/// Each write is one statement in a transaction of its own, not in the transaction of the request. The authenticator
-/// and the sign-in run inside the work of the request, but the store does not get the transaction of the work. The
-/// writes of SQLite go one after the other, so a rotation is atomic. A read uses a read connection and does not wait
-/// for a write.
+/// If you give a [tx] that writes, each statement runs in that transaction. Give the transaction of the request in
+/// `bind` of `SqliteUnitOfWork`, with `Sessions.withStore` and `SessionAuthenticator.storeOf`. Then a sign-in, a
+/// sign-out and a touch use the write connection that the request holds. A rollback of the request also removes its
+/// writes of sessions.
 ///
-/// Do not write a session in a route that writes with `SqliteUnitOfWork`. The work of the route holds the only write
-/// connection, so the write of the session waits [queueTimeout] and gives `Unavailable`. A sign-in, a sign-out, and
-/// the touch of `SessionAuthenticator` after `touchInterval` are writes.
+/// If you do not give a [tx], or the [tx] only reads, each write is one statement in a transaction of its own. Then
+/// the write waits for the write connection. Do not use such a store in a work that writes: the work holds the only
+/// write connection, so the write waits [queueTimeout] and gives `Unavailable`. A read uses a read connection.
 ///
 /// Make the table with the file `lib/sql/sqlite/cadence_sessions.sql` of this package. Remove the sessions that
 /// ended with `purge` in a scheduled job. The table keeps each time in microseconds since 1970 in UTC. If the table
 /// came from version 0.3.0 or earlier, apply `lib/sql/sqlite/cadence_sessions_microseconds.sql` one time.
 final class SqliteSessionStore implements SessionStore {
-  /// Makes the store on the [database]. A write waits a maximum of [queueTimeout] for the write connection.
-  const SqliteSessionStore(this.database, {this.queueTimeout = const Duration(seconds: 5)});
+  /// Makes the store on the [database], in the transaction [tx] if you give one.
+  ///
+  /// A write outside [tx] waits a maximum of [queueTimeout] for the write connection.
+  const SqliteSessionStore(this.database, {this.tx, this.queueTimeout = const Duration(seconds: 5)});
 
   /// The database.
   final SqliteDatabase database;
+
+  /// The transaction of the request, or `null`. The store uses it only if it writes and is open.
+  final SqliteTx? tx;
 
   /// The longest time that a write waits for the write connection.
   final Duration queueTimeout;
@@ -87,8 +92,10 @@ RETURNING $_columns''';
   }
 
   @override
-  Future<Checked<Session?>> find(SessionHash hash, {required DateTime now}) async =>
-      (await database.read(_find, parameters: [hash, _us(now)])).map(_sessionOf);
+  Future<Checked<Session?>> find(SessionHash hash, {required DateTime now}) async => switch (_open) {
+    final tx? => (await tx.execute(_find, parameters: [hash, _us(now)])).map(_sessionOf),
+    null => (await database.read(_find, parameters: [hash, _us(now)])).map(_sessionOf),
+  };
 
   @override
   Future<Checked<bool>> touch(SessionHash hash, {required DateTime now}) async =>
@@ -120,8 +127,21 @@ RETURNING $_columns''';
   Future<Checked<int>> purge({required DateTime now}) async =>
       (await _write(_purge, [_us(now)])).map((result) => result.updatedRows);
 
+  /// The [tx], if it writes and is open. Else `null`.
+  SqliteTx? get _open => switch (tx) {
+    final tx? when tx.writes && !tx.closed => tx,
+    _ => null,
+  };
+
+  /// Runs one [sql] statement in the open [tx]. If there is no open [tx], runs it in a transaction of its own, and
+  /// commits it. This method does not throw.
+  Future<Checked<SqliteResult>> _write(String sql, List<Object?> parameters) async => switch (_open) {
+    final tx? => tx.execute(sql, parameters: parameters),
+    null => _writeAlone(sql, parameters),
+  };
+
   /// Runs one [sql] statement in a transaction of its own, and commits it. This method does not throw.
-  Future<Checked<SqliteResult>> _write(String sql, List<Object?> parameters) async {
+  Future<Checked<SqliteResult>> _writeAlone(String sql, List<Object?> parameters) async {
     final SqliteTx tx;
     switch (await SqliteTx.begin(database, const WorkOptions(readOnly: false), queueTimeout: queueTimeout)) {
       case Fail(:final issues):
@@ -154,5 +174,5 @@ RETURNING $_columns''';
   };
 
   @override
-  String toString() => 'SqliteSessionStore(${database.path})';
+  String toString() => 'SqliteSessionStore(${database.path}${_open == null ? '' : ', in the transaction'})';
 }

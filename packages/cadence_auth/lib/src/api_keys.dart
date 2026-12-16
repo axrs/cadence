@@ -135,7 +135,11 @@ final class ApiKeyIssuer {
 /// Finds the stored key with the [keyId], or `Pass(null)` if there is no such key.
 typedef ApiKeyLookup<D> = Future<Checked<StoredApiKey?>> Function(String keyId, D deps);
 
-/// Writes the time of the last use of a key. The app writes it outside the unit of work of the request.
+/// Writes the time of the last use of a key.
+///
+/// The authenticator calls it inside the work of the request, with the deps of the request. On a database with one
+/// write connection, for example SQLite, write with the transaction of the deps. A write in a transaction of its own
+/// waits for the write connection, which a request that writes holds.
 typedef ApiKeyTouch<D> = Future<void> Function(String keyId, DateTime at, D deps);
 
 /// Authenticates a caller with an API key.

@@ -15,5 +15,6 @@ dependencies:
   sqlite3: ^3.9.3
 
 dev_dependencies:
+  cadence_auth: ^1.0.0
   cadence_test: ^1.0.0
   test: ^1.31.1
