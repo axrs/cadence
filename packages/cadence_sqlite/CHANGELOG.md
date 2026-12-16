@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: skip the touch of a session in a work that only reads
 - fix: write SQLite sessions inside the transaction of the request, with SqliteSessionStore(database, tx: tx)
 
 ## 0.5.0

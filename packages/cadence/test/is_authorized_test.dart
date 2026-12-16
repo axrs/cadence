@@ -193,6 +193,18 @@ void main() {
       );
     });
 
+    test('an identity with warnings passes, and the trace has their codes', () async {
+      final warned = FakeAuthenticator(
+        Authenticated(identity(), warnings: Issues.single(const Unavailable())),
+      );
+      final handled = await app(warned).handle(get('/required'));
+      expect(handled.response.status, 204);
+      expect(
+        handled.trace.steps.whereType<NoteRecorded>().where((note) => note.key == 'auth.warning').map((n) => n.value),
+        ['cadence.unavailable'],
+      );
+    });
+
     test('a 403 has no challenge', () async {
       final refused = FakeAuthenticator(
         Refused(Issues.single(const IdentityUnresolvable()), challenges: const ['Bearer realm="shop"']),

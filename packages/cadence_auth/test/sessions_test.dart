@@ -257,13 +257,15 @@ void main() {
       expect(await authenticator.authenticate(withCookie(started.id), store), isA<Anonymous>());
     });
 
-    test('if the touch fails, the authenticator refuses the request', () async {
+    test('if the touch fails, the authenticator keeps the session, with the issues as warnings', () async {
       final started = (await sessions.withStore(other).start('usr_1')).valueOrNull!;
       final authenticator = sessions.authenticator<SessionStore>(storeOf: (deps) => deps);
       final noTouch = _NoTouchStore(other);
       expect(await authenticator.authenticate(withCookie(started.id), noTouch), isA<Authenticated>());
       clock.advance(const Duration(minutes: 2));
-      expect(await authenticator.authenticate(withCookie(started.id), noTouch), isA<Refused>());
+      final outcome = await authenticator.authenticate(withCookie(started.id), noTouch);
+      expect(outcome, isA<Authenticated>().having((a) => a.warnings, 'warnings', isNotNull));
+      expect((outcome as Authenticated).identity.subject, 'usr_1');
     });
   });
 }

@@ -70,8 +70,8 @@ extension _AccessSteps<R, D> on App<R, D> {
       case Anonymous():
         trace.visit(.isAuthorized, .pass);
         return (const Pass<Identity?>(null), const <String>[]);
-      case Authenticated(:final identity):
-        return _checkAccess(endpoint, trace, identity);
+      case Authenticated():
+        return _authenticated(request, trace, outcome, endpoint: endpoint);
     }
   }
 
@@ -106,6 +106,33 @@ extension _AccessSteps<R, D> on App<R, D> {
       'The stream ended with a problem item.',
       fields: {
         'issues': [for (final issue in issues) '$issue'],
+      },
+    );
+  }
+
+  /// Writes the warnings of the [outcome] to the log, if there are some. Then checks the access of its identity.
+  (Checked<Identity?>, List<String>) _authenticated(
+    RawRequest request,
+    TraceRecorder trace,
+    Authenticated outcome, {
+    required Endpoint<Object?> endpoint,
+  }) {
+    if (outcome.warnings case final warnings?) _logAuthWarnings(request, trace, warnings, endpoint: endpoint);
+    return _checkAccess(endpoint, trace, outcome.identity);
+  }
+
+  /// Writes the [warnings] of an authentication that passed to the log, and notes their codes in the [trace].
+  void _logAuthWarnings(
+    RawRequest request,
+    TraceRecorder trace,
+    Issues warnings, {
+    required Endpoint<Object?> endpoint,
+  }) {
+    trace.note('auth.warning', [for (final issue in warnings) issue.code].join(','));
+    _requestLogger(request, endpoint: endpoint).warn(
+      'The authentication passed with a failure.',
+      fields: {
+        'issues': [for (final issue in warnings) '$issue'],
       },
     );
   }

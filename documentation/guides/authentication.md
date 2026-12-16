@@ -262,7 +262,8 @@ The identity of a session has the subject of the session, the kind `user`, `auth
 `sessionData`. A request with no cookie, with an id that is not correct, or with a session that ended is
 anonymous: a browser sends an old cookie with each request, so an old cookie does not refuse a public page. An
 endpoint with `Authentication.required` gives `401`. `SessionAuthenticator` writes the time of the last use at
-most one time a minute (`touchInterval`), so the idle end can be early by that time. A response that sets a
+most one time a minute (`touchInterval`), so the idle end can be early by that time. If that write fails, the
+request continues: the log gets a warning, and the trace gets the note `auth.warning`. A response that sets a
 cookie gets `Cache-Control: no-store`, unless the handler gives its own `Cache-Control`.
 
 A test signs in, sends the cookie with `MkRequest.cookie`, and moves the clock:

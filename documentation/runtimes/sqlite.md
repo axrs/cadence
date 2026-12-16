@@ -116,7 +116,8 @@ make a new SQLite file (see [the project layout](../getting-started/project-layo
 SQLite has one write connection. A request that writes holds it until its work ends. The authenticator and the
 handlers run inside that work, so a `SqliteSessionStore` with no transaction waits for the connection: a sign-in, a
 sign-out, or the touch of a session after `touchInterval` gives `503` after `queueTimeout`. Give the sessions of each
-request the transaction of the request:
+request the transaction of the request. In a work that only reads, the store does not touch the session, so a read
+never waits for the write connection:
 
 <!-- sample: lib/runtimes/sqlite/portal_sessions.dart#sessions -->
 ```dart

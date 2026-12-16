@@ -27,10 +27,19 @@ final class Anonymous extends AuthOutcome {
 /// The authenticator found the [identity] of the caller.
 final class Authenticated extends AuthOutcome {
   /// Makes the outcome with the [identity].
-  const Authenticated(this.identity);
+  ///
+  /// Give [warnings] for a failure that does not stop the authentication, for example a failed write of the time of
+  /// the last use.
+  const Authenticated(this.identity, {this.warnings});
 
   /// The identity of the caller.
   final Identity identity;
+
+  /// The issues of a failure that did not stop the authentication, or `null`.
+  ///
+  /// The engine writes them to the log as a warning, and the trace gets the note `auth.warning` with their codes. The
+  /// request continues.
+  final Issues? warnings;
 }
 
 /// The request has a credential, but the authenticator refused it. The [issues] give `401` or `403` by their kind.

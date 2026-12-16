@@ -44,6 +44,14 @@ const _signOut = Endpoint.post(
   responses: {204: ResponseSpec.empty()},
 );
 
+const _me = Endpoint.get(
+  '/me',
+  name: 'GetMe',
+  incoming: _incoming,
+  authentication: .required,
+  responses: {204: ResponseSpec.empty()},
+);
+
 /// The longest time of a request in these tests. A write that waits for the write connection takes 5 s.
 const _atOnce = Duration(seconds: 1);
 
@@ -94,6 +102,20 @@ void main() {
     expect(await count('items'), 1);
   });
 
+  test('after touchInterval, a read of a signed-in user passes at once while another work holds the writer', () async {
+    final id = await signIn();
+    clock.advance(const Duration(minutes: 2));
+    final held = (await SqliteTx.begin(
+      db,
+      const WorkOptions(readOnly: false),
+      queueTimeout: const Duration(seconds: 5),
+    )).valueOrNull!;
+    addTearDown(held.rollback);
+    // The writer is held, so a touch in a work of its own would wait 5 s and fail.
+    expect(await held.execute('INSERT INTO items (name) VALUES (?)', parameters: ['held']), isPass());
+    expect(await sendAtOnce(MkRequest.get('/me').cookie('__Host-session', id)), hasStatus(204));
+  });
+
   test('a sign-out in a work that writes passes at once, and removes the session', () async {
     final id = await signIn();
     expect(await sendAtOnce(MkRequest.post('/sign-out').cookie('__Host-session', id)), hasStatus(204));
@@ -110,6 +132,7 @@ App<_Root, _Deps> _build(SqliteDatabase db, Clock clock) {
       const Route.of(_signIn, _SignIn.new),
       const Route.of(_addItem, _AddItem.new),
       const Route.of(_signOut, _SignOut.new),
+      const Route.of(_me, _Me.new),
     ],
     root: (database: db, sessions: sessions),
     authenticator: sessions.authenticator(storeOf: (deps) => deps.sessions.store),
@@ -162,4 +185,14 @@ final class _SignOut extends ActionHandler<int> {
   @override
   Future<Reply> handle(int incoming, RequestContext ctx) async =>
       Reply.from(await deps.sessions.end(ctx.identity), (cookie) => const Reply.noContent().cookie(cookie));
+}
+
+/// Answers `204` to a signed-in user.
+final class _Me extends ActionHandler<int> {
+  const _Me(this.deps);
+
+  final _Deps deps;
+
+  @override
+  Future<Reply> handle(int incoming, RequestContext ctx) async => const Reply.noContent();
 }

@@ -97,9 +97,15 @@ RETURNING $_columns''';
     null => (await database.read(_find, parameters: [hash, _us(now)])).map(_sessionOf),
   };
 
+  /// Writes the time of the use of the session.
+  ///
+  /// If the [tx] only reads, the method does not write, and gives `true`. A request that only reads must not wait
+  /// for the write connection. Thus the time of the last use can be older than the use, until a request that writes.
   @override
-  Future<Checked<bool>> touch(SessionHash hash, {required DateTime now}) async =>
-      (await _write(_touch, [hash, _us(now)])).map((result) => result.rows.isNotEmpty);
+  Future<Checked<bool>> touch(SessionHash hash, {required DateTime now}) async {
+    if (tx case final tx? when !tx.writes && !tx.closed) return const Pass(true);
+    return (await _write(_touch, [hash, _us(now)])).map((result) => result.rows.isNotEmpty);
+  }
 
   @override
   Future<Checked<Session?>> rotate(

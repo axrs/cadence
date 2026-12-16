@@ -275,28 +275,35 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
     return switch (await _liveSession(storeOf?.call(deps) ?? store, hash)) {
       Fail(:final issues) => Refused(issues),
       Pass(value: null) => const Anonymous(),
-      Pass(value: final session?) => _resolved(session, hash, deps),
+      Pass(value: (final session, final warnings)) => _resolved(session, hash, deps, warnings: warnings),
     };
   }
 
   /// Finds the live session of the [hash] in the [store]. If [touchInterval] passed since the last use, writes the
   /// time of the use.
-  Future<Checked<Session?>> _liveSession(SessionStore store, SessionHash hash) async {
+  ///
+  /// A failed write does not refuse the request. The result keeps the session, with the issues of the write as
+  /// warnings.
+  Future<Checked<(Session, Issues?)?>> _liveSession(SessionStore store, SessionHash hash) async {
     final now = clock.now();
     final found = await store.find(hash, now: now);
     final session = found.valueOrNull;
-    if (session == null || now.difference(session.touchedAt) < touchInterval) return found;
-    return (await store.touch(hash, now: now)).map((_) => session);
+    if (session == null || now.difference(session.touchedAt) < touchInterval) {
+      return found.map((found) => found == null ? null : (found, null));
+    }
+    return Pass((session, (await store.touch(hash, now: now)).issuesOrNull));
   }
 
   /// Gives the identity of the [session] of the [hash], with the user of [resolve] if there is one.
-  Future<AuthOutcome> _resolved(Session session, SessionHash hash, D deps) async {
+  ///
+  /// The outcome has the [warnings] of the touch, if there are some.
+  Future<AuthOutcome> _resolved(Session session, SessionHash hash, D deps, {Issues? warnings}) async {
     final resolve = this.resolve;
-    if (resolve == null) return Authenticated(_identityOf(session, hash, user: null));
+    if (resolve == null) return Authenticated(_identityOf(session, hash, user: null), warnings: warnings);
     return switch (await resolve(session.subject, deps)) {
       Fail(:final issues) => Refused(issues),
       Pass(value: null) => Refused(Issues.single(const IdentityUnresolvable())),
-      Pass(:final value) => Authenticated(_identityOf(session, hash, user: value)),
+      Pass(:final value) => Authenticated(_identityOf(session, hash, user: value), warnings: warnings),
     };
   }
 

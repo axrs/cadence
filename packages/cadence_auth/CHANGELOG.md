@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: keep the session when its touch fails
 - feature: let Sessions and SessionAuthenticator take their store from the deps, with withStore and storeOf
 - feature: rename each public parse that gives null to tryParse
 
