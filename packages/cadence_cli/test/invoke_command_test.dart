@@ -8,8 +8,8 @@ import 'package:test/test.dart';
 
 import 'support/fake_app_runner.dart';
 
-/// An API Gateway HTTP API (v2) event for `GET /products/{productId}`.
-Map<String, Object?> _event(String path) => {
+/// An API Gateway HTTP API (v2) event for the [method] and the [path].
+Map<String, Object?> _event(String path, {String method = 'GET'}) => {
   'version': '2.0',
   'routeKey': r'$default',
   'rawPath': path,
@@ -19,7 +19,7 @@ Map<String, Object?> _event(String path) => {
     'accountId': '123456789012',
     'apiId': 'shop',
     'domainName': 'shop.example.com',
-    'http': {'method': 'GET', 'path': path, 'protocol': 'HTTP/1.1', 'sourceIp': '203.0.113.7', 'userAgent': 'test'},
+    'http': {'method': method, 'path': path, 'protocol': 'HTTP/1.1', 'sourceIp': '203.0.113.7', 'userAgent': 'test'},
     'requestId': 'req-1',
     'routeKey': r'$default',
     'stage': r'$default',
@@ -139,8 +139,55 @@ void main() {
       );
       expect(await invoked(_event('/products/lamp')), exitOk);
       expect(reply(), allOf(containsPair('statusCode', 422), containsPair('body', contains('cadence.invalid_format'))));
+      expect(await invoked(_event('/products', method: 'POST')), exitOk);
+      expect(reply(), containsPair('statusCode', 401));
       expect(await invoked(_sqsEvent), exitProblem);
       expect(err.toString(), contains('The event is for jobs, and the app has no jobs.'));
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
+    'gives an SQS event to the jobs of the export recipe, and the job runs and reports its failure',
+    tags: 'e2e',
+    () async {
+      final service = Directory('../../examples/cookbook/export_operation').absolute;
+      final config = (await loadCadenceConfig(directory: service)).valueOrNull!;
+      final job = jsonEncode({
+        'jobId': 'job_1',
+        'name': 'ExportOrders',
+        'input': '2026-11',
+        'enqueuedAt': '2026-12-16T09:00:00.000Z',
+        'dueAt': '2026-12-16T09:00:00.000Z',
+        'queue': 'default',
+      });
+      await event.writeAsString(
+        jsonEncode({
+          'Records': [
+            {
+              'messageId': 'm1',
+              'eventSource': 'aws:sqs',
+              'body': job,
+              'attributes': {'ApproximateReceiveCount': '1'},
+            },
+          ],
+        }),
+      );
+      final code = await invoke(
+        config,
+        event.path,
+        directory: service,
+        runner: const DartAppRunner(),
+        out: out,
+        err: err,
+      );
+      expect((code, err.toString()), (exitOk, ''));
+      // The tooling root has no orders, so the job runs and fails with `NotFound`. SQS gets the message back.
+      expect(jsonDecode(out.toString()), {
+        'batchItemFailures': [
+          {'itemIdentifier': 'm1'},
+        ],
+      });
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );

@@ -219,14 +219,13 @@ List<Object?> _issues(Iterable<Issue> issues) => [
     },
 ];
 
-// The runner does not know the type of the dependencies, so the type is Never. A call to authenticate fails, because
-// no value has the type Never. This runner only builds the app, and sends no request to it.
-// Do not copy this class into a runner that serves requests.
+// The runner does not know the type of the dependencies. An `Authenticator<Never>` fits each app, and the
+// parameter `deps` takes each value, so a call to authenticate does not fail. Each caller is anonymous.
 final class _Anonymous implements Authenticator<Never> {
   const _Anonymous();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, Never deps) async => const Anonymous();
+  Future<AuthOutcome> authenticate(RawRequest request, Object? deps) async => const Anonymous();
 }
 
 {{body}}''';

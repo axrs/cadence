@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: answer 401 in cadence invoke for a route that needs authentication
 - fix: send nothing from cadence job enqueue if the input of the job is not JSON
 - feature: add --host and --expose to cadence dev
 - fix: serve WebSockets in cadence dev
