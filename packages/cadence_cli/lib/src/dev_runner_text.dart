@@ -50,16 +50,22 @@ Future<void> _serve<R, D>(
   var handler = _handlerOf(app, queue);
   var sockets = ServedSockets.of(app, source: 'dev');
   var workers = _work(app);
-  var relay = _relay(app);{{clockLine}}{{issuerLine}}
+  var relay = _relay(app);
+  var unreadWait = app.unreadBodyWait;{{clockLine}}{{issuerLine}}
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
-  final server = await _open(Platform.environment['HOST'] ?? 'localhost', port);
+  final (server, connections) = await _open(Platform.environment['HOST'] ?? 'localhost', port);
   _port = server.port;
   // Give the open of a socket to the sockets of the app before shelf. Shelf cannot upgrade a connection. The open
   // of a socket does not go through the handler, so the explorer does not show its trace.
   server.listen(
     (request) => switch (sockets) {
       final served? when served.accepts(request) => served.serve(request, afterResponse: queue),
-      _ => handleHttpRequest((shelfRequest) => handler(shelfRequest), request),
+      _ => handleHttpRequest(
+        (shelfRequest) => handler(shelfRequest),
+        request,
+        unreadWait: unreadWait,
+        connections: connections,
+      ),
     },
   );
   registerExtension('{{rebuildExtension}}', (method, parameters) async {
@@ -70,6 +76,7 @@ Future<void> _serve<R, D>(
       case Pass(:final value):
         _recordNamespace(value.namespace);
         handler = _handlerOf(value, queue);
+        unreadWait = value.unreadBodyWait;
         // Close the open sockets before you replace them. Each open socket uses the old app.
         await sockets?.close();
         sockets = ServedSockets.of(value, source: 'dev');
@@ -91,14 +98,18 @@ Future<void> _serve<R, D>(
   }
 }
 
-/// Opens the server on the address of [host] and on [port]. If the server does not open, writes why and exits with 1.
-Future<HttpServer> _open(String host, int port) async {
+/// Opens the server on the address of [host] and on [port], with the time limits of `serveShelf`. Gives the server
+/// and its tracked socket. If the server does not open, writes why and exits with 1.
+Future<(HttpServer, TrackedServerSocket)> _open(String host, int port) async {
   switch (await bindServer(host, port)) {
     case Fail(:final issues):
       stderr.writeln('The server did not open \$host:\$port: \${issues.map((issue) => issue.describe()).join(' ')}');
       exit(1);
     case Pass(value: final socket):
-      return HttpServer.listenOn(socket);
+      final connections = TrackedServerSocket(socket);
+      final server = HttpServer.listenOn(connections);
+      ServerTimeouts.standard.applyTo(server);
+      return (server, connections);
   }
 }
 

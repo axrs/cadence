@@ -22,6 +22,10 @@ final _devRunnerLines = [
   contains("registerExtension('ext.cadence.rebuild'"),
   contains('if (build is _BuildWithLogs<R, D>) return await build('),
   contains('For text logs, give buildShopApp the argument LogPolicy? logs.'),
+  // The limits of the connections of `serveShelf`.
+  contains('ServerTimeouts.standard.applyTo(server);'),
+  contains('connections: connections,'),
+  contains('unreadWait = value.unreadBodyWait;'),
 ];
 
 /// The paths of the views of the explorer.
