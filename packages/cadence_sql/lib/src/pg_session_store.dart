@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:postgres/postgres.dart' hide Session;
 
 import 'pg_pool.dart';
+import 'pg_statement.dart';
 
 /// A [SessionStore] on the table `cadence_sessions`.
 ///
@@ -124,46 +125,11 @@ RETURNING $_columns''');
   /// Runs one statement in the open [tx], or else in a transaction of its own. This method does not throw.
   ///
   /// A key that exists gives `SessionStore.sessionExists`. Each other failure of a statement gives `UpstreamFailed`.
-  Future<Checked<Result>> _run(Sql statement, Map<String, Object?> parameters) async {
-    final ran = switch (_open) {
-      final tx? => await tx.execute(statement, parameters: parameters),
-      null => await _alone(statement, parameters),
-    };
-    return ran.mapIssues(_storeIssues);
-  }
+  Future<Checked<Result>> _run(Sql statement, Map<String, Object?> parameters) =>
+      runStatement((pool: pool, tx: tx), statement, parameters, conflict: _exists);
 
-  /// The [tx], if it is open and does not only read. Else `null`.
-  PgTx? get _open => switch (tx) {
-    final tx? when !tx.closed && tx.options.readOnly != true => tx,
-    _ => null,
-  };
-
-  /// Runs one statement in a transaction of its own, which waits for a connection of the [pool].
-  Future<Checked<Result>> _alone(Sql statement, Map<String, Object?> parameters) async {
-    switch (await pool.begin(const WorkOptions(), lazy: false)) {
-      case Fail(:final issues):
-        return Fail(issues);
-      case Pass(value: final alone):
-        final ran = await alone.execute(statement, parameters: parameters);
-        final ended = ran is Pass ? await alone.commit() : await alone.rollback();
-        return ended.andThen((_) => ran);
-    }
-  }
-
-  /// Changes the error of a statement into the issue of the store.
-  ///
-  /// A key that exists gives `SessionStore.sessionExists`. Each other error gives `UpstreamFailed`. The issues of the
-  /// pool, for example `Unavailable`, stay as they are.
-  static Issues _storeIssues(Issues issues) {
-    final [first, ...rest] = [for (final issue in issues) _storeIssue(issue)];
-    return Issues.of(first, rest: rest);
-  }
-
-  static Issue _storeIssue(Issue issue) => switch (issue.kind) {
-    Unexpected(error: ServerException(code: _uniqueViolation)) => Issue(SessionStore.sessionExists, source: .store),
-    Unexpected(:final error) => Issue(UpstreamFailed('postgres', cause: error)),
-    _ => issue,
-  };
+  static Issue? _exists(ServerException error) =>
+      error.code == _uniqueViolation ? Issue(SessionStore.sessionExists, source: .store) : null;
 
   static Session? _sessionOf(Result rows) => rows.map(_rowOf).firstOrNull;
 

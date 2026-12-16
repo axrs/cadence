@@ -149,6 +149,10 @@ and the new secret: each delivery has a signature for each one.
 Each store passes `runWebhookStoreConformance` of `package:cadence_test/webhooks.dart`. Run the suite on your own
 store too. Delete the old attempts with `purge(before:)` in a scheduled job.
 
+A handler that saves or changes a subscription runs inside the work of the request. On Postgres, give it
+`PgWebhookStore(pool, tx: tx)` with the transaction of the request, from `bind`. Then the change uses the connection
+of the request, and a rollback discards it. Give the delivery worker a store with no transaction.
+
 ## Security
 
 - The delivery job does not send to a private, loopback, link-local or shared address. Thus a customer cannot

@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: write Postgres webhook records inside the request's transaction
 - fix: write Postgres sessions inside the request's transaction
 
 ## 0.7.0

@@ -6,19 +6,29 @@ import 'package:cadence_webhooks/cadence_webhooks.dart';
 import 'package:postgres/postgres.dart';
 
 import 'pg_pool.dart';
+import 'pg_statement.dart';
 
 /// A [SubscriptionStore] and a [DeliveryStore] on the tables `cadence_webhook_subscriptions` and
 /// `cadence_webhook_attempts`.
 ///
-/// Each method runs one statement on the [pool], not in the work of a request. Make the tables with the files
+/// If you give a [tx] that writes, each statement runs in that transaction. Give the transaction of the request to a
+/// store that a handler uses, so that a rollback of the request also discards its changes. If you do not give a [tx],
+/// or the [tx] only reads or is closed, each statement runs in a transaction of its own. That transaction waits a
+/// maximum of `PgPool.acquireTimeout` for a connection. The webhook worker runs outside a request, so give it a store
+/// with no [tx].
+///
+/// Make the tables with the files
 /// `lib/sql/postgres/cadence_webhook_subscriptions.sql` and `lib/sql/postgres/cadence_webhook_attempts.sql` of this
 /// package. Delete the old attempts with [purge] in a scheduled job.
 final class PgWebhookStore implements SubscriptionStore, DeliveryStore {
-  /// Makes the store on the [pool].
-  const PgWebhookStore(this.pool);
+  /// Makes the store on the [pool], in the transaction [tx] if you give one.
+  const PgWebhookStore(this.pool, {this.tx});
 
   /// The pool of the database.
   final PgPool pool;
+
+  /// The transaction of the request, or `null`.
+  final PgTx? tx;
 
   static const _columns = 'id, url, secrets, event_types, state, failing_since, disabled_at, disabled_reason';
 
@@ -131,14 +141,10 @@ ORDER BY started_at DESC LIMIT @limit''');
   Future<Checked<int>> purge({required DateTime before}) async =>
       (await _run(_purge, {'before': before.toUtc()})).map((result) => result.affectedRows);
 
-  /// Runs one statement on the pool. A failure is a `Fail` with `UpstreamFailed`. This method does not throw.
-  Future<Checked<Result>> _run(Sql statement, Map<String, Object?> parameters) async {
-    try {
-      return Pass(await pool.pool.execute(statement, parameters: parameters));
-    } on Object catch (error) {
-      return Fail(Issues.single(UpstreamFailed('postgres', cause: error)));
-    }
-  }
+  /// Runs one statement in the open [tx], or else in a transaction of its own. A failure of a statement is a `Fail`
+  /// with `UpstreamFailed`. This method does not throw.
+  Future<Checked<Result>> _run(Sql statement, Map<String, Object?> parameters) =>
+      runStatement((pool: pool, tx: tx), statement, parameters);
 
   static Checked<void> _changed(String id, Checked<Result> result) =>
       result.andThen((rows) => rows.isEmpty ? _notFound(id) : const Pass(null));

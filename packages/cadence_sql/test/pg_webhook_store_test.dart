@@ -1,6 +1,8 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/webhooks.dart';
@@ -54,6 +56,48 @@ void main() {
       );
       final result = await PgWebhookStore(pool).attempts(const SubscriptionId('sub_1'));
       expect(result.issuesOrNull?.first.code, 'cadence.upstream_failed');
+    });
+
+    group('in the transaction of a request', () {
+      final subscription = WebhookSubscription(
+        id: const SubscriptionId('sub_tx'),
+        url: Uri.parse('https://hooks.example.com/in'),
+        secrets: const ['whsec_test'],
+        eventTypes: const {'order.paid'},
+      );
+
+      tearDown(() => pool.pool.execute('TRUNCATE cadence_webhook_subscriptions, cadence_webhook_attempts'));
+
+      Future<WebhookSubscription?> stored() async => (await PgWebhookStore(pool).find(subscription.id)).valueOrNull;
+
+      test('a save in a transaction that rolls back leaves no subscription', () async {
+        final tx = (await pool.begin(const WorkOptions())).valueOrNull!;
+        expect(await PgWebhookStore(pool, tx: tx).save(subscription), isA<Pass<void>>());
+        await tx.rollback();
+        expect(await stored(), isNull);
+      });
+
+      test('a save in a transaction that commits keeps the subscription', () async {
+        final tx = (await pool.begin(const WorkOptions())).valueOrNull!;
+        await PgWebhookStore(pool, tx: tx).save(subscription);
+        await tx.commit();
+        expect((await stored())?.url, subscription.url);
+      });
+
+      test('a save in a transaction that holds the only connection does not wait for a second one', () async {
+        final one = PgPool.endpoint(
+          container.endpoint,
+          maxConnections: 1,
+          sslMode: .disable,
+          acquireTimeout: const Duration(seconds: 1),
+        );
+        addTearDown(one.close);
+        final tx = (await one.begin(const WorkOptions(), lazy: false)).valueOrNull!;
+        final saved = await PgWebhookStore(one, tx: tx).save(subscription);
+        await tx.commit();
+        expect(saved, isA<Pass<void>>());
+        expect((await stored())?.id, subscription.id);
+      });
     });
   });
 }
