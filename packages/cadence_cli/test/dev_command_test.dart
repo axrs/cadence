@@ -103,6 +103,39 @@ Future<void> _expectTickInExplorer(int port) async {
   }
 }
 
+/// Writes the [runner] of dev or mock for the shop in [service] as the file [name], with no `auth.dev`. Gives the file.
+Future<File> _writeAnonymousRunner(Directory service, String name, String Function(CadenceConfig config) runner) async {
+  final config = CadenceConfig(
+    app: FunctionRef(Uri.parse('package:shop_service/build_shop_app.dart'), 'buildShopApp'),
+    tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
+    dev: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devRoot'),
+  );
+  final script = File('${service.path}/.dart_tool/cadence/$name');
+  await script.parent.create(recursive: true);
+  await script.writeAsString(runner(config));
+  return script;
+}
+
+/// Serves the [script] of [service] on a free port, and gives the port and the output to [body]. Then stops it.
+Future<void> _serving(Directory service, File script, Future<void> Function(int port, StringBuffer out) body) async {
+  final port = await _freePort();
+  final out = StringBuffer();
+  final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
+  final running = server.run();
+  try {
+    await _until(
+      () => '$out'.contains('Listening on'),
+      limit: const Duration(minutes: 1),
+      what: 'The server did not start',
+      out: out,
+    );
+    await body(port, out);
+  } finally {
+    server.stop();
+    await running;
+  }
+}
+
 /// Gives a token of `cadence token` in [service] for [subject], with the scope products:write.
 Future<String> _tokenFor(Directory service, String subject) async {
   final text = StringBuffer();
@@ -166,6 +199,8 @@ void main() {
     final source = runner.runs.single.$2;
     expect(source, contains('_serve(app_library.buildShopApp);'));
     expect(source, isNot(contains('auth_library')));
+    expect(source, contains('auth?.call(root) ?? _Anonymous<D>()'));
+    expect(source, contains('cadence.yaml has no auth.dev, so each caller is anonymous.'));
   });
 
   for (final arguments in [
@@ -617,6 +652,51 @@ $marker
         server.stop();
         await running;
       }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'with no auth.dev, the dev runner answers 401 for a route that requires authentication',
+    tags: 'e2e',
+    () async {
+      final service = shopDirectory.absolute;
+      final script = await _writeAnonymousRunner(
+        service,
+        'dev_anonymous_test.dart',
+        (config) => devRunnerSource(config, devRoot: config.dev!),
+      );
+      await _serving(service, script, (port, out) async {
+        final client = HttpClient();
+        try {
+          expect(await _createProduct(client, port), 401);
+          expect(await _createProduct(client, port, token: 'local-publisher'), 401);
+          final response = await (await client.get('localhost', port, '/products/prd_1')).close();
+          await response.drain<void>();
+          expect(response.statusCode, 200);
+        } finally {
+          client.close(force: true);
+        }
+        expect('$out', contains('cadence.yaml has no auth.dev, so each caller is anonymous.'));
+      });
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'with no auth.dev, the mock runner answers 401 for a route that requires authentication',
+    tags: 'e2e',
+    () async {
+      final service = shopDirectory.absolute;
+      final script = await _writeAnonymousRunner(service, 'mock_anonymous_test.dart', mockRunnerSource);
+      await _serving(service, script, (port, _) async {
+        final client = HttpClient();
+        try {
+          expect(await _createProduct(client, port, token: 'local-publisher'), 401);
+        } finally {
+          client.close(force: true);
+        }
+      });
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );

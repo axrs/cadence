@@ -38,7 +38,7 @@ of a class, for example `ShopConfig.contract`. A key that this page does not nam
 | `app` | Yes | The function that builds the app from a root, for example `(NotesRoot root) => Checked<App>`. It can be `async` and give a `Future<Checked<App>>`, for example to load the messages of the languages. Each runtime uses the same function |
 | `roots.tooling` | Yes | The function that makes the root of `check`, `routes`, `openapi`, `contracts`, `jobs`, `infra` and `invoke`. It must do no I/O: give it fakes |
 | `roots.dev` | No | The function that makes the root of `cadence dev`, for example with local stores or Postgres |
-| `auth.dev` | No | The function that gives the authenticator of `cadence dev` from the dev root. Without it, each caller of `cadence dev` is anonymous |
+| `auth.dev` | No | The function that gives the authenticator of `cadence dev` from the dev root, and of `cadence mock` from the tooling root. Without it, each caller is anonymous, and a route that requires authentication answers `401` |
 | `auth.local` | No | The function that gives the authenticator of `cadence dev --auth local` from the dev root and the `LocalIssuer` |
 | `config` | No | The `ConfigContract` of the environment variables of the app, for `cadence config`. It can name a value, a getter or a function with no arguments, for example `package:shop_service/shop_config.dart#ShopConfig.contract` |
 | `environments.<name>` | No | The settings of an environment for `--env <name>`. Each setting is a text |

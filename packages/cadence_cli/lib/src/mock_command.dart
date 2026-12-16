@@ -126,7 +126,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
       return Fail(Issues.single(Unexpected(root.runtimeType, StackTrace.current)));
     }
     const security = SecurityPolicy.relaxed(environment: Environment.local{{corsArgument}});
-    final authenticator = auth?.call(root) ?? const _Anonymous();
+    final authenticator = auth?.call(root) ?? _Anonymous<D>();
     return switch (build(root, auth: authenticator, security: security)) {
       Fail(:final issues) => Fail(issues),
       Pass(value: final app) => mockApp(app, seed: {{seed}}),
@@ -137,10 +137,14 @@ Future<Checked<App<R, D>>> _build<R, D>(
   }
 }
 
-final class _Anonymous implements Authenticator<Never> {
+/// The authenticator of an app with no `auth.dev`. It makes each caller [Anonymous], so a route that requires
+/// authentication gives 401.
+///
+/// Do not use `NoAuthenticator` here. `App.build` refuses a route that requires authentication with it.
+final class _Anonymous<D> implements Authenticator<D> {
   const _Anonymous();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, Never deps) async => const Anonymous();
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async => const Anonymous();
 }
 ''';

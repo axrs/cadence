@@ -219,6 +219,9 @@ List<Object?> _issues(Iterable<Issue> issues) => [
     },
 ];
 
+// The runner does not know the type of the dependencies, so the type is Never. A call to authenticate fails, because
+// no value has the type Never. This runner only builds the app, and sends no request to it.
+// Do not copy this class into a runner that serves requests.
 final class _Anonymous implements Authenticator<Never> {
   const _Anonymous();
 

@@ -350,7 +350,8 @@ runSessionStoreConformance('InMemorySessionStore', () async => InMemorySessionSt
 
 ## Local development
 
-`cadence dev` uses the authenticator of `auth.dev` in `cadence.yaml`. Without it, each caller is anonymous.
+`cadence dev` and `cadence mock` use the authenticator of `auth.dev` in `cadence.yaml`. Without it, each caller is
+anonymous, so a route that requires authentication answers `401`, and `cadence dev` says so when it starts.
 `cadence dev --auth local` runs a local issuer and uses the function of `auth.local`, which gets the dev root and
 the `LocalIssuer`. Get a token of that issuer with `cadence token --sub usr_ana --scope profile:read`.
 

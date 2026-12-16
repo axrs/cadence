@@ -36,6 +36,11 @@ Future<void> _serve<R, D>(
   stdout
     ..writeln(app.describe())
     ..writeln();
+  if (auth == null) {
+    stdout
+      ..writeln('cadence.yaml has no auth.dev, so each caller is anonymous. A route that requires authentication gives 401.')
+      ..writeln();
+  }
   if (build is! _BuildWithLogs<R, D>) {
     stdout
       ..writeln('The logs of the app are in its own format. For text logs, give {{appName}} the argument LogPolicy? logs.')
@@ -122,7 +127,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
       return Fail(Issues.single(Unexpected(root.runtimeType, StackTrace.current)));
     }
     const security = SecurityPolicy.relaxed(environment: Environment.local);
-    final authenticator = auth?.call(root) ?? const _Anonymous();
+    final authenticator = auth?.call(root) ?? _Anonymous<D>();
     // The app function can be async, for example to load the messages of the languages.
     if (build is _BuildWithLogs<R, D>) return await build(root, auth: authenticator, security: security, logs: _devLogs);
     return await build(root, auth: authenticator, security: security);
@@ -238,10 +243,14 @@ void _writeIssues(Issues issues) {
   }
 }
 
-final class _Anonymous implements Authenticator<Never> {
+/// The authenticator of an app with no `auth.dev`. It makes each caller [Anonymous], so a route that requires
+/// authentication gives 401.
+///
+/// Do not use `NoAuthenticator` here. `App.build` refuses a route that requires authentication with it.
+final class _Anonymous<D> implements Authenticator<D> {
   const _Anonymous();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, Never deps) async => const Anonymous();
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async => const Anonymous();
 }
 {{speedClock}}''';

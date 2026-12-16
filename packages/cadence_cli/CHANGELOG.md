@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: answer 401 in cadence dev and cadence mock when there is no auth.dev
 - feature: add cadence build lambda, with a zip that Lambda can run on each operating system
 - fix: delete the table of the connections with the CDK stack
 - fix: let the policy to deploy tag the stages of API Gateway
