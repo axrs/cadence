@@ -97,7 +97,9 @@ App.build<Object?, Object?>(
 ```
 
 Serve the app as usual, with `serveShelf`, `cadence_server` or relic. The server sends each upgrade request to the
-engine, and needs no more setup.
+engine, and needs no more setup. `cadence dev` serves the sockets too. A reload closes each open socket with `1001`,
+because the socket uses the old app, so the client must open it again. The explorer of `cadence dev` does not show
+the trace of an open.
 
 ## The checks of each message
 

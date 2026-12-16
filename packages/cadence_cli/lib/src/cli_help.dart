@@ -40,7 +40,7 @@ Commands:
   contracts [<name>]
            List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its
            JSON Schema and its CDDL.
-  dev      Serve the app on localhost with the dev root.
+  dev      Serve the app and its WebSockets on localhost with the dev root.
            --port <port>       The port. The default is PORT, or 8080.
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
            --auth local        Use the authenticator of auth.local with the local issuer.

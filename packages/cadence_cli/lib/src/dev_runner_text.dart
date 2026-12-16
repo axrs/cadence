@@ -48,6 +48,7 @@ Future<void> _serve<R, D>(
   }
   final queue = AfterResponseQueue();
   var handler = _handlerOf(app, queue);
+  var sockets = ServedSockets.of(app, source: 'dev');
   var workers = _work(app);{{clockLine}}{{issuerLine}}
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final HttpServer server;
@@ -58,7 +59,14 @@ Future<void> _serve<R, D>(
     exit(1);
   }
   _port = server.port;
-  server.listen((request) => handleHttpRequest((shelfRequest) => handler(shelfRequest), request));
+  // Give the open of a socket to the sockets of the app before shelf. Shelf cannot upgrade a connection. The open
+  // of a socket does not go through the handler, so the explorer does not show its trace.
+  server.listen(
+    (request) => switch (sockets) {
+      final served? when served.accepts(request) => served.serve(request, afterResponse: queue),
+      _ => handleHttpRequest((shelfRequest) => handler(shelfRequest), request),
+    },
+  );
   registerExtension('{{rebuildExtension}}', (method, parameters) async {
     switch (await _build(build, auth)) {
       case Fail(:final issues):
@@ -67,6 +75,9 @@ Future<void> _serve<R, D>(
       case Pass(:final value):
         _recordNamespace(value.namespace);
         handler = _handlerOf(value, queue);
+        // Close the open sockets before you replace them. Each open socket uses the old app.
+        await sockets?.close();
+        sockets = ServedSockets.of(value, source: 'dev');
         await workers?.stop();
         workers = _work(value);
         return ServiceExtensionResponse.result(jsonEncode({'built': true}));

@@ -136,6 +136,39 @@ Future<void> _serving(Directory service, File script, Future<void> Function(int 
   }
 }
 
+/// The app file of the socket test in the showcase. The comment [marker] lets a test change the file.
+String _socketApp(String marker) =>
+    '''
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:showcase_service/showcase_service.dart';
+
+ShowcaseRoot devSocketRoot() => ShowcaseRoot();
+
+Checked<App<ShowcaseRoot, ShowcaseRoot>> buildDevSocketApp(
+  ShowcaseRoot root, {
+  required Authenticator<ShowcaseRoot> auth,
+  required SecurityPolicy security,
+}) => buildShowcaseApp(root);
+
+// $marker
+''';
+
+/// Opens the chat socket of the showcase at [port] as `usr_ada`, sends [text], and expects the answer.
+///
+/// Gives the socket, which stays open, and the iterator of its messages. Read the iterator to see the close.
+Future<(WebSocket, StreamIterator<Object?>)> _chat(int port, String text) async {
+  final socket = await WebSocket.connect(
+    'ws://localhost:$port/chat/lobby',
+    headers: {'authorization': 'Bearer usr_ada'},
+  );
+  final answers = StreamIterator(socket);
+  socket.add(jsonEncode({'text': text}));
+  expect(await answers.moveNext().timeout(const Duration(seconds: 10)), isTrue);
+  expect(jsonDecode(answers.current as String), {'text': 'usr_ada in lobby: $text'});
+  return (socket, answers);
+}
+
 /// Gives a token of `cadence token` in [service] for [subject], with the scope products:write.
 Future<String> _tokenFor(Directory service, String subject) async {
   final text = StringBuffer();
@@ -699,6 +732,47 @@ $marker
       });
     },
     timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'the dev runner serves the sockets of the app, and opens them again after a reload',
+    tags: 'e2e',
+    () async {
+      final service = Directory('../../examples/showcase/showcase_service').absolute;
+      // The analysis of `task check` does not read a folder with a name that starts with a dot.
+      final appFile = File('${service.path}/lib/.cadence_test/cadence_dev_socket_app.dart');
+      final script = File('${service.path}/.dart_tool/cadence/dev_socket_test.dart');
+      final library = Uri.parse('package:showcase_service/.cadence_test/cadence_dev_socket_app.dart');
+      final config = CadenceConfig(
+        app: FunctionRef(library, 'buildDevSocketApp'),
+        tooling: FunctionRef(library, 'devSocketRoot'),
+        dev: FunctionRef(library, 'devSocketRoot'),
+      );
+      await (await appFile.create(recursive: true)).writeAsString(_socketApp('first'));
+      await script.parent.create(recursive: true);
+      await script.writeAsString(devRunnerSource(config, devRoot: config.dev!));
+      try {
+        await _serving(service, script, (port, out) async {
+          final (first, firstAnswers) = await _chat(port, 'hello');
+          final mark = out.length;
+          await appFile.writeAsString(_socketApp('second'));
+          await _until(
+            () => '$out'.substring(mark).contains('cadence dev: reloaded.'),
+            limit: const Duration(minutes: 1),
+            what: 'The server did not reload',
+            out: out,
+          );
+          // The reload closes each socket of the old app.
+          expect(await firstAnswers.moveNext().timeout(const Duration(seconds: 10)), isFalse);
+          expect(first.closeCode, WebSocketStatus.goingAway);
+          final (second, _) = await _chat(port, 'again');
+          await second.close();
+        });
+      } finally {
+        if (appFile.parent.existsSync()) await appFile.parent.delete(recursive: true);
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   // The mock server watches the example shop, as the dev server does. The tests above write files in the shop. Thus

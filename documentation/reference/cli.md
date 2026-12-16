@@ -62,7 +62,7 @@ List the contracts and the endpoints that use them. With a name, write the full 
 
 ## `cadence dev`
 
-Serve the app on localhost with the dev root.
+Serve the app and its WebSockets on localhost with the dev root.
 
 | Option | What it does |
 |---|---|
