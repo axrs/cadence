@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: read the outbox, the job store, the operations and the unbound function of an App held as App<Object?, Object?> (outboxOf, jobStoreOf, operationsOf, unboundOf); JobRunner.of and OutboxRelay.of no longer throw
 - feature: add warnings to Authenticated; the engine logs them and the request continues
 - feature: add extraHeaders and extraQueryParams to Redaction.standard
 - feature: add EnqueueJob.refused, for an input of a job that a step before the effect refused

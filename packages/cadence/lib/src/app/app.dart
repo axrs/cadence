@@ -87,6 +87,7 @@ import '../work/work_options.dart';
 import 'app_groups.dart';
 import 'cors.dart';
 import 'cross_site.dart';
+import 'deps_for.dart';
 import 'method_policy.dart';
 import 'pattern_checks.dart';
 import 'route_listing.dart';
@@ -94,29 +95,29 @@ import 'security_policy.dart';
 import 'startup_issues.dart';
 import 'system_policy.dart';
 
-part 'startup_checks.dart';
-part 'system_phase.dart';
-part 'cors_headers.dart';
-part 'preconditions.dart';
-part 'app_rate_limits.dart';
-part 'process_phase.dart';
-part 'settle.dart';
-part 'handled.dart';
-part 'process_steps.dart';
-part 'process_content.dart';
-part 'process_reply.dart';
-part 'system_records.dart';
-part 'system_post.dart';
-part 'system_access.dart';
-part 'request_process.dart';
-part 'request_gate.dart';
-part 'app_parts.dart';
 part 'app_handle.dart';
-part 'startup_policy_checks.dart';
-part 'startup_route_checks.dart';
+part 'app_parts.dart';
+part 'app_rate_limits.dart';
 part 'build_checks.dart';
+part 'cors_headers.dart';
+part 'handled.dart';
+part 'preconditions.dart';
+part 'process_content.dart';
+part 'process_phase.dart';
+part 'process_reply.dart';
+part 'process_steps.dart';
+part 'request_gate.dart';
+part 'request_process.dart';
+part 'settle.dart';
 part 'settle_attempt.dart';
 part 'settle_dispatch.dart';
+part 'startup_checks.dart';
+part 'startup_policy_checks.dart';
+part 'startup_route_checks.dart';
+part 'system_access.dart';
+part 'system_phase.dart';
+part 'system_post.dart';
+part 'system_records.dart';
 
 /// An app whose root and dependencies of one request have the same type [D].
 ///
@@ -338,7 +339,19 @@ final class App<R, D> {
   OutboxStore Function(D deps)? get _outbox => _parts.outbox;
 
   /// Gives the outbox store from the dependencies of a work, or `null` if the app has no outbox.
+  ///
+  /// If the static type of the app is wider than its type, for example `App<Object?, Object?>`, a read of this
+  /// getter throws a `TypeError`. Use [outboxOf] in that case.
   OutboxStore Function(D deps)? get outbox => _outbox;
+
+  /// Gives [outbox] as a function of the dependencies [A], or `null` if the app has no outbox.
+  ///
+  /// This method does not throw when the static type of the app is wider than its type. The function checks that the
+  /// dependencies are a [D] when it runs.
+  OutboxStore Function(A deps)? outboxOf<A>() => switch (_outbox) {
+    final outbox? => (deps) => outbox(depsFor<D>(deps, 'effects.outbox')),
+    null => null,
+  };
 
   /// Makes the dependencies outside a unit of work, or `null` if the app has no way to make them.
   ///
@@ -347,6 +360,15 @@ final class App<R, D> {
   // The getter gives the dependencies of the effects of a work with no unit.
   // ignore: match-getter-setter-field-names
   D Function(R root)? get unbound => _effectDeps;
+
+  /// Gives [unbound] as a function from the root [A] to the dependencies [B], or `null` if there is no [unbound].
+  ///
+  /// This method does not throw when the static type of the app is wider than its type. The function checks that the
+  /// root is an [R] when it runs.
+  B Function(A root)? unboundOf<A, B>() => switch (_effectDeps) {
+    final unbound? => (root) => unbound(depsFor<R>(root, 'unbound')) as B,
+    null => null,
+  };
 
   /// The API versions of the app, and where a request gives its version.
   VersionPolicy get versions => _parts.versions;
@@ -387,6 +409,14 @@ final class App<R, D> {
 
   /// Gives the store of the long-running operations, or `null`. `App.build(operations:)` gives it.
   OperationStore Function(D deps)? get operationsBuilder => _parts.operationsBuilder;
+
+  /// Gives [operationsBuilder] as a function of the dependencies [A], or `null` if the app has no operation store.
+  ///
+  /// This method does not throw when the static type of the app is wider than its type.
+  OperationStore Function(A deps)? operationsOf<A>() => switch (_parts.operationsBuilder) {
+    final operations? => (deps) => operations(depsFor<D>(deps, 'operations')),
+    null => null,
+  };
 
   /// The namespace of the codes of the framework in a problem. `App.build(namespace:)` gives it.
   String get namespace => _parts.namespace;
@@ -467,6 +497,14 @@ final class App<R, D> {
 
   /// Gives the job store from the dependencies of a work, or `null` if the app has no job store.
   JobStore Function(D deps)? get jobStore => _jobStore;
+
+  /// Gives [jobStore] as a function of the dependencies [A], or `null` if the app has no job store.
+  ///
+  /// This method does not throw when the static type of the app is wider than its type.
+  JobStore Function(A deps)? jobStoreOf<A>() => switch (_jobStore) {
+    final store? => (deps) => store(depsFor<D>(deps, 'jobs.store')),
+    null => null,
+  };
 
   D Function(R root)? get _unbound => _parts.unboundDeps;
   D Function(R root)? get _effectDeps => _parts.effectDeps;

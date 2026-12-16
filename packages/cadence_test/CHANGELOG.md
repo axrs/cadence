@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: MkApp.of reads the operations and the unbound function of the app without a type check
 - fix: keep the redaction of the app in MkApp.of, and send the standard names with expectRedacted
 - feature: send a canary in each extra name of the redaction with expectRedacted
 - fix: find a duplicate secret with expectRedacted, and name the outer rule

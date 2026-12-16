@@ -243,7 +243,7 @@ final class MkApp<D> {
       coverage: coverage,
       namespace: app.namespace,
       flags: app.flags,
-      operations: operations == null ? app.operationsBuilder : (_) => operations,
+      operations: operations == null ? app.operationsOf<T>() : (_) => operations,
       sockets: sockets ?? Sockets(store: app.connections, sender: app.socketSender),
     );
   }

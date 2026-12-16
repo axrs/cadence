@@ -11,6 +11,7 @@ import '../idempotency/idempotency_store.dart';
 import '../job/job.dart';
 import '../job/job_store.dart';
 import '../job/outbox_relay_job.dart';
+import 'deps_for.dart';
 
 /// The idempotency keys of an app: the store of the keys and the policy of the keys.
 ///
@@ -34,7 +35,7 @@ final class IdempotencyKeys<D> {
   /// [store] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names
   /// the setting and the two types.
   IdempotencyStore Function(A deps)? storeOf<A>() => switch (store) {
-    final store? => (deps) => store(_depsFor<D>(deps, 'idempotency.store')),
+    final store? => (deps) => store(depsFor<D>(deps, 'idempotency.store')),
     null => null,
   };
 
@@ -79,7 +80,7 @@ final class EffectHandling<D> {
   /// [outbox] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names the
   /// setting and the two types.
   OutboxStore Function(A deps)? outboxOf<A>() => switch (outbox) {
-    final outbox? => (deps) => outbox(_depsFor<D>(deps, 'effects.outbox')),
+    final outbox? => (deps) => outbox(depsFor<D>(deps, 'effects.outbox')),
     null => null,
   };
 
@@ -124,7 +125,7 @@ final class Jobs<D> {
   /// [store] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names
   /// the setting and the two types.
   JobStore Function(A deps)? storeOf<A>() => switch (store) {
-    final store? => (deps) => store(_depsFor<D>(deps, 'jobs.store')),
+    final store? => (deps) => store(depsFor<D>(deps, 'jobs.store')),
     null => null,
   };
 }
@@ -154,17 +155,4 @@ final class Languages {
 
   /// The language tag of [messages]. The default is `en`.
   final String defaultLanguage;
-}
-
-/// Gives the [deps] as a [D] for the function of the [setting], for example `idempotency.store`.
-///
-/// If the [deps] are not a [D], throws a `StateError` that names the [setting] and the two types. Only a
-/// function of the engine calls this function, and the safety net of the engine catches the error. A bare cast gives
-/// a `TypeError` that does not name the setting.
-D _depsFor<D>(Object? deps, String setting) {
-  if (deps is D) return deps;
-  throw StateError(
-    'the function of `$setting` takes a `$D`, but the dependencies of the request are a '
-    '`${deps.runtimeType}`. Give the setting a function of the type of the dependencies of the request',
-  );
 }

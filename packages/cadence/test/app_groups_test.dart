@@ -86,6 +86,45 @@ void main() {
     });
   });
 
+  group('when the static type of a typed app is App<Object?, Object?>', () {
+    // `cadence invoke` and `LambdaRuntime.answer` hold the app with this type.
+    late _Deps deps;
+    late App<Object?, Object?> wide;
+    setUp(() {
+      deps = _Deps();
+      wide = expectPass(
+        App.build<_Deps, _Deps>(
+          routes: [Route<Object?, _Deps>.handle(_endpoint('Typed'), (_, _, _) async => const Reply.noContent())],
+          root: deps,
+          work: const UnitOfWork<_Deps, _Deps>.none(reason: 'a test'),
+          unbound: (root) => root,
+          effects: EffectHandling(outbox: (_Deps deps) => deps.outbox),
+          jobs: Jobs(store: (_Deps deps) => deps.jobs),
+          operations: (deps) => InMemoryOperationStore(),
+        ),
+      );
+    });
+
+    test('JobRunner.of reads the outbox, the job store, the operations and the dependencies', () {
+      final runner = JobRunner.of(wide);
+      expect(runner.store!(deps), same(deps.jobs));
+      expect(runner.outbox!(deps), same(deps.outbox));
+      expect(runner.unbound!(deps), same(deps));
+      expect(runner.operationsBuilder, isNotNull);
+    });
+
+    test('OutboxRelay.of reads the outbox', () {
+      expect(OutboxRelay.of(wide), isPass());
+    });
+
+    test('a reader gives an error that names the setting, if the dependencies have another type', () {
+      expect(
+        () => wide.outboxOf<Object?>()!('not deps'),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('effects.outbox'))),
+      );
+    });
+  });
+
   group('a group function', () {
     final deps = _Deps();
     final idempotency = IdempotencyKeys(store: (_Deps deps) => deps.store).storeOf<Object?>()!;

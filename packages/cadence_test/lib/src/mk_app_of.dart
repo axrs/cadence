@@ -96,11 +96,11 @@ MkApp<T> _make<T>({
 _TestRoot<T> _testRootOf<R, T>(App<R, T> app, T Function(R root)? unbound) {
   if (unbound == null && app is App<T, T>) {
     final same = app as App<T, T>;
-    return (deps: same.root, appWork: same.work, interceptors: same.interceptors, appUnbound: same.unbound);
+    return (deps: same.root, appWork: same.work, interceptors: same.interceptors, appUnbound: same.unboundOf<T, T>());
   }
   final make =
       unbound ??
-      app.unbound ??
+      app.unboundOf<R, T>() ??
       fail(
         'MkApp.of: the root of the app is a ${app.root.runtimeType}, not a $T. Give MkApp.of an unbound '
         'function that makes a $T from the root.',

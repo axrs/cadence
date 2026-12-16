@@ -76,13 +76,14 @@ final class OutboxRelay<R, D> {
     Clock clock = const Clock.system(),
   }) {
     final startup = StartupIssues();
-    if (app.outbox == null) startup.setting('effects.outbox', const Required(), 'the app has no outbox store.');
+    final outbox = app.outboxOf<D>();
+    if (outbox == null) startup.setting('effects.outbox', const Required(), 'the app has no outbox store.');
     if (app.work == null) startup.setting('work', const Required(), 'the app has no unit of work.');
     return startup.finish(
       () => OutboxRelay<R, D>(
         root: app.root,
         work: app.work!,
-        outbox: app.outbox!,
+        outbox: outbox!,
         effects: app.effectRegistry,
         batch: batch,
         lease: lease,
