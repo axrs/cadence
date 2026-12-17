@@ -23,8 +23,10 @@ send to an open socket.
 2. `onOpen` accepts the open with the data that the app keeps for the connection, or refuses it with a `Fail`. The
    engine answers `101` and stores a `SocketConnection` in the `ConnectionStore`.
 3. Each message from the client is read with the `In` contract. `access` and then `onMessage` run, each message in
-   its own unit of work. If `access` or `onMessage` gives a `Fail` or throws, the work rolls back. The handler keeps
-   no state in memory between messages: the identity of the open and the data of `onOpen` come back from the store.
+   its own unit of work. If `access` or `onMessage` gives a `Fail` or throws, the work rolls back. An exception goes
+   to the log as an error, with the stack trace and the `callId`. The client gets the same id as the `requestId` of
+   the problem. The handler keeps no state in memory between messages: the identity of the open and the data of
+   `onOpen` come back from the store.
 4. `ctx.effects.send` records a message to a connection. It goes out after the commit, with the `Out` contract. The
    JSON codec writes it, as it writes a response, so a timestamp, bytes and a decimal arrive as text. A message that
    the `Out` contract refuses, or that JSON cannot write, fails the work, and nothing goes out.

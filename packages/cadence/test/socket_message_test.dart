@@ -14,6 +14,7 @@ Future<_Chat> _openChat({
   InMemoryConnectionStore? store,
   SecurityPolicy? security,
   UnitOfWork<Object?, Object?> work = const UnitOfWork.none(reason: 'a test'),
+  LogPolicy? logs,
 }) async {
   final (sockets, got) = (LocalSockets(), <String>[]);
   final app = chatApp(
@@ -22,6 +23,7 @@ Future<_Chat> _openChat({
     store: store,
     security: security ?? const SecurityPolicy.strict(),
     work: work,
+    observability: logs == null ? null : Observability(logs: logs),
   );
   sockets.reserve(const ConnectionId('conn_1'));
   final handled = await app.handle(open('lobby', user: 'ada', connectionId: 'conn_1'));
@@ -48,6 +50,10 @@ UnitOfWork<Object?, Object?> _loggedWork(List<String> log) => TransactionUnitOfW
     return Checked.ok;
   },
 );
+
+/// The `requestId` of the problem of an `error` message.
+Object? _errorRequestId(String text) =>
+    ((jsonDecode(text) as Map<String, Object?>)['problem']! as Map<String, Object?>)['requestId'];
 
 /// The code of the first issue of an `error` message.
 String _errorCode(String text) {
@@ -89,6 +95,18 @@ void main() {
         expect(calls, log);
       });
     }
+
+    test('the log has the exception of a handler that throws, with the call id', () async {
+      final lines = <String>[];
+      final chat = await _openChat(logs: LogPolicy.json(write: lines.add));
+      final result = await chat.runner.message(_conn, '{"text":"throw"}');
+      expect(result.isFail, isTrue);
+      final records = lines.map((line) => jsonDecode(line) as Map<String, Object?>);
+      final thrown = records.where((record) => record['handler.threw'] == true).single;
+      expect(thrown, allOf(containsPair('level', 'error'), containsPair('connectionId', _conn), contains('callId')));
+      expect(thrown, allOf(containsPair('event', 'message'), contains('stackTrace'), contains('errorType')));
+      expect(_errorRequestId(chat.got.last), thrown['callId']);
+    });
 
     test('a handler that throws gets Unexpected, and the socket stays open', () async {
       final chat = await _openChat(work: _loggedWork([]));

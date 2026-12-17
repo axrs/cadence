@@ -92,6 +92,7 @@ App<Object?, Object?> chatApp({
   SocketHandler<String, ChatText, ChatText>? handler,
   SecurityPolicy security = const SecurityPolicy.strict(),
   UnitOfWork<Object?, Object?> work = const UnitOfWork.none(reason: 'a test'),
+  Observability? observability,
 }) => App.build<Object?, Object?>(
   routes: [Route.of(chat, (deps) => handler ?? ChatHandler())],
   root: null,
@@ -99,6 +100,7 @@ App<Object?, Object?> chatApp({
   authenticator: const HeaderAuth(),
   security: security,
   sockets: Sockets(store: store ?? InMemoryConnectionStore(), sender: sender ?? LocalSockets()),
+  observability: observability ?? Observability(logs: LogPolicy.json(write: (_) {})),
 ).valueOrNull!;
 
 RawRequest open(String room, {String? user, bool upgrade = true, String? connectionId}) => RawRequest(

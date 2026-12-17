@@ -12,6 +12,7 @@ import '../effect/ulid.dart';
 import '../handler/api_handler.dart';
 import '../route/route.dart';
 import '../telemetry/spans.dart';
+import '../trace/decision_trace.dart' show SafetyNet;
 import '../trace/span_context.dart';
 import '../work/unit_of_work.dart';
 import 'connection.dart';

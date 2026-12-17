@@ -171,14 +171,37 @@ final class _SocketCall<R, D> {
     }
   }
 
-  /// Records the span of the call, and gives the [result].
+  /// Records the span of the call, writes each exception to the log, and gives the [result].
   Checked<void> finish(Checked<void> result) {
     try {
       app.observability.spans.record(_spanOf(result));
+      _logThrown(result);
     } on Object {
-      // Drop the span. A span must not stop the socket.
+      // Drop the span and the log record. They must not stop the socket.
     }
     return result;
+  }
+
+  /// Writes each `Unexpected` of the [result] to the log as an error, as the safety net of HTTP does.
+  ///
+  /// The record has the `callId`, which the client gets as the `requestId` of the problem.
+  void _logThrown(Checked<void> result) {
+    for (final Issue(kind: thrown) in result.issuesOrNull ?? const <Issue>[]) {
+      if (thrown is! Unexpected) continue;
+      app.observability.logger().error(
+        'The socket handler threw an exception. Return failures as values.',
+        fields: {
+          'handler.threw': true,
+          'connectionId': id,
+          'callId': callId,
+          'event': kind,
+          'errorType': thrown.error.runtimeType.toString(),
+          'error': _textOf(thrown.error),
+          if (thrown.stackTrace case final stackTrace?) 'stackHash': SafetyNet.hashOf(stackTrace),
+          if (thrown.stackTrace case final stackTrace?) 'stackTrace': _textOf(stackTrace),
+        },
+      );
+    }
   }
 
   Span _spanOf(Checked<void> result) => Span(
@@ -194,6 +217,15 @@ final class _SocketCall<R, D> {
       if (result case Fail(:final issues)) 'cadence.issue_codes': app.observability.logger().redaction.codes(issues),
     },
   );
+}
+
+/// The text of [value]. If `toString` throws, gives a text with the type of [value].
+String _textOf(Object value) {
+  try {
+    return value.toString();
+  } on Object {
+    return 'a ${value.runtimeType} that has no text';
+  }
 }
 
 /// Calls [body], and gives a `Fail` with `Unexpected` if it throws.

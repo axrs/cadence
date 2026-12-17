@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: log the exception that a socket handler throws
 - fix: roll back the work of a socket message when the handler throws
 - fix: close a socket with 1009 before a large message is in memory
 - fix: write bytes as base64url in the logs and the analytics, as in a response
