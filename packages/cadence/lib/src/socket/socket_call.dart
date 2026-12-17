@@ -61,6 +61,8 @@ final class _SocketCall<R, D> {
   }
 
   /// Runs the [body] in a new unit of work, commits, and sends the effects after the commit.
+  ///
+  /// If the body gives a `Fail` or throws, the work rolls back.
   Future<Checked<void>> inWork(_Target<D> target, _Body body) => _guard(() async {
     final work = app.work;
     if (work == null || work is NoUnitOfWork) return _unbound(target, body);
@@ -68,15 +70,27 @@ final class _SocketCall<R, D> {
     if (begun case Fail(:final issues)) return Fail(issues);
     final opened = begun.valueOrNull!;
     final effects = Effects(clock: app.clock.now);
-    final ran = await Work.runIn(opened, () => _run(target, (opened.deps, effects), body));
-    if (ran is Fail<void>) {
-      await opened.rollback();
-      return ran;
-    }
-    if (await opened.commit() case Fail(:final issues)) return Fail(issues);
+    final settled = await _settled(opened, () => _run(target, (opened.deps, effects), body));
+    if (settled is Fail<void>) return settled;
     await _deliver(target, effects.records);
     return Checked.ok;
   });
+
+  /// Runs the [body] in the [opened] work, then commits the work.
+  ///
+  /// If the body gives a `Fail` or throws, the work rolls back before the result. A throw then goes to the guard of
+  /// [inWork]. Thus the transaction of the work does not stay open.
+  Future<Checked<void>> _settled(Work<D> opened, Future<Checked<void>> Function() body) async {
+    var commits = false;
+    try {
+      final ran = await Work.runIn(opened, body);
+      if (ran is Fail<void>) return ran;
+      commits = true;
+      return await opened.commit();
+    } finally {
+      if (!commits) await opened.rollback();
+    }
+  }
 
   Future<Checked<void>> _unbound(_Target<D> target, _Body body) async {
     final make = app.unbound;

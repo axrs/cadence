@@ -48,7 +48,7 @@ final class HeaderAuth implements Authenticator<Object?> {
 ///
 /// A message answers the client with the text and the room. The text `secret` is refused by [access], the text
 /// `fail` fails, the text `long` answers with a text that the `Out` contract refuses, and the text `bye` closes the
-/// socket. [closed] gets the id of each close.
+/// socket. The text `throw` throws, to test the safety net. [closed] gets the id of each close.
 final class ChatHandler extends SocketHandler<String, ChatText, ChatText> {
   ChatHandler();
 
@@ -67,6 +67,8 @@ final class ChatHandler extends SocketHandler<String, ChatText, ChatText> {
     switch (message.text) {
       case 'fail':
         return Fail(Issues.single(const Conflict()));
+      case 'throw':
+        throw StateError('a test of the safety net');
       case 'long':
         ctx.effects.send(chatMessages, ctx.connectionId, const ChatText('a text with more than twenty characters'));
       case 'bye':
@@ -89,10 +91,11 @@ App<Object?, Object?> chatApp({
   SocketSender? sender,
   SocketHandler<String, ChatText, ChatText>? handler,
   SecurityPolicy security = const SecurityPolicy.strict(),
+  UnitOfWork<Object?, Object?> work = const UnitOfWork.none(reason: 'a test'),
 }) => App.build<Object?, Object?>(
   routes: [Route.of(chat, (deps) => handler ?? ChatHandler())],
   root: null,
-  work: const UnitOfWork.none(reason: 'a test'),
+  work: work,
   authenticator: const HeaderAuth(),
   security: security,
   sockets: Sockets(store: store ?? InMemoryConnectionStore(), sender: sender ?? LocalSockets()),

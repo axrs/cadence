@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: roll back the work of a socket message when the handler throws
 - fix: close a socket with 1009 before a large message is in memory
 - fix: write bytes as base64url in the logs and the analytics, as in a response
 - fix: an idempotent replay reads the stored Data with the contract of its status, so it keeps the types of the first response

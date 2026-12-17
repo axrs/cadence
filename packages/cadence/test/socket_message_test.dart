@@ -9,13 +9,19 @@ import 'support/chat_socket.dart';
 /// An app with one open connection `conn_1` to the room `lobby`, and the texts that the socket got.
 typedef _Chat = ({App<Object?, Object?> app, SocketRunner<Object?, Object?> runner, List<String> got});
 
-Future<_Chat> _openChat({ChatHandler? handler, InMemoryConnectionStore? store, SecurityPolicy? security}) async {
+Future<_Chat> _openChat({
+  ChatHandler? handler,
+  InMemoryConnectionStore? store,
+  SecurityPolicy? security,
+  UnitOfWork<Object?, Object?> work = const UnitOfWork.none(reason: 'a test'),
+}) async {
   final (sockets, got) = (LocalSockets(), <String>[]);
   final app = chatApp(
     sender: sockets,
     handler: handler,
     store: store,
     security: security ?? const SecurityPolicy.strict(),
+    work: work,
   );
   sockets.reserve(const ConnectionId('conn_1'));
   final handled = await app.handle(open('lobby', user: 'ada', connectionId: 'conn_1'));
@@ -25,6 +31,23 @@ Future<_Chat> _openChat({ChatHandler? handler, InMemoryConnectionStore? store, S
 }
 
 const _conn = ConnectionId('conn_1');
+
+/// A unit of work that writes `begin`, `commit` and `rollback` to [log].
+UnitOfWork<Object?, Object?> _loggedWork(List<String> log) => TransactionUnitOfWork<Object?, Object?, int>(
+  begin: (root, options) async {
+    log.add('begin');
+    return const Pass(1);
+  },
+  bind: (root, transaction, work) => null,
+  commit: (transaction) async {
+    log.add('commit');
+    return Checked.ok;
+  },
+  rollback: (transaction) async {
+    log.add('rollback');
+    return Checked.ok;
+  },
+);
 
 /// The code of the first issue of an `error` message.
 String _errorCode(String text) {
@@ -51,6 +74,27 @@ void main() {
       expect(result.issuesOrNull!.first.kind, isA<Required>());
       expect(_errorCode(chat.got.single), 'cadence.required');
       expect(store.connections, hasLength(1));
+    });
+
+    for (final (text, log) in [
+      ('hi', ['begin', 'commit']),
+      ('fail', ['begin', 'rollback']),
+      ('throw', ['begin', 'rollback']),
+    ]) {
+      test('the message "$text" gives the work $log', () async {
+        final calls = <String>[];
+        final chat = await _openChat(work: _loggedWork(calls));
+        calls.clear();
+        await chat.runner.message(_conn, '{"text":"$text"}');
+        expect(calls, log);
+      });
+    }
+
+    test('a handler that throws gets Unexpected, and the socket stays open', () async {
+      final chat = await _openChat(work: _loggedWork([]));
+      final result = await chat.runner.message(_conn, '{"text":"throw"}');
+      expect(result.issuesOrNull!.single.kind, isA<Unexpected>());
+      expect(await chat.runner.message(_conn, '{"text":"hi"}'), isA<Pass<void>>());
     });
 
     test('a text that is not JSON gets an error message with Malformed', () async {
