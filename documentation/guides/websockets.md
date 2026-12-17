@@ -179,7 +179,9 @@ A job or a normal handler that sends to `socket.id` reaches the same `MkSocket`.
 - On a server, `LocalSockets` holds the sockets of one process, and a send goes to a socket of the same process.
   There is no bus between the processes of a server.
 - On AWS Lambda, an API Gateway WebSocket API holds the sockets, and the path parameters of the open come from the
-  query. See [WebSockets on Lambda](../runtimes/lambda.md#websockets). dart_frog does not serve sockets.
+  query. See [WebSockets on Lambda](../runtimes/lambda.md#websockets).
+- dart_frog and `toShelf` cannot upgrade a socket. Through them, an open gets `501` with `NotImplemented`, and
+  `onOpen` does not run.
 - Text messages only, as JSON.
 - The OpenAPI document gives the open endpoint, but not the messages. The AsyncAPI document of
   `cadence openapi --asyncapi` has the events of the outbox, not the messages of a socket.

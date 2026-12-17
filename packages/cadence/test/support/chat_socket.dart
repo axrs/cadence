@@ -103,7 +103,7 @@ App<Object?, Object?> chatApp({
   observability: observability ?? Observability(logs: LogPolicy.json(write: (_) {})),
 ).valueOrNull!;
 
-RawRequest open(String room, {String? user, bool upgrade = true, String? connectionId}) => RawRequest(
+RawRequest open(String room, {String? user, bool upgrade = true, String? connectionId = 'conn_open'}) => RawRequest(
   method: .get,
   uri: Uri.parse('/rooms/$room/chat'),
   headers: Headers.of({

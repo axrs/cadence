@@ -45,6 +45,14 @@ void main() {
       expect(store.connections, isEmpty);
     });
 
+    test('an adapter that cannot upgrade gives no connection id: the open gets 501, and nothing is stored', () async {
+      final store = InMemoryConnectionStore();
+      final handled = await chatApp(store: store).handle(open('lobby', user: 'ada', connectionId: null));
+      expect(handled.response.status, 501);
+      expect(handled.socket, isNull);
+      expect(store.connections, isEmpty);
+    });
+
     test('the connection id of the runtime is the id of the connection', () async {
       final handled = await chatApp().handle(open('lobby', user: 'ada', connectionId: 'conn_1'));
       expect(handled.socket?.id, 'conn_1');
@@ -69,7 +77,7 @@ void main() {
       uri: Uri.parse('http://chat.example/rooms/lobby/chat'),
       headers: open('lobby', user: 'ada').headers.set('origin', origin),
       body: RequestBody.empty(),
-      meta: const RequestMeta(requestId: RequestId('req_2'), source: 'test'),
+      meta: const RequestMeta(requestId: RequestId('req_2'), source: 'test', connectionId: 'conn_2'),
     );
 
     test('an open from another site is 403 if the authenticator reads cookies', () async {

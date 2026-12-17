@@ -33,10 +33,13 @@ extension _ReplySteps<R, D> on _Process<R, D> {
 
   /// Opens a socket: checks the upgrade, runs `onOpen`, and makes the connection.
   ///
-  /// The reply is `101`. The engine stores the connection after the answer, only if the final response is `101`.
+  /// An adapter that can upgrade a socket gives the connection id in `RequestMeta.connectionId`. If there is no id,
+  /// the adapter cannot upgrade, for example `toShelf` or dart_frog. Then the open gets `501` and `onOpen` does not
+  /// run. The reply is `101`. The engine stores the connection after the answer, only if the final response is `101`.
   /// Thus a rollback or a change of the response leaves no connection in the store.
   Future<Handled?> _openHalt(SocketHandler<Object?, Object?, Object?> handler) async {
     if (!_asksUpgrade(request)) return gate.halt(.handle, .fail, Issues.single(const UpgradeRequired()));
+    if (request.meta.connectionId == null) return gate.halt(.handle, .fail, _cannotUpgrade(request));
     final Map<String, Object?> data;
     switch (await handler.onOpen(content.incoming, ctx)) {
       case Fail(:final issues):
@@ -55,6 +58,15 @@ extension _ReplySteps<R, D> on _Process<R, D> {
     replied = _repliedBy(.handle, Reply.status(101, Payload.empty));
     return null;
   }
+
+  /// The issue of an open through an adapter that cannot upgrade a socket.
+  static Issues _cannotUpgrade(RawRequest request) => Issues.single(
+    NotImplemented(request.method.value),
+    hint: const Because(
+      'The adapter of the app cannot open a socket. Serve the app with serveShelf, the cadence server, relic or '
+      'Lambda.',
+    ),
+  );
 
   /// The RETRIEVE phase: loads the resource, and runs the handler of the result.
   Future<Handled?> _retrieveHalt(ResourceHandler<Object?, Object?> handler) async {
