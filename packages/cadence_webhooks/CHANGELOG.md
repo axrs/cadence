@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: connect a webhook only to the public address that was checked
 - fix: encode the data of outgoing webhooks with the JSON codec
 ## 0.8.0
 

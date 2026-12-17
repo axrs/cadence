@@ -162,6 +162,10 @@ of the request, and a rollback discards it. Give the delivery worker a store wit
 - The delivery job does not send to a private, loopback, link-local or shared address. Thus a customer cannot
   make your service call your own network. Give `allowPrivateAddresses: true` only in a test or on the local
   machine.
+- The check also refuses reserved addresses, and an IPv6 address that contains a private IPv4 address: NAT64,
+  6to4, IPv4-mapped and IPv4-compatible.
+- The client looks up the host one time, and connects to the address that it checked. A DNS server that gives a
+  public address first and a private address next cannot move the request to your network.
 - The job does not follow a redirect.
 - The secrets of the subscriptions are signing secrets. Give access to their table only to the service.
 

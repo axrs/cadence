@@ -273,6 +273,17 @@ void main() {
     ('fd00::1', false),
     ('fe80::1', false),
     ('::ffff:10.0.0.1', false),
+    ('::10.0.0.1', false),
+    ('64:ff9b::a00:1', false),
+    ('64:ff9b::808:808', true),
+    ('2002:a00:1::1', false),
+    ('2002:808:808::1', true),
+    ('198.18.0.1', false),
+    ('198.19.255.1', false),
+    ('192.0.0.8', false),
+    ('240.0.0.1', false),
+    ('255.255.255.255', false),
+    ('198.20.0.1', true),
   ]) {
     test('$text is ${public ? '' : 'not '}a public address', () {
       expect(isPublicAddress(InternetAddress(text)), public);
@@ -293,6 +304,14 @@ void main() {
     test('does not follow a redirect', () async {
       final moved = await httpWebhookPost(at('/moved'), const {}, const [], timeout: const Duration(seconds: 5));
       expect(moved.valueOrNull, 302);
+    });
+
+    test('the public client connects to no private address, also through a host name', () async {
+      final local = Uri.parse('http://localhost:${server.port}/moved');
+      final refused = await publicWebhookPost(local, const {}, const [], timeout: const Duration(seconds: 5));
+      expect(refused.issuesOrNull?.first.code, 'cadence.upstream_failed');
+      final any = await httpWebhookPost(local, const {}, const [], timeout: const Duration(seconds: 5));
+      expect(any.valueOrNull, 302);
     });
 
     test('stops at the timeout', () async {

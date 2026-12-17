@@ -187,7 +187,7 @@ final class OutgoingWebhooks<D> {
     this.allowPrivateAddresses = false,
     this.onDisabled,
     this.events = const [],
-  }) : post = post ?? httpWebhookPost,
+  }) : post = post ?? (allowPrivateAddresses ? httpWebhookPost : publicWebhookPost),
        resolve = resolve ?? lookUpHost;
 
   /// The default retry: 32 attempts, and a wait from 30 seconds to 12 hours.
@@ -205,7 +205,8 @@ final class OutgoingWebhooks<D> {
   /// Gives the log of the attempts from the dependencies.
   final DeliveryStore Function(D deps) deliveries;
 
-  /// Sends one request. The default is [httpWebhookPost].
+  /// Sends one request. The default is [publicWebhookPost], or [httpWebhookPost] if [allowPrivateAddresses] is
+  /// `true`.
   final WebhookPost post;
 
   /// Gives the addresses of a host. The default is [lookUpHost].
