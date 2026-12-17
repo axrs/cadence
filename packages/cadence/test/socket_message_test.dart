@@ -115,6 +115,15 @@ void main() {
       expect(await chat.runner.message(_conn, '{"text":"hi"}'), isA<Pass<void>>());
     });
 
+    test('a message has the limits of a JSON body: duplicate keys and deep nesting are refused', () async {
+      final chat = await _openChat();
+      final duplicate = await chat.runner.message(_conn, '{"text":"a","text":"b"}');
+      expect(duplicate.issuesOrNull!.single.kind, isA<Malformed>());
+      final deep = await chat.runner.message(_conn, '${'[' * 30000}${']' * 30000}');
+      expect(deep.isFail, isTrue);
+      expect(chat.got.map(_errorCode), hasLength(2));
+    });
+
     test('a text that is not JSON gets an error message with Malformed', () async {
       final chat = await _openChat();
       await chat.runner.message(_conn, '{"text":');

@@ -127,6 +127,10 @@ The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:
 | `idle` | `Duration` | 10 minutes | A socket with no message for this time closes with `1001` |
 | `ping` | `Duration` | 30 seconds | The time between two pings of the server |
 
+The JSON codec of the app reads each message, as it reads a JSON body. Thus its limits apply: the count of the
+values, the keys of each object, the depth and the duplicate keys. The `ContractPolicy` of the app also applies to the
+`In` contract.
+
 ## Issues and statuses
 
 | Issue kind | Status | When |
@@ -134,7 +138,8 @@ The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:
 | `UpgradeRequired` | `426` | A `GET` to a socket endpoint has no `Upgrade: websocket` |
 | `AuthenticationRequired` | `401` | The open has no valid credential, and the endpoint needs one |
 | `CrossSiteRequest` | `403` | The authenticator reads cookies, and a page of another site opens the socket |
-| `Malformed` | `400`, in an `error` message | The message is not JSON |
+| `Malformed` | `400`, in an `error` message | The message is not JSON, or an object has a key two times |
+| `TooLarge` | `422`, in an `error` message | The message has more values, or an object more keys, than the JSON codec reads |
 | The issues of the `In` contract | `422`, in an `error` message | The message does not agree with the contract |
 | `PayloadTooLarge` | `413`, in an `error` message | On Lambda, the message is larger than `messageBytes` |
 | The issues of `access` or `onMessage` | Their status, in an `error` message | The handler refuses the message |

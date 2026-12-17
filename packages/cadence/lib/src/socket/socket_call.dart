@@ -48,16 +48,19 @@ final class _SocketCall<R, D> {
     Fail(:final issues) => Fail(issues),
   };
 
+  /// Decodes the [text] with the JSON codec of the app, then parses it with the `In` contract and the contract policy.
+  ///
+  /// Thus a message has the limits of a JSON body. The codec limits the values, the keys of each object, the depth and
+  /// the duplicate keys. The policy of the app limits the parse.
   Checked<Object?> _read(_Target<D> target, String text) {
+    final bytes = utf8.encode(text);
     final limit = app.security.limits.sockets.messageBytes;
-    if (utf8.encode(text).length > limit) return Fail(Issues.single(PayloadTooLarge(limit)));
-    final Object? data;
-    try {
-      data = jsonDecode(text);
-    } on FormatException catch (error) {
-      return Fail(Issues.single(Malformed('json', offset: error.offset)));
-    }
-    return target.route.endpoint.socket!.incoming.parse(data);
+    if (bytes.length > limit) return Fail(Issues.single(PayloadTooLarge(limit)));
+    final context = ParseContext(policy: app.contracts);
+    return app.codecs
+        .forContentType('application/json')
+        .andThen((codec) => codec.decode(bytes))
+        .andThen((data) => target.route.endpoint.socket!.incoming.parse(data, context: context));
   }
 
   /// Runs the [body] in a new unit of work, commits, and sends the effects after the commit.

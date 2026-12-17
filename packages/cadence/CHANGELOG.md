@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: read socket messages with the JSON codec and the contract policy
 - fix: log the exception that a socket handler throws
 - fix: roll back the work of a socket message when the handler throws
 - fix: close a socket with 1009 before a large message is in memory
