@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: keep a new socket connection when a send of onOpen gets 410
 - fix: encode published events with the JSON codec
 - feature: keep connections in DynamoDB and send with PostToConnection
 

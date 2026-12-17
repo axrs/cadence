@@ -115,7 +115,9 @@ Checked<Sockets> lambdaSockets(Map<String, String> environment) =>
 | `CADENCE_CONNECTIONS_TABLE` | The table of `DynamoConnectionStore` |
 
 A `410 Gone` from API Gateway means that the socket closed. `ApiGatewaySockets` removes the connection from the
-store, and a send gives `NotFound`.
+store, and a send gives `NotFound`. A connection that opened less than 10 seconds ago stays in the store, because a
+send of `onOpen` can get `410` before API Gateway completes the open. If the client is gone, `$disconnect` removes
+it.
 
 ## Layouts
 

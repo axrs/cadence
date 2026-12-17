@@ -121,6 +121,22 @@ void main() {
     expect(store.connections, isEmpty);
   });
 
+  test(
+    'a 410 for a connection that opened just now keeps it, because API Gateway can still complete the open',
+    () async {
+      management.status = 410;
+      final fresh = SocketConnection.of(
+        const ConnectionId('New1='),
+        endpoint: 'Chat',
+        openedAt: DateTime.now().toUtc(),
+      );
+      await store.put(fresh);
+      final sent = await sockets.send(fresh.id, 'hello');
+      expect(sent.issuesOrNull?.first.code, 'cadence.not_found');
+      expect(store.connections.map((connection) => connection.id), contains('New1='));
+    },
+  );
+
   test('a close of a gone connection removes it, and passes', () async {
     management.status = 410;
     expect(await sockets.close(const ConnectionId('Lb1=')), isPass());

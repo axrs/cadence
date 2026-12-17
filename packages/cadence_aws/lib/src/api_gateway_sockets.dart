@@ -60,7 +60,13 @@ final class ApiGatewaySockets implements SocketSender {
   final Uri endpoint;
 
   /// The store of the connections. If API Gateway answers `410 Gone`, the sender removes the connection from it.
+  ///
+  /// The sender does not remove a connection that opened less than [openGrace] ago. A send of `onOpen` can get `410`
+  /// before API Gateway completes the open. If the client is gone, `$disconnect` removes the connection.
   final ConnectionStore? store;
+
+  /// The time after the open in which a `410` does not remove the connection.
+  static const openGrace = Duration(seconds: 10);
 
   final DateTime Function() _clock;
 
@@ -83,12 +89,23 @@ final class ApiGatewaySockets implements SocketSender {
     Fail(:final issues) => Fail(issues),
   };
 
-  /// Removes the connection [id] from the [store]. If [kind] is not `null`, gives a `Fail` with it.
+  /// Removes the connection [id] from the [store], unless it is new. If [kind] is not `null`, gives a `Fail` with it.
   Future<Checked<void>> _gone(ConnectionId id, IssueKind? kind) async {
-    final removed = await store?.remove(id) ?? Checked.ok;
+    final removed = await _removeOld(id);
     if (removed case Fail(:final issues)) return Fail(issues);
     if (kind == null) return Checked.ok;
     return Fail(Issues.single(kind, hint: Because('API Gateway closed the connection $id.')));
+  }
+
+  /// Removes the connection [id] from the [store] if it opened [openGrace] ago or before.
+  Future<Checked<void>> _removeOld(ConnectionId id) async {
+    final connections = store;
+    if (connections == null) return Checked.ok;
+    return switch (await connections.find(id)) {
+      Pass(value: final found?) when _clock().toUtc().difference(found.openedAt) < openGrace => Checked.ok,
+      Pass() => connections.remove(id),
+      Fail(:final issues) => Fail(issues),
+    };
   }
 
   static Fail<Never> _failed(int status) =>
