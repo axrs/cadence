@@ -28,6 +28,38 @@ final context = EffectContext(
 final _epoch = DateTime.utc(2026);
 
 void main() {
+  group('the ids of the effects', () {
+    test('sort in the sequence of record, also in one millisecond', () {
+      final at = DateTime.utc(2026, 12, 18);
+      final effects = Effects(clock: () => at);
+      for (var i = 0; i < 1000; i++) {
+        effects.record(i);
+      }
+      final ids = [for (final record in effects.records) record.effectId as String];
+      expect([...ids]..sort(), ids);
+      expect(ids.toSet(), hasLength(1000));
+    });
+
+    test('in one millisecond, a ULID is the ULID before it plus 1, with a carry', () {
+      final at = DateTime.utc(2026, 12, 18);
+      final next = monotonicUlids(now: () => at, random: _AllMax());
+      final (first, second) = (next(), next());
+      expect(first.substring(10), 'ZZZZZZZZZZZZZZZZ');
+      expect(second.substring(10), '0000000000000000');
+      expect(first.substring(0, 10), ulid(now: at).substring(0, 10));
+    });
+
+    test('a later millisecond gives a new random part with the new time', () {
+      var at = DateTime.utc(2026, 12, 18);
+      final next = monotonicUlids(now: () => at, random: Random(1));
+      final first = next();
+      at = at.add(const Duration(milliseconds: 1));
+      final second = next();
+      expect(second.compareTo(first), greaterThan(0));
+      expect(second.substring(0, 10), isNot(first.substring(0, 10)));
+    });
+  });
+
   group('ulid', () {
     test('has 26 characters of Crockford base 32', () {
       expect(ulid(), matches(RegExp(r'^[0-9A-HJKMNP-TV-Z]{26}$')));
@@ -138,3 +170,15 @@ void main() {
 }
 
 Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
+
+/// A random source that always gives the largest value.
+final class _AllMax implements Random {
+  @override
+  int nextInt(int max) => max - 1;
+
+  @override
+  bool nextBool() => true;
+
+  @override
+  double nextDouble() => 1;
+}

@@ -29,6 +29,9 @@ final catalogEffects = EffectRegistry<CatalogDeps>([
 ]);
 ```
 
+The events with one ordering key go out in the sequence that the handlers recorded them. This also applies to two
+events of one request in the same millisecond: the ids of the effects of a request sort in the sequence of `record`.
+
 | Field | Value |
 |---|---|
 | `id` | The id of the effect. Each attempt of one event has the same id |

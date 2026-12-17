@@ -30,9 +30,12 @@ final class RecordedEffect {
 final class Effects {
   /// Makes an empty set of effects.
   ///
-  /// The [newId] function gives the id of each effect. The default is a new ULID. The [clock] gives the time of
+  /// The [newId] function gives the id of each effect. The default gives ULIDs in a strict order, so that the ids sort
+  /// in the sequence of [record], also in one millisecond. The [clock] gives the time of
   /// each record. The default is the current UTC time.
-  Effects({String Function()? newId, DateTime Function()? clock}) : _newId = newId ?? ulid, _clock = clock ?? _utcNow;
+  Effects({String Function()? newId, DateTime Function()? clock})
+    : _newId = newId ?? monotonicUlids(),
+      _clock = clock ?? _utcNow;
 
   final String Function() _newId;
   final DateTime Function() _clock;

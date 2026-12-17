@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: keep the order of the effects of one request in one millisecond
 - fix: keep the slot of a timed-out request until its handler ends
 - fix: answer 501 to a socket open through an adapter that cannot upgrade
 - fix: read socket messages with the JSON codec and the contract policy

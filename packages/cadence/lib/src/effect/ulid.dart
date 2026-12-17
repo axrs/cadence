@@ -15,14 +15,43 @@ final _secure = Random.secure();
 /// `Random.secure()`.
 String ulid({DateTime? now, Random? random}) {
   final source = random ?? _secure;
-  var time = (now ?? DateTime.now()).millisecondsSinceEpoch;
-  final chars = List.filled(26, '0');
-  for (var i = 9; i >= 0; i--) {
-    chars[i] = _alphabet[time & 31];
-    time >>= 5;
-  }
-  for (var i = 10; i < 26; i++) {
-    chars[i] = _alphabet[source.nextInt(32)];
-  }
-  return chars.join();
+  return _join(_timeOf((now ?? DateTime.now()).millisecondsSinceEpoch), [
+    for (var i = 0; i < 16; i++) source.nextInt(32),
+  ]);
 }
+
+/// Gives a function that makes ULIDs in a strict order.
+///
+/// A ULID of a later millisecond is a new ULID. A ULID of the same millisecond, or of an earlier millisecond, has the
+/// time of the last ULID and its random part plus 1. Thus each ULID sorts after the ULID before it. Use one function
+/// for each sequence, for example the effects of one request.
+String Function() monotonicUlids({DateTime Function()? now, Random? random}) {
+  final source = random ?? _secure;
+  var last = (time: -1, digits: const <int>[]);
+  return () {
+    final time = (now ?? DateTime.now)().millisecondsSinceEpoch;
+    last = time > last.time
+        ? (time: time, digits: [for (var i = 0; i < 16; i++) source.nextInt(32)])
+        : (time: last.time, digits: _next(last.digits));
+    return _join(_timeOf(last.time), last.digits);
+  };
+}
+
+/// Gives the 10 digits of base 32 of the milliseconds [time].
+List<int> _timeOf(int time) => [for (var i = 9; i >= 0; i--) (time >> (5 * i)) & 31];
+
+/// Gives the [digits] of base 32 plus 1. If each digit is the largest, the digits start again at 0.
+List<int> _next(List<int> digits) {
+  final next = [...digits];
+  for (var i = next.length - 1; i >= 0; i--) {
+    if (next[i] < 31) {
+      next[i]++;
+      return next;
+    }
+    next[i] = 0;
+  }
+  return next;
+}
+
+/// Gives the text of the [time] digits and the [random] digits.
+String _join(List<int> time, List<int> random) => [...time, ...random].map((digit) => _alphabet[digit]).join();
