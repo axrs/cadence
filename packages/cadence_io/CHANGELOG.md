@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: refuse a short name of Windows for a hidden file in DirectorySource
 - feature: serve sockets on shelf, the cadence server and relic
 
 ## 0.6.0

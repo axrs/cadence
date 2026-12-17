@@ -14,6 +14,9 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// If [followLinks] is `false`, the source also gives `Pass(null)` for a path with a link in it, in the root too.
 ///
+/// The source does not give a file if a name in its real path starts with `.`. On Windows, a short name such as
+/// `ENV~1` or `GIT~1` thus does not give `.env` or the folder `.git`.
+///
 /// The entity tag of a file comes from its size and the time of its last change, for example `"2a-5f1c3e0b8d2a0"`.
 /// The source does not read the bytes to make the tag. If the content of a file changes, its time also changes.
 ///
@@ -76,21 +79,39 @@ final class DirectorySource implements FileSource {
       if (type == io.FileSystemEntityType.link && !followLinks) return null;
     }
     final real = await io.File(lexical).resolveSymbolicLinks();
-    return _inside(real, rootReal) ? real : null;
+    final names = _namesIn(real, rootReal);
+    return names != null && _visible(names, segments) ? real : null;
   }
 
-  /// Whether [real] is a path in the folder [rootReal].
-  static bool _inside(String real, String rootReal) {
+  /// Gives the names of the folders and the file of [real] below [rootReal]. If [real] is not in [rootReal], gives
+  /// `null`.
+  static List<String>? _namesIn(String real, String rootReal) {
     final prefix = rootReal.endsWith(_separator) ? rootReal : '$rootReal$_separator';
-    return _ignoresCase ? real.toLowerCase().startsWith(prefix.toLowerCase()) : real.startsWith(prefix);
+    final inside = _ignoresCase ? real.toLowerCase().startsWith(prefix.toLowerCase()) : real.startsWith(prefix);
+    return inside ? real.substring(prefix.length).split(_separator) : null;
   }
+
+  /// Whether the source can give the file with the real [names] for the [segments] of the request.
+  ///
+  /// No real name can start with `.`. On Windows, a short name such as `ENV~1` gives the file `.env`. Thus, if the
+  /// path cannot have a link, each real name must also be the same as its segment.
+  bool _visible(List<String> names, List<String> segments) =>
+      !names.any((name) => name.startsWith('.')) && (followLinks || !io.Platform.isWindows || _same(names, segments));
+
+  /// Whether the [names] are the [segments], with no difference of case.
+  static bool _same(List<String> names, List<String> segments) =>
+      names.length == segments.length &&
+      Iterable<int>.generate(names.length).every((i) => names[i].toLowerCase() == segments[i].toLowerCase());
 
   /// Whether the source can use [segment] as a name: not empty, no `.` at the start, and no separator.
   ///
-  /// The source also refuses `:`, because Windows uses it for a drive and for a stream of a file.
+  /// The source also refuses `:`, because Windows uses it for a drive and for a stream of a file. It refuses a `.` or
+  /// a space at the end, because Windows removes them and gives another file.
   static bool _safe(String segment) =>
       segment.isNotEmpty &&
       !segment.startsWith('.') &&
+      !segment.endsWith('.') &&
+      !segment.endsWith(' ') &&
       !segment.contains('/') &&
       !segment.contains(r'\') &&
       !segment.contains(':') &&

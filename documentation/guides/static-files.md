@@ -110,6 +110,10 @@ segment with `\`, an encoded `/` (`%2F`) or a control character (`%00`) gives `4
 a plain `..` before the route sees it, so the path stays under the prefix. A path has 8 segments at most after the
 prefix; `maxDepth:` changes the limit.
 
+`DirectorySource` also checks the real path of the file. It gives `404` if a name in the real path starts with `.`,
+so a short name of Windows such as `ENV~1` does not give `.env`. On Windows, each real name must also be the name in
+the request. A segment that ends with `.` or a space also gives `404`, because Windows removes them.
+
 ## Options
 
 | Option | Default | Effect |

@@ -122,6 +122,8 @@ void main() {
     ('/app/docs/%2e%2e%2F%2e%2e%2Fsecret.txt', 400),
     ('/app/docs%5C..%5C..%5Csecret.txt', 400),
     ('/app/index.html%3A%3A%24DATA', 404),
+    ('/app/index.html.', 404),
+    ('/app/index.html%20', 404),
   ]) {
     test('$path gives $status', () async {
       expect((await app.send(MkRequest.get(path))).status, status);
@@ -148,6 +150,18 @@ void main() {
     expect((await app.send(MkRequest.get('/app/numbers.txt'))).status, 404);
     final follows = appOf(DirectorySource(root, followLinks: true));
     expect(utf8.decode((await follows.send(MkRequest.get('/app/numbers.txt'))).bytes), '0123456789');
+  });
+
+  test('a short name of Windows does not give a hidden file', () async {
+    final sep = Platform.pathSeparator;
+    File('$root$sep.env').writeAsStringSync('SECRET=1');
+    Directory('$root$sep.git').createSync();
+    File('$root$sep.git${sep}config').writeAsStringSync('[core]');
+    if (!File('$root${sep}ENV~1').existsSync()) return markTestSkipped('The file system has no short names.');
+    for (final path in ['/app/ENV~1', '/app/env~1', '/app/GIT~1/config', '/app/INDEX~1.HTM']) {
+      expect((await app.send(MkRequest.get(path))).status, 404, reason: path);
+    }
+    expect((await app.send(MkRequest.get('/app/INDEX.HTML'))).status, 200);
   });
 
   test('a root that is not there gives 500, and a later request finds the root', () async {
