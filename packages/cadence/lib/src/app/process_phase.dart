@@ -40,6 +40,7 @@ extension _ProcessPhase<R, D> on App<R, D> {
     final processed = await _beforeDeadline(
       at.deadline,
       request,
+      trace: trace,
       () => _processWith(exchange, route, at.accept, deps: at.unbound(exchange.root), opened: (opened) => ctx = opened),
     );
     final records = ctx?.effects.records ?? const <RecordedEffect>[];
@@ -141,14 +142,25 @@ extension _ProcessPhase<R, D> on App<R, D> {
   ///
   /// The engine cannot stop [run]. If [run] throws after the deadline, the app writes the exception to the log
   /// as an error after the response.
-  Future<Handled?> _beforeDeadline(DateTime deadline, RawRequest request, Future<Handled> Function() run) {
+  ///
+  /// If the deadline passes first, the handler still runs. The request keeps its slots of the `concurrent` rate limits
+  /// and of `inFlight` until the handler ends, because the handler still uses the resources. See [_freeSlots].
+  Future<Handled?> _beforeDeadline(
+    DateTime deadline,
+    RawRequest request,
+    Future<Handled> Function() run, {
+    required TraceRecorder trace,
+  }) {
     final done = Completer<Handled?>();
+    final running = Completer<void>();
     final left = deadline.difference(DateTime.now().toUtc());
     final timer = Timer(left.isNegative ? .zero : left, () {
-      if (!done.isCompleted) done.complete(null);
+      if (done.isCompleted) return;
+      _lateRuns[trace] = running.future;
+      done.complete(null);
     });
     unawaited(
-      run().then((handled) {
+      run().whenComplete(running.complete).then((handled) {
         timer.cancel();
         if (!done.isCompleted) done.complete(handled);
       }, onError: (Object error, StackTrace stackTrace) => _lateError(request, (done, timer), (error, stackTrace))),

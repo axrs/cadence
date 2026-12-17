@@ -217,6 +217,8 @@ not work across instances either; use a [rate limit](rate-limits.md) with a shar
   the capacity of the database by the number of instances.
 - The limits do not adapt to the latency of the service. Choose the numbers from a load test, and check them again
   when the service changes.
+- A request that times out gets `504` at once, but the handler still runs. The request keeps its slot of the
+  `concurrent` limits and of `inFlight` until the handler ends, so the limits count each handler that runs.
 - A streamed body keeps its slot until the client reads it to the end or closes the connection. A slow reader of an
   export holds a slot; `Timeouts.write` closes a connection that does not read.
 - A request with no route, and a preflight, are not counted by `inFlight`.

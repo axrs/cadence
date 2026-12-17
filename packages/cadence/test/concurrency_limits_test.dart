@@ -232,14 +232,16 @@ void main() {
     expect(gauges.values.last, 0);
   });
 
-  test('a request that times out gives back its slot', () async {
+  test('a request that times out keeps its slot until its handler ends', () async {
     final app = slowApp([
       const RateLimit.concurrent(1, name: 'slow'),
     ], timeout: const Duration(milliseconds: 20));
     expect(await app.send(MkRequest.get('/run/hold')), hasStatus(504));
     expect(held, hasLength(1), reason: 'the handler still runs');
-    expect(await app.send(MkRequest.get('/run/fast')), hasStatus(204));
+    expect(await app.send(MkRequest.get('/run/fast')), hasStatus(503));
     releaseAll();
+    await pumpEventQueue();
+    expect(await app.send(MkRequest.get('/run/fast')), hasStatus(204));
   });
 
   test('a stream keeps its slot until the stream ends', () async {

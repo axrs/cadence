@@ -99,6 +99,7 @@ final class _Attempt<R, D> {
     () => app._beforeDeadline(
       deadline,
       request,
+      trace: trace,
       () => app._processWith(
         exchange,
         route,

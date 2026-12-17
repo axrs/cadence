@@ -440,6 +440,9 @@ final class App<R, D> {
   /// The slots of the `concurrent` rate limits of each request, by the trace of the request.
   final Expando<ConcurrencyLease> _leases = Expando('concurrency leases');
 
+  /// The handlers that still run after the deadline of their request, by the trace of the request.
+  final Expando<Future<void>> _lateRuns = Expando('late handlers');
+
   /// The requests in flight for the `concurrent` rate limits. Each change goes to the gauge
   /// `cadence.rate_limit.in_flight`.
   ConcurrencyLimits get _concurrency => _parts.concurrency;

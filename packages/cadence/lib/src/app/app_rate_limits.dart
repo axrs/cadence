@@ -69,12 +69,12 @@ final class _RateHeaders {
   static String _name(String name) => '"${name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 }
 
-/// Gives the bytes of [stream], and closes the [lease] when the stream ends, stops or gives an error.
-Stream<List<int>> _closeAfter(Stream<List<int>> stream, ConcurrencyLease lease) async* {
+/// Gives the bytes of [stream], and calls [close] when the stream ends, stops or gives an error.
+Stream<List<int>> _closeAfter(Stream<List<int>> stream, void Function() close) async* {
   try {
     yield* stream;
   } finally {
-    lease.close();
+    close();
   }
 }
 
@@ -232,6 +232,14 @@ extension _AppRateLimits<R, D> on App<R, D> {
     return null;
   }
 
+  /// Gives the step that closes the [lease] of the request of [trace].
+  ///
+  /// If the handler still runs after the deadline, the step closes the lease only when the handler ends.
+  void Function() _closeOf(TraceRecorder trace, ConcurrencyLease lease) => switch (_lateRuns[trace]) {
+    final Future<void> running? => () => unawaited(running.whenComplete(lease.close)),
+    null => lease.close,
+  };
+
   /// Releases the slots of the `concurrent` limits and of `RequestLimits.inFlight` for the request of [trace] when
   /// the response of [result] ends.
   ///
@@ -240,15 +248,16 @@ extension _AppRateLimits<R, D> on App<R, D> {
   Handled _freeSlots(RawRequest request, TraceRecorder trace, Handled result) {
     final lease = _leases[trace];
     if (lease == null) return result;
+    final close = _closeOf(trace, lease);
     final response = result.response;
     final body = response.body;
     final stream = body.stream;
     if (stream == null || request.method == HttpMethod.head) {
-      lease.close();
+      close();
       return result;
     }
     final freed = EncodedBody.stream(
-      _closeAfter(stream, lease),
+      _closeAfter(stream, close),
       contentType: body.contentType,
       contentEncoding: body.contentEncoding,
       fixesMediaType: body.fixesMediaType,
