@@ -15,17 +15,23 @@ import 'support/deploy_support.dart';
 final _terraform = environment['CADENCE_TERRAFORM'] ?? 'terraform';
 
 /// The root module: the module of the export, with the zip of `cadence build lambda` and the tag `run`.
+///
+/// The roles get the permissions boundary `cadence-deploy-boundary`. Make it in the account from
+/// `boundary_policy.json` before the test.
 String _mainTf(String run) =>
     '''
 provider "aws" {
   region = "$deployRegion"
 }
 
+data "aws_caller_identity" "current" {}
+
 module "deploy" {
-  source     = "./infra"
-  name       = "$deployName"
-  lambda_zip = "\${path.root}/function.zip"
-  tags       = { project = "cadence", run = "$run" }
+  source               = "./infra"
+  name                 = "$deployName"
+  lambda_zip           = "\${path.root}/function.zip"
+  permissions_boundary = "arn:aws:iam::\${data.aws_caller_identity.current.account_id}:policy/$deployName-boundary"
+  tags                 = { project = "cadence", run = "$run" }
 }
 
 output "api_endpoint" {
@@ -73,6 +79,8 @@ void main() {
       test('the export writes the policy to deploy, and the module tags each resource', () async {
         final policy = File('${root.path}/infra/deploy_policy.json');
         expect(await policy.readAsString(), contains('arn:aws:lambda:*:*:function:$deployName-*'));
+        final boundary = File('${root.path}/infra/boundary_policy.json');
+        expect(await boundary.readAsString(), contains('arn:aws:sqs:*:*:$deployName-*'));
         final found = await tagged(run);
         for (final end in [
           ':function:$deployName-api',

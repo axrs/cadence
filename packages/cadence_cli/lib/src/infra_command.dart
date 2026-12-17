@@ -109,6 +109,7 @@ enum InfraFormat {
 /// - With [InfraFormat.terraform], the command also writes [deployPolicyFile]: the IAM policy that a user needs to
 ///   apply and destroy the module. The [name] is the prefix of the resources in the policy. The default is `*`.
 ///   If [wildcardPolicy] is `true`, the policy gives all the actions of each service. See [deployPolicyOf].
+///   It also writes [boundaryPolicyFile]: the permissions boundary of the roles. See [boundaryPolicyOf].
 ///
 /// The export has:
 ///
@@ -165,7 +166,7 @@ Future<int> infraExport(
   final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
   return _writeExport(
     folder,
-    _filesOf(format, text, deployPolicyOf(export, name: name, wildcard: wildcardPolicy)),
+    _filesOf(format, text, _policiesOf(export, name: name, wildcard: wildcardPolicy)),
     out: out,
     err: err,
   );
@@ -297,13 +298,25 @@ bool _expressed(Map<String, Object?> export, StringSink err) {
   return false;
 }
 
+/// Gives the policies of the Terraform module, by the name of their file: the policy to deploy and the boundary.
+Map<String, Map<String, Object?>> _policiesOf(
+  Map<String, Object?> export, {
+  required String name,
+  required bool wildcard,
+}) => {
+  deployPolicyFile: deployPolicyOf(export, name: name, wildcard: wildcard),
+  boundaryPolicyFile: boundaryPolicyOf(name: name),
+};
+
 /// Gives the files of the export in the [format]: the JSON [text], and the template of the format. With Terraform,
-/// the files also have the [policy] to deploy the module.
-Map<String, String> _filesOf(InfraFormat format, String text, Map<String, Object?> policy) => {
+/// the files also have the [policies], by the name of their file.
+Map<String, String> _filesOf(InfraFormat format, String text, Map<String, Map<String, Object?>> policies) => {
   infraJsonFile: '$text\n',
   if (format == .cdk) 'cadence_infra.ts': cdkTemplate.trimLeft(),
   if (format == .terraform) 'cadence_infra.tf': terraformTemplate.trimLeft(),
-  if (format == .terraform) deployPolicyFile: '${const JsonEncoder.withIndent('  ').convert(policy)}\n',
+  if (format == .terraform)
+    for (final MapEntry(key: file, value: policy) in policies.entries)
+      file: '${const JsonEncoder.withIndent('  ').convert(policy)}\n',
 };
 
 /// Writes the [files] to the [folder], and gives the exit code.

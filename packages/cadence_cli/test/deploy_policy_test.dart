@@ -33,6 +33,7 @@ void main() {
     expect(policy['Version'], '2012-10-17');
     expect(_bySid(policy).keys, [
       'CadenceRoles',
+      'CadenceBoundedRoles',
       'CadenceAttachLogs',
       'CadencePassRoles',
       'CadenceFunctions',
@@ -97,6 +98,7 @@ void main() {
     expect(short['CadenceFunctions']!['Resource'], exact['CadenceFunctions']!['Resource']);
     for (final sid in [
       'CadenceRoles',
+      'CadenceBoundedRoles',
       'CadenceAttachLogs',
       'CadencePassRoles',
       'CadenceEventSourceMappings',
@@ -109,6 +111,42 @@ void main() {
   test('without a name, the policy gives access to the resources with each name', () {
     final statements = _bySid(deployPolicyOf(_http));
     expect(statements['CadenceRoles']!['Resource'], 'arn:aws:iam::*:role/*-*');
-    expect(statements.values.where((statement) => statement.containsKey('Condition')), hasLength(2));
+    expect(statements.values.where((statement) => statement.containsKey('Condition')), hasLength(3));
+    expect(
+      (statements['CadenceBoundedRoles']!['Condition']! as Map)['StringLike'],
+      {'iam:PermissionsBoundary': 'arn:aws:iam::*:policy/*-boundary'},
+    );
+  });
+
+  test('each action that changes the access of a role needs the permissions boundary', () {
+    final statements = _bySid(deployPolicyOf(_everything, name: 'shop'));
+    const boundary = {'iam:PermissionsBoundary': 'arn:aws:iam::*:policy/shop-boundary'};
+    expect(statements['CadenceBoundedRoles']!['Action'], containsAll(['iam:CreateRole', 'iam:PutRolePolicy']));
+    expect((statements['CadenceBoundedRoles']!['Condition']! as Map)['StringLike'], boundary);
+    expect((statements['CadenceAttachLogs']!['Condition']! as Map)['StringLike'], boundary);
+    final free = [
+      for (final statement in statements.values)
+        if (!(statement['Condition'] as Map? ?? {}).containsKey('StringLike')) ...statement['Action']! as List<String>,
+    ];
+    for (final action in [
+      'iam:CreateRole',
+      'iam:PutRolePolicy',
+      'iam:AttachRolePolicy',
+      'iam:UpdateAssumeRolePolicy',
+      'iam:DeleteRolePermissionsBoundary',
+      'iam:CreatePolicyVersion',
+    ]) {
+      expect(free, isNot(contains(action)), reason: action);
+    }
+  });
+
+  test('the boundary gives the roles only the resources with the prefix, and the configuration', () {
+    final statements = _bySid(boundaryPolicyOf(name: 'shop'));
+    expect(statements['CadenceLogs']!['Resource'], 'arn:aws:logs:*:*:log-group:/aws/lambda/shop-*');
+    expect(statements['CadenceQueues']!['Resource'], 'arn:aws:sqs:*:*:shop-*');
+    expect(statements['CadenceConnections']!['Resource'], 'arn:aws:dynamodb:*:*:table/shop-*');
+    expect(statements['CadenceInvoke']!['Resource'], 'arn:aws:lambda:*:*:function:shop-*');
+    final actions = [for (final statement in statements.values) ...statement['Action']! as List<String>];
+    expect(actions.where((action) => action.startsWith('iam:') || action.endsWith('*')), isEmpty);
   });
 }

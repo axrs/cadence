@@ -249,7 +249,9 @@ const terraformTemplate = r'''
 #
 # The variable `tags` goes on each resource that takes tags: the roles, the functions, the APIs and their stages, the
 # queues, the event sources and the table. The schedules of EventBridge Scheduler do not take tags.
-# The file deploy_policy.json next to this file gives the IAM policy to apply and destroy the module.
+# The file deploy_policy.json next to this file gives the IAM policy to apply and destroy the module. That policy makes
+# a role only with the permissions boundary of boundary_policy.json. Make the boundary as the managed policy
+# <name>-boundary, and give its ARN to the variable `permissions_boundary`.
 
 terraform {
   required_providers {
@@ -321,6 +323,12 @@ variable "kms_key_arns" {
   default     = []
 }
 
+variable "permissions_boundary" {
+  description = "The ARN of the permissions boundary of each role. The policy of deploy_policy.json needs <name>-boundary."
+  type        = string
+  default     = null
+}
+
 variable "tags" {
   description = "The tags of each resource that takes tags, for example { project = \"shop\", owner = \"team-a\" }."
   type        = map(string)
@@ -378,8 +386,9 @@ data "aws_iam_policy_document" "lambda_assume" {
 }
 
 resource "aws_iam_role" "lambda" {
-  name               = "${var.name}-lambda"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+  name                 = "${var.name}-lambda"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume.json
+  permissions_boundary = var.permissions_boundary
 
   tags = var.tags
 }
@@ -626,9 +635,10 @@ data "aws_iam_policy_document" "scheduler_assume" {
 }
 
 resource "aws_iam_role" "scheduler" {
-  count              = length(local.schedules) > 0 ? 1 : 0
-  name               = "${var.name}-scheduler"
-  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+  count                = length(local.schedules) > 0 ? 1 : 0
+  name                 = "${var.name}-scheduler"
+  assume_role_policy   = data.aws_iam_policy_document.scheduler_assume.json
+  permissions_boundary = var.permissions_boundary
 
   tags = var.tags
 }

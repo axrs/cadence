@@ -48,7 +48,7 @@ has a function. A function serves at most one socket endpoint, because a WebSock
 
 ```sh
 cadence infra export --format cdk          # writes infra/cadence.infra.json and infra/cadence_infra.ts
-cadence infra export --format terraform    # also writes infra/cadence_infra.tf and infra/deploy_policy.json
+cadence infra export --format terraform    # also writes infra/cadence_infra.tf and the two policies
 ```
 
 The command builds the app with the tooling root, so it needs no AWS account. Run it again after each change of
@@ -130,11 +130,32 @@ parts that the app has: queues, schedules and sockets. It also lets the user:
 - list the resources, for example with `tag:GetResources` to find each resource with a tag;
 - delete the log groups `/aws/lambda/<name>-*` that Lambda makes. Terraform does not delete them.
 
+The user of the policy can make a role and put a policy on it. Without a limit, the user could give a role more
+access and run a function with that role. Thus the policy makes or changes a role only if the role has the
+permissions boundary `<name>-boundary`. The boundary is the most access that a role of the module can get. The export
+writes it to `boundary_policy.json`. Before the first deploy:
+
+1. Make `boundary_policy.json` as a managed policy with the name `<name>-boundary`.
+2. Give its ARN to the variable `permissions_boundary` of the module.
+
+```hcl
+module "notes" {
+  source               = "./infra"
+  name                 = "notes-prod"
+  lambda_zip           = "${path.root}/function.zip"
+  permissions_boundary = "arn:aws:iam::123456789012:policy/notes-prod-boundary"
+}
+```
+
+The boundary lets the functions write their logs, use the queues and the table with the prefix, send to the clients
+of a WebSocket API, and read each secret and parameter. If the functions use other resources, for example a table or
+a bucket of the app, add them to the boundary too. The policy to deploy cannot change the boundary. Without
+`--name`, the policy accepts each managed policy with a name that ends with `-boundary`, so give `--name`.
+
 The policy lists each action that Terraform uses, so a review can approve it. For a shorter policy, add
 `--wildcard-policy`: each statement then gives all the actions of its service, for example `sqs:*`, still only for
-the resources with the prefix. The statements of the roles stay exact: with `iam:*`, a user could attach a policy to a
-role and give the role to a function, and thus get more access. The statements for all resources (`*`) also stay
-exact.
+the resources with the prefix. The statements of the roles stay exact: with `iam:*`, a user could remove the boundary
+of a role, and thus get more access. The statements for all resources (`*`) also stay exact.
 
 The policy is not for the state of Terraform. If the state is in S3, also give access to its bucket.
 
@@ -174,9 +195,9 @@ region. Give each environment the names that the deployment made.
 - `cadence infra export --format json` in a test or a pipeline fails when the layout does not agree with the
   routes.
 - The repository has two deploy tests in `examples/aws_deploy`. One applies the Terraform module with only
-  `deploy_policy.json` and `sqs:SendMessage`. The other deploys a CDK stack with the construct. Each checks an HTTP
-  route, a socket and a job, then deletes every resource. They run only if `CADENCE_AWS_DEPLOY=1` and
-  `CADENCE_TERRAFORM` or `CADENCE_CDK_NODE_MODULES` are set.
+  `deploy_policy.json` and `sqs:SendMessage`, and the boundary `cadence-deploy-boundary`. The other deploys a CDK
+  stack with the construct. Each checks an HTTP route, a socket and a job, then deletes every resource. They run
+  only if `CADENCE_AWS_DEPLOY=1` and `CADENCE_TERRAFORM` or `CADENCE_CDK_NODE_MODULES` are set.
 
 ## Limits
 

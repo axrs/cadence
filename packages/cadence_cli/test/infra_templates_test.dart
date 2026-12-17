@@ -152,6 +152,12 @@ void main() {
       resources,
       containsAll(['arn:aws:lambda:*:*:function:shop-prod-*', 'arn:aws:dynamodb:*:*:table/shop-prod-*']),
     );
+    final boundary = await File('${dir.path}/infra/boundary_policy.json').readAsString();
+    expect(boundary, allOf(contains('"logs:PutLogEvents"'), contains('arn:aws:sqs:*:*:shop-prod-*')));
+    expect(
+      await File('${dir.path}/infra/cadence_infra.tf').readAsString(),
+      contains('permissions_boundary = var.permissions_boundary'),
+    );
     expect(
       await runCli(
         ['infra', 'export', '--format', 'terraform', '--wildcard-policy', '--name', 'shop-prod'],

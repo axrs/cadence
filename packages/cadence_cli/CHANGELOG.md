@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: make a role of the deploy policy only with a permissions boundary
 - fix: clear the default response headers of dart:io in cadence dev and cadence mock
 - fix: accept an async app function in cadence mock
 - fix: apply the idle timeout, the write timeout and the wait for an unread body of serveShelf in cadence dev

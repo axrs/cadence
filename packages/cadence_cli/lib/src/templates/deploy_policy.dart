@@ -4,6 +4,9 @@ library;
 /// The name of the file of the policy in the folder of the export.
 const deployPolicyFile = 'deploy_policy.json';
 
+/// The name of the file of the permissions boundary in the folder of the export.
+const boundaryPolicyFile = 'boundary_policy.json';
+
 /// Gives the IAM policy that lets a user apply and destroy the Terraform module for the [export].
 ///
 /// The [name] is the variable `name` of the module: the prefix of each resource. The policy gives access only to the
@@ -21,12 +24,15 @@ const deployPolicyFile = 'deploy_policy.json';
 /// resource with `tag:GetResources`. It also lets the user delete the log groups that Lambda makes for the functions.
 /// Terraform does not delete these log groups.
 ///
+/// The user can make or change a role only if the role has the permissions boundary `<name>-boundary`. Thus a
+/// policy that the user puts on a role gives no more access than the boundary. Make the boundary from
+/// [boundaryPolicyOf] before the first deploy. The policy does not let the user change the boundary.
+///
 /// If [wildcard] is `true`, each statement for resources with the prefix gives all the actions of its service, for
 /// example `sqs:*`. The policy is then shorter, but it also gives actions that Terraform does not use. These
 /// statements stay exact:
 ///
-/// - The statements of the roles. With `iam:*`, a user can attach a policy to a role and give that role to a
-///   function. Thus the user can get more access.
+/// - The statements of the roles. With `iam:*`, a user can remove the boundary of a role.
 /// - The statements for all resources (`*`). With `lambda:*`, a user can change each function of the account.
 Map<String, Object?> deployPolicyOf(Map<String, Object?> export, {String name = '*', bool wildcard = false}) {
   final parts = _partsOf(export);
@@ -65,45 +71,69 @@ Map<String, Object?> _statement(String sid, List<String> actions, Object resourc
 
 // The roles of the module: the role of the functions, and the role of the schedules if the export has schedules.
 List<Map<String, Object?>> _roleStatements(String name, _Parts parts) {
-  const role = 'arn:aws:iam::*:role';
-  final roles = '$role/$name-*';
+  final roles = 'arn:aws:iam::*:role/$name-*';
+  final bounded = {
+    'StringLike': {'iam:PermissionsBoundary': _boundaryArn(name)},
+  };
   return [
-    _statement('CadenceRoles', const [
-      'iam:CreateRole',
-      'iam:GetRole',
-      'iam:DeleteRole',
-      'iam:TagRole',
-      'iam:UntagRole',
-      'iam:ListRoleTags',
-      'iam:UpdateAssumeRolePolicy',
-      'iam:ListRolePolicies',
-      'iam:ListAttachedRolePolicies',
-      'iam:ListInstanceProfilesForRole',
-      'iam:PutRolePolicy',
-      'iam:GetRolePolicy',
-      'iam:DeleteRolePolicy',
-      'iam:DetachRolePolicy',
-    ], roles),
-    _statement(
-      'CadenceAttachLogs',
-      const ['iam:AttachRolePolicy'],
-      roles,
-      {
-        'ArnEquals': {'iam:PolicyARN': 'arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'},
-      },
-    ),
-    _statement(
-      'CadencePassRoles',
-      const ['iam:PassRole'],
-      roles,
-      {
-        'StringEquals': {
-          'iam:PassedToService': ['lambda.amazonaws.com', if (parts.schedules) 'scheduler.amazonaws.com'],
-        },
-      },
-    ),
+    _readRoleStatement(roles),
+    _boundedRoleStatement(roles, bounded),
+    _attachLogsStatement(roles, bounded),
+    _passRoleStatement(roles, parts),
   ];
 }
+
+/// The ARN of the permissions boundary of the roles with the prefix [name].
+String _boundaryArn(String name) => 'arn:aws:iam::*:policy/$name-boundary';
+
+// These actions do not change the access of a role. The trust policies of the module do not change. Thus the policy
+// does not give `iam:UpdateAssumeRolePolicy`.
+Map<String, Object?> _readRoleStatement(String roles) => _statement('CadenceRoles', const [
+  'iam:GetRole',
+  'iam:DeleteRole',
+  'iam:TagRole',
+  'iam:UntagRole',
+  'iam:ListRoleTags',
+  'iam:ListRolePolicies',
+  'iam:ListAttachedRolePolicies',
+  'iam:ListInstanceProfilesForRole',
+  'iam:GetRolePolicy',
+], roles);
+
+// These actions change the access of a role. Each needs the permissions boundary on the role.
+Map<String, Object?> _boundedRoleStatement(String roles, Map<String, Object?> bounded) => _statement(
+  'CadenceBoundedRoles',
+  const [
+    'iam:CreateRole',
+    'iam:PutRolePermissionsBoundary',
+    'iam:PutRolePolicy',
+    'iam:DeleteRolePolicy',
+    'iam:DetachRolePolicy',
+  ],
+  roles,
+  bounded,
+);
+
+Map<String, Object?> _attachLogsStatement(String roles, Map<String, Object?> bounded) => _statement(
+  'CadenceAttachLogs',
+  const ['iam:AttachRolePolicy'],
+  roles,
+  {
+    'ArnEquals': {'iam:PolicyARN': 'arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'},
+    ...bounded,
+  },
+);
+
+Map<String, Object?> _passRoleStatement(String roles, _Parts parts) => _statement(
+  'CadencePassRoles',
+  const ['iam:PassRole'],
+  roles,
+  {
+    'StringEquals': {
+      'iam:PassedToService': ['lambda.amazonaws.com', if (parts.schedules) 'scheduler.amazonaws.com'],
+    },
+  },
+);
 
 List<Map<String, Object?>> _functionStatements(String name) => [
   _statement('CadenceFunctions', const [
@@ -202,7 +232,7 @@ Map<String, Object?> _logGroupStatement(String name) => _statement('CadenceLogGr
 ], 'arn:aws:logs:*:*:log-group:/aws/lambda/$name-*');
 
 /// The statements that stay exact with the wildcard option: the statements of the roles.
-const _exactStatements = {'CadenceRoles', 'CadenceAttachLogs', 'CadencePassRoles'};
+const _exactStatements = {'CadenceRoles', 'CadenceBoundedRoles', 'CadenceAttachLogs', 'CadencePassRoles'};
 
 /// Gives the [statement] with one action for each service, for example `sqs:*`. A statement of the roles or of all
 /// resources (`*`) stays exact.
@@ -214,3 +244,46 @@ Map<String, Object?> _wildcard(Map<String, Object?> statement) {
     'Action': [for (final service in services) '$service:*'],
   };
 }
+
+/// Gives the permissions boundary of the roles of the Terraform module with the prefix [name].
+///
+/// Make it as a managed policy with the name `<name>-boundary` before the first deploy. Then give its ARN to the
+/// variable `permissions_boundary` of the module. The boundary is the most access that a role of the module can get.
+/// It lets the functions:
+///
+/// - write their logs, and use the queues and the table of the connections with the prefix;
+/// - send messages to the clients of each WebSocket API, and start the functions with the prefix;
+/// - read each secret, parameter and key. The ARNs of the secrets and the parameters are variables of the module.
+///
+/// If the functions use other resources, for example a table of the app, add them to the boundary too.
+Map<String, Object?> boundaryPolicyOf({String name = '*'}) => {
+  'Version': '2012-10-17',
+  'Statement': [
+    _statement('CadenceLogs', _logActions, 'arn:aws:logs:*:*:log-group:/aws/lambda/$name-*'),
+    _statement('CadenceQueues', _queueActions, 'arn:aws:sqs:*:*:$name-*'),
+    _statement('CadenceConnections', _connectionActions, 'arn:aws:dynamodb:*:*:table/$name-*'),
+    _statement('CadenceSockets', const ['execute-api:ManageConnections'], 'arn:aws:execute-api:*:*:*'),
+    _statement('CadenceInvoke', const ['lambda:InvokeFunction'], 'arn:aws:lambda:*:*:function:$name-*'),
+    _statement('CadenceConfig', _configActions, '*'),
+  ],
+};
+
+const _logActions = ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents'];
+
+const _queueActions = [
+  'sqs:SendMessage',
+  'sqs:ReceiveMessage',
+  'sqs:DeleteMessage',
+  'sqs:GetQueueAttributes',
+  'sqs:ChangeMessageVisibility',
+];
+
+const _connectionActions = ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'];
+
+const _configActions = [
+  'secretsmanager:GetSecretValue',
+  'ssm:GetParameter',
+  'ssm:GetParameters',
+  'ssm:GetParametersByPath',
+  'kms:Decrypt',
+];
