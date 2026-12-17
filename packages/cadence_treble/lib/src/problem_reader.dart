@@ -40,7 +40,10 @@ Issue issueOfData(
   return Issue(
     catalog.kindOf(code, params, status: status),
     source: source,
-    at: pathOfPointer(item['pointer'] as String?, source),
+    at: pathOfPointer(switch (item['pointer']) {
+      final String pointer => pointer,
+      _ => null,
+    }, source),
     // The map of the names gives `null` for an unknown name. `byName` throws.
     // ignore: avoid-enum-values-by-index
     severity: Severity.values.asNameMap()[item['severity']] ?? .error,

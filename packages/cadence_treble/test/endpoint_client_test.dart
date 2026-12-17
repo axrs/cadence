@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cadence/cadence.dart' as cadence;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_treble/cadence_treble.dart';
+import 'package:cadence_treble/src/problem_reader.dart' show issueOfData;
 import 'package:test/test.dart';
 import 'package:treble/mock.dart';
 import 'package:treble/treble.dart' as treble;
@@ -444,6 +445,11 @@ void main() {
       await _putAs({'multipart/form-data', 'application/json'})(client, desk);
       expect(wire.take().valueOrNull!.headers.first('content-type'), startsWith('application/json'));
     });
+  });
+
+  test('an issue with a pointer that is not a text is at the root of its source', () {
+    final issue = issueOfData(422, 'x', {'pointer': 5, 'source': 'body'});
+    expect(issue.at, const IssuePath.from(.body));
   });
 
   test('pathOfPointer reads a pointer of a source outside the request', () {

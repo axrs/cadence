@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: ignore a problem pointer that is not a text in cadence_treble
 - fix: refuse a request with a query parameter that the server cannot read back
 - fix: read the numbers and booleans of a response of a text-only codec, such as XmlCodec
 - fix: show the data of a CodecBody with its secrets hidden
