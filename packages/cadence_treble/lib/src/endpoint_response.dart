@@ -100,11 +100,17 @@ final class ResponseMeta {
       replayed: headers.first('idempotent-replayed')?.toLowerCase() == 'true',
       retryAfter: retryAfter == null || retryAfter < 0 ? null : Duration(seconds: retryAfter),
       etag: headers.first('etag'),
-      location: location == null ? null : uri.resolve(location),
+      location: _locationOf(uri, location),
       deprecation: headers.first('deprecation'),
       sunset: headers.first('sunset'),
     );
   }
+
+  /// Gives the [location] header against the [uri] of the request, or `null` if there is no header or it is not a URI.
+  static Uri? _locationOf(Uri uri, String? location) => switch (Uri.tryParse(location ?? '')) {
+    final Uri parsed? when location != null => uri.resolveUri(parsed),
+    _ => null,
+  };
 
   /// All the headers of the response.
   final cadence.Headers headers;

@@ -447,6 +447,11 @@ void main() {
     });
   });
 
+  test('a malformed location gives no location, and the response is still read', () {
+    final response = treble.DefaultResponse(status: 201, headers: treble.Headers.of({'location': 'http://[::1'}));
+    expect(ResponseMeta.of(response, Uri.parse('https://shop.test/v1/products')).location, isNull);
+  });
+
   test('an issue with a pointer that is not a text is at the root of its source', () {
     final issue = issueOfData(422, 'x', {'pointer': 5, 'source': 'body'});
     expect(issue.at, const IssuePath.from(.body));
