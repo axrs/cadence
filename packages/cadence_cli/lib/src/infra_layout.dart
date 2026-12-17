@@ -3,7 +3,8 @@ part of 'infra_command.dart';
 /// Gives the EventBridge Scheduler expressions of a [schedule] of the infra runner, or `null` if the scheduler cannot
 /// express it.
 ///
-/// - A cron expression `m h dom mon dow` becomes `cron(m h dom mon dow *)`. One of the two days must be `?`. If both
+/// - A cron expression `m h dom mon dow` becomes `cron(m h dom mon dow *)`. A macro such as `@daily` becomes its five
+///   fields first. One of the two days must be `?`. If both
 ///   days have a value, the result is `null`. The days of the week become the names `SUN` to `SAT`.
 /// - An interval of whole minutes becomes `rate(n minutes)`.
 /// - Each time of an `at` schedule becomes one `cron` expression.
@@ -25,9 +26,21 @@ List<String>? schedulerExpressions(Map<String, Object?> schedule) {
   }
 }
 
+/// The macros of a cron expression, as `Schedule.cron` reads them.
+const _cronMacros = {
+  '@yearly': '0 0 1 1 *',
+  '@annually': '0 0 1 1 *',
+  '@monthly': '0 0 1 * *',
+  '@weekly': '0 0 * * 0',
+  '@daily': '0 0 * * *',
+  '@midnight': '0 0 * * *',
+  '@hourly': '0 * * * *',
+};
+
 /// Gives the expression of EventBridge Scheduler for the [cron] expression, or `null` if it cannot express it.
 List<String>? _cronExpression(String cron) {
-  final fields = cron.trim().split(RegExp(r'\s+'));
+  final text = _cronMacros[cron.trim().toLowerCase()] ?? cron.trim();
+  final fields = text.split(RegExp(r'\s+'));
   if (fields.length != 5) return null;
   var [minute, hour, day, month, weekday] = fields;
   if (weekday == '*') {

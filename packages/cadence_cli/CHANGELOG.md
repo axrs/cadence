@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: accept the cron macros such as @daily in infra export
 - feature: add the env tag and a name suffix to the infra templates
 - fix: make a role of the deploy policy only with a permissions boundary
 - fix: clear the default response headers of dart:io in cadence dev and cadence mock

@@ -49,6 +49,14 @@ void main() {
       expect(schedulerExpressions({'cron': '30 9 1 * *'}), ['cron(30 9 1 * ? *)']);
     });
 
+    test('a macro becomes the cron expression of its five fields', () {
+      expect(schedulerExpressions({'cron': '@daily'}), ['cron(0 0 * * ? *)']);
+      expect(schedulerExpressions({'cron': '@hourly'}), ['cron(0 * * * ? *)']);
+      expect(schedulerExpressions({'cron': ' @Weekly '}), ['cron(0 0 ? * SUN *)']);
+      expect(schedulerExpressions({'cron': '@monthly'}), ['cron(0 0 1 * ? *)']);
+      expect(schedulerExpressions({'cron': '@yearly'}), ['cron(0 0 1 1 ? *)']);
+    });
+
     test('the days of the week become names, because EventBridge counts from 1', () {
       expect(schedulerExpressions({'cron': '0 9 * * 1-5'}), ['cron(0 9 ? * MON-FRI *)']);
       expect(schedulerExpressions({'cron': '0 9 * * 0,7'}), ['cron(0 9 ? * SUN,SUN *)']);
