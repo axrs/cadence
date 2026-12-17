@@ -170,12 +170,8 @@ _Run? _parseDiff(_Cli cli, List<String> rest) => switch (rest) {
 /// Parses the options of `cadence infra export`.
 _Run? _parseInfra(_Cli cli, List<String> rest) {
   if (rest case ['export', ...final more]) {
-    final (format, afterFormat) = _value(more, '--format');
-    final (outDirectory, afterOut) = _value(afterFormat, '--out');
-    final (name, afterName) = _value(afterOut, '--name');
-    final left = [...afterName]..remove('--wildcard-policy');
-    final infraFormat = InfraFormat.values.where((value) => value.name == format).firstOrNull;
-    if (infraFormat == null || outDirectory == '' || name == '' || left.isNotEmpty) return null;
+    final options = _infraOptionsOf(more);
+    if (options == null) return null;
     return _known(
       'infra',
       const [],
@@ -185,12 +181,32 @@ _Run? _parseInfra(_Cli cli, List<String> rest) {
         runner: cli.runner,
         out: cli.out,
         err: cli.err,
-        format: infraFormat,
-        outDirectory: outDirectory,
-        name: name ?? '*',
-        wildcardPolicy: afterName.contains('--wildcard-policy'),
+        format: options.format,
+        outDirectory: options.outDirectory,
+        names: (name: options.name, suffix: options.suffix),
+        wildcardPolicy: options.wildcard,
       ),
     );
   }
   return null;
+}
+
+/// The options of `cadence infra export`.
+typedef _InfraOptions = ({InfraFormat format, String? outDirectory, String name, String suffix, bool wildcard});
+
+/// The pattern of a suffix: letters, digits, `_` and `-`, as in the names of AWS resources.
+final _suffixPattern = RegExp(r'^[A-Za-z0-9_-]+$');
+
+/// Gives the options of `cadence infra export` in [arguments], or `null` if an option is wrong.
+_InfraOptions? _infraOptionsOf(List<String> arguments) {
+  final (format, afterFormat) = _value(arguments, '--format');
+  final (outDirectory, afterOut) = _value(afterFormat, '--out');
+  final (name, afterName) = _value(afterOut, '--name');
+  final (suffix, afterSuffix) = _value(afterName, '--suffix');
+  final left = [...afterSuffix]..remove('--wildcard-policy');
+  final infraFormat = InfraFormat.values.where((value) => value.name == format).firstOrNull;
+  final badSuffix = suffix != null && !_suffixPattern.hasMatch(suffix);
+  if (infraFormat == null || outDirectory == '' || name == '' || badSuffix || left.isNotEmpty) return null;
+  final wildcard = afterSuffix.contains('--wildcard-policy');
+  return (format: infraFormat, outDirectory: outDirectory, name: name ?? '*', suffix: suffix ?? '', wildcard: wildcard);
 }

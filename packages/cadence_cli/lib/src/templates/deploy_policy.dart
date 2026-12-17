@@ -1,6 +1,9 @@
 /// The IAM policy that a user needs to deploy the Terraform module of `cadence infra export`.
 library;
 
+/// The `name` and the `suffix` of the resources of the Terraform module. The suffix can be the empty text.
+typedef ResourceNames = ({String name, String suffix});
+
 /// The name of the file of the policy in the folder of the export.
 const deployPolicyFile = 'deploy_policy.json';
 
@@ -10,7 +13,8 @@ const boundaryPolicyFile = 'boundary_policy.json';
 /// Gives the IAM policy that lets a user apply and destroy the Terraform module for the [export].
 ///
 /// The [name] is the variable `name` of the module: the prefix of each resource. The policy gives access only to the
-/// resources with this prefix. If [name] is `*`, the policy gives access to the resources with each name. The
+/// resources with this prefix. If [name] is `*`, the policy gives access to the resources with each name. If you
+/// give a [suffix], the variable `suffix` of the module, each resource name must also end with `-<suffix>`. The
 /// region and the account are `*`.
 ///
 /// The policy has a statement only for the parts that the [export] has:
@@ -24,7 +28,8 @@ const boundaryPolicyFile = 'boundary_policy.json';
 /// resource with `tag:GetResources`. It also lets the user delete the log groups that Lambda makes for the functions.
 /// Terraform does not delete these log groups.
 ///
-/// The user can make or change a role only if the role has the permissions boundary `<name>-boundary`. Thus a
+/// The user can make or change a role only if the role has the permissions boundary `<name>-boundary`, or
+/// `<name>-boundary-<suffix>` with a [suffix]. Thus a
 /// policy that the user puts on a role gives no more access than the boundary. Make the boundary from
 /// [boundaryPolicyOf] before the first deploy. The policy does not let the user change the boundary.
 ///
@@ -34,19 +39,34 @@ const boundaryPolicyFile = 'boundary_policy.json';
 ///
 /// - The statements of the roles. With `iam:*`, a user can remove the boundary of a role.
 /// - The statements for all resources (`*`). With `lambda:*`, a user can change each function of the account.
-Map<String, Object?> deployPolicyOf(Map<String, Object?> export, {String name = '*', bool wildcard = false}) {
-  final parts = _partsOf(export);
+Map<String, Object?> deployPolicyOf(
+  Map<String, Object?> export, {
+  String name = '*',
+  String suffix = '',
+  bool wildcard = false,
+}) {
+  final (parts, scope) = (_partsOf(export), _scopeOf(name, suffix));
   final statements = [
-    ..._roleStatements(name, parts),
-    ..._functionStatements(name),
-    if (parts.queues) ..._queueStatements(name),
-    if (parts.schedules) _scheduleStatement(name),
-    if (parts.sockets) _tableStatement(name),
+    ..._roleStatements(scope, _boundaryArn(name, suffix), parts),
+    ..._functionStatements(scope),
+    if (parts.queues) ..._queueStatements(scope),
+    if (parts.schedules) _scheduleStatement(scope),
+    if (parts.sockets) _tableStatement(scope),
     _apiStatement(),
     _listStatement(parts),
-    _logGroupStatement(name),
+    _logGroupStatement(scope),
   ];
   return {'Version': '2012-10-17', 'Statement': wildcard ? statements.map(_wildcard).toList() : statements};
+}
+
+/// Gives the pattern of the names of the resources: `<name>-*`, or `<name>-*-<suffix>` with a [suffix].
+String _scopeOf(String name, String suffix) => suffix.isEmpty ? '$name-*' : '$name-*-$suffix';
+
+/// Gives the ARN of the log groups of the functions with the names of [scope]. If [scope] ends with `*`, the ARN
+/// also matches the streams of the groups. Else, gives the ARN of the groups and the ARN of their streams.
+Object _logGroupsOf(String scope) {
+  final groups = 'arn:aws:logs:*:*:log-group:/aws/lambda/$scope';
+  return scope.endsWith('*') ? groups : [groups, '$groups:*'];
 }
 
 /// The parts of the export that need more permissions.
@@ -70,10 +90,10 @@ Map<String, Object?> _statement(String sid, List<String> actions, Object resourc
     };
 
 // The roles of the module: the role of the functions, and the role of the schedules if the export has schedules.
-List<Map<String, Object?>> _roleStatements(String name, _Parts parts) {
-  final roles = 'arn:aws:iam::*:role/$name-*';
+List<Map<String, Object?>> _roleStatements(String scope, String boundary, _Parts parts) {
+  final roles = 'arn:aws:iam::*:role/$scope';
   final bounded = {
-    'StringLike': {'iam:PermissionsBoundary': _boundaryArn(name)},
+    'StringLike': {'iam:PermissionsBoundary': boundary},
   };
   return [
     _readRoleStatement(roles),
@@ -83,8 +103,9 @@ List<Map<String, Object?>> _roleStatements(String name, _Parts parts) {
   ];
 }
 
-/// The ARN of the permissions boundary of the roles with the prefix [name].
-String _boundaryArn(String name) => 'arn:aws:iam::*:policy/$name-boundary';
+/// The ARN of the permissions boundary of the roles with the prefix [name] and the [suffix].
+String _boundaryArn(String name, String suffix) =>
+    'arn:aws:iam::*:policy/$name-boundary${suffix.isEmpty ? '' : '-$suffix'}';
 
 // These actions do not change the access of a role. The trust policies of the module do not change. Thus the policy
 // does not give `iam:UpdateAssumeRolePolicy`.
@@ -135,7 +156,7 @@ Map<String, Object?> _passRoleStatement(String roles, _Parts parts) => _statemen
   },
 );
 
-List<Map<String, Object?>> _functionStatements(String name) => [
+List<Map<String, Object?>> _functionStatements(String scope) => [
   _statement('CadenceFunctions', const [
     'lambda:CreateFunction',
     'lambda:DeleteFunction',
@@ -152,11 +173,11 @@ List<Map<String, Object?>> _functionStatements(String name) => [
     'lambda:TagResource',
     'lambda:UntagResource',
     'lambda:ListTags',
-  ], 'arn:aws:lambda:*:*:function:$name-*'),
+  ], 'arn:aws:lambda:*:*:function:$scope'),
 ];
 
 // AWS gives an event source mapping a random id. Thus its statement cannot use the prefix of the names.
-List<Map<String, Object?>> _queueStatements(String name) => [
+List<Map<String, Object?>> _queueStatements(String scope) => [
   _statement('CadenceQueues', const [
     'sqs:CreateQueue',
     'sqs:DeleteQueue',
@@ -166,7 +187,7 @@ List<Map<String, Object?>> _queueStatements(String name) => [
     'sqs:ListQueueTags',
     'sqs:TagQueue',
     'sqs:UntagQueue',
-  ], 'arn:aws:sqs:*:*:$name-*'),
+  ], 'arn:aws:sqs:*:*:$scope'),
   _statement('CadenceEventSourceMappings', const [
     'lambda:CreateEventSourceMapping',
     'lambda:GetEventSourceMapping',
@@ -181,14 +202,14 @@ List<Map<String, Object?>> _queueStatements(String name) => [
   ], 'arn:aws:lambda:*:*:event-source-mapping:*'),
 ];
 
-Map<String, Object?> _scheduleStatement(String name) => _statement('CadenceSchedules', const [
+Map<String, Object?> _scheduleStatement(String scope) => _statement('CadenceSchedules', const [
   'scheduler:CreateSchedule',
   'scheduler:GetSchedule',
   'scheduler:UpdateSchedule',
   'scheduler:DeleteSchedule',
-], 'arn:aws:scheduler:*:*:schedule/default/$name-*');
+], 'arn:aws:scheduler:*:*:schedule/default/$scope');
 
-Map<String, Object?> _tableStatement(String name) => _statement('CadenceConnectionsTable', const [
+Map<String, Object?> _tableStatement(String scope) => _statement('CadenceConnectionsTable', const [
   'dynamodb:CreateTable',
   'dynamodb:DeleteTable',
   'dynamodb:DescribeTable',
@@ -198,7 +219,7 @@ Map<String, Object?> _tableStatement(String name) => _statement('CadenceConnecti
   'dynamodb:ListTagsOfResource',
   'dynamodb:TagResource',
   'dynamodb:UntagResource',
-], 'arn:aws:dynamodb:*:*:table/$name-*');
+], 'arn:aws:dynamodb:*:*:table/$scope');
 
 // API Gateway gives each API a random id. Thus the statement cannot use the prefix of the names. API Gateway also
 // checks `apigateway:TagResource` when it makes a stage with tags. The HTTP methods do not give that action.
@@ -226,10 +247,10 @@ Map<String, Object?> _listStatement(_Parts parts) => _statement('CadenceList', [
   if (parts.sockets) 'dynamodb:ListTables',
 ], '*');
 
-Map<String, Object?> _logGroupStatement(String name) => _statement('CadenceLogGroups', const [
+Map<String, Object?> _logGroupStatement(String scope) => _statement('CadenceLogGroups', const [
   'logs:DeleteLogGroup',
   'logs:ListTagsForResource',
-], 'arn:aws:logs:*:*:log-group:/aws/lambda/$name-*');
+], _logGroupsOf(scope));
 
 /// The statements that stay exact with the wildcard option: the statements of the roles.
 const _exactStatements = {'CadenceRoles', 'CadenceBoundedRoles', 'CadenceAttachLogs', 'CadencePassRoles'};
@@ -245,9 +266,10 @@ Map<String, Object?> _wildcard(Map<String, Object?> statement) {
   };
 }
 
-/// Gives the permissions boundary of the roles of the Terraform module with the prefix [name].
+/// Gives the permissions boundary of the roles of the Terraform module with the prefix [name] and the [suffix].
 ///
-/// Make it as a managed policy with the name `<name>-boundary` before the first deploy. Then give its ARN to the
+/// Make it as a managed policy with the name `<name>-boundary`, or `<name>-boundary-<suffix>` with a [suffix],
+/// before the first deploy. Then give its ARN to the
 /// variable `permissions_boundary` of the module. The boundary is the most access that a role of the module can get.
 /// It lets the functions:
 ///
@@ -256,14 +278,16 @@ Map<String, Object?> _wildcard(Map<String, Object?> statement) {
 /// - read each secret, parameter and key. The ARNs of the secrets and the parameters are variables of the module.
 ///
 /// If the functions use other resources, for example a table of the app, add them to the boundary too.
-Map<String, Object?> boundaryPolicyOf({String name = '*'}) => {
+Map<String, Object?> boundaryPolicyOf({String name = '*', String suffix = ''}) => _boundaryOf(_scopeOf(name, suffix));
+
+Map<String, Object?> _boundaryOf(String scope) => {
   'Version': '2012-10-17',
   'Statement': [
-    _statement('CadenceLogs', _logActions, 'arn:aws:logs:*:*:log-group:/aws/lambda/$name-*'),
-    _statement('CadenceQueues', _queueActions, 'arn:aws:sqs:*:*:$name-*'),
-    _statement('CadenceConnections', _connectionActions, 'arn:aws:dynamodb:*:*:table/$name-*'),
+    _statement('CadenceLogs', _logActions, _logGroupsOf(scope)),
+    _statement('CadenceQueues', _queueActions, 'arn:aws:sqs:*:*:$scope'),
+    _statement('CadenceConnections', _connectionActions, 'arn:aws:dynamodb:*:*:table/$scope'),
     _statement('CadenceSockets', const ['execute-api:ManageConnections'], 'arn:aws:execute-api:*:*:*'),
-    _statement('CadenceInvoke', const ['lambda:InvokeFunction'], 'arn:aws:lambda:*:*:function:$name-*'),
+    _statement('CadenceInvoke', const ['lambda:InvokeFunction'], 'arn:aws:lambda:*:*:function:$scope'),
     _statement('CadenceConfig', _configActions, '*'),
   ],
 };

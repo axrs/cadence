@@ -12,15 +12,15 @@ import 'support/fake_app_runner.dart';
 
 const keys = {'AWS_ACCESS_KEY_ID': 'a', 'AWS_SECRET_ACCESS_KEY': 'b'};
 
-/// Makes the queue `<prefix>-default` and its dead letter queue, with three dead jobs. Gives the two URLs.
-Future<(String, String)> _deadJobs(SqsClient sqs, String prefix) async {
+/// Makes the queue `<prefix>-default<end>` and its dead letter queue, with three dead jobs. Gives the two URLs.
+Future<(String, String)> _deadJobs(SqsClient sqs, String prefix, {String end = ''}) async {
   Future<String> create(String name) async {
     await sqs('CreateQueue', {'QueueName': name});
     return (await sqs.queueUrl(name)).valueOrNull!;
   }
 
-  final queue = await create('$prefix-default');
-  final dead = await create('$prefix-default-dead');
+  final queue = await create('$prefix-default$end');
+  final dead = await create('$prefix-default-dead$end');
   await sqs.send(dead, '{"jobId":"job_1","name":"SendReceipt"}');
   await sqs.send(dead, '{"jobId":"job_2","name":"SendReceipt"}');
   await sqs.send(dead, '{"jobId":"job_3","name":"SendReceipt"}');
@@ -35,7 +35,7 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('cadence_cli_');
     await File('${dir.path}/cadence.yaml').writeAsString(
-      '$shop\nenvironments:\n  prod: { queues: shop-prod, region: ap-southeast-2 }\n  bare: { region: ap-southeast-2 }\n',
+      '$shop\nenvironments:\n  prod: { queues: shop-prod, region: ap-southeast-2 }\n  dev: { queues: shop, suffix: dev, region: ap-southeast-2 }\n  bare: { region: ap-southeast-2 }\n',
     );
     out = StringBuffer();
     err = StringBuffer();
@@ -76,10 +76,11 @@ void main() {
     expect(err.toString(), contains('the environment qa has no queues'));
   });
 
-  test('the queues of an environment are its prefix, in its region', () async {
+  test('the queues of an environment are its prefix and its suffix, in its region', () async {
     final config = (await loadCadenceConfig(directory: dir)).valueOrNull!;
     final (client, prefix) = environmentQueues(config, 'prod', environment: keys).valueOrNull!;
-    expect((client.endpoint.host, prefix), ('sqs.ap-southeast-2.amazonaws.com', 'shop-prod'));
+    expect((client.endpoint.host, prefix), ('sqs.ap-southeast-2.amazonaws.com', (prefix: 'shop-prod', suffix: '')));
+    expect(environmentQueues(config, 'dev', environment: keys).valueOrNull!.$2, (prefix: 'shop', suffix: 'dev'));
     expect(environmentQueues(config, 'bare', environment: keys), isFail(hasIssue(code: 'cadence.required')));
     expect(
       await runCli(['job', 'retry', 'job_1', '--env', 'qa'], directory: dir, out: out, err: err, environment: keys),
@@ -91,32 +92,35 @@ void main() {
   group('on the AWS Emulator', skip: noEmulator, () {
     useEmulator();
 
-    test(
-      'retry sends a dead job to its queue again, and discard deletes one, on the AWS Emulator',
-      () async {
-        final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
-        final prefix = 'shop${Random().nextInt(1 << 30)}';
-        final (queue, dead) = await _deadJobs(sqs, prefix);
-        await File(
-          '${dir.path}/cadence.yaml',
-        ).writeAsString('$shop\nenvironments:\n  qa: { queues: $prefix, region: us-east-1 }\n');
-        Future<int> run(List<String> arguments) =>
-            runCli(['job', ...arguments, '--env', 'qa'], directory: dir, out: out, err: err, environment: emulator);
+    for (final suffix in ['', 'dev']) {
+      test(
+        'retry sends a dead job to its queue again, and discard deletes one, with the suffix "$suffix"',
+        () async {
+          final sqs = SqsClient.fromEnvironment(environment: emulator).valueOrNull!;
+          final prefix = 'shop${Random().nextInt(1 << 30)}';
+          final (queue, dead) = await _deadJobs(sqs, prefix, end: suffix.isEmpty ? '' : '-$suffix');
+          final setting = suffix.isEmpty ? '' : ', suffix: $suffix';
+          await File(
+            '${dir.path}/cadence.yaml',
+          ).writeAsString('$shop\nenvironments:\n  qa: { queues: $prefix$setting, region: us-east-1 }\n');
+          Future<int> run(List<String> arguments) =>
+              runCli(['job', ...arguments, '--env', 'qa'], directory: dir, out: out, err: err, environment: emulator);
 
-        expect(await run(['retry', 'job_2']), exitOk, reason: '$err');
-        expect(await run(['discard', 'job_3', '--reason', 'the input was wrong']), exitOk, reason: '$err');
-        expect(await run(['retry', 'job_9']), exitProblem);
-        expect(out.toString(), contains('Reason: the input was wrong'));
-        expect(err.toString(), contains('has the job job_9'));
+          expect(await run(['retry', 'job_2']), exitOk, reason: '$err');
+          expect(await run(['discard', 'job_3', '--reason', 'the input was wrong']), exitOk, reason: '$err');
+          expect(await run(['retry', 'job_9']), exitProblem);
+          expect(out.toString(), contains('Reason: the input was wrong'));
+          expect(err.toString(), contains('has the job job_9'));
 
-        final queued = (await sqs.receive(queue)).valueOrNull!;
-        expect(queued.map((message) => message.body), ['{"jobId":"job_2","name":"SendReceipt"}']);
-        final left = (await sqs.receive(dead)).valueOrNull!;
-        expect(left.map((message) => message.body), ['{"jobId":"job_1","name":"SendReceipt"}']);
-        await sqs('DeleteQueue', {'QueueUrl': queue});
-        await sqs('DeleteQueue', {'QueueUrl': dead});
-        sqs.close();
-      },
-    );
+          final queued = (await sqs.receive(queue)).valueOrNull!;
+          expect(queued.map((message) => message.body), ['{"jobId":"job_2","name":"SendReceipt"}']);
+          final left = (await sqs.receive(dead)).valueOrNull!;
+          expect(left.map((message) => message.body), ['{"jobId":"job_1","name":"SendReceipt"}']);
+          await sqs('DeleteQueue', {'QueueUrl': queue});
+          await sqs('DeleteQueue', {'QueueUrl': dead});
+          sqs.close();
+        },
+      );
+    }
   });
 }

@@ -66,7 +66,7 @@ String _literal(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
 ///
 /// A runner builds the app with the tooling root and checks the input with the contract of the job, as an
 /// `EnqueueJob` effect does. Then the command sends the job to the queue `<prefix>-<queue>` of the environment, with
-/// a new job id, and writes the id to [out]. The command does not use the outbox: it changes no data of the app, so
+/// a new job id, and writes the id to [out]. With a [suffix], the queue is `<prefix>-<queue>-<suffix>`. The command does not use the outbox: it changes no data of the app, so
 /// there is no transaction to join.
 ///
 /// The exit code is [exitOk] if the queue has the job. It is [exitProblem] if the contract or the queue refused the
@@ -78,6 +78,7 @@ Future<int> enqueueJob(
   required String environment,
   required SqsClient client,
   required String prefix,
+  String suffix = '',
   required Directory directory,
   required AppRunner runner,
   required StringSink out,
@@ -96,7 +97,7 @@ Future<int> enqueueJob(
   if (result == null) return code;
   if (buildFailed(err, result, 'the job was not enqueued') || _refused(err, job, result)) return exitProblem;
   final checked = result['job']! as Map<String, Object?>;
-  final queue = sqsQueueName(prefix, '${checked['queue'] ?? ''}');
+  final queue = sqsQueueName(prefix, '${checked['queue'] ?? ''}', suffix: suffix);
   final jobId = _jobId(random ?? Random.secure());
   final body = _messageOf(jobId, job, checked, at: now().toUtc());
   if (await _send(client, queue, body) case Fail(:final issues)) {
@@ -156,8 +157,13 @@ Future<Checked<String>> _send(SqsClient client, String queue, Checked<String> bo
   },
 };
 
-/// Gives the name of the SQS queue of the [queue] of the jobs, with the [prefix] of the environment.
+/// Gives the name of the SQS queue of the [queue] of the jobs, with the [prefix] and the [suffix] of the environment.
 ///
 /// SQS accepts only letters, digits, `-` and `_` in the name of a queue. Thus each other character becomes `-`, as in
-/// the CDK and Terraform templates: the queue `cadence.outbox` of `shop-prod` is `shop-prod-cadence-outbox`.
-String sqsQueueName(String prefix, String queue) => '$prefix-${queue.replaceAll(RegExp('[^A-Za-z0-9_-]'), '-')}';
+/// the CDK and Terraform templates: the queue `cadence.outbox` of `shop-prod` is `shop-prod-cadence-outbox`. With the
+/// suffix `dev`, it is `shop-prod-cadence-outbox-dev`.
+String sqsQueueName(String prefix, String queue, {String suffix = ''}) =>
+    '$prefix-${queue.replaceAll(RegExp('[^A-Za-z0-9_-]'), '-')}${nameEndOf(suffix)}';
+
+/// Gives the end of a resource name for the [suffix]: `-<suffix>`, or the empty text if there is no suffix.
+String nameEndOf(String suffix) => suffix.isEmpty ? '' : '-$suffix';

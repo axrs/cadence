@@ -108,10 +108,10 @@ Future<int> _envJob(_Cli cli, String command, List<String> rest) async {
     'cadence job: the environment ${options.environment} has no queues that it can read.',
   );
   if (queues == null) return exitConfig;
-  final (client, prefix) = queues;
+  final (client, names) = queues;
   try {
-    if (options.action != 'enqueue') return await moveDeadJob(options, client, prefix, out: cli.out, err: cli.err);
-    return await _enqueue(cli, config, (options: options, client: client, prefix: prefix));
+    if (options.action != 'enqueue') return await moveDeadJob(options, client, names, out: cli.out, err: cli.err);
+    return await _enqueue(cli, config, (options: options, client: client, names: names));
   } finally {
     client.close();
   }
@@ -121,14 +121,15 @@ Future<int> _envJob(_Cli cli, String command, List<String> rest) async {
 Future<int> _enqueue(
   _Cli cli,
   CadenceConfig config,
-  ({JobEnvOptions options, SqsClient client, String prefix}) to,
+  ({JobEnvOptions options, SqsClient client, QueueNames names}) to,
 ) => enqueueJob(
   config,
   job: to.options.jobId,
   input: to.options.input!,
   environment: to.options.environment,
   client: to.client,
-  prefix: to.prefix,
+  prefix: to.names.prefix,
+  suffix: to.names.suffix,
   directory: cli.directory,
   runner: cli.runner,
   out: cli.out,

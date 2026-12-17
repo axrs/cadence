@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'cadence_config.dart';
 import 'exit_codes.dart';
+import 'job_enqueue_command.dart' show nameEndOf;
 
 /// The options of `cadence job enqueue`, `cadence job retry` and `cadence job discard`.
 final class JobEnvOptions {
@@ -113,14 +114,22 @@ final class JobEnvOptions {
   final String? input;
 }
 
-/// Gives the SQS client and the queue prefix of the environment [name] in the [config].
+/// The prefix and the suffix of the names of the queues of an environment. The suffix can be the empty text.
+typedef QueueNames = ({String prefix, String suffix});
+
+/// Gives the SQS client and the names of the queues of the environment [name] in the [config].
 ///
 /// The environment has a `queues` setting: the prefix of the queue names, as `cadence infra export` names them. A
-/// job queue is `<prefix>-<queue>`, and its dead-letter queue is `<prefix>-<queue>-dead`. The credentials come from
+/// job queue is `<prefix>-<queue>`, and its dead-letter queue is `<prefix>-<queue>-dead`. If the environment has a
+/// `suffix` setting, each name ends with `-<suffix>`, for example `<prefix>-<queue>-dead-<suffix>`. The credentials come from
 /// the variables of the AWS SDKs in [environment], and the `region` of the environment replaces `AWS_REGION`.
 ///
 /// If the environment is not in the [config], has no `queues`, or has no credentials, gives a `Fail`.
-Checked<(SqsClient, String)> environmentQueues(CadenceConfig config, String name, {Map<String, String>? environment}) {
+Checked<(SqsClient, QueueNames)> environmentQueues(
+  CadenceConfig config,
+  String name, {
+  Map<String, String>? environment,
+}) {
   final settings = config.environments[name];
   final prefix = settings?['queues'];
   if (settings == null || prefix == null || prefix.isEmpty) {
@@ -135,14 +144,14 @@ Checked<(SqsClient, String)> environmentQueues(CadenceConfig config, String name
   }
   final values = {...(environment ?? Platform.environment), 'AWS_REGION': ?settings['region']};
   return switch (SqsClient.fromEnvironment(environment: values)) {
-    Pass(value: final client) => Pass((client, prefix)),
+    Pass(value: final client) => Pass((client, (prefix: prefix, suffix: settings['suffix'] ?? ''))),
     Fail(:final issues) => Fail(issues),
   };
 }
 
 /// Runs `cadence job retry` or `cadence job discard` on the queues of the environment, and gives the exit code.
 ///
-/// The command looks in each dead-letter queue of the [prefix] for the message of the job. A retry sends the
+/// The command looks in each dead-letter queue of the [queues] for the message of the job. A retry sends the
 /// message again to the job queue, with a new count of attempts, and then deletes it from the dead-letter queue. A
 /// discard deletes it and writes the reason to [out]. The command makes each other message that it read visible
 /// again at once.
@@ -152,37 +161,44 @@ Checked<(SqsClient, String)> environmentQueues(CadenceConfig config, String name
 Future<int> moveDeadJob(
   JobEnvOptions options,
   SqsClient client,
-  String prefix, {
+  QueueNames queues, {
   required StringSink out,
   required StringSink err,
 }) async {
-  final listed = await client('ListQueues', {'QueueNamePrefix': prefix, 'MaxResults': 1000});
+  final listed = await client('ListQueues', {'QueueNamePrefix': queues.prefix, 'MaxResults': 1000});
   if (listed case Fail(:final issues)) {
     return _failed(err, 'the queues of ${options.environment} cannot be read', issues);
   }
-  final move = _DeadMove(options, client, out: out, err: err);
-  for (final dead in _deadQueues(listed.valueOrNull, prefix)) {
+  final move = _DeadMove(options, client, suffix: queues.suffix, out: out, err: err);
+  for (final dead in _deadQueues(listed.valueOrNull, queues)) {
     if (await move.inQueue(dead) case final code?) return code;
   }
   err.writeln('cadence job: no dead-letter queue of ${options.environment} has the job ${options.jobId}.');
   return exitProblem;
 }
 
-/// Gives the URLs of the dead-letter queues with the [prefix] in the [listed] queues.
-List<String> _deadQueues(Map<String, Object?>? listed, String prefix) => [
+/// Gives the URLs of the dead-letter queues with the names of [queues] in the [listed] queues.
+List<String> _deadQueues(Map<String, Object?>? listed, QueueNames queues) => [
   for (final url in (listed?['QueueUrls'] as List<Object?>?) ?? const [])
-    if (url is String && url.endsWith('-dead') && Uri.parse(url).pathSegments.last.startsWith('$prefix-')) url,
+    if (url is String && _isDead(Uri.parse(url).pathSegments.last, queues)) url,
 ];
+
+/// Whether [name] is the name of a dead-letter queue of the [queues].
+bool _isDead(String name, QueueNames queues) =>
+    name.startsWith('${queues.prefix}-') && name.endsWith('-dead${nameEndOf(queues.suffix)}');
 
 /// The steps that move one dead job: find it in a dead-letter queue, then retry it or discard it.
 final class _DeadMove {
-  _DeadMove(this.options, this.client, {required this.out, required this.err});
+  _DeadMove(this.options, this.client, {required this.suffix, required this.out, required this.err});
 
   /// The options of the command.
   final JobEnvOptions options;
 
   /// The client of the queues.
   final SqsClient client;
+
+  /// The suffix of the names of the queues, or the empty text.
+  final String suffix;
 
   /// The normal output.
   final StringSink out;
@@ -229,7 +245,8 @@ final class _DeadMove {
   /// Retries or discards the [found] job of the queue [dead], as the options ask, and gives the exit code.
   Future<int> _move(String dead, SqsMessage found) async {
     if (options.action == 'retry') {
-      final queue = dead.substring(0, dead.length - '-dead'.length);
+      final end = nameEndOf(suffix);
+      final queue = '${dead.substring(0, dead.length - '-dead$end'.length)}$end';
       if (await client.send(queue, found.body) case Fail(:final issues)) {
         await client.release(dead, found.receiptHandle);
         return _failed(err, 'the job ${options.jobId} did not go back to $queue', issues);

@@ -28,6 +28,7 @@ const stack = new Stack(app, 'Deploy', { stackName: process.env.CADENCE_DEPLOY_N
 const infra = new CadenceInfra(stack, 'Cadence', {
   code: lambda.Code.fromAsset('function.zip'),
   exportFile: 'infra/cadence.infra.json',
+  env: 'test',
   name: process.env.CADENCE_DEPLOY_NAME,
 });
 Tags.of(stack).add('project', 'cadence');

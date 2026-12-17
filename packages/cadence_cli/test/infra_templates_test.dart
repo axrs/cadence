@@ -55,6 +55,8 @@ provider "aws" {
 module "shop" {
   source        = "./infra"
   name          = "shop"
+  env           = "prod"
+  suffix        = "dev"
   lambda_zip    = "${path.root}/function.zip"
   authorizer_id = "abc123"
   secrets       = { DATABASE_SECRET = "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf" }
@@ -77,6 +79,9 @@ new CadenceInfra(stack, 'Cadence', {
   code: lambda.Code.fromAsset('code'),
   authorizer,
   exportFile: 'infra/cadence.infra.json',
+  env: 'prod',
+  name: 'shop',
+  suffix: 'dev',
   secrets: {
     DATABASE_SECRET: secretsmanager.Secret.fromSecretCompleteArn(
       stack, 'Database', 'arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf'),
@@ -172,16 +177,38 @@ void main() {
     expect(short, allOf(contains('"sqs:*"'), contains('arn:aws:sqs:*:*:shop-prod-*'), contains('"iam:CreateRole"')));
     expect(await export('cdk'), exitOk);
     expect(await export('json'), exitOk);
-    expect(
-      await runCli(
-        ['infra', 'export', '--format', 'terraform', '--name', ''],
-        directory: dir,
-        out: out,
-        err: err,
-        runner: FakeAppRunner(Pass(_withSocket)),
-      ),
-      exitUsage,
+    for (final wrong in [
+      ['--name', ''],
+      ['--suffix', ''],
+      ['--suffix', 'dev.1'],
+    ]) {
+      expect(
+        await runCli(
+          ['infra', 'export', '--format', 'terraform', ...wrong],
+          directory: dir,
+          out: out,
+          err: err,
+          runner: FakeAppRunner(Pass(_withSocket)),
+        ),
+        exitUsage,
+        reason: '$wrong',
+      );
+    }
+  });
+
+  test('with --suffix, the command writes the policies for the names with the suffix', () async {
+    final code = await runCli(
+      ['infra', 'export', '--format', 'terraform', '--name', 'shop', '--suffix', 'dev'],
+      directory: dir,
+      out: out,
+      err: err,
+      runner: FakeAppRunner(Pass(_withSocket)),
     );
+    expect(code, exitOk, reason: '$err');
+    final policy = await File('${dir.path}/infra/deploy_policy.json').readAsString();
+    final boundary = await File('${dir.path}/infra/boundary_policy.json').readAsString();
+    expect(policy, allOf(contains('arn:aws:sqs:*:*:shop-*-dev'), contains('policy/shop-boundary-dev')));
+    expect(boundary, contains('arn:aws:sqs:*:*:shop-*-dev'));
   });
 
   test(
@@ -255,11 +282,20 @@ void main() {
     expect(RegExp('local.shared_socket_env').allMatches(template), hasLength(2));
   });
 
-  test('the Terraform template puts the variable tags on each resource that takes tags', () async {
+  test('the Terraform template puts the variable tags and the env on each resource that takes tags', () async {
     expect(await export('terraform'), exitOk);
     final template = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
-    expect(template, contains('variable "tags" {'));
-    expect(RegExp(r'\n  tags = var.tags\n').allMatches(template), hasLength(12));
+    expect(template, allOf(contains('variable "tags" {'), contains('variable "env" {')));
+    expect(template, contains('tags         = merge(var.tags, { env = var.env })'));
+    expect(RegExp(r'\n  tags = local.tags\n').allMatches(template), hasLength(12));
+  });
+
+  test('with the variable suffix, each name of the Terraform template ends with the suffix', () async {
+    expect(await export('terraform'), exitOk);
+    final template = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+    final names = template.split('\n').where((line) => line.contains(r'${var.name}'));
+    expect(names, hasLength(10));
+    expect(names, everyElement(endsWith(r'${local.suffix}"')));
   });
 
   test('each template gives a queue a name that SQS accepts', () async {
@@ -341,14 +377,17 @@ void main() {
       // The variables of a function include the queue URLs, so plan shows them only after apply. The policy is known.
       expect(
         plan.stdout,
-        allOf(
+        allOf([
           contains('Plan: 34 to add'),
-          contains('"shop-cadence-outbox-dead"'),
+          contains('"shop-cadence-outbox-dead-dev"'),
+          contains('"shop-lambda-dev"'),
+          contains('"shop-dev"'),
+          matches(RegExp(r'"env"\s+=\s+"prod"')),
           contains('"WEBSOCKET"'),
           contains('"secretsmanager:GetSecretValue"'),
           contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'),
           contains('cron(0 3 * * ? *)'),
-        ),
+        ]),
       );
     },
     timeout: const Timeout(Duration(minutes: 5)),
@@ -414,6 +453,14 @@ void main() {
       );
       expect(of('AWS::Scheduler::Schedule').single['ScheduleExpression'], 'cron(0 3 * * ? *)');
       expect(of('AWS::SQS::Queue'), hasLength(4));
+      expect(
+        {for (final queue in of('AWS::SQS::Queue')) queue['QueueName']},
+        containsAll(['shop-cadence-outbox-dev', 'shop-cadence-outbox-dead-dev']),
+      );
+      expect(
+        of('AWS::Lambda::Function').map((function) => function['Tags']),
+        everyElement(contains(equals({'Key': 'env', 'Value': 'prod'}))),
+      );
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );

@@ -74,6 +74,9 @@ Commands:
                            deploy_policy.json: the IAM policy to apply and destroy the module, for the resources
                            with this prefix, and boundary_policy.json: the permissions boundary of the roles. The
                            default is *: the resources with each name.
+           --suffix <suffix>
+                           With terraform, the variable suffix of the module: each name of the policies
+                           ends with -<suffix>. Letters, digits, _ and -.
            --wildcard-policy
                            Give all the actions of each service in deploy_policy.json, for example sqs:*, for a
                            shorter policy. The statements of the roles and of all resources stay exact.

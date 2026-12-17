@@ -75,7 +75,8 @@ import { CadenceInfra } from '../infra/cadence_infra';
 
 new CadenceInfra(this, 'Notes', {
   code: lambda.Code.fromAsset('build/function.zip'),
-  name: 'notes-prod',
+  env: 'prod',
+  name: 'notes',
   environment: { DATABASE_URL: databaseUrl },
 });
 ```
@@ -83,11 +84,13 @@ new CadenceInfra(this, 'Notes', {
 | Prop | Default | What it does |
 |---|---|---|
 | `code` | None | The zip, or a folder, with `bootstrap` |
+| `env` | None, necessary | The environment of the deploy, for example `prod`. Each resource that takes tags gets the tag `env` |
 | `authorizer` | None | The authorizer of the routes that require authentication. Without it, the app authenticates each request |
 | `memorySize` | 256 | The memory of each function, in MB |
 | `timeout` | 29 seconds | The timeout of each HTTP function. 29 seconds is the limit of the HTTP API |
 | `environment` | None | More variables of each function |
 | `name` | None | The prefix of the names of the queues. `cadence job --env` finds the queues by it |
+| `suffix` | None | The end of the names of the queues: `<name>-<queue>-<suffix>`. It needs `name` |
 | `secrets` | None | The secrets of Secrets Manager, by the name of an environment variable. Each function gets the variable with the ARN, and can read the secret |
 | `parameters` | None | The paths of SSM Parameter Store, by the name of an environment variable. Each function gets the variable with the path, and can read each parameter of the path |
 | `parameterKeys` | None | The KMS keys of the SecureString parameters, if they are not the AWS managed key |
@@ -97,19 +100,39 @@ new CadenceInfra(this, 'Notes', {
 ```hcl
 module "notes" {
   source     = "./infra"
-  name       = "notes-prod"
+  name       = "notes"
+  env        = "prod"
   lambda_zip = "build/function.zip"
   tags       = { project = "notes", owner = "team-a" }
 }
 ```
 
-The variables are `name`, `lambda_zip`, `authorizer_id`, `authorization_type` (`JWT` or `CUSTOM`), `memory_size`,
+The variables are `name`, `env`, `suffix`, `lambda_zip`, `authorizer_id`, `authorization_type` (`JWT` or `CUSTOM`), `memory_size`,
 `timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage` and `tags`. The output
 `api_endpoint` is the URL of the API, and `socket_endpoints` gives the URL of each WebSocket API.
 
+### Names
+
+The module names each resource `<name>-<part>`. The part tells what the resource is for:
+
+| Resource | Name |
+|---|---|
+| The role of the functions | `<name>-lambda` |
+| A function of `lambda.functions` | `<name>-<function>`, for example `notes-api` |
+| The function of the jobs | `<name>-jobs` |
+| The HTTP API | `<name>` |
+| A WebSocket API | `<name>-<endpoint>`, for example `notes-Chat` |
+| The table of the connections | `<name>-connections` |
+| A job queue, and its dead-letter queue | `<name>-<queue>` and `<name>-<queue>-dead` |
+| The role of the schedules, and a schedule | `<name>-scheduler` and `<name>-<job>` |
+
+The variable `suffix` is optional. With a suffix, each name ends with `-<suffix>`: `notes-api-dev`, and the HTTP API
+`notes-dev`. Thus two deploys of the same app can be in one account. The variable `env` is necessary. It does not
+change the names. It goes into the tags.
+
 ### Tags
 
-The module puts `tags` on each resource that takes tags: the roles, the functions, the APIs and their stages, the
+The module puts `tags` and the tag `env = <env>` on each resource that takes tags: the roles, the functions, the APIs and their stages, the
 queues, the event sources of the queues and the table of the connections. The schedules of EventBridge Scheduler do
 not take tags. To give the same tags to each resource of your own configuration too, use `default_tags` in the
 provider `aws` instead.
@@ -120,30 +143,34 @@ provider `aws` instead.
 `name` of the module to the export, so that the policy gives access only to the resources with that prefix:
 
 ```sh
-cadence infra export --format terraform --name notes-prod
+cadence infra export --format terraform --name notes --suffix dev
 ```
 
-Without `--name`, the policy gives access to the resources with each name. The policy has a statement only for the
+With `--suffix`, the policy gives access only to the names that end with `-<suffix>`. Give the same `suffix` to the
+module. Without `--name`, the policy gives access to the resources with each name. The policy has a statement only for the
 parts that the app has: queues, schedules and sockets. It also lets the user:
 
 - tag each resource, and read its tags;
 - list the resources, for example with `tag:GetResources` to find each resource with a tag;
-- delete the log groups `/aws/lambda/<name>-*` that Lambda makes. Terraform does not delete them.
+- delete the log groups `/aws/lambda/<name>-*` that Lambda makes, or `/aws/lambda/<name>-*-<suffix>`. Terraform
+  does not delete them.
 
 The user of the policy can make a role and put a policy on it. Without a limit, the user could give a role more
 access and run a function with that role. Thus the policy makes or changes a role only if the role has the
-permissions boundary `<name>-boundary`. The boundary is the most access that a role of the module can get. The export
+permissions boundary `<name>-boundary`, or `<name>-boundary-<suffix>`. The boundary is the most access that a role of the module can get. The export
 writes it to `boundary_policy.json`. Before the first deploy:
 
-1. Make `boundary_policy.json` as a managed policy with the name `<name>-boundary`.
+1. Make `boundary_policy.json` as a managed policy with the name `<name>-boundary`, or `<name>-boundary-<suffix>`.
 2. Give its ARN to the variable `permissions_boundary` of the module.
 
 ```hcl
 module "notes" {
   source               = "./infra"
-  name                 = "notes-prod"
+  name                 = "notes"
+  env                  = "prod"
+  suffix               = "dev"
   lambda_zip           = "${path.root}/function.zip"
-  permissions_boundary = "arn:aws:iam::123456789012:policy/notes-prod-boundary"
+  permissions_boundary = "arn:aws:iam::123456789012:policy/notes-boundary-dev"
 }
 ```
 
@@ -168,7 +195,8 @@ give it to the template, not to `cadence.yaml`:
 ```hcl
 module "notes" {
   source     = "./infra"
-  name       = "notes-prod"
+  name       = "notes"
+  env        = "prod"
   lambda_zip = "build/function.zip"
   secrets    = { NOTES_SECRET = aws_secretsmanager_secret.notes.arn }
   parameters = { NOTES_PARAMETERS = "/notes/prod" }

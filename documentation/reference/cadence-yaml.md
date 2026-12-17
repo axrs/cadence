@@ -53,6 +53,7 @@ of a class, for example `ShopConfig.contract`. A key that this page does not nam
 | `traces` | `trace --env`, `explorer --env` | The trace store, as `s3://<bucket>/<prefix>` |
 | `region` | Each command with `--env` | The AWS region. It replaces `AWS_REGION` |
 | `queues` | `job --env` | The prefix of the names of the queues: the `name` of the infrastructure module |
+| `suffix` | `job --env` | The end of the names of the queues: the `suffix` of the infrastructure module. Leave it out if the module has no suffix |
 | `outbox` | `outbox --env` | The name of the DynamoDB table of the outbox |
 
 The credentials come from the AWS variables of the environment of the process, not from the file.

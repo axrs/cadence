@@ -19,9 +19,12 @@ const cdkTemplate = r'''
 //   permission to send. With one WebSocket API, each function and the jobs function can also send to its sockets;
 // - for each secret of Secrets Manager and each path of SSM Parameter Store in the props, an environment variable
 //   and the permission to read it, on each function.
+//
+// Each resource that takes tags gets the tag env = <env>. With `name`, a queue is <name>-<queue>, or
+// <name>-<queue>-<suffix> with `suffix`.
 import * as fs from 'fs';
 import * as path from 'path';
-import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack, Tags } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -47,8 +50,12 @@ export interface CadenceInfraProps {
   readonly environment?: Record<string, string>;
   /** The path of the export. The default is cadence.infra.json next to this file. */
   readonly exportFile?: string;
-  /** The prefix of the queue names, for example `shop-prod`. `cadence job --env` finds the queues by it. */
+  /** The environment of the deploy, for example `prod`. Each resource that takes tags gets the tag `env`. */
+  readonly env: string;
+  /** The prefix of the queue names, for example `shop`. `cadence job --env` finds the queues by it. */
   readonly name?: string;
+  /** The text at the end of the queue names, for example `dev`: `<name>-<queue>-<suffix>`. It needs `name`. */
+  readonly suffix?: string;
   /**
    * The secrets of Secrets Manager that the app reads at the start, with `SecretsManagerSource`: the name of an
    * environment variable => the secret. Each function gets the variable with the ARN, and can read the secret.
@@ -93,6 +100,8 @@ export class CadenceInfra extends Construct {
 
   constructor(scope: Construct, id: string, props: CadenceInfraProps) {
     super(scope, id);
+    Tags.of(this).add('env', props.env);
+    const end = props.suffix ? `-${props.suffix}` : '';
     const file = props.exportFile ?? path.join(__dirname, 'cadence.infra.json');
     const infra = JSON.parse(fs.readFileSync(file, 'utf8')) as Export;
     for (const schedule of infra.schedules) {
@@ -135,11 +144,11 @@ export class CadenceInfra extends Construct {
     }
     for (const queue of infra.queues) {
       const dead = new sqs.Queue(this, `${queue.name}-dead`, {
-        queueName: props.name ? `${props.name}-${sqsName(queue.name)}-dead` : undefined,
+        queueName: props.name ? `${props.name}-${sqsName(queue.name)}-dead${end}` : undefined,
         retentionPeriod: Duration.days(14),
       });
       const made = new sqs.Queue(this, `${queue.name}-queue`, {
-        queueName: props.name ? `${props.name}-${sqsName(queue.name)}` : undefined,
+        queueName: props.name ? `${props.name}-${sqsName(queue.name)}${end}` : undefined,
         visibilityTimeout: Duration.seconds(Math.max(jobsTimeout, queue.visibilityTimeoutSeconds ?? 0)),
         deadLetterQueue: { queue: dead, maxReceiveCount: queue.maxReceiveCount ?? 3 },
       });
@@ -247,11 +256,15 @@ const terraformTemplate = r'''
 # - for each secret of Secrets Manager and each path of SSM Parameter Store in the variables, an environment variable
 #   and the permission to read it, on each function.
 #
-# The variable `tags` goes on each resource that takes tags: the roles, the functions, the APIs and their stages, the
-# queues, the event sources and the table. The schedules of EventBridge Scheduler do not take tags.
+# The variable `tags` and the tag env = <env> go on each resource that takes tags: the roles, the functions, the APIs
+# and their stages, the queues, the event sources and the table. The schedules of EventBridge Scheduler do not take
+# tags.
+# Each resource has the name <name>-<part>, for example <name>-lambda. With the variable `suffix`, each name is
+# <name>-<part>-<suffix>, and the HTTP API is <name>-<suffix>.
+#
 # The file deploy_policy.json next to this file gives the IAM policy to apply and destroy the module. That policy makes
 # a role only with the permissions boundary of boundary_policy.json. Make the boundary as the managed policy
-# <name>-boundary, and give its ARN to the variable `permissions_boundary`.
+# <name>-boundary, or <name>-boundary-<suffix>, and give its ARN to the variable `permissions_boundary`.
 
 terraform {
   required_providers {
@@ -262,6 +275,17 @@ terraform {
 variable "name" {
   description = "The prefix of the name of each resource."
   type        = string
+}
+
+variable "env" {
+  description = "The environment of the deploy, for example prod. Each resource that takes tags gets the tag env."
+  type        = string
+}
+
+variable "suffix" {
+  description = "The text at the end of the name of each resource, for example dev. The default is no suffix."
+  type        = string
+  default     = ""
 }
 
 variable "lambda_zip" {
@@ -324,7 +348,7 @@ variable "kms_key_arns" {
 }
 
 variable "permissions_boundary" {
-  description = "The ARN of the permissions boundary of each role. The policy of deploy_policy.json needs <name>-boundary."
+  description = "The ARN of the permissions boundary of each role. The policy of deploy_policy.json needs <name>-boundary or <name>-boundary-<suffix>."
   type        = string
   default     = null
 }
@@ -336,6 +360,8 @@ variable "tags" {
 }
 
 locals {
+  suffix       = var.suffix == "" ? "" : "-${var.suffix}"
+  tags         = merge(var.tags, { env = var.env })
   infra        = jsondecode(file("${path.module}/cadence.infra.json"))
   functions    = { for fn in local.infra.functions : fn.name => fn }
   routes       = { for route in flatten([for fn in local.infra.functions : [for route in fn.routes : merge(route, { function = fn.name })]]) : route.endpoint => route }
@@ -386,11 +412,11 @@ data "aws_iam_policy_document" "lambda_assume" {
 }
 
 resource "aws_iam_role" "lambda" {
-  name                 = "${var.name}-lambda"
+  name                 = "${var.name}-lambda${local.suffix}"
   assume_role_policy   = data.aws_iam_policy_document.lambda_assume.json
   permissions_boundary = var.permissions_boundary
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_iam_role_policy_attachment" "lambda_logs" {
@@ -445,7 +471,7 @@ resource "aws_iam_role_policy" "config" {
 
 resource "aws_lambda_function" "http" {
   for_each         = local.functions
-  function_name    = "${var.name}-${each.key}"
+  function_name    = "${var.name}-${each.key}${local.suffix}"
   role             = aws_iam_role.lambda.arn
   runtime          = "provided.al2023"
   architectures    = ["arm64"]
@@ -458,12 +484,12 @@ resource "aws_lambda_function" "http" {
     variables = merge(var.environment, local.config, local.queue_urls, local.shared_socket_env, try(local.socket_env_of[each.key], {}), { CADENCE_SERVE = "http", CADENCE_FUNCTION = each.key })
   }
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_lambda_function" "jobs" {
   count            = local.has_jobs ? 1 : 0
-  function_name    = "${var.name}-jobs"
+  function_name    = "${var.name}-jobs${local.suffix}"
   role             = aws_iam_role.lambda.arn
   runtime          = "provided.al2023"
   architectures    = ["arm64"]
@@ -476,14 +502,14 @@ resource "aws_lambda_function" "jobs" {
     variables = merge(var.environment, local.config, local.queue_urls, local.shared_socket_env, { CADENCE_SERVE = "jobs", CADENCE_QUEUES = join(",", keys(local.queues)) })
   }
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_apigatewayv2_api" "api" {
-  name          = var.name
+  name          = "${var.name}${local.suffix}"
   protocol_type = "HTTP"
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_apigatewayv2_stage" "default" {
@@ -491,7 +517,7 @@ resource "aws_apigatewayv2_stage" "default" {
   name        = "$default"
   auto_deploy = true
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_apigatewayv2_integration" "http" {
@@ -522,7 +548,7 @@ resource "aws_lambda_permission" "api" {
 
 resource "aws_dynamodb_table" "connections" {
   count        = length(local.sockets) > 0 ? 1 : 0
-  name         = "${var.name}-connections"
+  name         = "${var.name}-connections${local.suffix}"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "pk"
   attribute {
@@ -534,16 +560,16 @@ resource "aws_dynamodb_table" "connections" {
     enabled        = true
   }
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_apigatewayv2_api" "socket" {
   for_each                   = local.sockets
-  name                       = "${var.name}-${each.key}"
+  name                       = "${var.name}-${each.key}${local.suffix}"
   protocol_type              = "WEBSOCKET"
   route_selection_expression = each.value.routeSelectionExpression
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_apigatewayv2_stage" "socket" {
@@ -552,7 +578,7 @@ resource "aws_apigatewayv2_stage" "socket" {
   name        = var.socket_stage
   auto_deploy = true
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_apigatewayv2_integration" "socket" {
@@ -597,22 +623,22 @@ resource "aws_iam_role_policy" "sockets" {
 
 resource "aws_sqs_queue" "dead" {
   for_each                  = local.queues
-  name                      = "${var.name}-${replace(each.key, "/[^A-Za-z0-9_-]/", "-")}-dead"
+  name                      = "${var.name}-${replace(each.key, "/[^A-Za-z0-9_-]/", "-")}-dead${local.suffix}"
   message_retention_seconds = 1209600
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_sqs_queue" "jobs" {
   for_each                   = local.queues
-  name                       = "${var.name}-${replace(each.key, "/[^A-Za-z0-9_-]/", "-")}"
+  name                       = "${var.name}-${replace(each.key, "/[^A-Za-z0-9_-]/", "-")}${local.suffix}"
   visibility_timeout_seconds = max(local.jobs_timeout, coalesce(each.value.visibilityTimeoutSeconds, 0))
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dead[each.key].arn
     maxReceiveCount     = coalesce(each.value.maxReceiveCount, 3)
   })
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_lambda_event_source_mapping" "jobs" {
@@ -621,7 +647,7 @@ resource "aws_lambda_event_source_mapping" "jobs" {
   function_name           = aws_lambda_function.jobs[0].arn
   function_response_types = ["ReportBatchItemFailures"]
 
-  tags = var.tags
+  tags = local.tags
 }
 
 data "aws_iam_policy_document" "scheduler_assume" {
@@ -636,11 +662,11 @@ data "aws_iam_policy_document" "scheduler_assume" {
 
 resource "aws_iam_role" "scheduler" {
   count                = length(local.schedules) > 0 ? 1 : 0
-  name                 = "${var.name}-scheduler"
+  name                 = "${var.name}-scheduler${local.suffix}"
   assume_role_policy   = data.aws_iam_policy_document.scheduler_assume.json
   permissions_boundary = var.permissions_boundary
 
-  tags = var.tags
+  tags = local.tags
 }
 
 resource "aws_iam_role_policy" "scheduler" {
@@ -654,7 +680,7 @@ resource "aws_iam_role_policy" "scheduler" {
 
 resource "aws_scheduler_schedule" "jobs" {
   for_each                     = local.schedules
-  name                         = "${var.name}-${each.key}"
+  name                         = "${var.name}-${each.key}${local.suffix}"
   schedule_expression          = each.value.expression
   schedule_expression_timezone = each.value.zone
   flexible_time_window {

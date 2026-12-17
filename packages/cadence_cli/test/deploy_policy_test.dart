@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cadence_cli/src/templates/deploy_policy.dart';
 import 'package:test/test.dart';
 
@@ -138,6 +140,18 @@ void main() {
     ]) {
       expect(free, isNot(contains(action)), reason: action);
     }
+  });
+
+  test('with a suffix, each name of the policies ends with the suffix', () {
+    final policy = jsonEncode(deployPolicyOf(_everything, name: 'shop', suffix: 'dev'));
+    final names = RegExp(r'shop-[^"]*').allMatches(policy).map((match) => match[0]!).toSet();
+    expect(names, contains('shop-*-dev'));
+    expect(names, contains('shop-boundary-dev'));
+    expect(names.where((name) => !name.endsWith('-dev') && !name.endsWith('-dev:*')), isEmpty);
+    expect(policy, contains('log-group:/aws/lambda/shop-*-dev:*'));
+    final boundary = _bySid(boundaryPolicyOf(name: 'shop', suffix: 'dev'));
+    expect(boundary['CadenceQueues']!['Resource'], 'arn:aws:sqs:*:*:shop-*-dev');
+    expect(boundary['CadenceInvoke']!['Resource'], 'arn:aws:lambda:*:*:function:shop-*-dev');
   });
 
   test('the boundary gives the roles only the resources with the prefix, and the configuration', () {

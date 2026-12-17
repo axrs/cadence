@@ -69,6 +69,7 @@ void main() {
     expect(sqsQueueName('shop-prod', 'mail'), 'shop-prod-mail');
     expect(sqsQueueName('shop-prod', 'cadence.outbox'), 'shop-prod-cadence-outbox');
     expect(sqsQueueName('shop-prod', 'mail_low'), 'shop-prod-mail_low');
+    expect(sqsQueueName('shop', 'cadence.outbox', suffix: 'dev'), 'shop-cadence-outbox-dev');
   });
 
   test('the runner checks the input of the job with its contract, after the tooling root builds the app', () {

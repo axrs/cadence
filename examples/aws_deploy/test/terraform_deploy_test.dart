@@ -29,6 +29,7 @@ data "aws_caller_identity" "current" {}
 module "deploy" {
   source               = "./infra"
   name                 = "$deployName"
+  env                  = "test"
   lambda_zip           = "\${path.root}/function.zip"
   permissions_boundary = "arn:aws:iam::\${data.aws_caller_identity.current.account_id}:policy/$deployName-boundary"
   tags                 = { project = "cadence", run = "$run" }

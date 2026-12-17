@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- feature: add the env tag and a name suffix to the infra templates
 - fix: make a role of the deploy policy only with a permissions boundary
 - fix: clear the default response headers of dart:io in cadence dev and cadence mock
 - fix: accept an async app function in cadence mock
