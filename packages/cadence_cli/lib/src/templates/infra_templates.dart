@@ -73,7 +73,7 @@ export interface CadenceInfraProps {
   readonly socketStage?: string;
 }
 
-interface Route { endpoint: string; method: string; path: string; routeKey: string; authentication: string; scopes: string[]; }
+interface Route { endpoint: string; method: string; path: string; routeKey: string; authentication: string; scopes: string[]; versioned: boolean; }
 // SQS takes only letters, digits, `-` and `_` in the name of a queue, so `cadence.outbox` is `cadence-outbox`.
 // The command `cadence job` uses the same names.
 const sqsName = (queue: string): string => queue.replace(/[^A-Za-z0-9_-]/g, '-');
@@ -173,7 +173,7 @@ export class CadenceInfra extends Construct {
       const integration = new integrations.HttpLambdaIntegration(`${fn.name}-integration`, made);
       for (const route of fn.routes) {
         const secured = route.authentication === 'required' && props.authorizer !== undefined;
-        new apigw.HttpRoute(this, `${route.endpoint}-route`, {
+        new apigw.HttpRoute(this, `${route.endpoint}${route.versioned ? '-versioned' : ''}-route`, {
           httpApi: this.api,
           routeKey: apigw.HttpRouteKey.with(route.path, route.method as apigw.HttpMethod),
           integration,
@@ -366,7 +366,7 @@ locals {
   tags         = merge(var.tags, { env = var.env })
   infra        = jsondecode(file("${path.module}/cadence.infra.json"))
   functions    = { for fn in local.infra.functions : fn.name => fn }
-  routes       = { for route in flatten([for fn in local.infra.functions : [for route in fn.routes : merge(route, { function = fn.name })]]) : route.endpoint => route }
+  routes       = { for route in flatten([for fn in local.infra.functions : [for route in fn.routes : merge(route, { function = fn.name })]]) : route.versioned ? "${route.endpoint} versioned" : route.endpoint => route }
   queues       = { for queue in local.infra.queues : queue.name => queue }
   has_jobs     = length(local.infra.queues) + length(local.infra.schedules) > 0
   jobs_timeout = min(900, max(concat([30], [for queue in local.infra.queues : coalesce(queue.visibilityTimeoutSeconds, 0)])...))

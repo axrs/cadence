@@ -63,6 +63,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
           ],
         },
     ],
+    'pathVersions': app.versions.sources.any((source) => source is PathVersion),
     'queues': [
       for (final MapEntry(:key, :value) in queues.entries) {'name': key, 'concurrency': value},
     ],
@@ -182,10 +183,13 @@ Map<String, Object?>? _exportOf(CadenceConfig config, Map<String, Object?> resul
   if (functions == null) return null;
   final jobs = objectsOf(result['jobs']);
   return {
-    'functions': _functionsOf(functions, [
-      for (final route in routes)
-        if (route['socket'] != true) route,
-    ]),
+    'functions': _functionsOf(
+      functions,
+      _gatewayRoutesOf([
+        for (final route in routes)
+          if (route['socket'] != true) route,
+      ], pathVersions: result['pathVersions'] == true),
+    ),
     'webSocketApis': _webSocketApisOf(functions, routes),
     'queues': _queuesOf(objectsOf(result['queues']), jobs),
     'schedules': _schedulesOf(jobs),
@@ -252,6 +256,48 @@ List<String> _pathParametersOf(String path) => [
     else if (segment.startsWith(':'))
       segment.substring(1),
 ];
+
+/// Gives one route of API Gateway for each distinct route key of the [routes].
+///
+/// Two versions of an endpoint can have one route key. If their authentication or their scopes differ, the route
+/// has no authorizer, and the app checks each version. If [pathVersions] is `true`, each route also has a copy with
+/// the version as the first segment of the path: `GET /{cadenceVersion}/products`. Each route has `versioned`.
+List<Map<String, Object?>> _gatewayRoutesOf(List<Map<String, Object?>> routes, {required bool pathVersions}) {
+  final byKey = <String, List<Map<String, Object?>>>{};
+  for (final route in routes) {
+    (byKey['${route['routeKey']}'] ??= []).add(route);
+  }
+  final distinct = [for (final same in byKey.values) _merged(same)];
+  return [...distinct, if (pathVersions) ...distinct.map(_versioned)];
+}
+
+/// Gives one route for the [same] routes of one route key.
+Map<String, Object?> _merged(List<Map<String, Object?>> same) {
+  final [first, ...rest] = same;
+  final scopes = {...?(first['scopes'] as List<Object?>?)};
+  final agree = rest.every(
+    (route) =>
+        route['authentication'] == first['authentication'] &&
+        {...?(route['scopes'] as List<Object?>?)}.length == scopes.length &&
+        scopes.containsAll({...?(route['scopes'] as List<Object?>?)}),
+  );
+  return {
+    ...first,
+    'versioned': false,
+    if (!agree) ...{'authentication': 'none', 'scopes': const <String>[]},
+  };
+}
+
+/// Gives the copy of the [route] with the version as the first segment of its path.
+Map<String, Object?> _versioned(Map<String, Object?> route) {
+  final path = '${route['path']}' == '/' ? '' : '${route['path']}';
+  return {
+    ...route,
+    'path': '/{cadenceVersion}$path',
+    'routeKey': '${route['method']} /{cadenceVersion}$path',
+    'versioned': true,
+  };
+}
 
 List<Map<String, Object?>> _functionsOf(Map<String, Set<String>> functions, List<Map<String, Object?>> routes) => [
   for (final MapEntry(:key, :value) in functions.entries)

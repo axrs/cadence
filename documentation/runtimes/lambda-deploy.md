@@ -111,6 +111,13 @@ The variables are `name`, `env`, `suffix`, `lambda_zip`, `authorizer_id`, `autho
 `timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage` and `tags`. The output
 `api_endpoint` is the URL of the API, and `socket_endpoints` gives the URL of each WebSocket API.
 
+### Routes
+
+Each route key gets one route of API Gateway. Two versions of an endpoint can have one route key, for example
+`GET /formats/version`. If their authentication or their scopes differ, the route has no authorizer, and the app
+checks each version. If the app reads the version from the path (`VersionSource.path`), each route also gets a copy
+with the version first: `GET /{cadenceVersion}/formats/version`. Both templates read these routes from the export.
+
 ### Queues
 
 The event source of each queue runs at most `concurrency` jobs of the queue at the same time, from

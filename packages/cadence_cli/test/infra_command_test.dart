@@ -18,6 +18,7 @@ Map<String, Object?> _route(String endpoint, String routeKey, {String authentica
   'scopes': <Object?>[],
   'streams': false,
   'rateLimits': <Object?>[],
+  'versioned': false,
 };
 
 final infraResult = {
@@ -173,6 +174,36 @@ void main() {
       await File('${dir.path}/cadence.yaml').writeAsString(yaml);
       return runCli(arguments, directory: dir, out: out, err: err, runner: FakeAppRunner(Pass(infraResult)));
     }
+
+    test('two versions of one route key give one route, and path versions give a route with the version', () async {
+      final versions = {
+        ...infraResult,
+        'pathVersions': true,
+        'routes': [
+          _route('GetVersionV1', 'GET /formats/version', authentication: 'none'),
+          _route('GetVersion', 'GET /formats/version'),
+          _route('CreateProduct', 'POST /products'),
+          _route('ExportProducts', 'GET /products/export'),
+          _route('GetProduct', 'GET /products/{productId}', authentication: 'none'),
+        ],
+      };
+      await File('${dir.path}/cadence.yaml').writeAsString(shop);
+      final code = await runCli(
+        const ['infra', 'export', '--format', 'json'],
+        directory: dir,
+        out: out,
+        err: err,
+        runner: FakeAppRunner(Pass(versions)),
+      );
+      expect(code, exitOk, reason: '$err');
+      final export = jsonDecode(out.toString()) as Map<String, Object?>;
+      final routes = ((export['functions']! as List).single as Map)['routes']! as List;
+      final keys = [for (final route in routes.cast<Map<String, Object?>>()) route['routeKey']];
+      expect(keys.toSet(), hasLength(keys.length));
+      expect(keys, containsAll(['GET /formats/version', 'GET /{cadenceVersion}/formats/version']));
+      final merged = routes.cast<Map<String, Object?>>().firstWhere((r) => r['routeKey'] == 'GET /formats/version');
+      expect((merged['endpoint'], merged['authentication']), ('GetVersionV1', 'none'));
+    });
 
     group('the JSON export of two functions', () {
       late Map<String, Object?> export;

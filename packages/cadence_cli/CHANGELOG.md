@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: give one gateway route to each route key and to path versions
 - fix: apply the concurrency of each queue in the infra templates
 - fix: accept the cron macros such as @daily in infra export
 - feature: add the env tag and a name suffix to the infra templates
