@@ -111,6 +111,13 @@ The variables are `name`, `env`, `suffix`, `lambda_zip`, `authorizer_id`, `autho
 `timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage` and `tags`. The output
 `api_endpoint` is the URL of the API, and `socket_endpoints` gives the URL of each WebSocket API.
 
+### Queues
+
+The event source of each queue runs at most `concurrency` jobs of the queue at the same time, from
+`QueueOptions(concurrency:)`. Lambda accepts a value from 2 to 1000, so a concurrency of 1 becomes 2. To run one job
+at a time, also give the reserved concurrency 1 to the function of the jobs. That limit applies to each queue of the
+function.
+
 ### Names
 
 The module names each resource `<name>-<part>`. The part tells what the resource is for:

@@ -86,7 +86,7 @@ interface WebSocketApi {
 interface Export {
   functions: { name: string; routes: Route[] }[];
   webSocketApis?: WebSocketApi[];
-  queues: { name: string; visibilityTimeoutSeconds: number | null; maxReceiveCount: number | null }[];
+  queues: { name: string; concurrency: number | null; visibilityTimeoutSeconds: number | null; maxReceiveCount: number | null }[];
   schedules: { job: string; queue: string; zone: string; expressions: string[] | null }[];
 }
 
@@ -153,7 +153,9 @@ export class CadenceInfra extends Construct {
         deadLetterQueue: { queue: dead, maxReceiveCount: queue.maxReceiveCount ?? 3 },
       });
       this.queues[queue.name] = made;
-      this.jobs!.addEventSource(new sources.SqsEventSource(made, { reportBatchItemFailures: true }));
+      // The event source accepts a maximum concurrency from 2 to 1000.
+      const maxConcurrency = Math.min(1000, Math.max(2, queue.concurrency ?? 2));
+      this.jobs!.addEventSource(new sources.SqsEventSource(made, { reportBatchItemFailures: true, maxConcurrency }));
     }
     const queueUrls = Object.fromEntries(
       Object.entries(this.queues).map(([name, queue]) => [`CADENCE_QUEUE_URL_${name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`, queue.queueUrl]),
@@ -646,6 +648,11 @@ resource "aws_lambda_event_source_mapping" "jobs" {
   event_source_arn        = aws_sqs_queue.jobs[each.key].arn
   function_name           = aws_lambda_function.jobs[0].arn
   function_response_types = ["ReportBatchItemFailures"]
+
+  # The event source accepts a maximum concurrency from 2 to 1000.
+  scaling_config {
+    maximum_concurrency = min(1000, max(2, coalesce(each.value.concurrency, 2)))
+  }
 
   tags = local.tags
 }

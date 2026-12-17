@@ -387,6 +387,7 @@ void main() {
           contains('"secretsmanager:GetSecretValue"'),
           contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'),
           contains('cron(0 3 * * ? *)'),
+          matches(RegExp(r'maximum_concurrency\s+=\s+2')),
         ]),
       );
     },
@@ -453,6 +454,10 @@ void main() {
       );
       expect(of('AWS::Scheduler::Schedule').single['ScheduleExpression'], 'cron(0 3 * * ? *)');
       expect(of('AWS::SQS::Queue'), hasLength(4));
+      expect(
+        of('AWS::Lambda::EventSourceMapping').map((mapping) => mapping['ScalingConfig']),
+        everyElement({'MaximumConcurrency': 2}),
+      );
       expect(
         {for (final queue in of('AWS::SQS::Queue')) queue['QueueName']},
         containsAll(['shop-cadence-outbox-dev', 'shop-cadence-outbox-dead-dev']),
