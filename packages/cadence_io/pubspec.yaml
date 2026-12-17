@@ -12,6 +12,7 @@ resolution: workspace
 dependencies:
   cadence: ^1.0.0
   cadence_contract: ^1.0.0
+  crypto: ^3.0.6
 
 dev_dependencies:
   cadence_test: ^1.0.0

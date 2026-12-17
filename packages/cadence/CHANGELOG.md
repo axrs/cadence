@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: close a socket with 1009 before a large message is in memory
 - fix: write bytes as base64url in the logs and the analytics, as in a response
 - fix: an idempotent replay reads the stored Data with the contract of its status, so it keeps the types of the first response
 - feature: Work.onRollback runs an action if the work of the request does not commit

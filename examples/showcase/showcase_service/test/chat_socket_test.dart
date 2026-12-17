@@ -92,6 +92,21 @@ void main() {
         await _until(() => served.root.connections.connections.isEmpty);
         expect(served.root.connections.connections, isEmpty);
       });
+
+      test('the open does not agree to compression', () async {
+        final socket = await _connect(served);
+        expect(socket.extensions, isEmpty);
+        await socket.close();
+      });
+
+      test('a message larger than the limit closes the socket with 1009', () async {
+        final socket = await _connect(served);
+        socket.add('{"text":"${'x' * (64 * 1024)}"}');
+        await socket.drain<void>();
+        expect(socket.closeCode, WebSocketStatus.messageTooBig);
+        await _until(() => served.root.connections.connections.isEmpty);
+        expect(served.root.connections.connections, isEmpty);
+      });
     });
   }
 }

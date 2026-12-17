@@ -33,6 +33,7 @@ export 'src/file_trace_store.dart';
 export 'src/graceful_stop.dart';
 export 'src/guarded_answer.dart';
 export 'src/guarded_body.dart';
+export 'src/limited_socket.dart' show RawConnection;
 export 'src/log_outputs.dart';
 export 'src/owner_only.dart';
 export 'src/request_parts.dart';

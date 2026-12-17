@@ -3,12 +3,12 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:relic/relic.dart' as relic;
-import 'package:web_socket/web_socket.dart';
 
 import 'from_relic.dart';
 
@@ -60,14 +60,19 @@ relic.Handler toRelic(
   };
 }
 
-/// Whether the [request] asks for a WebSocket.
-bool _asksSocket(relic.Request request) => (connectionViewOf(request).headers['upgrade'] ?? const []).any(
-  (value) => value.split(',').any((token) => token.trim().toLowerCase() == 'websocket'),
-);
+/// Whether the [request] asks for a WebSocket: it has the header `Upgrade: websocket` and a key.
+bool _asksSocket(relic.Request request) {
+  final headers = connectionViewOf(request).headers;
+  final upgrade = (headers['upgrade'] ?? const []).any(
+    (value) => value.split(',').any((token) => token.trim().toLowerCase() == 'websocket'),
+  );
+  return upgrade && (headers['sec-websocket-key'] ?? const []).isNotEmpty;
+}
 
-/// Gives the open of a socket to the engine. If the engine answers `101`, upgrades the socket.
+/// Gives the open of a socket to the engine. If the engine answers `101`, takes the connection from relic.
 ///
-/// The engine checks the origin of the open, so relic accepts any origin.
+/// The engine checks the origin of the open. `ServedSockets.upgrade` writes the `101` response and serves the socket,
+/// with the limit of the size of a message.
 Future<relic.Result> _openSocket(
   ServedSockets sockets,
   relic.Request request, {
@@ -81,24 +86,29 @@ Future<relic.Result> _openSocket(
   );
   final connection = handled?.socket;
   if (connection == null) return toRelicResponse(handled?.response ?? const RawResponse(status: 500));
-  return relic.WebSocketUpgrade((socket) {
-    socket.pingInterval = sockets.app.security.limits.sockets.ping;
-    Future<void> close([int? code]) => socket.close(code);
-    sockets.attach(connection.id, send: socket.sendText, close: close);
-    unawaited(sockets.pump(connection.id, _framesOf(socket), close: close));
-  }, allowAnyOrigin: true);
+  final raw = _rawOf(request);
+  return relic.Hijack((channel) => unawaited(sockets.upgrade(connection.id, raw(channel.stream, channel.sink))));
 }
 
-/// Gives the text of each text frame, and the bytes of each binary frame, until the close.
-Stream<Object?> _framesOf(relic.RelicWebSocket socket) => socket.events
-    .takeWhile((event) => event is! CloseReceived)
-    .map(
-      (event) => switch (event) {
-        TextDataReceived(:final text) => text,
-        BinaryDataReceived(:final data) => data,
-        CloseReceived() => null,
-      },
-    );
+/// Gives the function that makes the raw connection of the socket of [request] from the stream and the sink of the
+/// connection that relic gives.
+RawConnection Function(Stream<Uint8List>, StreamSink<Uint8List>) _rawOf(relic.Request request) {
+  final remote = request.connectionInfo.remote;
+  final key = connectionViewOf(request).headers['sec-websocket-key']!.first;
+  final address = InternetAddress.tryParse(addressText(remote.address)) ?? InternetAddress.anyIPv4;
+  return (input, output) => (input: input, output: _bytesSink(output), key: key, address: address, port: remote.port);
+}
+
+/// Gives a sink of bytes that writes each list to [sink] as a `Uint8List`. The sink of relic takes only that type.
+StreamSink<List<int>> _bytesSink(StreamSink<Uint8List> sink) {
+  final bytes = StreamController<List<int>>();
+  unawaited(
+    sink
+        .addStream(bytes.stream.map((list) => list is Uint8List ? list : Uint8List.fromList(list)))
+        .then((_) => sink.close(), onError: (Object _) => sink.close()),
+  );
+  return bytes.sink;
+}
 
 /// Gives the guard that closes the connection of the client at [remote] on [connections].
 ///

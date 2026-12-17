@@ -120,7 +120,7 @@ The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:
 
 | Option | Type | Default | What it does |
 |---|---|---|---|
-| `messageBytes` | `int` | 64 KiB | The largest message. A larger message gets an `error` message with `413` |
+| `messageBytes` | `int` | 64 KiB | The largest message. On a server, a larger message closes the socket with `1009`. On Lambda, it gets an `error` message with `413` |
 | `messagesPerSecond` | `int` | 20 | More messages in one second close the socket with `1008` |
 | `idle` | `Duration` | 10 minutes | A socket with no message for this time closes with `1001` |
 | `ping` | `Duration` | 30 seconds | The time between two pings of the server |
@@ -134,10 +134,14 @@ The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:
 | `CrossSiteRequest` | `403` | The authenticator reads cookies, and a page of another site opens the socket |
 | `Malformed` | `400`, in an `error` message | The message is not JSON |
 | The issues of the `In` contract | `422`, in an `error` message | The message does not agree with the contract |
-| `PayloadTooLarge` | `413`, in an `error` message | The message is larger than `messageBytes` |
+| `PayloadTooLarge` | `413`, in an `error` message | On Lambda, the message is larger than `messageBytes` |
 | The issues of `access` or `onMessage` | Their status, in an `error` message | The handler refuses the message |
 
 A binary frame closes the socket with `1008`.
+
+On a server, the adapter reads the head of each frame before the bytes of the frame. A message larger than
+`messageBytes` closes the socket with `1009`, also in many frames, and the server does not keep its bytes. The open
+does not agree to compression, so a small compressed frame cannot become a large message.
 
 ## Tests
 

@@ -14,7 +14,6 @@ dependencies:
   cadence_contract: ^1.0.0
   cadence_io: ^1.0.0
   relic: ^2.0.1
-  web_socket: ^1.0.1
 
 dev_dependencies:
   cadence_test: ^1.0.0
