@@ -24,7 +24,8 @@ import 'write_http_response.dart';
 ///
 /// - A message larger than `messageBytes` gets a close with `1009`. The socket reads the head of each frame, so it
 ///   does not keep the bytes of such a message. The upgrade does not agree to compression.
-/// - A client that sends more than `messagesPerSecond` messages, or a binary frame, gets a close with `1008`.
+/// - A client that sends more than `messagesPerSecond` messages gets a close with `1008`.
+/// - A binary frame gets a close with `1003`.
 /// - A socket with no message for the `idle` time gets a close with `1001`.
 final class ServedSockets {
   ServedSockets._(this.app, this.sockets, {required this.clientIp, required this.source}) : runner = app.socketRunner;

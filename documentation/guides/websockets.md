@@ -144,7 +144,7 @@ values, the keys of each object, the depth and the duplicate keys. The `Contract
 | `PayloadTooLarge` | `413`, in an `error` message | On Lambda, the message is larger than `messageBytes` |
 | The issues of `access` or `onMessage` | Their status, in an `error` message | The handler refuses the message |
 
-A binary frame closes the socket with `1008`.
+A binary frame closes the socket with `1003`.
 
 On a server, the adapter reads the head of each frame before the bytes of the frame. A message larger than
 `messageBytes` closes the socket with `1009`, also in many frames, and the server does not keep its bytes. The open
