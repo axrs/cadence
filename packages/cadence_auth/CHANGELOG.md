@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: check the session cookie before the store changes
 - fix: note the last use of an API key only after its write; ApiKeyTouch gives Checked<void>
 - fix: keep the session when its touch fails
 - feature: let Sessions and SessionAuthenticator take their store from the deps, with withStore and storeOf

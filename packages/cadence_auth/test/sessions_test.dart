@@ -209,6 +209,19 @@ void main() {
     expect(store.size, 0);
   });
 
+  test('a cookie that is not correct gives a Fail, and the store does not change', () async {
+    final old = (await sessions.start('usr_1')).valueOrNull!;
+    final request = MkRequest.get('/me').cookie('__Host-session', old.id).toRaw().valueOrNull!;
+    final outcome = await sessions.authenticator<Object?>().authenticate(request, null);
+    final identity = (outcome as Authenticated).identity;
+    final broken = Sessions(store: store, cookie: const SessionCookie(secure: false), clock: clock);
+
+    expect(await broken.start('usr_1', replacing: identity), isA<Fail<StartedSession>>());
+    expect(await broken.rotate(identity), isA<Fail<StartedSession>>());
+    expect(store.size, 1);
+    expect((await store.find(old.session.hash, now: clock.now())).valueOrNull, isNotNull);
+  });
+
   test('a failure of the store refuses the request', () async {
     final failing = SessionAuthenticator<Object?>(cookie: const SessionCookie(), store: _FailingStore());
     final outcome = await failing.authenticate(

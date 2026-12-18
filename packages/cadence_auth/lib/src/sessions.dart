@@ -113,18 +113,20 @@ final class Sessions {
   /// a login always gives a new id, and an id that an attacker set before the login does not work. Each value of
   /// [data] must be Data. This method does not throw.
   ///
-  /// If a value of [data] is not Data, or the store fails, gives a `Fail`.
+  /// If a value of [data] is not Data, the cookie is not correct, or the store fails, gives a `Fail`. For the first two,
+  /// the store does not change.
   Future<Checked<StartedSession>> start(
     String subject, {
     Map<String, Object?> data = const {},
     Identity? replacing,
   }) async {
     if (!Data.isData(data)) return _notData();
+    final id = Session.newId(random: _random);
+    if (cookie.set(id, maxAge: absolute) case Fail(:final issues)) return Fail(issues);
     if (replacing?.sessionHash case final old?) {
       if (await store.delete(old) case Fail(:final issues)) return Fail(issues);
     }
     final now = clock.now();
-    final id = Session.newId(random: _random);
     final session = Session(
       hash: Session.hashOf(id),
       subject: subject,
@@ -143,13 +145,15 @@ final class Sessions {
   /// Gives a new id to the session of [identity], and keeps the session. If you give [data], it replaces the data.
   ///
   /// Call it when the rights of the caller change, for example after a second factor. If the identity has no live
-  /// session, the result is a `Fail` with `AuthenticationRequired`. This method does not throw.
+  /// session, the result is a `Fail` with `AuthenticationRequired`. If the cookie is not correct, the result is a `Fail`,
+  /// and the store does not change. This method does not throw.
   Future<Checked<StartedSession>> rotate(Identity identity, {Map<String, Object?>? data}) async {
     if (data != null && !Data.isData(data)) return _notData();
     final hash = identity.sessionHash;
     if (hash == null) return Fail(Issues.single(const AuthenticationRequired()));
     final now = clock.now();
     final id = Session.newId(random: _random);
+    if (cookie.set(id, maxAge: absolute) case Fail(:final issues)) return Fail(issues);
     return switch (await store.rotate(hash, Session.hashOf(id), now: now, data: data)) {
       Fail(:final issues) => Fail(issues),
       Pass(value: null) => Fail(Issues.single(const AuthenticationRequired())),
