@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: let a client send the bytes again after a write of an upload failed
 - fix: release a claimed upload when the work of the request rolls back
 ## 0.7.0
 

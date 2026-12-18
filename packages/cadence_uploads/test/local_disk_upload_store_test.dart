@@ -215,6 +215,16 @@ void main() {
     expect(kept, results.first.status == 200 ? png : other);
   });
 
+  test('after a write that failed, the client can send the bytes again', () async {
+    final url = await ticket();
+    final folder = Directory('${store.directory.path}/tmp')..deleteSync(recursive: true);
+    expect(await put(url), hasStatus(500));
+    expect(await store.received(UploadId(url.pathSegments.last)), isPass(false));
+
+    folder.createSync();
+    expect(await put(url), hasStatus(200));
+  });
+
   test('a ticket URL whose query does not decode is refused, and the store does not throw', () async {
     final url = await ticket();
     final id = url.pathSegments.lastOrNull ?? '';

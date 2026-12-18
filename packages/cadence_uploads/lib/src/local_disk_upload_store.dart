@@ -217,7 +217,8 @@ final class LocalDiskUploadStore implements UploadStore {
 
   /// Keeps the [bytes] of the [upload] if the [contentType] and the bytes agree with the ticket.
   ///
-  /// Call [ticketOf] before, to check the URL. If the bytes do not agree, gives a `Fail` and keeps nothing.
+  /// Call [ticketOf] before, to check the URL. If the bytes do not agree, gives a `Fail` and keeps nothing. If the write
+  /// fails, the client can send the bytes again.
   Future<Checked<void>> take(Upload upload, String? contentType, List<int> bytes) async {
     final issues = [
       if (contentType == null || _mediaForm(contentType) != _mediaForm(upload.contentType))
@@ -227,6 +228,11 @@ final class LocalDiskUploadStore implements UploadStore {
         Issue(const Inconsistent(['sha256'], 'ticket_sha256'), at: .body),
     ];
     if (Issues.tryOf(issues) case final found?) return Fail(found);
+    return _takeOnce(upload, bytes);
+  }
+
+  /// Marks the [upload] as taken, then writes the [bytes]. If the write fails, removes the mark.
+  Future<Checked<void>> _takeOnce(Upload upload, List<int> bytes) async {
     // Take the bytes one time only. A second `PUT`, also one that started before the first one ended, cannot change
     // the bytes after the app checked them.
     final mark = File('${directory.path}/records/${upload.id}.taken');
@@ -235,8 +241,21 @@ final class LocalDiskUploadStore implements UploadStore {
     } on Object {
       return Fail(Issues.single(UploadNotFound(upload.id)));
     }
-    if (await ownerOnlyFile(mark) case Fail(:final issues)) return Fail(issues);
-    return _write(_object(upload.id), bytes);
+    final written = switch (await ownerOnlyFile(mark)) {
+      Pass() => await _write(_object(upload.id), bytes),
+      Fail(:final issues) => Fail<void>(issues),
+    };
+    if (written is Fail<void>) await _removeMark(mark);
+    return written;
+  }
+
+  /// Deletes the [mark] of a write that failed. Thus the next `PUT` can take the bytes.
+  static Future<void> _removeMark(File mark) async {
+    try {
+      await mark.delete();
+    } on Object {
+      // The disk does not operate. Then the upload stays taken until it expires.
+    }
   }
 
   /// Writes the [bytes] to a new file in `tmp` with the mode `0600`, and then moves it to [target].
