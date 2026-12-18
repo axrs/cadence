@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: check freshAuth with the clock of the app
 - fix: keep the order of the effects of one request in one millisecond
 - fix: keep the slot of a timed-out request until its handler ends
 - fix: answer 501 to a socket open through an adapter that cannot upgrade

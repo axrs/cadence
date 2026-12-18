@@ -2,6 +2,7 @@ import 'dart:convert' hide JsonCodec;
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart' show MkClock;
 import 'package:test/test.dart';
 
 import 'support/fake_handler.dart';
@@ -68,11 +69,12 @@ final fresh = route(
   access: const Access(scopes: {'refunds:write'}, freshAuth: Duration(minutes: 10)),
 );
 
-App<Root, String> app(FakeAuthenticator authenticator) => App.build<Root, String>(
+App<Root, String> app(FakeAuthenticator authenticator, {Clock clock = const Clock.system()}) => App.build<Root, String>(
   routes: [open, optional, required, scoped, fresh],
   root: const Root('shop'),
   unbound: (root) => 'deps of ${root.name}',
   authenticator: authenticator,
+  clock: clock,
 ).valueOrNull!;
 
 RawRequest get(String path) => RawRequest(
@@ -258,6 +260,15 @@ void main() {
   });
 
   group('freshAuth', () {
+    test('uses the clock of the app', () async {
+      final clock = MkClock(DateTime.utc(2030));
+      final caller = identity(scopes: {'refunds:write'}, at: clock.now());
+      final built = app(FakeAuthenticator(Authenticated(caller)), clock: clock);
+      expect((await built.handle(get('/fresh'))).response.status, 204);
+      clock.advance(const Duration(minutes: 11));
+      expect((await built.handle(get('/fresh'))).response.status, 401);
+    });
+
     test('a recent authentication passes', () async {
       final recent = identity(scopes: {'refunds:write'}, at: DateTime.now().toUtc());
       expect((await app(FakeAuthenticator(Authenticated(recent))).handle(get('/fresh'))).response.status, 204);

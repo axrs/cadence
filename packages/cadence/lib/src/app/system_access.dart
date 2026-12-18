@@ -1,19 +1,19 @@
 part of 'app.dart';
 
-/// The access issues of [identity] for [access]: the scopes that it does not have, and a kind of credential that
-/// the endpoint does not accept.
-/// Gives `Access.freshAuth` if the authentication of [identity] is older than it, or has no time. Else `null`.
+/// Gives `Access.freshAuth` if at [now] the authentication of [identity] is older than it, or has no time. Else `null`.
 ///
 /// The caller must authenticate again (RFC 9470). The engine checks this before the scopes, because a newer
 /// credential can also have other scopes.
-Duration? _stale(Access access, Identity identity) {
+Duration? _stale(Access access, Identity identity, {required DateTime now}) {
   final maxAge = access.freshAuth;
   if (maxAge == null) return null;
   final at = identity.authenticatedAt;
-  if (at == null || DateTime.now().toUtc().difference(at) > maxAge) return maxAge;
+  if (at == null || now.difference(at) > maxAge) return maxAge;
   return null;
 }
 
+/// The access issues of [identity] for [access]: the scopes that it does not have, and a kind of credential that
+/// the endpoint does not accept.
 List<Issue> _deniedAccess(Access access, Identity identity) => [
   if (!identity.scopes.containsAll(access.scopes))
     Issue(InsufficientScope([...access.scopes]..sort(), [...identity.scopes]..sort())),
@@ -79,7 +79,7 @@ extension _AccessSteps<R, D> on App<R, D> {
   ///
   /// A stale identity gives `InsufficientUserAuthentication` with a challenge that has the maximum age.
   (Checked<Identity?>, List<String>) _checkAccess(Endpoint<Object?> endpoint, TraceRecorder trace, Identity identity) {
-    if (_stale(endpoint.access, identity) case final maxAge?) {
+    if (_stale(endpoint.access, identity, now: clock.now()) case final maxAge?) {
       trace.note('auth.reason', 'stale');
       return (
         Fail<Identity?>(Issues.single(InsufficientUserAuthentication(maxAge))),
