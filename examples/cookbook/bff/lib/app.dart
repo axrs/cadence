@@ -189,13 +189,20 @@ final class ListNotesHandler extends ActionHandler<void> {
       (headers) => root.notes.api.notes({...headers, 'authorization': 'Bearer $token'}),
     );
     return switch (answer) {
-      Pass(value: (status: _, retryAfter: _, :final body)) => Reply.ok(
-        Bff.notesContract.of([for (final note in jsonDecode(body) as List<Object?>) '${note ?? ''}']),
+      Pass(value: (status: _, retryAfter: _, :final body)) => Reply.from(
+        _notesIn(body),
+        (notes) => Reply.ok(Bff.notesContract.of(notes)),
       ),
       Fail(:final issues) => Reply.reject(issues),
     };
   }
 }
+
+/// Reads the notes in the [body] of the notes API. If the body is not a list of texts, gives `UpstreamFailed` (502).
+Checked<List<String>> _notesIn(String body) => const JsonCodec()
+    .decode(utf8.encode(body))
+    .andThen(const Many(TextRule()).parse)
+    .mapIssues((issues) => Issues.single(UpstreamFailed('notes', cause: issues)));
 
 /// Adds a note through the notes API, with the token of the session.
 final class AddNoteHandler extends ActionHandler<IncomingNote> {

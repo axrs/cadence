@@ -126,6 +126,15 @@ void main() {
   });
   // #enddocregion flow
 
+  test('a body of the notes API that is not a list of texts is a 502', () async {
+    final id = await signIn();
+    for (final body in ['{"notes":[]}', '[1]', 'not JSON']) {
+      upstream.listBody = body;
+      final read = await send('GET', '/api/notes', cookie: id);
+      expect((read.status, codeOf(read)), (502, 'cadence.upstream_failed'), reason: body);
+    }
+  });
+
   test('a new sign-in replaces the old session, and a wrong password gets 401', () async {
     final old = await signIn();
     final id = await signIn(old: old);

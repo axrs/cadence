@@ -37,6 +37,9 @@ final class FakeNotesApiServer {
   /// If it has a value, `GET /notes` and `POST /notes` give this status with `Retry-After: 5`, for example `503`.
   int? failWith;
 
+  /// If it has a value, `GET /notes` gives this body in place of the notes.
+  String? listBody;
+
   /// Stops the fake.
   Future<void> close() => _server.close(force: true);
 
@@ -64,7 +67,7 @@ final class FakeNotesApiServer {
       case ('GET', '/notes'):
         response
           ..headers.contentType = .json
-          ..write(jsonEncode(stored[token] ?? const <String>[]));
+          ..write(listBody ?? jsonEncode(stored[token] ?? const <String>[]));
       case ('POST', '/notes'):
         (stored[token!] ??= []).add((jsonDecode(text) as Map<String, Object?>)['text']! as String);
         response.statusCode = 201;
