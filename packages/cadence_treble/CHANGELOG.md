@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: limit the Retry-After time in cadence_treble to one year
 - fix: ignore a malformed Location header in cadence_treble
 - fix: ignore a problem pointer that is not a text in cadence_treble
 - fix: refuse a request with a query parameter that the server cannot read back

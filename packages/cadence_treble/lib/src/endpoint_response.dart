@@ -89,7 +89,6 @@ final class ResponseMeta {
   factory ResponseMeta.of(treble.Response response, Uri uri, {Map<String, Object?>? problem}) {
     final headers = response.headers;
     final location = headers.first('location');
-    final retryAfter = int.tryParse(headers.first('retry-after')?.trim() ?? '');
     return ResponseMeta(
       headers: headers.toCadence(),
       requestId: switch (problem?['requestId']) {
@@ -98,12 +97,25 @@ final class ResponseMeta {
       },
       apiVersion: headers.first('api-version'),
       replayed: headers.first('idempotent-replayed')?.toLowerCase() == 'true',
-      retryAfter: retryAfter == null || retryAfter < 0 ? null : Duration(seconds: retryAfter),
+      retryAfter: _retryAfterOf(headers.first('retry-after')),
       etag: headers.first('etag'),
       location: _locationOf(uri, location),
       deprecation: headers.first('deprecation'),
       sunset: headers.first('sunset'),
     );
+  }
+
+  /// The longest `retry-after` that [ResponseMeta] gives: one year. A longer time in a `Duration` can overflow.
+  static const _longestRetryAfter = 31536000;
+
+  /// Gives the time of the `retry-after` header [value], or `null` if it is not a number of seconds.
+  ///
+  /// A longer time than [_longestRetryAfter], also one that is too large for an `int`, gives that time.
+  static Duration? _retryAfterOf(String? value) {
+    final text = value?.trim() ?? '';
+    if (!RegExp(r'^\d+$').hasMatch(text)) return null;
+    final seconds = int.tryParse(text) ?? _longestRetryAfter;
+    return Duration(seconds: seconds > _longestRetryAfter ? _longestRetryAfter : seconds);
   }
 
   /// Gives the [location] header against the [uri] of the request, or `null` if there is no header or it is not a URI.

@@ -144,6 +144,15 @@ void main() {
     expect(waits, isEmpty);
   });
 
+  for (final seconds in ['18446744073709', '99999999999999999999']) {
+    test('a 503 with a retry-after of $seconds seconds goes back to the caller, with a wait of one year', () async {
+      wire.next(_problem(503, 'cadence.unavailable', retryAfter: seconds));
+      final result = await getProduct(client(), const IncomingProduct('prd_1'));
+      expect((result.valueOrNull! as ProblemResponse).meta.retryAfter, const Duration(days: 365));
+      expect(waits, isEmpty);
+    });
+  }
+
   test('a 429 waits for a short retry-after; a long retry-after goes back to the caller', () async {
     wire
       ..next(_problem(429, 'cadence.rate_limited', retryAfter: '1'))
