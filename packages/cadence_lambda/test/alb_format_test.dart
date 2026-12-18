@@ -166,6 +166,15 @@ void main() {
       });
     });
 
+    test('without multi-value headers, gives each cookie its own header in a different case', () async {
+      final cookies = [for (var index = 0; index < 5; index++) 'c$index=1; Expires=Wed, 01 Jan 2031 00:00:00 GMT'];
+      final response = RawResponse(status: 204, headers: Headers.of({'Set-Cookie': cookies}));
+      final encoded = (await format.encode(albEvent(), response) as Pass<Map<String, Object?>>).value;
+      final headers = encoded['headers']! as Map<String, Object?>;
+      expect(headers.keys, ['set-cookie', 'Set-cookie', 'sEt-cookie', 'SEt-cookie', 'seT-cookie']);
+      expect(headers.values, cookies);
+    });
+
     test('with multi-value headers, gives each header with its list of values', () async {
       final encoded = (await format.encode(albEvent(many: true), response) as Pass<Map<String, Object?>>).value;
       expect(encoded['multiValueHeaders'], {

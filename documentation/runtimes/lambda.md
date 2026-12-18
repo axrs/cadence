@@ -54,7 +54,7 @@ cannot decode goes to `/invocation/{id}/error`.
 | API Gateway HTTP API, payload 2.0 | `ApiGatewayV2Format` | Joins repeated headers with commas, and puts cookies in `cookies` |
 | Function URL | `ApiGatewayV2Format` | The same payload as API Gateway 2.0 |
 | API Gateway REST API, payload 1.0 | `ApiGatewayV1Format` | Merges `multiValueHeaders`. Add `binaryMediaTypes` for CBOR |
-| Application Load Balancer | `AlbFormat` | Single-value or multi-value headers, as the target group sends them |
+| Application Load Balancer | `AlbFormat` | Single-value or multi-value headers, as the target group sends them. With single-value headers, each cookie gets its own `Set-Cookie` key in a different letter case |
 | API Gateway WebSocket API | `answerWebSocket` | `$connect`, each message and `$disconnect` of a [socket endpoint](../guides/websockets.md). See [WebSockets](#websockets) |
 
 `EventFormats.auto()` knows each of them, and is the default. A body that is not text, for example CBOR, goes as

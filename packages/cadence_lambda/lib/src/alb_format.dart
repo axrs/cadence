@@ -23,8 +23,9 @@ import 'invocation.dart';
 /// in the response. Otherwise the response gives `headers`, and joins the values of each header with commas. A body
 /// that is not text is base64.
 ///
-/// If a response sets more than one cookie, enable multi-value headers on the target group. Without them, the
-/// values of `Set-Cookie` are joined into one header, and a client can read them incorrectly.
+/// A browser cannot read two cookies in one `Set-Cookie` header. Thus without multi-value headers, the format gives
+/// each cookie its own key, with the letters in a different case: `set-cookie`, `Set-cookie`, `sEt-cookie`. A client
+/// reads the name of a header in each case. If you can, enable multi-value headers on the target group.
 final class AlbFormat implements EventFormat {
   /// Makes the format.
   const AlbFormat();
@@ -70,12 +71,32 @@ final class AlbFormat implements EventFormat {
         if (many)
           'multiValueHeaders': headers
         else
-          'headers': {for (final MapEntry(:key, :value) in headers.entries) key: value.join(',')},
+          'headers': {
+            for (final MapEntry(:key, :value) in headers.entries)
+              if (key == 'set-cookie') ..._cookieHeaders(value) else key: value.join(','),
+          },
         'body': body,
         'isBase64Encoded': isBase64Encoded,
       }),
       Fail(:final issues) => Fail(issues),
     };
+  }
+
+  /// Gives one header for each of the [cookies]. Each key is `set-cookie` with the letters in a different case.
+  static Map<String, String> _cookieHeaders(List<String> cookies) => {
+    for (final (index, cookie) in cookies.indexed) _cased('set-cookie', index): cookie,
+  };
+
+  /// Gives the [name] with an upper case letter for each bit of [bits] that is 1. The first letter is the lowest bit.
+  static String _cased(String name, int bits) {
+    var rest = bits;
+    final text = StringBuffer();
+    for (final char in name.split('')) {
+      final isLetter = char != '-';
+      text.write(isLetter && rest.isOdd ? char.toUpperCase() : char);
+      if (isLetter) rest >>= 1;
+    }
+    return text.toString();
   }
 
   /// Gives the last value of a list header, or `null` if there is no value.
