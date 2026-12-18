@@ -160,7 +160,7 @@ final class _Reader {
       Fail() => throw _Malformed(start),
     },
     // Check the range before the multiply, so that a large time does not overflow to a wrong date.
-    (_epochTime, final num seconds) when seconds.isFinite && seconds.abs() <= maxEpochSeconds => DataTimestamp(
+    (_epochTime, final num seconds) when seconds >= minEpochSeconds && seconds < endEpochSeconds => DataTimestamp(
       DateTime.fromMicrosecondsSinceEpoch((seconds * 1000000).round(), isUtc: true),
     ),
     // A bignum of more than [maxBignumBytes] is refused, so a large body does not make slow work.

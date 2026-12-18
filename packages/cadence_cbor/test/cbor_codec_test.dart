@@ -165,6 +165,8 @@ void main() {
       ('tag 4 with an exponent of 3,000,000', 'c4821a002dc6c001', 0),
       ('tag 4 with an exponent of -3,000,000', 'c4823a002dc6bf01', 0),
       ('tag 1 out of the range of a date', 'c11b7fffffffffffffff', 0),
+      ('tag 1 at the start of the year 10000', 'c11b0000003afff44180', 0),
+      ('tag 1 one second before the year 0000', 'c13b0000000e79747c00', 0),
       ('a bignum of 65 bytes', 'c25841${'01' * 65}', 0),
     ]) {
       test(name, () {
@@ -181,7 +183,7 @@ void main() {
       expect(codec.decode(hex('c25840${'ff' * 64}')).valueOrNull, BigInt.parse('ff' * 64, radix: 16));
       final decimal = codec.decode(hex('c48219${maxDecimalExponent.toRadixString(16).padLeft(4, '0')}01'));
       expect(decimal.valueOrNull, isA<DataDecimal>());
-      expect(codec.decode(hex('c11b00000007dbaf1000')).valueOrNull, isA<DataTimestamp>());
+      expect(codec.decode(hex('c11b0000003afff4417f')).valueOrNull, isA<DataTimestamp>());
       expect(watch.elapsedMilliseconds, lessThan(200));
     });
   });

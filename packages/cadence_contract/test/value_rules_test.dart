@@ -93,6 +93,24 @@ void main() {
       );
     });
 
+    for (final (name, data) in [
+      ('a text whose offset moves it after 9999', '9999-12-31T23:59:59-01:00'),
+      ('a text whose offset moves it before 0000', '0000-01-01T00:00:00+01:00'),
+      ('a DataTimestamp of the year 10000', DataTimestamp(DateTime.utc(10000))),
+      ('a DateTime of the year -1', DateTime.utc(-1)),
+    ]) {
+      test('refuses $name', () {
+        expect(codes(const Timestamp().parse(data, context: store)), ['cadence.invalid_format']);
+      });
+    }
+
+    for (final text in ['0000-01-01T00:00:00.000Z', '9999-12-31T23:59:59.999999Z']) {
+      test('reads $text, and reads the text of the result again', () {
+        final value = const Timestamp().parse(text).valueOrNull!;
+        expect(const Timestamp().parse(value.toIso8601String()).valueOrNull, value);
+      });
+    }
+
     test('accepts a DataTimestamp', () {
       final at = DateTime.utc(2026);
       expect(const Timestamp().parse(DataTimestamp(at)).valueOrNull, at);

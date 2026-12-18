@@ -48,6 +48,9 @@ final class Flag extends Schema<bool> {
 ///
 /// RFC 3339 allows the second 60 for a leap second. `DateTime` has no leap second, so the rule gives the last
 /// microsecond of the second 59: `23:59:60Z` becomes `23:59:59.999999Z`. The order of the times stays correct.
+///
+/// RFC 3339 has the years from 0000 to 9999 only. If the year in UTC is not in this range, the rule gives a `Fail`. Thus
+/// the rule can always read the text that a codec writes for its result.
 final class Timestamp extends Schema<DateTime> {
   /// Makes a rule for a timestamp.
   const Timestamp({this.description, this.examples = const []});
@@ -64,11 +67,15 @@ final class Timestamp extends Schema<DateTime> {
 
   @override
   Checked<DateTime> check(ParseContext context, Object? data) => switch ((data, context.coercion)) {
-    (DataTimestamp(:final value), _) => Pass(value),
-    (final DateTime value, Coercion.store) => Pass(value.toUtc()),
+    (DataTimestamp(:final value), _) => _writable(value, data),
+    (final DateTime value, Coercion.store) => _writable(value.toUtc(), data),
     (final String text, _) => _parse(text),
     _ => mismatch(.string, data),
   };
+
+  /// Gives the [utc] time of the [data], or a `Fail` if RFC 3339 cannot write its year.
+  static Checked<DateTime> _writable(DateTime utc, Object? data) =>
+      utc.year >= 0 && utc.year <= 9999 ? Pass(utc) : _invalid(.timestamp, data);
 
   static Checked<DateTime> _parse(String text) {
     final match = _pattern.firstMatch(text);
@@ -86,7 +93,7 @@ final class Timestamp extends Schema<DateTime> {
     if (!valid || offsetHours > 23 || offsetMinutes > 59) return _invalid(.timestamp, text);
     final fraction = leap ? '999999' : (match[7] ?? '').padRight(6, '0').substring(0, 6);
     final offset = Duration(hours: offsetHours, minutes: offsetMinutes) * (match[9] == '-' ? -1 : 1);
-    return Pass(local.add(Duration(microseconds: int.parse(fraction))).subtract(offset));
+    return _writable(local.add(Duration(microseconds: int.parse(fraction))).subtract(offset), text);
   }
 
   @override

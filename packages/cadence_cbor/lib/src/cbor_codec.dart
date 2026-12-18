@@ -175,8 +175,13 @@ const _byteMask = 0xFF;
 
 final _maxInt = BigInt.from(0x7FFFFFFFFFFFFFFF);
 
-/// The largest time of tag 1, in seconds from the epoch: the range of a `DateTime`.
-const maxEpochSeconds = 8640000000000;
+/// The first time of tag 1, in seconds from the epoch: the start of the year 0000.
+///
+/// RFC 3339 has the years from 0000 to 9999 only. Thus the rule `Timestamp` refuses another time.
+const minEpochSeconds = -62167219200;
+
+/// The time after the last time of tag 1, in seconds from the epoch: the start of the year 10000.
+const endEpochSeconds = 253402300800;
 
 /// The largest number of bytes of a bignum (tags 2 and 3). A larger bignum is `Malformed`.
 const maxBignumBytes = 64;

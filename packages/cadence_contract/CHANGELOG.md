@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: refuse a timestamp whose year in UTC is not from 0000 to 9999
 - feature: RequestText.csv gives one text for a list in the path or a header
 - fix: RequestText.query gives an UnsendableText for a CSV item with a comma or a space at an end
 - fix: record no raw value in the issues of Refined and Many

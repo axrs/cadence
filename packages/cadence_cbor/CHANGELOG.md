@@ -2,6 +2,8 @@
 
 ## 1.0.0
 
+- fix: refuse a timestamp whose year in UTC is not from 0000 to 9999
+
 ## 0.4.0
 
 - feature: name the optional arguments of the issue kinds
