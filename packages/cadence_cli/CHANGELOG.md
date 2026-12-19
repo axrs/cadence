@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: refuse the names that AWS does not accept in infra export
 - fix: support the regions of China and of GovCloud in infra export
 - fix: limit the deploy policy to the APIs and the event sources of the module
 - fix: compile the bootstrap in a temporary folder, so that no file of the user is lost

@@ -12,6 +12,7 @@ import 'templates/deploy_policy.dart';
 import 'templates/infra_templates.dart';
 
 part 'infra_layout.dart';
+part 'infra_names.dart';
 
 /// Gives the source of the runner of `cadence infra export` for the [config].
 ///
@@ -129,7 +130,7 @@ enum InfraFormat {
 /// - [exitProblem] if one of these occurs:
 ///   - the build has issues, or the runner gives no result;
 ///   - the layout does not agree with the routes;
-///   - a template cannot express a schedule;
+///   - a template cannot express a schedule, or AWS does not accept a name;
 ///   - a file cannot be written.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
@@ -155,7 +156,7 @@ Future<int> infraExport(
     out.writeln(text);
     return exitOk;
   }
-  if (format != .json && !_expressed(export, err)) return exitProblem;
+  if (format != .json && !_deployable(export, format, err)) return exitProblem;
   final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
   return _writeExport(folder, _filesOf(format, text, _policiesOf(export, policy)), out: out, err: err);
 }

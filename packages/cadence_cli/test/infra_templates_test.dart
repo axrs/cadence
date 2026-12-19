@@ -362,6 +362,53 @@ void main() {
     });
   });
 
+  group('a name that AWS does not accept', () {
+    Map<String, Object?> queues(List<String> names) => {
+      ...infraResult,
+      'queues': [
+        for (final name in names) {'name': name, 'concurrency': 1},
+      ],
+    };
+
+    for (final names in [
+      ['a.b', 'a-b'],
+      ['mail', 'Mail'],
+      ['mail', 'mail-dead'],
+      ['mail-dead', 'mail'],
+    ]) {
+      test('each template refuses the queues $names, which get one name', () async {
+        for (final format in ['terraform', 'cdk']) {
+          err.clear();
+          expect(await export(format, result: queues(names)), exitProblem);
+          expect('$err', contains('the queues ${names.first} and ${names.last} get the same name'));
+        }
+        expect(await export('json', result: queues(names)), exitOk);
+      });
+    }
+
+    for (final name in ['Nightly Report', 'reports/daily']) {
+      test('terraform refuses the schedule of the job $name', () async {
+        final job = {...?infraResult['jobs']?.first as Map<String, Object?>?, 'name': name};
+        final result = {
+          ...infraResult,
+          'jobs': [job],
+        };
+        expect(await export('terraform', result: result), exitProblem);
+        expect('$err', contains('the job $name has a schedule'));
+        expect(await export('cdk', result: result), exitOk);
+      });
+    }
+
+    test('terraform refuses the function jobs, because the module makes a function with that name', () async {
+      await File('${dir.path}/cadence.yaml').writeAsString(
+        '$shop\nlambda:\n  functions:\n    jobs: [GetProduct]\n    api: "*"\n',
+      );
+      expect(await export('terraform', result: infraResult), exitProblem);
+      expect('$err', contains('the function jobs has the name'));
+      expect(await export('cdk', result: infraResult), exitOk);
+    });
+  });
+
   test('refuses an unknown format', () async {
     expect(await export('pulumi'), exitUsage);
   });

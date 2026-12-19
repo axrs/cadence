@@ -145,6 +145,12 @@ The variable `suffix` is optional. With a suffix, each name ends with `-<suffix>
 `notes-dev`. Thus two deploys of the same app can be in one account. The variable `env` is necessary. It does not
 change the names. It goes into the tags.
 
+The export refuses the names that AWS does not accept, and lists each of them:
+
+- Two queues that get the same name or the same variable, for example `a.b` and `a-b`, or `mail` and `mail-dead`.
+- With Terraform, a function with the name `jobs`, if the app has queues or schedules.
+- With Terraform, a scheduled job with a character that is not a letter, a digit, `.`, `_` or `-`, for example a space.
+
 ### Tags
 
 The module puts `tags` and the tag `env = <env>` on each resource that takes tags: the roles, the functions, the APIs and their stages, the
