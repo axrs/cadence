@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: compile the bootstrap in a temporary folder, so that no file of the user is lost
 - fix: give one gateway route to each route key and to path versions
 - fix: apply the concurrency of each queue in the infra templates
 - fix: accept the cron macros such as @daily in infra export

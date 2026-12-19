@@ -116,6 +116,18 @@ void main() {
       expect('$out', contains('function.zip'));
     });
 
+    for (final name in ['function.zip', 'bootstrap']) {
+      test('with --out $name, does not change the other files of the folder', () async {
+        await File('${dir.path}/bin/bootstrap.dart').create(recursive: true);
+        final other = File('${dir.path}/${name == 'bootstrap' ? 'function.zip' : 'bootstrap'}');
+        await other.writeAsString('a file of the user');
+        final options = BuildLambdaOptions(out: name);
+        expect(await buildLambda(options, directory: dir, out: out, err: err, compile: fakeCompile), exitOk);
+        expect(_read(await File('${dir.path}/$name').readAsBytes()).name, 'bootstrap');
+        expect(await other.readAsString(), 'a file of the user');
+      });
+    }
+
     test('without bin/bootstrap.dart, or after a failed compile, writes no zip', () async {
       expect(
         await buildLambda(const BuildLambdaOptions(), directory: dir, out: out, err: err, compile: fakeCompile),
