@@ -32,6 +32,7 @@ import 'outbox_env_command.dart';
 import 'recorded_namespace.dart';
 import 'routes_command.dart';
 import 'suggest_issues.dart';
+import 'templates/deploy_policy.dart';
 import 'templates/shelf_template.g.dart' show cliVersion;
 import 'token_command.dart';
 import 'trace_command.dart';

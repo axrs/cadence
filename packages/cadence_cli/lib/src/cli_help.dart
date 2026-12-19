@@ -77,6 +77,9 @@ Commands:
            --suffix <suffix>
                            With terraform, the variable suffix of the module: each name of the policies
                            ends with -<suffix>. Letters, digits, _ and -.
+           --partition <partition>
+                           With terraform, the partition of the ARNs of the policies: aws (the default), aws-cn
+                           for the regions of China, or aws-us-gov for GovCloud.
            --wildcard-policy
                            Give all the actions of each service in deploy_policy.json, for example sqs:*, for a
                            shorter policy. The statements of the roles, of the APIs and of all resources

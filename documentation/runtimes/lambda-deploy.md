@@ -207,6 +207,9 @@ them in other ways:
 - AWS has no such condition for the routes, the integrations and the stages of an API. Thus the policy can change
   these parts of each API in the account. If that is a problem, deploy to an account of its own.
 
+For a region of China or of GovCloud, give `--partition aws-cn` or `--partition aws-us-gov`, because the ARNs of the
+policies have the partition. The module and the construct find the partition themselves.
+
 The policy is not for the state of Terraform. If the state is in S3, also give access to its bucket.
 
 ## Secrets and parameters

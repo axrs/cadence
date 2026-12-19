@@ -4,6 +4,16 @@ library;
 /// The `name` and the `suffix` of the resources of the Terraform module. The suffix can be the empty text.
 typedef ResourceNames = ({String name, String suffix});
 
+/// The options of the policies: the [ResourceNames], the partition of AWS, and whether the policy to deploy gives all the
+/// actions of each service.
+typedef PolicyOptions = ({ResourceNames names, String partition, bool wildcard});
+
+/// The options of the policies for the resources with each name in the standard partition.
+const PolicyOptions defaultPolicyOptions = (names: (name: '*', suffix: ''), partition: 'aws', wildcard: false);
+
+/// The partitions of AWS: the standard regions, the regions of China and the regions of GovCloud.
+const awsPartitions = {'aws', 'aws-cn', 'aws-us-gov'};
+
 /// The name of the file of the policy in the folder of the export.
 const deployPolicyFile = 'deploy_policy.json';
 
@@ -15,7 +25,7 @@ const boundaryPolicyFile = 'boundary_policy.json';
 /// The [name] is the variable `name` of the module: the prefix of each resource. The policy gives access only to the
 /// resources with this prefix. If [name] is `*`, the policy gives access to the resources with each name. If you
 /// give a [suffix], the variable `suffix` of the module, each resource name must also end with `-<suffix>`. The
-/// region and the account are `*`.
+/// region and the account are `*`. The ARNs have the [partition]. IAM accepts no `*` there.
 ///
 /// The policy has a statement only for the parts that the [export] has:
 ///
@@ -44,6 +54,7 @@ Map<String, Object?> deployPolicyOf(
   Map<String, Object?> export, {
   String name = '*',
   String suffix = '',
+  String partition = 'aws',
   bool wildcard = false,
 }) {
   final (parts, scope) = (_partsOf(export), _scopeOf(name, suffix));
@@ -57,8 +68,24 @@ Map<String, Object?> deployPolicyOf(
     _listStatement(parts),
     _logGroupStatement(scope),
   ];
-  return {'Version': '2012-10-17', 'Statement': wildcard ? statements.map(_wildcard).toList() : statements};
+  return _policyIn(partition, wildcard ? statements.map(_wildcard).toList() : statements);
 }
+
+/// Gives the policy with the [statements], with the [partition] in place of `aws` in each ARN.
+Map<String, Object?> _policyIn(String partition, List<Map<String, Object?>> statements) => {
+  'Version': '2012-10-17',
+  'Statement': [for (final statement in statements) _partitioned(partition, statement)],
+};
+
+/// Gives the [value] of a policy with the [partition] in place of `aws` in each ARN.
+T _partitioned<T extends Object?>(String partition, T value) =>
+    switch (value) {
+          final String text => text.replaceFirst(RegExp('^arn:aws:'), 'arn:$partition:'),
+          final List<String> texts => [for (final text in texts) _partitioned(partition, text)],
+          final Map<String, Object?> map => map.map((key, value) => MapEntry(key, _partitioned(partition, value))),
+          _ => value,
+        }
+        as T;
 
 /// Gives the pattern of the names of the resources: `<name>-*`, or `<name>-*-<suffix>` with a [suffix].
 String _scopeOf(String name, String suffix) => suffix.isEmpty ? '$name-*' : '$name-*-$suffix';
@@ -312,20 +339,19 @@ Map<String, Object?> _wildcard(Map<String, Object?> statement) {
 /// - send messages to the clients of each WebSocket API, and start the functions with the prefix;
 /// - read each secret, parameter and key. The ARNs of the secrets and the parameters are variables of the module.
 ///
-/// If the functions use other resources, for example a table of the app, add them to the boundary too.
-Map<String, Object?> boundaryPolicyOf({String name = '*', String suffix = ''}) => _boundaryOf(_scopeOf(name, suffix));
+/// If the functions use other resources, for example a table of the app, add them to the boundary too. The ARNs have the
+/// [partition].
+Map<String, Object?> boundaryPolicyOf({String name = '*', String suffix = '', String partition = 'aws'}) =>
+    _policyIn(partition, _boundaryStatements(_scopeOf(name, suffix)));
 
-Map<String, Object?> _boundaryOf(String scope) => {
-  'Version': '2012-10-17',
-  'Statement': [
-    _statement('CadenceLogs', _logActions, _logGroupsOf(scope)),
-    _statement('CadenceQueues', _queueActions, 'arn:aws:sqs:*:*:$scope'),
-    _statement('CadenceConnections', _connectionActions, 'arn:aws:dynamodb:*:*:table/$scope'),
-    _statement('CadenceSockets', const ['execute-api:ManageConnections'], 'arn:aws:execute-api:*:*:*'),
-    _statement('CadenceInvoke', const ['lambda:InvokeFunction'], 'arn:aws:lambda:*:*:function:$scope'),
-    _statement('CadenceConfig', _configActions, '*'),
-  ],
-};
+List<Map<String, Object?>> _boundaryStatements(String scope) => [
+  _statement('CadenceLogs', _logActions, _logGroupsOf(scope)),
+  _statement('CadenceQueues', _queueActions, 'arn:aws:sqs:*:*:$scope'),
+  _statement('CadenceConnections', _connectionActions, 'arn:aws:dynamodb:*:*:table/$scope'),
+  _statement('CadenceSockets', const ['execute-api:ManageConnections'], 'arn:aws:execute-api:*:*:*'),
+  _statement('CadenceInvoke', const ['lambda:InvokeFunction'], 'arn:aws:lambda:*:*:function:$scope'),
+  _statement('CadenceConfig', _configActions, '*'),
+];
 
 const _logActions = ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents'];
 

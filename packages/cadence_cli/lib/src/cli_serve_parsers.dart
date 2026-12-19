@@ -183,8 +183,7 @@ _Run? _parseInfra(_Cli cli, List<String> rest) {
         err: cli.err,
         format: options.format,
         outDirectory: options.outDirectory,
-        names: (name: options.name, suffix: options.suffix),
-        wildcardPolicy: options.wildcard,
+        policy: options.policy,
       ),
     );
   }
@@ -192,7 +191,7 @@ _Run? _parseInfra(_Cli cli, List<String> rest) {
 }
 
 /// The options of `cadence infra export`.
-typedef _InfraOptions = ({InfraFormat format, String? outDirectory, String name, String suffix, bool wildcard});
+typedef _InfraOptions = ({InfraFormat format, String? outDirectory, PolicyOptions policy});
 
 /// The pattern of a suffix: letters, digits, `_` and `-`, as in the names of AWS resources.
 final _suffixPattern = RegExp(r'^[A-Za-z0-9_-]+$');
@@ -203,10 +202,17 @@ _InfraOptions? _infraOptionsOf(List<String> arguments) {
   final (outDirectory, afterOut) = _value(afterFormat, '--out');
   final (name, afterName) = _value(afterOut, '--name');
   final (suffix, afterSuffix) = _value(afterName, '--suffix');
-  final left = [...afterSuffix]..remove('--wildcard-policy');
+  final (partition, afterPartition) = _value(afterSuffix, '--partition');
+  final left = [...afterPartition]..remove('--wildcard-policy');
   final infraFormat = InfraFormat.values.where((value) => value.name == format).firstOrNull;
   final badSuffix = suffix != null && !_suffixPattern.hasMatch(suffix);
-  if (infraFormat == null || outDirectory == '' || name == '' || badSuffix || left.isNotEmpty) return null;
-  final wildcard = afterSuffix.contains('--wildcard-policy');
-  return (format: infraFormat, outDirectory: outDirectory, name: name ?? '*', suffix: suffix ?? '', wildcard: wildcard);
+  final badPartition = partition != null && !awsPartitions.contains(partition);
+  if (infraFormat == null || outDirectory == '' || name == '' || left.isNotEmpty) return null;
+  if (badSuffix || badPartition) return null;
+  final policy = (
+    names: (name: name ?? '*', suffix: suffix ?? ''),
+    partition: partition ?? 'aws',
+    wildcard: afterPartition.contains('--wildcard-policy'),
+  );
+  return (format: infraFormat, outDirectory: outDirectory, policy: policy);
 }

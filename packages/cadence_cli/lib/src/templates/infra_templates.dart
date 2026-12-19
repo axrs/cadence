@@ -205,7 +205,7 @@ export class CadenceInfra extends Construct {
       });
       new apigw.WebSocketStage(this, `${socket.endpoint}-stage`, { webSocketApi: made, stageName, autoDeploy: true });
       this.sockets[socket.endpoint] = made;
-      const callbackUrl = `https://${made.apiId}.execute-api.${Stack.of(this).region}.amazonaws.com/${stageName}`;
+      const callbackUrl = `https://${made.apiId}.execute-api.${Stack.of(this).region}.${Stack.of(this).urlSuffix}/${stageName}`;
       // With one WebSocket API, each function can send to its sockets. Else only the function of the socket can.
       for (const sender of sockets.length === 1 ? senders : [fn]) {
         sender.addEnvironment('AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI', callbackUrl);
@@ -384,7 +384,7 @@ locals {
   ]) : item.key => item }
   # The callback URL of each WebSocket API, and the table of the connections, for the functions that send.
   socket_send = { for name, api in local.sockets : name => {
-    AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI = "https://${aws_apigatewayv2_api.socket[name].id}.execute-api.${data.aws_region.current.id}.amazonaws.com/${var.socket_stage}"
+    AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI = "https://${aws_apigatewayv2_api.socket[name].id}.execute-api.${data.aws_region.current.id}.${data.aws_partition.current.dns_suffix}/${var.socket_stage}"
     CADENCE_CONNECTIONS_TABLE                = aws_dynamodb_table.connections[0].name
   } }
   # With one WebSocket API, each function and the jobs function can send to its sockets.
@@ -423,7 +423,7 @@ resource "aws_iam_role" "lambda" {
 
 resource "aws_iam_role_policy_attachment" "lambda_logs" {
   role       = aws_iam_role.lambda.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
 data "aws_iam_policy_document" "queues" {

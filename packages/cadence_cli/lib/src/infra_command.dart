@@ -108,10 +108,8 @@ enum InfraFormat {
 /// - Else the command writes [infraJsonFile] to [outDirectory], and with [InfraFormat.cdk] or
 ///   [InfraFormat.terraform] also the template that reads it. The default [outDirectory] is `infra` in [directory].
 /// - With [InfraFormat.terraform], the command also writes [deployPolicyFile]: the IAM policy that a user needs to
-///   apply and destroy the module. The `name` of [names] is the prefix of the resources in the policy. The default
-///   is `*`. With a `suffix`, each name in the policy also ends with `-<suffix>`.
-///   If [wildcardPolicy] is `true`, the policy gives all the actions of each service. See [deployPolicyOf].
-///   It also writes [boundaryPolicyFile]: the permissions boundary of the roles. See [boundaryPolicyOf].
+///   apply and destroy the module, with the options of [policy]. See [deployPolicyOf]. It also writes
+///   [boundaryPolicyFile]: the permissions boundary of the roles. See [boundaryPolicyOf].
 ///
 /// The export has:
 ///
@@ -144,17 +142,10 @@ Future<int> infraExport(
   required StringSink err,
   InfraFormat format = .json,
   String? outDirectory,
-  ResourceNames names = (name: '*', suffix: ''),
-  bool wildcardPolicy = false,
+  PolicyOptions policy = defaultPolicyOptions,
 }) async {
-  final (result, code) = await runRunner(
-    config,
-    'infra',
-    infraRunnerSource(config),
-    directory: directory,
-    runner: runner,
-    err: err,
-  );
+  final source = infraRunnerSource(config);
+  final (result, code) = await runRunner(config, 'infra', source, directory: directory, runner: runner, err: err);
   if (result == null) return code;
   if (buildFailed(err, result, 'there is no export')) return exitProblem;
   final export = _exportOf(config, result, err);
@@ -166,12 +157,7 @@ Future<int> infraExport(
   }
   if (format != .json && !_expressed(export, err)) return exitProblem;
   final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
-  return _writeExport(
-    folder,
-    _filesOf(format, text, _policiesOf(export, names, wildcard: wildcardPolicy)),
-    out: out,
-    err: err,
-  );
+  return _writeExport(folder, _filesOf(format, text, _policiesOf(export, policy)), out: out, err: err);
 }
 
 /// Gives the export of the [result]: the functions, the WebSocket APIs, the queues and the schedules.
@@ -346,14 +332,13 @@ bool _expressed(Map<String, Object?> export, StringSink err) {
 }
 
 /// Gives the policies of the Terraform module, by the name of their file: the policy to deploy and the boundary.
-Map<String, Map<String, Object?>> _policiesOf(
-  Map<String, Object?> export,
-  ResourceNames names, {
-  required bool wildcard,
-}) => {
-  deployPolicyFile: deployPolicyOf(export, name: names.name, suffix: names.suffix, wildcard: wildcard),
-  boundaryPolicyFile: boundaryPolicyOf(name: names.name, suffix: names.suffix),
-};
+Map<String, Map<String, Object?>> _policiesOf(Map<String, Object?> export, PolicyOptions policy) {
+  final (names: (:name, :suffix), :partition, :wildcard) = policy;
+  return {
+    deployPolicyFile: deployPolicyOf(export, name: name, suffix: suffix, partition: partition, wildcard: wildcard),
+    boundaryPolicyFile: boundaryPolicyOf(name: name, suffix: suffix, partition: partition),
+  };
+}
 
 /// Gives the files of the export in the [format]: the JSON [text], and the template of the format. With Terraform,
 /// the files also have the [policies], by the name of their file.

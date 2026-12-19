@@ -181,6 +181,7 @@ void main() {
       ['--name', ''],
       ['--suffix', ''],
       ['--suffix', 'dev.1'],
+      ['--partition', '*'],
     ]) {
       expect(
         await runCli(
@@ -194,6 +195,23 @@ void main() {
         reason: '$wrong',
       );
     }
+  });
+
+  test('with --partition, each ARN of the policies has the partition', () async {
+    final code = await runCli(
+      ['infra', 'export', '--format', 'terraform', '--name', 'shop', '--partition', 'aws-us-gov'],
+      directory: dir,
+      out: out,
+      err: err,
+      runner: FakeAppRunner(Pass(_withSocket)),
+    );
+    expect(code, exitOk, reason: '$err');
+    for (final file in ['deploy_policy.json', 'boundary_policy.json']) {
+      final policy = await File('${dir.path}/infra/$file').readAsString();
+      expect(policy, allOf(contains('arn:aws-us-gov:sqs:*:*:shop-*'), isNot(contains('arn:aws:'))));
+    }
+    final module = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+    expect(module, allOf(isNot(contains('arn:aws:')), isNot(contains('.amazonaws.com/'))));
   });
 
   test('with --suffix, the command writes the policies for the names with the suffix', () async {
