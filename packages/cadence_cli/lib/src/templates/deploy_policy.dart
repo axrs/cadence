@@ -38,6 +38,7 @@ const boundaryPolicyFile = 'boundary_policy.json';
 /// statements stay exact:
 ///
 /// - The statements of the roles. With `iam:*`, a user can remove the boundary of a role.
+/// - The statements of the APIs. With `apigateway:*`, a user can delete each API of the account.
 /// - The statements for all resources (`*`). With `lambda:*`, a user can change each function of the account.
 Map<String, Object?> deployPolicyOf(
   Map<String, Object?> export, {
@@ -52,7 +53,7 @@ Map<String, Object?> deployPolicyOf(
     if (parts.queues) ..._queueStatements(scope),
     if (parts.schedules) _scheduleStatement(scope),
     if (parts.sockets) _tableStatement(scope),
-    _apiStatement(),
+    ..._apiStatements(name, suffix),
     _listStatement(parts),
     _logGroupStatement(scope),
   ];
@@ -80,14 +81,13 @@ _Parts _partsOf(Map<String, Object?> export) => (
 
 bool _hasItems(Object? value) => value is List && value.isNotEmpty;
 
-Map<String, Object?> _statement(String sid, List<String> actions, Object resource, [Map<String, Object?>? condition]) =>
-    {
-      'Sid': sid,
-      'Effect': 'Allow',
-      'Action': actions,
-      'Resource': resource,
-      'Condition': ?condition,
-    };
+Map<String, Object?> _statement(String sid, List<String> actions, Object resource, {Map<String, Object?>? when}) => {
+  'Sid': sid,
+  'Effect': 'Allow',
+  'Action': actions,
+  'Resource': resource,
+  'Condition': ?when,
+};
 
 // The roles of the module: the role of the functions, and the role of the schedules if the export has schedules.
 List<Map<String, Object?>> _roleStatements(String scope, String boundary, _Parts parts) {
@@ -132,14 +132,14 @@ Map<String, Object?> _boundedRoleStatement(String roles, Map<String, Object?> bo
     'iam:DetachRolePolicy',
   ],
   roles,
-  bounded,
+  when: bounded,
 );
 
 Map<String, Object?> _attachLogsStatement(String roles, Map<String, Object?> bounded) => _statement(
   'CadenceAttachLogs',
   const ['iam:AttachRolePolicy'],
   roles,
-  {
+  when: {
     'ArnEquals': {'iam:PolicyARN': 'arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'},
     ...bounded,
   },
@@ -149,7 +149,7 @@ Map<String, Object?> _passRoleStatement(String roles, _Parts parts) => _statemen
   'CadencePassRoles',
   const ['iam:PassRole'],
   roles,
-  {
+  when: {
     'StringEquals': {
       'iam:PassedToService': ['lambda.amazonaws.com', if (parts.schedules) 'scheduler.amazonaws.com'],
     },
@@ -176,7 +176,6 @@ List<Map<String, Object?>> _functionStatements(String scope) => [
   ], 'arn:aws:lambda:*:*:function:$scope'),
 ];
 
-// AWS gives an event source mapping a random id. Thus its statement cannot use the prefix of the names.
 List<Map<String, Object?>> _queueStatements(String scope) => [
   _statement('CadenceQueues', const [
     'sqs:CreateQueue',
@@ -188,11 +187,25 @@ List<Map<String, Object?>> _queueStatements(String scope) => [
     'sqs:TagQueue',
     'sqs:UntagQueue',
   ], 'arn:aws:sqs:*:*:$scope'),
-  _statement('CadenceEventSourceMappings', const [
-    'lambda:CreateEventSourceMapping',
+  ..._mappingStatements(scope),
+];
+
+// AWS gives an event source mapping a random id, so its ARN does not have the prefix of the names. Thus a change needs a
+// function with the prefix. A read has no such condition: Terraform reads a mapping after the delete, and a mapping that
+// does not exist has no function. With the condition, AWS refuses that read.
+List<Map<String, Object?>> _mappingStatements(String scope) => [
+  _statement(
+    'CadenceEventSourceMappings',
+    [
+      for (final verb in const ['Create', 'Update', 'Delete']) 'lambda:${verb}EventSourceMapping',
+    ],
+    '*',
+    when: {
+      'ArnLike': {'lambda:FunctionArn': 'arn:aws:lambda:*:*:function:$scope'},
+    },
+  ),
+  _statement('CadenceReadEventSourceMappings', const [
     'lambda:GetEventSourceMapping',
-    'lambda:UpdateEventSourceMapping',
-    'lambda:DeleteEventSourceMapping',
     'lambda:ListEventSourceMappings',
   ], '*'),
   _statement('CadenceEventSourceMappingTags', const [
@@ -221,20 +234,39 @@ Map<String, Object?> _tableStatement(String scope) => _statement('CadenceConnect
   'dynamodb:UntagResource',
 ], 'arn:aws:dynamodb:*:*:table/$scope');
 
-// API Gateway gives each API a random id. Thus the statement cannot use the prefix of the names. API Gateway also
-// checks `apigateway:TagResource` when it makes a stage with tags. The HTTP methods do not give that action.
-Map<String, Object?> _apiStatement() => _statement(
-  'CadenceApis',
-  const [
-    'apigateway:GET',
-    'apigateway:POST',
-    'apigateway:PUT',
-    'apigateway:PATCH',
-    'apigateway:DELETE',
-    'apigateway:TagResource',
-  ],
-  const ['arn:aws:apigateway:*::/apis', 'arn:aws:apigateway:*::/apis/*', 'arn:aws:apigateway:*::/tags/*'],
-);
+// API Gateway gives each API a random id, so an ARN does not have the prefix of the names. Thus the update and the delete
+// of an API need an API with a name of the module. AWS has no such condition for the parts of an API: its routes, its
+// integrations and its stages. API Gateway also checks `apigateway:TagResource` when it makes a stage with tags. The HTTP
+// methods do not give that action.
+List<Map<String, Object?>> _apiStatements(String name, String suffix) => [
+  _statement(
+    'CadenceApis',
+    const ['apigateway:GET', 'apigateway:POST', 'apigateway:TagResource'],
+    const [_apis, '$_apis/*', _apiTags],
+  ),
+  _statement(
+    'CadenceApiParts',
+    const ['apigateway:PUT', 'apigateway:PATCH', 'apigateway:DELETE'],
+    const ['$_apis/*/*', _apiTags],
+  ),
+  _statement(
+    'CadenceNamedApis',
+    const ['apigateway:PATCH', 'apigateway:DELETE'],
+    '$_apis/*',
+    when: {
+      'StringLike': {'apigateway:Resource/ApiName': _apiNames(name, suffix)},
+    },
+  ),
+];
+
+const _apis = 'arn:aws:apigateway:*::/apis';
+const _apiTags = 'arn:aws:apigateway:*::/tags/*';
+
+/// Gives the patterns of the names of the APIs: the HTTP API has the [name] with no part, and a WebSocket API has a part.
+List<String> _apiNames(String name, String suffix) => [
+  if (suffix.isEmpty) name else '$name-$suffix',
+  _scopeOf(name, suffix),
+];
 
 // The list actions do not take a resource ARN. Thus the statement uses `*`. These actions only read.
 Map<String, Object?> _listStatement(_Parts parts) => _statement('CadenceList', [
@@ -252,11 +284,14 @@ Map<String, Object?> _logGroupStatement(String scope) => _statement('CadenceLogG
   'logs:ListTagsForResource',
 ], _logGroupsOf(scope));
 
-/// The statements that stay exact with the wildcard option: the statements of the roles.
-const _exactStatements = {'CadenceRoles', 'CadenceBoundedRoles', 'CadenceAttachLogs', 'CadencePassRoles'};
+/// The statements that stay exact with the wildcard option: the statements of the roles and of the APIs.
+const _exactStatements = {
+  ...{'CadenceRoles', 'CadenceBoundedRoles', 'CadenceAttachLogs', 'CadencePassRoles'},
+  ...{'CadenceApis', 'CadenceApiParts', 'CadenceNamedApis'},
+};
 
-/// Gives the [statement] with one action for each service, for example `sqs:*`. A statement of the roles or of all
-/// resources (`*`) stays exact.
+/// Gives the [statement] with one action for each service, for example `sqs:*`. A statement of the roles, of the
+/// APIs or of all resources (`*`) stays exact.
 Map<String, Object?> _wildcard(Map<String, Object?> statement) {
   if (_exactStatements.contains(statement['Sid']) || statement['Resource'] == '*') return statement;
   final services = {for (final action in statement['Action']! as List<String>) action.split(':').first};

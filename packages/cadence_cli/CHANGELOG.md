@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: limit the deploy policy to the APIs and the event sources of the module
 - fix: compile the bootstrap in a temporary folder, so that no file of the user is lost
 - fix: give one gateway route to each route key and to path versions
 - fix: apply the concurrency of each queue in the infra templates

@@ -79,7 +79,8 @@ Commands:
                            ends with -<suffix>. Letters, digits, _ and -.
            --wildcard-policy
                            Give all the actions of each service in deploy_policy.json, for example sqs:*, for a
-                           shorter policy. The statements of the roles and of all resources stay exact.
+                           shorter policy. The statements of the roles, of the APIs and of all resources
+                           stay exact.
   invoke <event.json>
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge

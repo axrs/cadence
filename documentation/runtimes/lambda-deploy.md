@@ -197,7 +197,15 @@ a bucket of the app, add them to the boundary too. The policy to deploy cannot c
 The policy lists each action that Terraform uses, so a review can approve it. For a shorter policy, add
 `--wildcard-policy`: each statement then gives all the actions of its service, for example `sqs:*`, still only for
 the resources with the prefix. The statements of the roles stay exact: with `iam:*`, a user could remove the boundary
-of a role, and thus get more access. The statements for all resources (`*`) also stay exact.
+of a role, and thus get more access. The statements of the APIs and of all resources (`*`) also stay exact.
+
+AWS gives an API and an event source of a queue a random id, so their ARNs do not have the prefix. The policy limits
+them in other ways:
+
+- A change of an event source needs a function with a name of the module.
+- The update and the delete of an API need an API with a name of the module.
+- AWS has no such condition for the routes, the integrations and the stages of an API. Thus the policy can change
+  these parts of each API in the account. If that is a problem, deploy to an account of its own.
 
 The policy is not for the state of Terraform. If the state is in S3, also give access to its bucket.
 

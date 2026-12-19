@@ -40,6 +40,8 @@ void main() {
       'CadencePassRoles',
       'CadenceFunctions',
       'CadenceApis',
+      'CadenceApiParts',
+      'CadenceNamedApis',
       'CadenceList',
       'CadenceLogGroups',
     ]);
@@ -58,6 +60,7 @@ void main() {
       containsAll([
         'CadenceQueues',
         'CadenceEventSourceMappings',
+        'CadenceReadEventSourceMappings',
         'CadenceEventSourceMappingTags',
         'CadenceSchedules',
         'CadenceConnectionsTable',
@@ -96,13 +99,15 @@ void main() {
     expect(short['CadenceFunctions']!['Action'], ['lambda:*']);
     expect(short['CadenceQueues']!['Action'], ['sqs:*']);
     expect(short['CadenceConnectionsTable']!['Action'], ['dynamodb:*']);
-    expect(short['CadenceApis']!['Action'], ['apigateway:*']);
     expect(short['CadenceFunctions']!['Resource'], exact['CadenceFunctions']!['Resource']);
     for (final sid in [
       'CadenceRoles',
       'CadenceBoundedRoles',
       'CadenceAttachLogs',
       'CadencePassRoles',
+      'CadenceApis',
+      'CadenceApiParts',
+      'CadenceNamedApis',
       'CadenceEventSourceMappings',
       'CadenceList',
     ]) {
@@ -113,7 +118,7 @@ void main() {
   test('without a name, the policy gives access to the resources with each name', () {
     final statements = _bySid(deployPolicyOf(_http));
     expect(statements['CadenceRoles']!['Resource'], 'arn:aws:iam::*:role/*-*');
-    expect(statements.values.where((statement) => statement.containsKey('Condition')), hasLength(3));
+    expect(statements.values.where((statement) => statement.containsKey('Condition')), hasLength(4));
     expect(
       (statements['CadenceBoundedRoles']!['Condition']! as Map)['StringLike'],
       {'iam:PermissionsBoundary': 'arn:aws:iam::*:policy/*-boundary'},
@@ -139,6 +144,33 @@ void main() {
       'iam:CreatePolicyVersion',
     ]) {
       expect(free, isNot(contains(action)), reason: action);
+    }
+  });
+
+  test('a change of an event source mapping needs a function of the module, and a read does not', () {
+    final statements = _bySid(deployPolicyOf(_everything, name: 'shop'));
+    expect(statements['CadenceEventSourceMappings']!['Condition'], {
+      'ArnLike': {'lambda:FunctionArn': 'arn:aws:lambda:*:*:function:shop-*'},
+    });
+    expect(statements['CadenceReadEventSourceMappings']!['Action'], [
+      'lambda:GetEventSourceMapping',
+      'lambda:ListEventSourceMappings',
+    ]);
+  });
+
+  test('the update and the delete of an API need a name of the module', () {
+    final statements = _bySid(deployPolicyOf(_everything, name: 'shop', suffix: 'dev'));
+    expect(statements['CadenceNamedApis']!['Condition'], {
+      'StringLike': {
+        'apigateway:Resource/ApiName': ['shop-dev', 'shop-*-dev'],
+      },
+    });
+    for (final statement in statements.values.where((statement) => !statement.containsKey('Condition'))) {
+      final changes = {'apigateway:PUT', 'apigateway:PATCH', 'apigateway:DELETE'}.intersection({
+        ...statement['Action']! as List<String>,
+      });
+      final resources = statement['Resource'];
+      if (changes.isNotEmpty) expect(resources, isNot(contains('arn:aws:apigateway:*::/apis/*')));
     }
   });
 
