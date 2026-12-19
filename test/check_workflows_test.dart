@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - run: $run
 ''';
 
@@ -83,6 +85,43 @@ void main() {
     expect(checkWorkflow('checks.yaml', workflow('task --output=group --parallel test'), tasks), isEmpty);
   });
 
+  test('an expression of GitHub in a run line fails, also in single quotes', () {
+    const run = r"task --output-group-begin '${{ github.event.pull_request.title }}' test";
+    expect(checkWorkflow('checks.yaml', workflow(run), tasks), [contains(r'has ${{ }}')]);
+  });
+
+  for (final (name, head, job) in [
+    ('write-all', 'permissions: write-all', ''),
+    ('a scope with write', 'permissions: {contents: write}', ''),
+    ('write in a job', 'permissions: read-all', 'permissions: {id-token: write}'),
+  ]) {
+    test('permissions with $name fail', () {
+      final yaml = '$head\njobs:\n  test:\n    $job\n    steps:\n      - run: task test\n';
+      expect(checkWorkflow('checks.yaml', yaml, tasks), [contains('the right to write')]);
+    });
+  }
+
+  for (final on in ['pull_request_target', '[push, pull_request_target]', '{pull_request_target: {}}']) {
+    test('the trigger $on fails', () {
+      final yaml = 'on: $on\npermissions: {}\njobs:\n  test:\n    steps:\n      - run: task test\n';
+      expect(checkWorkflow('checks.yaml', yaml, tasks), [contains('pull_request_target')]);
+    });
+  }
+
+  test('a checkout that keeps the token, or of the head of a pull request, fails', () {
+    const yaml = r'''
+permissions: {}
+jobs:
+  test:
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: task test
+''';
+    expect(checkWorkflow('checks.yaml', yaml, tasks), [contains('keeps the token'), contains('has a ref')]);
+  });
+
   test('a run block of more than one line fails', () {
     const yaml = '''
 permissions: {}
@@ -109,6 +148,7 @@ jobs:
     expect(checkWorkflow('ci.yaml', yaml, tasks), [
       'ci.yaml: the workflow has no top-level permissions. Add "permissions: contents: read".',
       'ci.yaml: the step 1 of the job analyze: the action actions/checkout@v4 is not pinned by a full commit SHA.',
+      'ci.yaml: the step 1 of the job analyze: the checkout keeps the token. Add "persist-credentials: false".',
     ]);
   });
 

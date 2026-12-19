@@ -42,8 +42,14 @@ Set<String> publicTasks(String taskfile) {
 /// A `run:` line must be one call of `task`, with options of `task` and the names of tasks that exist. It must not
 /// call a task of [kLocalOnlyTasks]. The [file] is the name of the workflow in each problem.
 ///
-/// The workflow must also have a top-level `permissions:`, so the token of the workflow does not get the default
-/// rights. Each `uses:` of an action must give a full commit SHA, because a tag can move to other code.
+/// The workflow must also agree with these rules:
+///
+/// - It has a top-level `permissions:`, so the token of the workflow does not get the default rights. The workflow and
+///   its jobs give the token no right to write.
+/// - It has no `pull_request_target` trigger, which gives the secrets to a workflow of a pull request.
+/// - Each `uses:` of an action gives a full commit SHA, because a tag can move to other code.
+/// - Each `actions/checkout` has `persist-credentials: false`, and no `ref` of the event.
+/// - A `run:` line has no `${{ }}`. GitHub puts the text in the line before the shell reads the quotes.
 List<String> checkWorkflow(String file, String yaml, Set<String> tasks) {
   final problems = <String>[];
   final document = loadYaml(yaml);
@@ -55,7 +61,12 @@ List<String> checkWorkflow(String file, String yaml, Set<String> tasks) {
   if (_field(document, 'permissions') == null) {
     problems.add('$file: the workflow has no top-level permissions. Add "permissions: contents: read".');
   }
+  if (_triggers(_field(document, 'on')?.value).contains('pull_request_target')) {
+    problems.add('$file: the trigger pull_request_target gives the secrets to a pull request. Use pull_request.');
+  }
+  if (_writes(_field(document, 'permissions'))) problems.add('$file: $_writeProblem');
   for (final MapEntry(key: job, value: body) in jobs.entries) {
+    if (_writes(_field(body, 'permissions'))) problems.add('$file: the job $job: $_writeProblem');
     final steps = _field(body, 'steps');
     if (steps is! YamlList) continue;
     for (final (index, step) in steps.indexed) {
@@ -63,6 +74,7 @@ List<String> checkWorkflow(String file, String yaml, Set<String> tasks) {
       if (_field(step, 'uses')?.value case final Object uses when !_pinned('$uses')) {
         problems.add('$where: the action $uses is not pinned by a full commit SHA.');
       }
+      problems.addAll(_checkCheckout(step).map((problem) => '$where: $problem'));
       final run = _field(step, 'run')?.value;
       if (run == null) continue;
       final problem = _checkRun('$run', tasks);
@@ -93,10 +105,42 @@ List<String> checkWorkflows(Directory root) {
 /// Whether the action [uses] is pinned: `owner/repo@<40 hexadecimal digits>`, or an action in the repository.
 bool _pinned(String uses) => uses.startsWith('./') || RegExp(r'^[\w.-]+/[\w./-]+@[0-9a-f]{40}$').hasMatch(uses);
 
+const _writeProblem = 'the permissions give the token the right to write. Give only read.';
+
+/// Gives the names of the triggers of the value of `on:`, which is a name, a list of names or a map.
+Set<String> _triggers(Object? on) => switch (on) {
+  final String name => {name},
+  YamlMap(:final keys) => {for (final key in keys) '$key'},
+  final YamlList names => {for (final name in names) '$name'},
+  _ => const {},
+};
+
+/// Whether the [permissions] give the token a right to write.
+bool _writes(YamlNode? permissions) => switch (permissions?.value) {
+  final String all => all != 'read-all',
+  final YamlMap rights => rights.values.contains('write'),
+  _ => false,
+};
+
+/// Gives the problems of a [step] that uses `actions/checkout`.
+List<String> _checkCheckout(Object? step) {
+  if (!'${_field(step, 'uses')?.value}'.startsWith('actions/checkout@')) return const [];
+  final options = _field(step, 'with');
+  return [
+    if (_field(options, 'persist-credentials')?.value != false)
+      'the checkout keeps the token. Add "persist-credentials: false".',
+    if ('${_field(options, 'ref')?.value}'.contains(r'${{'))
+      r'the checkout has a ref with ${{ }}, which can be the code of another person.',
+  ];
+}
+
 /// Gives the node of the [key] of the [map], or `null` if [map] is not a YAML map or has no [key].
 YamlNode? _field(Object? map, String key) => map is YamlMap ? map.nodes[key] : null;
 
 String? _checkRun(String run, Set<String> tasks) {
+  if (run.contains(r'${{')) {
+    return r'the run line has ${{ }}. GitHub puts its text in the line before the shell reads the quotes.';
+  }
   if (run.trim().contains('\n')) {
     return 'the run line has more than one line. Call one task, and put the commands in it.';
   }
