@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: read the description of a field from a block comment
 - fix: write a list in the path or a header of a generated toRequest as one text with commas
 - feature: generate client responses in the client package, with the option endpoints
 

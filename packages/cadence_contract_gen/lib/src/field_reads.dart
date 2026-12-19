@@ -255,10 +255,17 @@ DartType? _patchValue(DartType type) => switch (type) {
 String? _documentation(FieldElement field) {
   final comment = field.documentationComment;
   if (comment == null) return null;
-  final lines = [for (final line in comment.split('\n')) line.trim().replaceFirst(RegExp(r'^///\s?'), '').trim()];
-  final paragraphs = lines.join('\n').split(RegExp(r'\n\s*\n'));
+  final paragraphs = _commentLines(comment).join('\n').split(RegExp(r'\n\s*\n'));
   final text = paragraphs.map((paragraph) => paragraph.split('\n').join(' ').trim()).join('\n\n').trim();
   return text.isEmpty ? null : text;
+}
+
+/// Gives the lines of the dartdoc [comment] without its markers: `///`, or `/**`, `*` and `*/`.
+List<String> _commentLines(String comment) {
+  final block = comment.startsWith('/**');
+  final text = block ? comment.replaceFirst('/**', '').replaceFirst(RegExp(r'\*/\s*$'), '') : comment;
+  final marker = RegExp(block ? r'^\*\s?' : r'^///\s?');
+  return [for (final line in text.split('\n')) line.trim().replaceFirst(marker, '').trim()];
 }
 
 /// Gives each annotation of the [annotations] that tells the part of the request, with its name.

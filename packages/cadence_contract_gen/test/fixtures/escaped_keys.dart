@@ -34,12 +34,18 @@ final class IncomingLink with _$IncomingLinkMembers {
   @Rule(TextRule())
   final String schema;
 
-  /// A key with a quote and a backslash.
+  // This comment has the old form, so that a test reads it.
+  // ignore: slash_for_doc_comments
+  /**
+   * A key with a quote
+   * and a backslash.
+   */
   @WireKey(r"it's\here")
   @Rule(TextRule())
   final String quote;
 
-  /// The mark.
+  // ignore: slash_for_doc_comments
+  /** The mark. */
   final Mark mark;
 }
 
