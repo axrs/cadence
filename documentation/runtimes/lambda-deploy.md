@@ -94,6 +94,7 @@ new CadenceInfra(this, 'Notes', {
 | `secrets` | None | The secrets of Secrets Manager, by the name of an environment variable. Each function gets the variable with the ARN, and can read the secret |
 | `parameters` | None | The paths of SSM Parameter Store, by the name of an environment variable. Each function gets the variable with the path, and can read each parameter of the path |
 | `parameterKeys` | None | The KMS keys of the SecureString parameters, if they are not the AWS managed key |
+| `socketStage` | `live` | The name of the stage of each WebSocket API |
 
 ## Terraform
 
