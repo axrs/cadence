@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: give the context of a Lambda authorizer to GatewayClaimsAuthenticator
 - fix: give each cookie its own header behind a load balancer with single-value headers
 - fix: encode the input of SQS jobs with the JSON codec; SqsJobMessage.encode gives Checked<String>
 - feature: warn about socket limits that API Gateway does not allow

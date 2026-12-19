@@ -11,6 +11,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// - API Gateway v1: `requestContext.authorizer.claims` (Cognito) or `requestContext.authorizer.jwt.claims`.
 /// - API Gateway v2: `requestContext.authorizer.jwt.claims`.
+/// - API Gateway v2 with a Lambda authorizer: the `context` of its answer, from `requestContext.authorizer.lambda`. Give
+///   the context the same keys as the claims. If it has no `sub`, the caller is [Anonymous].
 ///
 /// This authenticator does not verify the token again. Thus use it only on Lambda behind an authorizer. If the
 /// request does not come from a Lambda event, or if it has no claims, the caller is [Anonymous]. The adapters of

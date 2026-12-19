@@ -15,7 +15,7 @@ import 'invocation.dart';
 /// - The `cookies` of the event become one `Cookie` header.
 /// - If `isBase64Encoded` is `true`, the body is base64.
 /// - The `pathParameters` of the event become the path parameters of the request.
-/// - The claims of a JWT authorizer become the principal of the request.
+/// - The claims of a JWT authorizer, or the context of a Lambda authorizer, become the principal of the request.
 /// - If the stage is not `$default`, the path of the stage is the mount path of the request.
 /// - The request is HTTPS, because API Gateway and Function URLs accept only HTTPS. The host is the
 ///   `domainName` of the request context.
@@ -108,7 +108,8 @@ final class ApiGatewayV2Format implements EventFormat {
   }
 
   static Principal? _principal(Map<String, Object?>? context) {
-    final claims = objectAt('claims', objectAt('jwt', objectAt('authorizer', context)));
+    final authorizer = objectAt('authorizer', context);
+    final claims = objectAt('claims', objectAt('jwt', authorizer)) ?? objectAt('lambda', authorizer);
     if (claims == null) return null;
     return Principal(subject: textAt('sub', claims), claims: Map.unmodifiable(claims));
   }

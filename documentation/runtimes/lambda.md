@@ -62,7 +62,9 @@ base64 with `isBase64Encoded: true`.
 
 The address of the client comes from `requestContext`, which API Gateway sets and a client cannot change. The
 request counts as HTTPS. A JWT authorizer of API Gateway gives its claims to `GatewayClaimsAuthenticator`, which
-the app can use only on Lambda.
+the app can use only on Lambda. A Lambda authorizer of an HTTP API (`CUSTOM`) gives the `context` of its answer. Give
+the context the same keys as the claims: `sub`, and for example `iss` and `scope`. With no `sub`, the caller is
+anonymous.
 
 ## WebSockets
 

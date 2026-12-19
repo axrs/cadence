@@ -122,6 +122,7 @@ void main() {
         },
       ),
     ),
+    ('a v2 Lambda authorizer', v2Event(authorizer: {'lambda': _claims})),
   ]) {
     test('claims of $name give the identity of the user', () async {
       final identity = await identityOf(auth, decode(event));
@@ -136,6 +137,15 @@ void main() {
       expect(identity.claims['custom:tenant'], 'shop-1');
     });
   }
+
+  test('a context of a Lambda authorizer with no sub, or with no value, is an anonymous caller', () async {
+    for (final context in [
+      {'scope': 'products:read'},
+      null,
+    ]) {
+      expect(await identityOf(auth, decode(v2Event(authorizer: {'lambda': context}))), isNull);
+    }
+  });
 
   test('a client credentials token is a machine, and claims with no iss have the default issuer', () async {
     final identity = await identityOf(
