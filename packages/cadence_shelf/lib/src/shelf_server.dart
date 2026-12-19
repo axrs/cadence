@@ -104,9 +104,10 @@ final class CadenceShelfServer implements ListeningServer {
   ///
   /// 1. Stop the new connections.
   /// 2. Wait for the requests that are open.
-  /// 3. Wait for the after-response work, also the work of the requests in step 2.
-  /// 4. Stop the [jobs] and the [relay], and wait for the attempts and the batch that started.
-  /// 5. Close all connections.
+  /// 3. Close the WebSockets with `1001`, and wait for `SocketHandler.onClose` of each one.
+  /// 4. Wait for the after-response work, also the work of the requests in step 2.
+  /// 5. Stop the [jobs] and the [relay], and wait for the attempts and the batch that started.
+  /// 6. Close all connections.
   ///
   /// Gives `true` if all work finished before the limit. Gives `false` if the server stopped work that did not
   /// finish. This method does not throw.
@@ -116,9 +117,7 @@ final class CadenceShelfServer implements ListeningServer {
     final closing = server.close();
     final adminClosing = adminServer?.close();
     final sockets = _closeSockets();
-    await webSockets?.close();
-    // If the requests do not finish in the time, do not wait for the after-response work.
-    final drained = await deadline.wait(_open.done) && await deadline.wait(afterResponse.drain);
+    final drained = await deadline.finishWork(open: _open, afterResponse: afterResponse, sockets: webSockets);
     final stopped = await deadline.stopWorkers(jobs: jobs, relay: relay);
     await server.close(force: true);
     await adminServer?.close(force: true);

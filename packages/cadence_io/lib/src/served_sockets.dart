@@ -52,7 +52,8 @@ final class ServedSockets {
   /// The value of `RequestMeta.source` of an open request.
   final String source;
 
-  final Set<WebSocket> _open = {};
+  /// The open sockets of `dart:io`. Each value completes after the close of the socket ran.
+  final Map<WebSocket, Future<void>> _open = {};
 
   /// Whether the [request] asks for a WebSocket.
   bool accepts(HttpRequest request) => WebSocketTransformer.isUpgradeRequest(request);
@@ -98,9 +99,15 @@ final class ServedSockets {
     );
     socket = WebSocket.fromUpgradedSocket(limited, serverSide: true, compression: .compressionOff)
       ..pingInterval = app.security.limits.sockets.ping;
-    _open.add(socket);
     attach(id, send: socket.add, close: socket.close);
-    unawaited(pump(id, socket, close: socket.close).whenComplete(() => _open.remove(socket)));
+    _open[socket] = _pumped(id, socket);
+  }
+
+  /// Runs the messages and the close of the [socket]. Then the [socket] is not in [_open].
+  Future<void> _pumped(ConnectionId id, WebSocket socket) async {
+    await pump(id, socket, close: socket.close);
+    // `remove` gives this future. Do not wait for it here.
+    unawaited(_open.remove(socket));
   }
 
   /// Gives the open request with a new connection id to the engine, or `null` if the engine failed.
@@ -162,10 +169,21 @@ final class ServedSockets {
     await runner.close(id);
   }
 
-  /// Closes each open socket of `dart:io` with `1001`.
+  /// Closes each open socket of `dart:io` with `1001`. Does not wait for `SocketHandler.onClose`.
   Future<void> close() => Future.wait([
-    for (final socket in [..._open]) socket.close(WebSocketStatus.goingAway),
+    for (final socket in [..._open.keys]) _quietly(() => socket.close(WebSocketStatus.goingAway)),
   ]);
+
+  /// Closes each open socket as [close] does, and waits for the message that runs and for `SocketHandler.onClose`.
+  ///
+  /// The future completes when no socket is open. The wait has no time limit, so use `StopDeadline.wait`.
+  Future<void> stop() async {
+    while (_open.isNotEmpty) {
+      final ends = [..._open.values];
+      unawaited(close());
+      await Future.wait(ends);
+    }
+  }
 
   RawRequest _requestOf(HttpRequest request, ConnectionId id) {
     final headers = headersOfHttpRequest(request);

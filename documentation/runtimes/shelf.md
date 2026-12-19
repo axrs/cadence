@@ -61,11 +61,12 @@ On `SIGINT` or `SIGTERM`, the server stops in this sequence, in `shutdownTimeout
 
 1. It stops the new connections.
 2. It waits for the requests that are open.
-3. It waits for the work after the responses, for example the effects after the commit.
-4. It stops the jobs and the relay, and waits for the attempts and the batch that started.
-5. It closes all connections, and the process stops with the exit code 0.
+3. It closes each WebSocket with `1001`, and waits for the `onClose` of each one.
+4. It waits for the work after the responses, for example the effects after the commit.
+5. It stops the jobs and the relay, and waits for the attempts and the batch that started.
+6. It closes all connections, and the process stops with the exit code 0.
 
-Make `shutdownTimeout` shorter than the grace period of the platform, so that step 5 occurs before the platform
+Make `shutdownTimeout` shorter than the grace period of the platform, so that step 6 occurs before the platform
 kills the process. An outbox entry that the relay did not deliver keeps its lease, and a relay claims it again
 after the lease.
 

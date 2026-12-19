@@ -189,8 +189,9 @@ final class ServerWorker implements RunningServer {
   ///
   /// 1. Stop the new connections.
   /// 2. Wait for the requests that are open.
-  /// 3. Wait for the after-response work, also the work of the requests in step 2.
-  /// 4. Close all connections.
+  /// 3. Close the WebSockets with `1001`, and wait for `SocketHandler.onClose` of each one.
+  /// 4. Wait for the after-response work, also the work of the requests in step 2.
+  /// 5. Close all connections.
   ///
   /// Gives `true` if all work finished before the limit. Gives `false` if the worker stopped work that did not
   /// finish. This method does not throw.
@@ -199,9 +200,7 @@ final class ServerWorker implements RunningServer {
     final deadline = StopDeadline(timeout);
     final closing = server.close();
     final socket = _closeSocket();
-    await webSockets?.close();
-    // If the requests do not finish in the time, do not wait for the after-response work.
-    final drained = await deadline.wait(_open.done) && await deadline.wait(afterResponse.drain);
+    final drained = await deadline.finishWork(open: _open, afterResponse: afterResponse, sockets: webSockets);
     await server.close(force: true);
     await closing.catchError((Object _) {});
     await socket;

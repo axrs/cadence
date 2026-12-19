@@ -10,6 +10,7 @@ final class CadenceRelicServer implements ListeningServer {
     this.adminUri,
     this.jobs,
     this.relay,
+    this.webSockets,
     List<TrackedServerSocket> sockets = const [],
   }) : _adminApp = adminApp,
        _sockets = sockets;
@@ -46,6 +47,9 @@ final class CadenceRelicServer implements ListeningServer {
   /// The outbox relay, or `null` if the server does not run the relay.
   final RelayWorker<Object?, Object?>? relay;
 
+  /// The WebSocket endpoints of the app, or `null` if the app has none. The server closes them in [stop] and [close].
+  final ServedSockets? webSockets;
+
   /// The number of requests that started and did not get their response.
   @override
   int get openRequests => _open.count;
@@ -54,6 +58,7 @@ final class CadenceRelicServer implements ListeningServer {
   ///
   /// An outbox entry that the relay did not deliver keeps its lease. A relay claims it again after the lease.
   Future<void> close() async {
+    await webSockets?.close();
     await jobs?.stop(timeout: .zero);
     await relay?.stop(timeout: .zero);
     await _relicApp.close(force: true);
@@ -64,20 +69,23 @@ final class CadenceRelicServer implements ListeningServer {
   /// Stops the server, and lets the open work finish:
   ///
   /// 1. The server stops to accept connections.
-  /// 2. The open requests get their responses.
-  /// 3. The after-response work of the requests finishes.
-  /// 4. The [jobs] and the [relay] stop, and the attempts and the batch that started finish.
+  /// 2. The WebSockets close with `1001`, and `SocketHandler.onClose` of each one finishes.
+  /// 3. The open requests get their responses.
+  /// 4. The after-response work of the requests finishes.
+  /// 5. The [jobs] and the [relay] stop, and the attempts and the batch that started finish.
   ///
   /// The steps share the [timeout]. If the work does not finish in the time, the server stops it and the result is
   /// `false`. Else the result is `true`. This method does not throw.
   @override
   Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
     final deadline = StopDeadline(timeout);
+    await _closeSockets();
+    // Relic destroys the connection of each WebSocket when it closes. So the WebSockets must end first.
+    await deadline.wait(() async => webSockets?.stop());
     final closed = await _closeWithGrace(deadline.left);
-    final answered = _open.count == 0;
-    final drained = await deadline.wait(afterResponse.drain);
+    final drained = await deadline.finishWork(open: _open, afterResponse: afterResponse, sockets: webSockets);
     final stopped = await deadline.stopWorkers(jobs: jobs, relay: relay);
-    return closed && answered && drained && stopped;
+    return closed && drained && stopped;
   }
 
   /// Closes the servers and their sockets. Relic waits for the open requests for [grace] at most.

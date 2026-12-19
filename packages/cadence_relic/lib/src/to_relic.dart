@@ -33,6 +33,9 @@ import 'from_relic.dart';
 /// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the handler gives `400`
 /// with `Connection: close`, and does not call the app. See `unsafeUriHeaderOf`.
 ///
+/// Give [webSockets] to close the open sockets at the stop of your server, with `ServedSockets.stop`. If you do not give
+/// it, the handler makes its own from the app.
+///
 /// If [connections] is the socket of the server, the body of the response has the `Handled.writeTimeout` of the
 /// engine. If the client does not read the body for that time, the connection closes. Relic writes the end of the
 /// response, so the last bytes have no time limit.
@@ -42,9 +45,10 @@ relic.Handler toRelic(
   AfterResponseQueue? afterResponse,
   ClientIp clientIp = const ClientIp.socket(),
   TrackedServerSocket? connections,
+  ServedSockets? webSockets,
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
-  final sockets = ServedSockets.of(app, clientIp: clientIp, source: relicSource);
+  final sockets = webSockets ?? ServedSockets.of(app, clientIp: clientIp, source: relicSource);
   return (request) async {
     if (sockets != null && _asksSocket(request)) {
       return _openSocket(sockets, request, mountPath: mountPath, clientIp: clientIp, afterResponse: queue);

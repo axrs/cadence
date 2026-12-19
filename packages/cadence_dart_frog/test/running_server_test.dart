@@ -81,5 +81,7 @@ final class _StoppedServer implements RunningServer {
 }
 
 void main() {
-  runServerConformance('dart_frog', DartFrogServerUnderTest.new);
+  // dart_frog cannot upgrade a socket.
+  final groups = {...ServerGroup.values}..remove(ServerGroup.sockets);
+  runServerConformance('dart_frog', DartFrogServerUnderTest.new, groups: groups);
 }

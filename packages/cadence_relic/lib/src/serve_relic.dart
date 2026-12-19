@@ -130,10 +130,7 @@ final class _RelicServe<R, D> {
     // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
     final server = await relicApp.run(() => _adapterOf(connections, options.timeouts));
     final adminApp = adminConnections == null ? null : relic.RelicApp();
-    final adminServer = switch ((adminApp, adminConnections)) {
-      (final admin?, final socket?) => await admin.run(() => _adapterOf(socket, options.timeouts)),
-      _ => null,
-    };
+    final adminServer = await _runAdmin(adminApp, adminConnections);
     final running = CadenceRelicServer._(
       relicApp,
       serverUri(connections.address, server.port),
@@ -142,10 +139,15 @@ final class _RelicServe<R, D> {
       adminUri: adminServer == null ? null : serverUri(connections.address, adminServer.port),
       jobs: jobs,
       relay: relay,
+      webSockets: ServedSockets.of(app, clientIp: options.clientIp, source: relicSource),
       sockets: [connections, ?adminConnections],
     );
     return _routed(app, running, (connections, adminConnections));
   }
+
+  /// Runs the [admin] app on its [socket], or gives `null` if there is no admin port.
+  Future<relic.RelicServer?> _runAdmin(relic.RelicApp? admin, TrackedServerSocket? socket) async =>
+      admin == null || socket == null ? null : await admin.run(() => _adapterOf(socket, options.timeouts));
 
   /// Gives the requests of the main port and of the admin port of the [running] server to the [app].
   CadenceRelicServer _routed(
@@ -154,9 +156,14 @@ final class _RelicServe<R, D> {
     (TrackedServerSocket, TrackedServerSocket?) sockets,
   ) {
     final (connections, adminConnections) = sockets;
-    final queue = running.afterResponse;
-    final handler = toRelic(app, afterResponse: queue, clientIp: options.clientIp, connections: connections);
-    final adminHandler = toRelic(app, afterResponse: queue, clientIp: options.clientIp, connections: adminConnections);
+    relic.Handler handlerOf(TrackedServerSocket? connections) => toRelic(
+      app,
+      afterResponse: running.afterResponse,
+      clientIp: options.clientIp,
+      connections: connections,
+      webSockets: running.webSockets,
+    );
+    final (handler, adminHandler) = (handlerOf(connections), handlerOf(adminConnections));
     bool isAdmin(relic.Request request) => _isAdmin(app, request.url.path);
     running._relicApp.fallback = running._counted(
       running._adminApp == null

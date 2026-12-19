@@ -40,6 +40,6 @@ void main() {
   runServerConformance(
     'ServerWorker',
     ServerWorkerUnderTest.new,
-    groups: {.bodyTimeout, .idleTimeout, .writeTimeout, .stop},
+    groups: {.bodyTimeout, .idleTimeout, .writeTimeout, .stop, .sockets},
   );
 }

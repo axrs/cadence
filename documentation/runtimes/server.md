@@ -57,7 +57,7 @@ A compiled program (`dart compile exe`) starts its workers from itself, with no 
 | The app does not build in worker 0 | Writes the issues once, and exits with the code 78. It does not start the worker again |
 | The port does not open | Exits with the code 1 |
 | A worker exits | Writes the exit code, and starts the worker again after 100 ms. The wait doubles each time, up to 30 seconds. A worker that runs for one minute resets the wait. The other workers continue to serve |
-| `SIGINT` or `SIGTERM` | Closes the public port, sends `SIGTERM` to each worker, and waits for `shutdownTimeout` (10 seconds). Each worker lets its open requests finish and drains its after-response work. The supervisor kills each worker that still runs at the limit, and exits with the code 0 |
+| `SIGINT` or `SIGTERM` | Closes the public port, sends `SIGTERM` to each worker, and waits for `shutdownTimeout` (10 seconds). Each worker lets its open requests finish, closes its WebSockets with `1001`, waits for the `onClose` of each one, and drains its after-response work. The supervisor kills each worker that still runs at the limit, and exits with the code 0 |
 | The supervisor ends for any reason, also a kill | Each worker stops, because the supervisor holds its standard input |
 
 Windows has no `SIGTERM`, so there the supervisor stops each worker at once.

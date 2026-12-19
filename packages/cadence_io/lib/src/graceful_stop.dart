@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 
 import 'runtime_start.dart';
+import 'served_sockets.dart';
 
 /// The requests that a server started and did not answer yet.
 ///
@@ -44,8 +45,8 @@ final class OpenRequests {
 ///
 /// ```dart
 /// final deadline = StopDeadline(timeout);
-/// final answered = await deadline.wait(open.done);
-/// final drained = answered && await deadline.wait(afterResponse.drain);
+/// final drained = await deadline.finishWork(open: open, afterResponse: afterResponse, sockets: sockets);
+/// final stopped = await deadline.stopWorkers(jobs: jobs, relay: relay);
 /// ```
 final class StopDeadline {
   /// Starts the clock of the [timeout].
@@ -73,6 +74,20 @@ final class StopDeadline {
     } on Object {
       return false;
     }
+  }
+
+  /// Waits for the [open] requests, then for the closes of the [sockets], then for the [afterResponse] work.
+  ///
+  /// The [sockets] get their close at the start. A request can open a socket during the wait, so the method closes the
+  /// [sockets] again after the requests. If one step does not finish in the time, gives `false`, and does not wait for
+  /// the next steps.
+  Future<bool> finishWork({
+    required OpenRequests open,
+    required AfterResponseQueue afterResponse,
+    ServedSockets? sockets,
+  }) async {
+    unawaited(wait(() async => sockets?.close()));
+    return await wait(open.done) && await wait(() async => sockets?.stop()) && await wait(afterResponse.drain);
   }
 
   /// Stops the [jobs] and the [relay] at the same time. Each one gets the time that is [left].

@@ -12,6 +12,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
 import 'package:test_api/scaffolding.dart' show group, test;
 
+import 'server_socket_conformance.dart';
 import 'server_stop_conformance.dart';
 import 'server_under_test.dart';
 import 'server_workers_conformance.dart';
@@ -30,6 +31,9 @@ enum ServerGroup {
   /// The stop lets the open requests and the after-response work finish before a deadline. `stopOnSignal` writes
   /// the steps of the stop.
   stop,
+
+  /// The stop closes the WebSockets, and waits for `SocketHandler.onClose` of each one.
+  sockets,
 
   /// The server starts the job workers, and the stop stops them.
   jobWorkers,
@@ -53,6 +57,7 @@ void runServerConformance(
   if (groups.contains(ServerGroup.idleTimeout)) _idleTimeout(underTest);
   if (groups.contains(ServerGroup.writeTimeout)) _writeTimeout(underTest);
   if (groups.contains(ServerGroup.stop)) runStopGroup(underTest);
+  if (groups.contains(ServerGroup.sockets)) runSocketStopGroup(underTest);
   if (groups.contains(ServerGroup.jobWorkers)) runJobWorkersGroup(underTest);
   if (groups.contains(ServerGroup.relayWorker)) runRelayWorkerGroup(underTest);
 });

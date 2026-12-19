@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: wait for onClose of each socket when a server stops
 - fix: clear the default response headers of dart:io in serveShelf
 - feature: serve sockets on shelf, the cadence server and relic
 

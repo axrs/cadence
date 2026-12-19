@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: wait for onClose of each socket when a server stops
 - fix: close a socket with 1009 before a large message is in memory
 - feature: serve sockets on shelf, the cadence server and relic
 

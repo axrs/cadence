@@ -61,7 +61,7 @@ Future<Checked<CadenceRelicServer>> startNotesOnRelic(NoteStore store) =>
     startRelic(() async => buildNotesApp((notes: store)), port: 0);
 ```
 
-The `CadenceRelicServer` has `uri`, `adminUri`, `stop` and `close`. `stop` lets the open work finish, and gives `false` if the
+The `CadenceRelicServer` has `uri`, `adminUri`, `stop` and `close`. `stop` lets the open work finish, also the `onClose` of each WebSocket, and gives `false` if the
 work did not finish in the time.
 
 ## Inside a RelicApp
