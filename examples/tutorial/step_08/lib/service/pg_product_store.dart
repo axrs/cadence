@@ -98,7 +98,7 @@ final class PgProductStore implements ProductStore {
   Future<Checked<Product>> create({required String name, required int priceCents}) => _run(
     (tx) async => (await tx.execute(_insert, parameters: {'name': name, 'price': priceCents})).andThen(
       (rows) => rows.isEmpty
-          // The unique index refused the row: an other product has the name.
+          // The unique index refused the row: another product has the name.
           ? Fail(Issues.single(ProductNameTaken(name), at: IssuePath.body / 'name'))
           : Pass(_read(rows.single)),
     ),
@@ -121,7 +121,7 @@ final class PgProductStore implements ProductStore {
       'price': changed.priceCents,
       'version': changed.version,
     };
-    // No row changed: an other request changed the product after this request read it.
+    // No row changed: another request changed the product after this request read it.
     return (await tx.execute(_update, parameters: parameters)).andThen(
       (rows) => rows.affectedRows == 0 ? Fail(Issues.single(const PreconditionFailed('If-Match'))) : Pass(changed),
     );

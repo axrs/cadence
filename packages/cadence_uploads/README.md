@@ -52,7 +52,7 @@ final uploads = Uploads<ProfileDeps>(store: (deps) => deps.uploads, purposes: pu
 | `GET /uploads/{uploadId}` | Gives the state of an upload of the caller |
 | `POST /uploads/{uploadId}/complete` | Makes the upload `ready` when the store has all bytes. A held purpose stays `pending` until `uploads.accept` or `uploads.reject` |
 
-An upload belongs to the subject that asked for its ticket. The `uploadId` of an other subject gives
+An upload belongs to the subject that asked for its ticket. The `uploadId` of another subject gives
 `cadence.upload_not_found`, so a client cannot probe the ids.
 
 ## The local disk store

@@ -58,7 +58,7 @@ void main() {
     at: DateTime.utc(2026, 12, 9),
   );
 
-  test('findInShop reads the order, and gives null for an order of an other shop', () async {
+  test('findInShop reads the order, and gives null for an order of another shop', () async {
     final order = (await inWork((s) => s.findInShop('shp_1', 'ord_1'))).valueOrNull;
     expect((order?.paidAt, order?.hasOpenChargeback, order?.lines.length), (DateTime.utc(2026, 12), false, 2));
     expect((await inWork((s) => s.findInShop('shp_2', 'ord_1'))).valueOrNull, isNull);

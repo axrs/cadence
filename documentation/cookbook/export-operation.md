@@ -19,7 +19,7 @@ with no orders. The same app runs on one server and on AWS Lambda.
 - `GET /operations/{id}` gives the status: `pending`, `running`, then `succeeded`, `failed` or `cancelled`.
 - A month with no orders fails with `NotFound`. The engine does not retry it, so the operation becomes `failed`,
   with a problem that has the status `404`.
-- On Lambda, one function serves the routes, and an other function runs the jobs from SQS. The job runner writes
+- On Lambda, one function serves the routes, and another function runs the jobs from SQS. The job runner writes
   the states of the operation in both cases.
 
 ## The code

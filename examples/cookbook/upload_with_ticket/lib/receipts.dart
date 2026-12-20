@@ -136,7 +136,7 @@ const attachReceipt = Endpoint<IncomingAttachReceipt>.post(
   },
 );
 
-/// Gives an expense of the caller. An expense of an other user is `404`, so a caller cannot know that it exists.
+/// Gives an expense of the caller. An expense of another user is `404`, so a caller cannot know that it exists.
 final class GetExpenseHandler extends ActionHandler<IncomingExpenseId> {
   /// Makes the handler.
   const GetExpenseHandler(this.deps);

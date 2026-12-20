@@ -30,7 +30,7 @@ void main() {
     expect(await app.send(MkRequest.get('/products/prd_2')), hasStatus(200));
   });
 
-  test('CreateProduct gives 409 if an other product has the name', () async {
+  test('CreateProduct gives 409 if another product has the name', () async {
     final res = await app.send(
       MkRequest.post('/products', data: {'name': 'DESK LAMP', 'priceCents': 100}).bearer('local-editor'),
     );

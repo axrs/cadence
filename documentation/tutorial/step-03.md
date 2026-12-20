@@ -63,7 +63,7 @@ final class IncomingCreateProduct {
   }
 }
 
-/// An other product already has the name.
+/// Another product already has the name.
 final class ProductNameTaken extends DomainIssue {
   /// Makes the issue for the [name].
   const ProductNameTaken(this.name);
@@ -208,7 +208,7 @@ void main() {
     expect(await app.send(MkRequest.get('/products/prd_2')), hasStatus(200));
   });
 
-  test('CreateProduct gives 409 if an other product has the name', () async {
+  test('CreateProduct gives 409 if another product has the name', () async {
     final res = await app.send(MkRequest.post('/products', data: {'name': 'DESK LAMP', 'priceCents': 100}));
     expect(res, allOf(hasProblem(status: 409), hasIssue(code: 'shop.product_name_taken', pointer: '/body/name')));
   });

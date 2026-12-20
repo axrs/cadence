@@ -172,7 +172,7 @@ final class PlaceOrderHandler extends ActionHandler<IncomingPlaceOrder> {
 }
 // #enddocregion place
 
-/// Gives an order of the caller. An order of an other user is `404`.
+/// Gives an order of the caller. An order of another user is `404`.
 final class GetOrderHandler extends ActionHandler<String> {
   /// Makes the handler.
   const GetOrderHandler(this.root);

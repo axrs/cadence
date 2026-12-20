@@ -37,7 +37,7 @@ abstract interface class ProductStore {
 
   /// Creates a product with a new id, and gives it.
   ///
-  /// If an other product has the [name], the result is a `Fail` with [ProductNameTaken]. Upper and lower case are
+  /// If another product has the [name], the result is a `Fail` with [ProductNameTaken]. Upper and lower case are
   /// the same. This method does not throw.
   Future<Checked<Product>> create({required String name, required int priceCents});
 }

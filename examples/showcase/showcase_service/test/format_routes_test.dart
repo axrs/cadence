@@ -54,7 +54,7 @@ void main() {
       expect(response.headers.first('access-control-allow-origin'), 'https://app.example');
     });
 
-    test('a request from an other origin gets no CORS headers', () async {
+    test('a request from another origin gets no CORS headers', () async {
       final response = await send(HttpMethod.get, '/nodes/ok', headers: {'origin': 'https://other.example'});
       expect(response.status, 200);
       expect(response.headers.first('access-control-allow-origin'), isNull);

@@ -90,19 +90,19 @@ abstract interface class ProductStore {
 
   /// Keeps [product] as a new product, and gives it with its id, its version `1` and its times.
   ///
-  /// If an other product has the same SKU, gives a `Fail` with `SkuTaken`.
+  /// If another product has the same SKU, gives a `Fail` with `SkuTaken`.
   Future<Checked<Product>> create(NewProduct product);
 
   /// Keeps [product] in place of the product with the same id, if that product still has the version of [product].
   /// Gives the product with the next version and the new time of the last change.
   ///
-  /// If an other request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
+  /// If another request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
   /// is no product with the id, gives a `Fail` with `NotFound`.
   Future<Checked<Product>> update(Product product);
 
   /// Deletes [product], if the product with the same id still has the version of [product].
   ///
-  /// If an other request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
+  /// If another request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
   /// is no product with the id, gives a `Fail` with `NotFound`.
   Future<Checked<void>> delete(Product product);
 
@@ -227,7 +227,7 @@ final class InMemoryProductStore implements ProductStore {
     return f.build(() => ProductImage(url: url.value, alt: alt.value));
   }
 
-  /// The row of [product]. The images are in the row, in the column `images`. A database keeps them in an other
+  /// The row of [product]. The images are in the row, in the column `images`. A database keeps them in another
   /// table.
   static Map<String, Object?> toRow(Product product) => {
     'product_id': product.id.value,

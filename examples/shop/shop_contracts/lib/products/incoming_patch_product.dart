@@ -120,7 +120,7 @@ final class IncomingPatchProduct {
     issues: {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info, Forbidden.info},
     untested: {
       PreconditionFailed.info:
-          'The store gives PreconditionFailed only if an other request changes the product between the load and the '
+          'The store gives PreconditionFailed only if another request changes the product between the load and the '
           'update. The test of UpdateProduct covers it.',
       SkuTaken.info: 'A patch has no SKU, so the update keeps the SKU of the product.',
     },

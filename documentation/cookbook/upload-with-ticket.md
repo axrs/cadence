@@ -7,7 +7,7 @@ app, and a request of the app claims it one time. The code is in
 ## The problem
 
 A file in the body of a request of the app holds a connection for a long time, and the app must check its size and
-type after it reads the bytes. The user must not attach a file of an other user, a file that is not complete, or
+type after it reads the bytes. The user must not attach a file of another user, a file that is not complete, or
 the same file to two expenses.
 
 ## The solution
@@ -201,8 +201,8 @@ test('a client gets a ticket, sends the bytes, completes the upload, and attache
 });
 ```
 
-The recipe also tests that a user cannot use the expense or the upload of an other user, that a file that is too
-large or of an other type gets no ticket, and, on POSIX, the mode of the directory of the uploads.
+The recipe also tests that a user cannot use the expense or the upload of another user, that a file that is too
+large or of another type gets no ticket, and, on POSIX, the mode of the directory of the uploads.
 
 ## Variations
 

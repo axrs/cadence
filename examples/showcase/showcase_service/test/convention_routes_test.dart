@@ -20,7 +20,7 @@ void main() {
       expect(second.headers.first('location'), first.headers.first('location'));
     });
 
-    test('the same key with an other body gives 422', () async {
+    test('the same key with another body gives 422', () async {
       final headers = {...signedIn, 'idempotency-key': 'showcase-key-reused'};
       expect((await send(HttpMethod.post, '/conventions/orders', headers: headers, body: '{"title":"a"}')).status, 201);
       final reused = await send(HttpMethod.post, '/conventions/orders', headers: headers, body: '{"title":"b"}');

@@ -141,7 +141,7 @@ void main() {
     expect(res, allOf(hasStatus(402), hasIssue(code: 'cadence.payment_required')));
   });
 
-  test('an order of an other shop gives 404, and a staff member cannot refund an own order', () async {
+  test('an order of another shop gives 404, and a staff member cannot refund an own order', () async {
     expect(await send(refund(lines(1), order: 'ord_3')), hasStatus(404));
     const customer = StaffUser(
       'usr_customer',

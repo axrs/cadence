@@ -34,7 +34,7 @@ enum TaskSort {
   priority,
 }
 
-/// The filters of the list. Each field names its operators. An other operator gets `422`.
+/// The filters of the list. Each field names its operators. Another operator gets `422`.
 final class TaskFilter {
   /// Makes the filters. A filter that is `null` keeps each task.
   const TaskFilter({this.status, this.priority, this.title});
@@ -277,7 +277,7 @@ test('an unknown filter, an operator that the field does not have, and an unknow
 - **Offset paging.** `Paging.offset` gives `?offset=`, so a client can go to a page by its number. Use it only for a
   small table: a large offset is slow, and an insert moves the items of each page after it.
 - **A caller of each list.** If the endpoint has authentication, the cursor is also bound to the subject, so a
-  caller cannot use the cursor of an other caller.
+  caller cannot use the cursor of another caller.
 
 ## See also
 

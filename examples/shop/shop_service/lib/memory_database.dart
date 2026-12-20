@@ -39,7 +39,7 @@ const _refunds = 'refunds';
 /// The committed rows of the shop, in memory.
 ///
 /// Each request reads and writes in a [MemoryTransaction]. The database keeps a stamp for each row. A commit adds
-/// one to the stamp of each row that it writes. Thus a commit can find a row that an other transaction changed.
+/// one to the stamp of each row that it writes. Thus a commit can find a row that another transaction changed.
 final class MemoryDatabase {
   /// Makes the database with the [products]. The stores use [now] for the times of a change.
   ///
@@ -106,7 +106,7 @@ final class MemoryDatabase {
   /// A store of the orders and the refunds on the committed rows. Use it only with no work.
   InMemoryOrderStore get orders => InMemoryOrderStore.on(_tables[_orders]!, _tables[_refunds]!);
 
-  /// Applies the changes of [transaction], or gives `Conflict(reason: 'concurrent_update')` if an other commit
+  /// Applies the changes of [transaction], or gives `Conflict(reason: 'concurrent_update')` if another commit
   /// changed one of the same rows. The method does not await, so no other commit can run between the check and
   /// the change. The locks of the transaction end in each case.
   Checked<void> _commit(MemoryTransaction transaction) {
@@ -163,11 +163,11 @@ final class MemoryTransaction {
   /// What the reads see, and which commits are refused:
   ///
   /// - `readCommitted`: each call sees the rows that other transactions committed before the call. The commit
-  ///   refuses a row that the transaction wrote if an other commit changed it after the last read.
+  ///   refuses a row that the transaction wrote if another commit changed it after the last read.
   /// - `repeatableRead`: each call sees the rows at `begin`. The commit refuses a row that the transaction wrote if
-  ///   an other commit changed it after `begin`. This is the default.
+  ///   another commit changed it after `begin`. This is the default.
   /// - `serializable`: the same as `repeatableRead`. Also, if the transaction wrote a row, the commit refuses a row
-  ///   that the transaction read and an other commit changed after `begin`. A search reads each row of the table, so
+  ///   that the transaction read and another commit changed after `begin`. A search reads each row of the table, so
   ///   a new row also gives a refusal.
   ///
   /// Each refusal is `Conflict(reason: 'concurrent_update')`, so the engine runs the request again. The idempotency
@@ -240,7 +240,7 @@ final class MemoryTransaction {
 
   /// Waits for the `commitDelay` of the database, and then applies the changes.
   ///
-  /// If an other transaction changed one of the same rows first, gives `Fail` with
+  /// If another transaction changed one of the same rows first, gives `Fail` with
   /// `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again.
   Future<Checked<void>> commit() async {
     if (_database.commitDelay > .zero) await Future<void>.delayed(_database.commitDelay);
@@ -296,7 +296,7 @@ final class MemoryTransaction {
     }
   }
 
-  /// Whether an other commit changed a row that the transaction read, after `begin`.
+  /// Whether another commit changed a row that the transaction read, after `begin`.
   bool _readChanged() {
     bool changed(_RowId id) => _database._stamps[id] != _stamps[id];
     return _readRows.any(changed) ||

@@ -118,7 +118,7 @@ static Checked<SimpleApp<ReportDeps>> build(ReportDeps root, UnitOfWork<ReportDe
 );
 ```
 
-- Only the caller that started an operation can read it. An other subject or tenant gets `404`, as for an unknown
+- Only the caller that started an operation can read it. Another subject or tenant gets `404`, as for an unknown
   id.
 - With `cancellable: true`, `DELETE /operations/{id}` cancels an operation that is not finished. If the job did not
   start, it does not run. A finished operation gives `409`.

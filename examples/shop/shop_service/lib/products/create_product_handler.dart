@@ -25,7 +25,7 @@ import 'supplier_store.dart';
 /// - The handler reads the supplier and the owner of the SKU at the same time. If a store fails, the reply has the
 ///   issues of the store.
 /// - `ProductDraftRules` checks the request. If a rule fails, the reply has all the issues of the rules.
-/// - If an other request took the SKU after the check, the store gives `SkuTaken`. The reply is `409` at `/body/sku`.
+/// - If another request took the SKU after the check, the store gives `SkuTaken`. The reply is `409` at `/body/sku`.
 /// - Else the reply is `201` with the product and its images, its URI in `Location`, and its `ETag`. The handler
 ///   records `ProductCreated`. The engine adds the event to the outbox in the same transaction as the product.
 final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
@@ -89,7 +89,7 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
     }
     ctx.note('product.status', product.status.name);
     return switch (await _products.create(product)) {
-      // An other request took the SKU after the check. The SKU is a field of the body, so the issue points to it.
+      // Another request took the SKU after the check. The SKU is a field of the body, so the issue points to it.
       Fail(:final issues) when issues.first.kind is SkuTaken => Reply.fail(
         issues.first.kind,
         at: IssuePath.body / 'sku',

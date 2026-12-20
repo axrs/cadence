@@ -11,7 +11,7 @@ final _url = Platform.environment['DATABASE_URL'] ?? '';
 
 void main() {
   test(
-    'PgNoteStore finds the note of dev_data, and gives null for an other id',
+    'PgNoteStore finds the note of dev_data, and gives null for another id',
     () async {
       final pool = PgPool(Pool<Object?>.withUrl(_url));
       addTearDown(pool.close);

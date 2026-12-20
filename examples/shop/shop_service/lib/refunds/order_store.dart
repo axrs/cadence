@@ -15,7 +15,7 @@ import 'refund.dart';
 
 /// The orders of the shops, and their refunds.
 abstract interface class OrderStore {
-  /// Gives the order [orderId] of the shop [shopId], or `null`. An order of an other shop is `null` too.
+  /// Gives the order [orderId] of the shop [shopId], or `null`. An order of another shop is `null` too.
   Future<Checked<Order?>> findInShop(String shopId, String orderId);
 
   /// Keeps the refund of the [draft], in the transaction of the request.

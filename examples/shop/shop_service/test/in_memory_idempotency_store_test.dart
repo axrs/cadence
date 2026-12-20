@@ -64,7 +64,7 @@ void main() {
       isPass(),
     );
 
-    test('a claim locks the key: an other transaction gets InProgress, or KeyReused for an other request', () async {
+    test('a claim locks the key: another transaction gets InProgress, or KeyReused for another request', () async {
       final first = database.begin();
       expect(await claim(first), isA<Fresh>());
       final second = database.begin();

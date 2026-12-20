@@ -207,7 +207,7 @@ final class IncomingCreateProduct {
   }
 }
 
-/// An other product already has the name.
+/// Another product already has the name.
 final class ProductNameTaken extends DomainIssue {
   /// Makes the issue for the [name].
   const ProductNameTaken(this.name);

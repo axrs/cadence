@@ -46,7 +46,7 @@ import 'shop_root.dart';
 /// same clients.
 ///
 /// Each request runs in a transaction of the database of the root. If the handler fails, the engine rolls back
-/// the transaction, and no write stays. If an other request changed the same rows first, the commit gives
+/// the transaction, and no write stays. If another request changed the same rows first, the commit gives
 /// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A root on Postgres works the
 /// same, with `PgUnitOfWork`.
 ///

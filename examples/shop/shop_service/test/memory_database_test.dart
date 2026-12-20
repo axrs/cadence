@@ -96,7 +96,7 @@ void main() {
     expect((await first.deps.products.search(const ProductSearch())).valueOrNull, hasLength(1));
   });
 
-  test('if an other transaction changed the same row first, the commit is a concurrent update', () async {
+  test('if another transaction changed the same row first, the commit is a concurrent update', () async {
     final first = await _begin(database);
     final second = await _begin(database);
     final lamp = (await first.deps.products.findById(_lamp)).valueOrNull!;
@@ -207,7 +207,7 @@ void main() {
 
     Future<Product> lampOf(Work<ShopDeps> work) async => (await work.deps.products.findById(_lamp)).valueOrNull!;
 
-    /// An other transaction renames the lamp, and commits.
+    /// Another transaction renames the lamp, and commits.
     Future<void> renameLamp(String name) async {
       final other = await begin();
       expect(await other.deps.products.update(_renamed(await lampOf(other), name)), isPass());
@@ -253,7 +253,7 @@ void main() {
       });
     }
 
-    test('serializable refuses a write after a search, if an other commit added a row', () async {
+    test('serializable refuses a write after a search, if another commit added a row', () async {
       final work = await begin(.serializable);
       expect(await work.deps.products.search(const ProductSearch()), isPass());
       expect(await work.deps.products.update(_renamed(await lampOf(work), 'Lamp')), isPass());

@@ -46,7 +46,7 @@ void main() {
     expect(await app.send(put('prd_1', data).header('if-match', '"prd_1.1"')), hasProblem(status: 412));
   });
 
-  test('UpdateProduct gives 409 if an other product has the name', () async {
+  test('UpdateProduct gives 409 if another product has the name', () async {
     final res = await app.send(
       put('prd_1', {'name': 'Floor lamp', 'priceCents': 3900}).header('if-match', '"prd_1.1"'),
     );

@@ -93,7 +93,7 @@ const exportReport = Endpoint<String>.get(
 );
 // #enddocregion export
 
-/// Gives a report of the tenant of the caller. A report of an other tenant is `404`.
+/// Gives a report of the tenant of the caller. A report of another tenant is `404`.
 final class ReportHandler extends ActionHandler<String> {
   /// Makes the handler.
   const ReportHandler(this.root);

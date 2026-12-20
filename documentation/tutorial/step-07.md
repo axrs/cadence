@@ -96,7 +96,7 @@ transaction rolls back and the team gets no message. A request again with the sa
 so it does not record the event again.
 
 An `afterCommit` effect is not kept, so a crash after the commit loses it. For an effect that must arrive, such as
-an event for an other service, use `EffectRoute.outbox`: the engine writes the event in the transaction, and a relay
+an event for another service, use `EffectRoute.outbox`: the engine writes the event in the transaction, and a relay
 sends it. [Units of work, transactions and effects](../concepts/units-of-work.md) compares the two.
 
 ## Check it

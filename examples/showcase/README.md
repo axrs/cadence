@@ -49,7 +49,7 @@ CORS applies to each route: the origin `https://app.example` can call the showca
 
 | Route | Feature |
 |---|---|
-| `POST /conventions/orders` | Idempotency: send `Idempotency-Key` (16 characters or more) and `Authorization: Bearer usr_1`. The same key and body give the stored response with `Idempotent-Replayed: true`; the same key with an other body gives 422 |
+| `POST /conventions/orders` | Idempotency: send `Idempotency-Key` (16 characters or more) and `Authorization: Bearer usr_1`. The same key and body give the stored response with `Idempotent-Replayed: true`; the same key with another body gives 422 |
 | `GET /conventions/colours` | Pages: three colours on each page, sorted by name, with a signed cursor in `page.next` and a `Link` header |
 | `GET /conventions/limited` | Rate limits: two requests in each minute for each IP address, then 429 with `Retry-After` |
 | `GET /conventions/beta` | Feature flags: the flag `showcase-beta` turns the endpoint on. If it is off, 404 at `is_feature_on` |

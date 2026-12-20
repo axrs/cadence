@@ -64,7 +64,7 @@ void main() {
     expect(inactive.issuesOrNull!.status, 409);
   });
 
-  test('a SKU that an other product has is SkuTaken at /body/sku', () {
+  test('a SKU that another product has is SkuTaken at /body/sku', () {
     final taken = ProductDraftRules.check(request(), supplier: supplier, skuOwner: const ProductId('prd_9'));
     expect(issuesOf(taken), [('shop.sku_taken', '/body/sku')]);
     expect(taken.issuesOrNull!.status, 409);

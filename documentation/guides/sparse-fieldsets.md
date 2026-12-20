@@ -57,7 +57,7 @@ These are the rules of a selection:
 
 ## ETags and caches
 
-A selection is an other representation of the resource, so it has an other entity tag. The engine makes the tag
+A selection is another representation of the resource, so it has another entity tag. The engine makes the tag
 from the tag of the resource, the selected paths and the excluded paths. Thus the same selection gives the same tag, and
 `If-None-Match` with it gives `304`. A tag that the handler gives in its reply changes in the same way. `Vary`
 does not change, because the query is a part of the URI.

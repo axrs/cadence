@@ -58,7 +58,7 @@ enum TaskSort {
   priority,
 }
 
-/// The filters of the list. Each field names its operators. An other operator gets `422`.
+/// The filters of the list. Each field names its operators. Another operator gets `422`.
 final class TaskFilter {
   /// Makes the filters. A filter that is `null` keeps each task.
   const TaskFilter({this.status, this.priority, this.title});

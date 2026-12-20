@@ -154,7 +154,7 @@ gcloud run deploy notes --image <region>-docker.pkg.dev/<project>/<repository>/n
 Give the server `DATABASE_URL`, and make the stores from a `PgPool` of `cadence_sql`. Add
 `HealthCheck.work(unitOfWork, root)`, so that readiness fails when the database is down. Tutorial
 [step 8](../tutorial/step-08.md) has a service with Postgres and its container. The service does not change the
-schema: apply its migration files with Flyway, or with an other migration tool, before the new version starts.
+schema: apply its migration files with Flyway, or with another migration tool, before the new version starts.
 
 ## Tests
 

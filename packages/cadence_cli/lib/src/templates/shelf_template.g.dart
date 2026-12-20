@@ -1123,7 +1123,7 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// Makes the root of `cadence dev` and of `bin/server.dart`, with one note, `nte_1`.
 ///
 /// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. The root does not
-/// change the database. Apply the files of `migrations` and `dev_data` with Flyway, or with an other migration tool,
+/// change the database. Apply the files of `migrations` and `dev_data` with Flyway, or with another migration tool,
 /// before the start. If you have Docker or Podman, `compose.yaml` does this. If `DATABASE_URL` has no value, the store
 /// is in memory.
 ///
@@ -1333,7 +1333,7 @@ final _url = Platform.environment['DATABASE_URL'] ?? '';
 
 void main() {
   test(
-    'PgNoteStore finds the note of dev_data, and gives null for an other id',
+    'PgNoteStore finds the note of dev_data, and gives null for another id',
     () async {
       final pool = PgPool(Pool<Object?>.withUrl(_url));
       addTearDown(pool.close);
@@ -1948,7 +1948,7 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// Makes the root of `cadence dev` and of `bin/server.dart`, with one note, `nte_1`.
 ///
 /// If the environment variable `DATABASE_PATH` has a value, the root uses that SQLite file. The root does not
-/// change the tables. Apply the files of `migrations` and `dev_data` with Flyway, or with an other migration tool,
+/// change the tables. Apply the files of `migrations` and `dev_data` with Flyway, or with another migration tool,
 /// before the start. If `DATABASE_PATH` has no value, the store is in memory.
 ///
 /// If the file cannot be opened, the result is a `Fail`. This function does not throw.
@@ -2157,7 +2157,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test('SqliteNoteStore finds the note of dev_data, and gives null for an other id', () async {
+  test('SqliteNoteStore finds the note of dev_data, and gives null for another id', () async {
     final store = SqliteNoteStore.unbound(database);
     final found = (await store.findById('nte_1')).valueOrNull;
     expect((found?.title, found?.text), ('Welcome', 'This note comes from dev_data.'));

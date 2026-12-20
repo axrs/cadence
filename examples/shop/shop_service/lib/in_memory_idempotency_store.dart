@@ -15,7 +15,7 @@ import 'memory_guard.dart';
 ///
 /// The store works as a store on a SQL database: the claim is a row in the transaction of the request.
 ///
-/// - [claim] writes the row in the transaction. It also locks the key, so that an other transaction gets
+/// - [claim] writes the row in the transaction. It also locks the key, so that another transaction gets
 ///   `InProgress`. The lock ends at the commit, at the rollback, or at the end of the lease.
 /// - [complete] writes the stored response in the same row. The commit of the request makes it visible.
 /// - [release] removes the row. After a rollback, the row is not there, so a release has no effect.
@@ -173,7 +173,7 @@ final class MemoryKeyLocks {
   /// The transaction that sees the locks.
   final Object _owner;
 
-  /// Gives the lock of an other transaction on [id], or `null` if the key has no such lock at [now].
+  /// Gives the lock of another transaction on [id], or `null` if the key has no such lock at [now].
   MemoryKeyLock? other(String id, DateTime now) => switch (_locks[id]) {
     final lock? when lock.owner != _owner && now.isBefore(lock.until) => lock,
     _ => null,
@@ -182,7 +182,7 @@ final class MemoryKeyLocks {
   /// Locks [id] for the owner until [until].
   void lock(String id, String fingerprint, DateTime until) => _locks[id] = MemoryKeyLock(_owner, fingerprint, until);
 
-  /// Removes the lock of the owner on [id]. A lock of an other transaction stays.
+  /// Removes the lock of the owner on [id]. A lock of another transaction stays.
   void unlock(String id) {
     if (_locks[id]?.owner == _owner) _locks.remove(id);
   }

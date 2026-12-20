@@ -228,7 +228,7 @@ final class DeleteProductHandler extends ResourceHandler<String, Product> {
 
 ## A change between the read and the write
 
-The engine compares the tag with the product that `load` read. An other request can change the product after that
+The engine compares the tag with the product that `load` read. Another request can change the product after that
 read, so the store writes only if the version is still the one that the request read. On Postgres, the `WHERE` of
 the `UPDATE` has the version, and no changed row means that the request lost:
 
@@ -250,7 +250,7 @@ Future<Checked<Product>> update(Product changed) => _run((tx) async {
     'price': changed.priceCents,
     'version': changed.version,
   };
-  // No row changed: an other request changed the product after this request read it.
+  // No row changed: another request changed the product after this request read it.
   return (await tx.execute(_update, parameters: parameters)).andThen(
     (rows) => rows.affectedRows == 0 ? Fail(Issues.single(const PreconditionFailed('If-Match'))) : Pass(changed),
   );
@@ -301,7 +301,7 @@ void main() {
     expect(await app.send(put('prd_1', data).header('if-match', '"prd_1.1"')), hasProblem(status: 412));
   });
 
-  test('UpdateProduct gives 409 if an other product has the name', () async {
+  test('UpdateProduct gives 409 if another product has the name', () async {
     final res = await app.send(
       put('prd_1', {'name': 'Floor lamp', 'priceCents': 3900}).header('if-match', '"prd_1.1"'),
     );

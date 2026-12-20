@@ -156,7 +156,7 @@ RETURNING $_columns''';
 
   /// Writes the row if its version is still the version of [product], in one statement.
   ///
-  /// If an other product has the new SKU, gives a `Fail` with `SkuTaken`.
+  /// If another product has the new SKU, gives a `Fail` with `SkuTaken`.
   @override
   Future<Checked<Product>> update(Product product) => _run(write: true, (open) async {
     final values = valuesOf(product);

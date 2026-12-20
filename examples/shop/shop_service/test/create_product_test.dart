@@ -38,7 +38,7 @@ Map<String, Object?> aBody([Map<String, Object?> changes = const {}]) => {
 void main() {
   test('ShopIssueMessages gives each domain kind its own message, and keeps the other messages', () {
     const messages = ShopIssueMessages();
-    expect(messages.message(Issue(const SkuTaken('LAMP-01'))), 'An other product has the SKU LAMP-01');
+    expect(messages.message(Issue(const SkuTaken('LAMP-01'))), 'Another product has the SKU LAMP-01');
     expect(messages.message(Issue(const NotFound('product'))), 'The product does not exist');
     expect(messages.message(Issue(const UnknownSupplier('s1'))), 'The supplier s1 does not exist');
     expect(messages.message(Issue(const SupplierInactive('s1'))), 'The supplier s1 is not active');

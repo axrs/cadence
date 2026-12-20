@@ -130,7 +130,7 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
       expect(res, allOf(hasStatus(402), hasIssue(code: 'cadence.payment_required')));
     });
 
-    test('an order of an other shop gives 404, and an own order gives 403', () async {
+    test('an order of another shop gives 404, and an own order gives 403', () async {
       expect(await refund(_full, orderId: 'ord_3', ifMatch: '"ord_3.1"'), hasStatus(404));
       final own = await refund(
         _lines([('lin_1', 1)]),
@@ -214,7 +214,7 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
       await nothingWritten();
     });
 
-    test('a retry with the same key replays the response; an other body gives 422', () async {
+    test('a retry with the same key replays the response; another body gives 422', () async {
       final first = await refund(_lines([('lin_1', 1)]));
       final retry = await refund(_lines([('lin_1', 1)]));
       expect(retry, allOf(hasStatus(201), hasHeader('idempotent-replayed', ['true']), hasNoEffects));

@@ -46,20 +46,20 @@ void main() {
   });
   // #enddocregion test
 
-  test('a user cannot attach a receipt to the expense of an other user', () async {
+  test('a user cannot attach a receipt to the expense of another user', () async {
     final ben = appAs('usr_ben');
     final id = await ticket(ben);
     store.markReady(UploadId(id));
     expect(await ben.send(attach('exp_1', id)), hasIssue(code: 'cadence.not_found'));
   });
 
-  test('a user cannot claim the upload of an other user, and cannot know that it exists', () async {
+  test('a user cannot claim the upload of another user, and cannot know that it exists', () async {
     final id = await ticket(appAs('usr_ben'));
     store.markReady(UploadId(id));
     expect(await appAs('usr_ana').send(attach('exp_1', id)), hasIssue(code: 'cadence.upload_not_found'));
   });
 
-  test('a file that is too large or of an other type gets no ticket', () async {
+  test('a file that is too large or of another type gets no ticket', () async {
     final ana = appAs('usr_ana');
     final large = await ana.send(
       MkRequest.post('/uploads', data: {'purpose': 'receipt', 'contentType': 'application/pdf', 'size': 6000000}),

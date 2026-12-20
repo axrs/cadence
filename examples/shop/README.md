@@ -284,9 +284,9 @@ link: </catalog?limit=1&sort=name&cursor=eyJ2IjoxLCJl…>; rel="next"
 {"items":[{"id":"prd_1","sku":"LAMP-01","name":"Desk lamp",…}],"page":{"limit":1,"next":"eyJ2IjoxLCJl…","prev":null}}
 ```
 
-Send the cursor with the same `sort` and filters to get the next page: the lamp is followed by the chair, and that page has a `prev` cursor and no `next`. The cursor is signed and bound to the query, so a cursor with an other sort is `422` with `cadence.cursor_mismatch`. Each process of the server signs with a random key, so a cursor stops working when the server stops.
+Send the cursor with the same `sort` and filters to get the next page: the lamp is followed by the chair, and that page has a `prev` cursor and no `next`. The cursor is signed and bound to the query, so a cursor with another sort is `422` with `cadence.cursor_mismatch`. Each process of the server signs with a random key, so a cursor stops working when the server stops.
 
-The store reads one row more than the limit to know if there is a next page. In memory, `listInMemory` pages the rows; on Postgres, `PgKeyset` writes the `ORDER BY` and the boundary after the cursor, and `PgFilter` writes the filters, both with parameters. A product that an other request inserts while a client reads the pages does not move the boundary, so no product comes two times and no product is missed.
+The store reads one row more than the limit to know if there is a next page. In memory, `listInMemory` pages the rows; on Postgres, `PgKeyset` writes the `ORDER BY` and the boundary after the cursor, and `PgFilter` writes the filters, both with parameters. A product that another request inserts while a client reads the pages does not move the boundary, so no product comes two times and no product is missed.
 
 ### Make a product
 
@@ -327,7 +327,7 @@ Things to notice:
 - **The permission depends on the body.** With `local-editor`, the same request gives `403` with `cadence.forbidden` at `/body/status`, because an editor can make only drafts. With no token, the response is `401`.
 - **The supplier must exist and be active.** An unknown `supplierId` gives `400` with `shop.unknown_supplier`. The supplier `9b8e7d6c-5a4f-4e3d-8c2b-1a0f9e8d7c6b` is not active, so it gives `409` with `shop.supplier_inactive`. If the issues have a `400` and a `409`, the status is `400`, and the response has all the issues.
 
-A SKU that an other product has gives `409`. The issue points to the field, and `ShopIssueMessages` gives it its message:
+A SKU that another product has gives `409`. The issue points to the field, and `ShopIssueMessages` gives it its message:
 
 ```sh
 curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"LAMP-01","name":"Lamp","price":{"amount":"1.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
@@ -337,7 +337,7 @@ curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publis
 HTTP/1.1 409 Conflict
 content-type: application/problem+json
 
-{"type":"about:blank","title":"The request conflicts with the current state","status":409,"requestId":"req_425a4373e0bd247a15a8cd4f","issues":[{"code":"shop.sku_taken","source":"body","pointer":"/body/sku","message":"An other product has the SKU LAMP-01","params":{"sku":"LAMP-01"}}]}
+{"type":"about:blank","title":"The request conflicts with the current state","status":409,"requestId":"req_425a4373e0bd247a15a8cd4f","issues":[{"code":"shop.sku_taken","source":"body","pointer":"/body/sku","message":"Another product has the SKU LAMP-01","params":{"sku":"LAMP-01"}}]}
 ```
 
 A bad body gives **all** its problems in one `422`, also a field that the contract does not know:
@@ -393,7 +393,7 @@ The key is optional. The same body with no key is a new request, and the SKU is 
 HTTP/1.1 409 Conflict
 content-type: application/problem+json
 
-{"type":"about:blank","title":"The request conflicts with the current state","status":409,"requestId":"req_c97a7d17357ba83a38af4610","issues":[{"code":"shop.sku_taken","source":"body","pointer":"/body/sku","message":"An other product has the SKU DESK-02","params":{"sku":"DESK-02"}}]}
+{"type":"about:blank","title":"The request conflicts with the current state","status":409,"requestId":"req_c97a7d17357ba83a38af4610","issues":[{"code":"shop.sku_taken","source":"body","pointer":"/body/sku","message":"Another product has the SKU DESK-02","params":{"sku":"DESK-02"}}]}
 ```
 
 Things to notice:
@@ -479,7 +479,7 @@ Each request runs in a transaction of `MemoryDatabase`, the database in memory o
 
 - If the reply is `2xx` or `3xx`, the engine commits. The next request sees the writes.
 - If the reply is `4xx` or `5xx`, or the handler throws, the engine rolls back. No write stays.
-- If an other request changed the same row first, the commit gives `Conflict(reason: 'concurrent_update')`. The engine then runs the request again from the start, a maximum of 3 times. If all attempts fail, the client gets `409` with `Retry-After`.
+- If another request changed the same row first, the commit gives `Conflict(reason: 'concurrent_update')`. The engine then runs the request again from the start, a maximum of 3 times. If all attempts fail, the client gets `409` with `Retry-After`.
 
 `buildShopApp` connects the database to the engine with a `TransactionUnitOfWork`:
 
@@ -495,21 +495,21 @@ final shopWork = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
 
 `ShopDeps.bound` gives the handler a `ProductStore` on the rows of the transaction. The store calls `work.check()` before each call, so a store that a handler keeps after its request gives `WorkClosed` and does not write.
 
-A transaction reads the rows as they were at `begin`, and writes to its own copy. At the commit, `MemoryDatabase` compares a stamp of each written row with the stamp at `begin`. It also refuses a SKU that an other committed row has, the same as a unique index. A database server does the same work, and `SqlUnitOfWork` does it on Postgres. The handlers do not change.
+A transaction reads the rows as they were at `begin`, and writes to its own copy. At the commit, `MemoryDatabase` compares a stamp of each written row with the stamp at `begin`. It also refuses a SKU that another committed row has, the same as a unique index. A database server does the same work, and `SqlUnitOfWork` does it on Postgres. The handlers do not change.
 
-The idempotency keys are in the same database, in their own table. `InMemoryIdempotencyStore` writes a claim and the stored response in the transaction of the request, so a rollback also drops the claim. A claim locks its key until the commit or the rollback, the same as a row lock: an other request with the same key gets `409 IdempotencyInProgress`. The store passes the conformance suite of `cadence_test`.
+The idempotency keys are in the same database, in their own table. `InMemoryIdempotencyStore` writes a claim and the stored response in the transaction of the request, so a rollback also drops the claim. A claim locks its key until the commit or the rollback, the same as a row lock: another request with the same key gets `409 IdempotencyInProgress`. The store passes the conformance suite of `cadence_test`.
 
 The transaction also follows the `WorkOptions` that the engine gives to `begin`:
 
 - **Read-only.** A `GET` or a `HEAD` route is read-only by default. Its stores refuse each write, the same as a database refuses an `INSERT` in a read-only transaction. A handler that writes by mistake gives `500`, so a test finds the mistake.
 - **Time limit.** The engine gives the time that is left until the deadline of the request, or a shorter `timeout` of the route. After that time, the stores refuse each call with `DeadlineExceeded`, and the commit fails. A slow request does not keep a transaction open after the client stopped waiting.
-- **Isolation.** The default is `repeatableRead`: each read sees the rows at `begin`. A route can choose an other level, for example `Route.of(…, work: const WorkOptions(isolation: Isolation.serializable))`:
+- **Isolation.** The default is `repeatableRead`: each read sees the rows at `begin`. A route can choose another level, for example `Route.of(…, work: const WorkOptions(isolation: Isolation.serializable))`:
 
   | Level | The reads see | The commit is refused with `concurrent_update` when |
   |---|---|---|
-  | `readCommitted` | Each commit before the read | An other commit changed a written row after the last read |
-  | `repeatableRead` | The rows at `begin` | An other commit changed a written row after `begin` |
-  | `serializable` | The rows at `begin` | The same, or the transaction wrote and an other commit changed a row that it read. A search reads the whole table |
+  | `readCommitted` | Each commit before the read | Another commit changed a written row after the last read |
+  | `repeatableRead` | The rows at `begin` | Another commit changed a written row after `begin` |
+  | `serializable` | The rows at `begin` | The same, or the transaction wrote and another commit changed a row that it read. A search reads the whole table |
 
   The engine runs a refused request again, so the client sees one response. [`test/memory_database_test.dart`](shop_service/test/memory_database_test.dart) shows the read that each level allows and the commit that it refuses.
 
@@ -733,7 +733,7 @@ This is not the same as removing a version from the `VersionPolicy` of the app. 
 
 The shop runs in memory by default. If `DATABASE_URL` has a value, the shop uses that Postgres database. The shop
 does not change the database: apply the files of [`shop_service/migrations`](shop_service/migrations) with Flyway, or
-with an other migration tool, before the first start. On a dev database, also apply
+with another migration tool, before the first start. On a dev database, also apply
 [`shop_service/dev_data`](shop_service/dev_data), which adds the seed data.
 
 If you have Docker or Podman, [`compose.yaml`](compose.yaml) starts Postgres and applies both folders with Flyway:

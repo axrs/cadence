@@ -23,7 +23,7 @@ import 'product_store.dart';
 /// - If there is no product, the reply is `404`. A draft is found, so the shop can delete a draft.
 /// - If the product is discontinued, the reply is `410`.
 /// - `ensureAuthorizedFor` gives `403` with `Forbidden` if the role does not permit the change. See `ensureCanChange`.
-/// - If an other request changed the product after `load`, the store gives `412`.
+/// - If another request changed the product after `load`, the store gives `412`.
 /// - Else the reply is `204`.
 final class DeleteProductHandler extends ResourceHandler<IncomingDeleteProduct, Product> {
   /// Makes the handler with the store of the products.

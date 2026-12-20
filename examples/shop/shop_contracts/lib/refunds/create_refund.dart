@@ -57,7 +57,7 @@ enum RefundReason {
   /// The customer paid two times.
   duplicateCharge,
 
-  /// An other reason. The body must have a `note`.
+  /// Another reason. The body must have a `note`.
   other,
 }
 

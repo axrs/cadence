@@ -59,7 +59,7 @@ void main() {
       expect(database.read<int>('tasks', 'a'), isNull);
     });
 
-    test('a commit after an other commit to the same row gives Conflict, and changes nothing', () async {
+    test('a commit after another commit to the same row gives Conflict, and changes nothing', () async {
       final first = database.begin()..write('tasks', 'a', 1);
       final second = database.begin()..write('tasks', 'a', 2);
       expect(await first.commit(), isPass());

@@ -71,7 +71,7 @@ final class SearchHandler extends ActionHandler<int> {
 - `isOn(flag)` gives the value of a `bool` flag.
 - `variant(flag)` gives the value of a flag of any type.
 - A text from the source becomes the type of the fallback: `on`, `true`, `yes` and `1` are on, and `25` is an `int`.
-- A value of an other type gives the fallback.
+- A value of another type gives the fallback.
 
 Each evaluation is the note `flag` in the trace, with the name, the value, and `fallback: true` if the source did
 not give the value.

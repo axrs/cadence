@@ -27,7 +27,7 @@ abstract interface class TodoTables {
 /// The committed rows of the to-do service, in memory.
 ///
 /// Each request reads and writes in a [TodoTransaction]. The database keeps a stamp for each row. A commit adds one
-/// to the stamp of each row that it writes. Thus a commit finds a row that an other transaction changed after the
+/// to the stamp of each row that it writes. Thus a commit finds a row that another transaction changed after the
 /// begin, and gives `Conflict(reason: 'concurrent_update')`. The engine then runs the request again.
 final class TodoDatabase implements TodoTables {
   /// Makes an empty database. The stores use [now] for the times of the outbox.
@@ -69,7 +69,7 @@ final class TodoDatabase implements TodoTables {
     _stamps[(table, key)] = ++_lastStamp;
   }
 
-  /// Applies the writes of [transaction], or gives `Conflict` if an other commit changed one of the same rows. The
+  /// Applies the writes of [transaction], or gives `Conflict` if another commit changed one of the same rows. The
   /// method does not await, so no other commit can run between the check and the change.
   Checked<void> _commit(TodoTransaction transaction) {
     final changed = transaction._changed;
@@ -119,7 +119,7 @@ final class TodoTransaction implements TodoTables {
     _changed.add((table, key));
   }
 
-  /// Applies the writes to the database. If an other commit changed one of the same rows, gives `Fail` with
+  /// Applies the writes to the database. If another commit changed one of the same rows, gives `Fail` with
   /// `Conflict`, and the database does not change.
   Future<Checked<void>> commit() async => _database._commit(this);
 

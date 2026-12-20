@@ -162,7 +162,7 @@ final class IncomingCreateProduct {
   );
 }
 
-/// An other product already has the SKU.
+/// Another product already has the SKU.
 @IssueCode('shop.sku_taken', status: 409)
 final class SkuTaken extends DomainIssue with _$SkuTakenIssue {
   /// Makes the kind for the [sku].

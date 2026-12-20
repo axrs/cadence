@@ -83,7 +83,7 @@ stops with 78. Give the response an example, or give the rule examples.
 ```dart
 final mock = mockApp(MockServer.build().valueOrNull!, seed: 1).valueOrNull!;
 
-test('the mock gives the first example, and Prefer chooses an other response', () async {
+test('the mock gives the first example, and Prefer chooses another response', () async {
   expect(await send(mock, MkRequest.get('/notes/nte_9')), hasData({'id': 'nte_1', 'text': 'Buy milk'}));
 
   final long = MkRequest.get('/notes/nte_9').header('prefer', 'example=long');

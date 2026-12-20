@@ -158,7 +158,7 @@ void runCreateProductSuite(String name, Future<ShopUnderTest> Function() build) 
       expect(noKey, allOf(hasStatus(409), hasIssue(code: 'shop.sku_taken', pointer: '/body/sku')));
     });
 
-    test('the same key with an other body gives 422, and writes nothing', () async {
+    test('the same key with another body gives 422, and writes nothing', () async {
       const key = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
       expect(await create(_body(), key: key), hasStatus(201));
       final reused = await create(_body(name: 'White mug'), key: key);

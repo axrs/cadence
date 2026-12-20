@@ -26,7 +26,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test('SqliteNoteStore finds the note of dev_data, and gives null for an other id', () async {
+  test('SqliteNoteStore finds the note of dev_data, and gives null for another id', () async {
     final store = SqliteNoteStore.unbound(database);
     final found = (await store.findById('nte_1')).valueOrNull;
     expect((found?.title, found?.text), ('Welcome', 'This note comes from dev_data.'));

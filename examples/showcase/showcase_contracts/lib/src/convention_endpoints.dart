@@ -33,7 +33,7 @@ const colourContract = Contract<String>(name: 'OutgoingColour', schema: TextRule
 
 /// `POST /conventions/orders`: an order that a client can send again with the same `Idempotency-Key`.
 ///
-/// The second request gets the stored response. The same key with an other body gives `422`. A request with no key
+/// The second request gets the stored response. The same key with another body gives `422`. A request with no key
 /// gives `400`. The caller must sign in.
 const postOrder = Endpoint<IncomingNote>.post(
   '/conventions/orders',
