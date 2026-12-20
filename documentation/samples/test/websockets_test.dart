@@ -1,3 +1,5 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_doc_samples/guides/websockets.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
@@ -18,6 +20,32 @@ void main() {
     expect(socket.errors.single['status'], 422);
   });
   // #enddocregion test
+
+  test('a message after the end of the session is 401', () async {
+    final store = InMemorySessionStore();
+    final sessions = Sessions(store: store);
+    final started = (await sessions.start('ada')).valueOrNull!;
+    final app = App.build<Object?, Object?>(
+      routes: [Route.of(openChat, (deps) => SessionChatHandler(store))],
+      root: null,
+      work: const UnitOfWork.none(reason: 'a test'),
+      authenticator: SessionAuthenticator<Object?>(cookie: sessions.cookie, store: store),
+      sockets: Sockets(store: InMemoryConnectionStore(), sender: LocalSockets()),
+    ).valueOrNull!;
+    final socket = await MkSocket.open(
+      app,
+      '/rooms/lobby/chat',
+      headers: {'cookie': '${sessions.cookie.fullName}=${started.id}'},
+    );
+    await socket.send({'text': 'hello'});
+    expect(socket.messages, [
+      {'text': 'hello'},
+    ]);
+
+    expect(await store.delete(started.session.hash), isPass());
+    await socket.send({'text': 'hello'});
+    expect(socket.errors.single['status'], 401);
+  });
 
   test('an anonymous open is 401', () async {
     final socket = await MkSocket.open(buildChatApp().valueOrNull!, '/rooms/lobby/chat');

@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: keep the time of the authentication in the connection of a socket
 - fix: add a limit for the open sockets of a server
 - fix: limit the time of each message of a socket to the request timeout
 - fix: use the work options and the retry policy for the messages of a socket

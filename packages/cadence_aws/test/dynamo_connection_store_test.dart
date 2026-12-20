@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
@@ -8,7 +10,54 @@ import 'package:test/test.dart';
 
 import 'support/aws_emulator.dart';
 
+/// Starts a server that keeps the item of the last `PutItem`, and gives it for `GetItem`. Gives its client.
+Future<DynamoDbClient> _oneItemDynamo() async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  addTearDown(() => server.close(force: true));
+  final kept = <Object?>[];
+  server.listen((request) async {
+    final input = jsonDecode(await utf8.decodeStream(request)) as Map<String, Object?>;
+    if (input['Item'] case final item?) kept.add(item);
+    request.response
+      ..headers.contentType = ContentType('application', 'x-amz-json-1.0')
+      ..write(jsonEncode({'Item': ?(input.containsKey('Key') ? kept.last : null)}));
+    await request.response.close();
+  });
+  return DynamoDbClient(
+    signer: const SigV4(
+      AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'local'),
+      region: 'us-east-1',
+      service: 'dynamodb',
+    ),
+    endpoint: Uri.parse('http://127.0.0.1:${server.port}/'),
+  );
+}
+
 void main() {
+  test('keeps the time of the authentication, and no claims', () async {
+    final store = DynamoConnectionStore(client: await _oneItemDynamo());
+    addTearDown(store.client.close);
+    final at = DateTime.utc(2026, 12, 15, 8);
+    for (final authenticatedAt in [at, null]) {
+      final connection = SocketConnection.of(
+        const ConnectionId('c1'),
+        endpoint: 'Chat',
+        openedAt: DateTime.utc(2026, 12, 15, 9, 30),
+        identity: Identity(
+          subject: 'ada',
+          issuer: 'test',
+          kind: .user,
+          authenticatedAt: authenticatedAt,
+          claims: const {'email': 'ada@example.com'},
+        ),
+      );
+      expect(await store.put(connection), isPass());
+      final identity = (await store.find(connection.id)).valueOrNull!.identity!;
+      expect((identity.subject, identity.authenticatedAt), ('ada', authenticatedAt));
+      expect(identity.claims, isEmpty);
+    }
+  });
+
   group('DynamoConnectionStore', skip: noEmulator, () {
     useEmulator();
     late DynamoDbClient client;

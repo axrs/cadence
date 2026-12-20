@@ -110,6 +110,45 @@ The open checks the caller one time. A socket can stay open for hours, so `acces
 `onMessage`. It sees the message, the identity of the open and
 the data of the connection. A `Fail` from `access` gets an `error` message, and the socket stays open.
 
+The engine does not authenticate the caller again. A session that ended, or a token that expired, does not close an open
+socket. The identity of a message has the subject, the issuer, the kind, the scopes, the tenant and the time of the
+authentication of the open. It has no claims and no resolved user. If a message needs one, keep it in the data of
+`onOpen`. To refuse the messages after the end of a session, keep the hash of the session, and find the session in
+`access`:
+
+<!-- sample: ../samples/lib/guides/websockets.dart#session -->
+```dart
+/// Refuses each message after the session of the open ended, for example after a sign-out on another device.
+final class SessionChatHandler extends SocketHandler<String, ChatLine, ChatLine> {
+  /// Makes the handler with the store of the sessions.
+  const SessionChatHandler(this.sessions);
+
+  /// The store of the sessions.
+  final SessionStore sessions;
+
+  @override
+  Future<Checked<Map<String, Object?>>> onOpen(String incoming, RequestContext ctx) async =>
+      Pass({'room': incoming, 'session': ctx.identity?.sessionHash});
+
+  @override
+  Future<Checked<void>> access(ChatLine message, SocketContext ctx) async {
+    final hash = SessionHash('${ctx.data['session']}');
+    return (await sessions.find(hash, now: ctx.clock.now())).andThen(
+      (session) => session == null ? Fail(Issues.single(const AuthenticationRequired())) : Checked.ok,
+    );
+  }
+
+  @override
+  Future<Checked<void>> onMessage(ChatLine message, SocketContext ctx) async {
+    ctx.effects.send(chatLines, ctx.connectionId, message);
+    return Checked.ok;
+  }
+}
+```
+
+A message does not move the idle end of the session. If it must, call `sessions.touch` in place of `sessions.find`:
+it gives `false` for a session that ended.
+
 A message that the engine refuses gets an `error` message, with the same problem document as a response:
 
 ```json

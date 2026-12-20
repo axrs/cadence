@@ -57,7 +57,10 @@ final class SocketContext {
   /// The id of the connection. Give it to `effects.send` to answer the client.
   ConnectionId get connectionId => connection.id;
 
-  /// The identity of the open, or `null` for an anonymous connection.
+  /// The identity of the open, or `null` for an anonymous connection. It has no claims and no resolved user.
+  ///
+  /// The engine does not check it again. A session or a token that ended after the open does not close the socket. If
+  /// that is important, check it in `SocketHandler.access`.
   Identity? get identity => connection.identity;
 
   /// The Data that `onOpen` gave.

@@ -26,6 +26,7 @@ final class SocketConnection {
     this.kind,
     this.scopes = const {},
     this.tenant,
+    this.authenticatedAt,
     this.data = const {},
   });
 
@@ -45,6 +46,7 @@ final class SocketConnection {
     kind: identity?.kind,
     scopes: identity?.scopes ?? const {},
     tenant: identity?.tenant,
+    authenticatedAt: identity?.authenticatedAt,
     data: data,
   );
 
@@ -72,10 +74,16 @@ final class SocketConnection {
   /// The tenant of the identity of the open, or `null`.
   final String? tenant;
 
+  /// The time of the authentication of the identity of the open, or `null`.
+  final DateTime? authenticatedAt;
+
   /// The Data that the handler gave at the open. The engine does not change it.
   final Map<String, Object?> data;
 
-  /// The identity of the open, or `null` for an anonymous open. It has no resolved user.
+  /// The identity of the open, or `null` for an anonymous open.
+  ///
+  /// It has no claims and no resolved user, because a store can keep the connection in a database. If a message needs a
+  /// claim, give it in the [data] at the open.
   Identity? get identity => switch ((subject, issuer, kind)) {
     (final subject?, final issuer?, final kind?) => Identity(
       subject: subject,
@@ -83,6 +91,7 @@ final class SocketConnection {
       kind: kind,
       scopes: scopes,
       tenant: tenant,
+      authenticatedAt: authenticatedAt,
     ),
     _ => null,
   };

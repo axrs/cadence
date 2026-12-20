@@ -2,6 +2,7 @@
 library;
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// One line of a chat.
@@ -71,6 +72,35 @@ final class ChatHandler extends SocketHandler<String, ChatLine, ChatLine> {
   }
 }
 // #enddocregion handler
+
+// #docregion session
+/// Refuses each message after the session of the open ended, for example after a sign-out on another device.
+final class SessionChatHandler extends SocketHandler<String, ChatLine, ChatLine> {
+  /// Makes the handler with the store of the sessions.
+  const SessionChatHandler(this.sessions);
+
+  /// The store of the sessions.
+  final SessionStore sessions;
+
+  @override
+  Future<Checked<Map<String, Object?>>> onOpen(String incoming, RequestContext ctx) async =>
+      Pass({'room': incoming, 'session': ctx.identity?.sessionHash});
+
+  @override
+  Future<Checked<void>> access(ChatLine message, SocketContext ctx) async {
+    final hash = SessionHash('${ctx.data['session']}');
+    return (await sessions.find(hash, now: ctx.clock.now())).andThen(
+      (session) => session == null ? Fail(Issues.single(const AuthenticationRequired())) : Checked.ok,
+    );
+  }
+
+  @override
+  Future<Checked<void>> onMessage(ChatLine message, SocketContext ctx) async {
+    ctx.effects.send(chatLines, ctx.connectionId, message);
+    return Checked.ok;
+  }
+}
+// #enddocregion session
 
 /// Gives the subject `ada` for `Bearer tok_ada`, and `bob` with the scope `staff` for `Bearer tok_bob`.
 final class ChatAuthenticator implements Authenticator<Object?> {

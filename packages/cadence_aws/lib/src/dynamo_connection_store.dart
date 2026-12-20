@@ -80,6 +80,7 @@ final class DynamoConnectionStore implements ConnectionStore {
     'kind': ?connection.kind?.name,
     'scopes': connection.scopes.toList()..sort(),
     'tenant': ?connection.tenant,
+    'authenticated_at': ?connection.authenticatedAt?.millisecondsSinceEpoch,
   };
 
   static SocketConnection _connectionOf(Map<String, Object?> item) {
@@ -93,6 +94,10 @@ final class DynamoConnectionStore implements ConnectionStore {
       kind: _kindOf(identity['kind']),
       scopes: {...(identity['scopes'] as List? ?? const []).cast<String>()},
       tenant: identity['tenant'] as String?,
+      authenticatedAt: switch (identity['authenticated_at']) {
+        final int millis => .fromMillisecondsSinceEpoch(millis, isUtc: true),
+        _ => null,
+      },
       data: (jsonDecode(textOf('data', item) ?? '{}') as Map).cast(),
     );
   }
