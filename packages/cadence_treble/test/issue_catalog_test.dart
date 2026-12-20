@@ -21,6 +21,23 @@ final class SkuTaken extends DomainIssue {
   Map<String, Object?> get params => {'sku': sku};
 }
 
+/// A domain kind with no params.
+final class Frozen extends DomainIssue {
+  const Frozen();
+
+  static const info = IssueInfo<Frozen>('shop.frozen', status: 423, fromParams: fromParams);
+
+  static Checked<Frozen> fromParams(Map<String, Object?> params) => const Pass(Frozen());
+
+  @override
+  IssueInfo<Frozen> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => const {};
+}
+
+Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
+
 /// One sample of each public kind of cadence, and `cadence.internal`.
 final _samples = <IssueKind>[
   const Malformed('json', offset: 12),
@@ -156,6 +173,32 @@ void main() {
 
     test('keeps the decoder of an info with no fromParams', () {
       expect(shop.kindOf('cadence.required', const {}, status: 422), isA<Required>());
+    });
+  });
+
+  group('the catalog of an endpoint', () {
+    const endpoint = Endpoint<Object?>.get(
+      '/products',
+      name: 'ListProducts',
+      incoming: RequestContract<Object?>(name: 'IncomingListProducts', read: _readNothing),
+      authentication: .none,
+      responses: {
+        400: ResponseSpec.problem(issues: {SkuTaken.info}),
+      },
+      issues: {Frozen.info},
+    );
+
+    test('has the kinds of the endpoint and of its problem responses', () {
+      final declared = catalog.forEndpoint(endpoint);
+      expect(declared.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 400), isA<SkuTaken>());
+      expect(declared.kindOf('shop.frozen', const {}, status: 423), isA<Frozen>());
+      expect(declared.kindOf('cadence.required', const {}, status: 422), isA<Required>());
+    });
+
+    test('keeps the kinds of the client before the kinds of the endpoint', () {
+      const own = IssueInfo<Frozen>('shop.sku_taken', status: 409, fromParams: Frozen.fromParams);
+      final declared = catalog.withDomain([own]).forEndpoint(endpoint);
+      expect(declared.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 400), isA<Frozen>());
     });
   });
 

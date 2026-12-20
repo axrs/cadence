@@ -10,12 +10,16 @@ typedef KindDecoder = IssueKind? Function(Map<String, Object?> params);
 
 /// Changes the code and the params of each issue in a problem back into a typed kind.
 ///
-/// [IssueCatalog.standard] knows each public kind of cadence. Add the kinds of a domain with [withDomain]:
+/// [IssueCatalog.standard] knows each public kind of cadence. A call also knows the kinds that its endpoint declares,
+/// in `Endpoint.issues` and in `ResponseSpec.problem`. Add each other kind with [withDomain], for example a kind that
+/// an interceptor of the server gives to many endpoints:
 ///
 /// ```dart
-/// final shopIssues = IssueCatalog.standard().withDomain([SkuTaken.info, UnknownSupplier.info]);
+/// final shopIssues = IssueCatalog.standard().withDomain([ClientUpgradeRequired.info]);
 /// final client = CadenceClient(api: api, issues: shopIssues);
 /// ```
+///
+/// A kind needs `IssueInfo.fromParams`. The generator writes it for a class with `@IssueCode`.
 ///
 /// A code that the catalog does not know, or params that are not correct for the kind, give an [UnknownIssue].
 /// This is not an error: a newer server can add codes.
@@ -25,7 +29,7 @@ typedef KindDecoder = IssueKind? Function(Map<String, Object?> params);
 final class IssueCatalog {
   const IssueCatalog._(this._decoders, this.namespace);
 
-  /// The catalog with no kinds. Each issue becomes an [UnknownIssue].
+  /// The catalog with no kinds. A call then knows only the kinds that its endpoint declares.
   const IssueCatalog.empty() : _decoders = const {}, namespace = Problem.defaultNamespace;
 
   /// The catalog with each public kind of cadence, and `cadence.internal`, with the codes in the [namespace] of the
@@ -60,6 +64,18 @@ final class IssueCatalog {
     }),
     namespace,
   );
+
+  /// Gives a catalog that also has each kind that the [endpoint] declares. The kinds of this catalog come first.
+  ///
+  /// The kinds are those of `Endpoint.issues` and of each `ResponseSpec.problem`. The client calls this method for each
+  /// problem, so a client does not give the kinds of its endpoints again.
+  IssueCatalog forEndpoint(Endpoint<Object?> endpoint) {
+    final declared = withDomain([
+      ...endpoint.issues,
+      for (final response in endpoint.responses.values) ...response.issues,
+    ]);
+    return ._(Map.unmodifiable({...declared._decoders, ..._decoders}), namespace);
+  }
 
   /// Gives the kind of the [code] with the [params], for a response with the [status].
   ///

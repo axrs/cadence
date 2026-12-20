@@ -281,14 +281,16 @@ extension EndpointClient<I> on Endpoint<I> {
   }
 
   /// Gives the problem of the [response] with a status of 400 or more, from its [data].
-  static ProblemResponse _problemOf(
+  ///
+  /// The catalog of the [client] and the issues that the endpoint declares give the kinds.
+  ProblemResponse _problemOf(
     CadenceClient client,
     treble.Response response, {
     required ResponseMeta meta,
     required Object? data,
   }) {
     final status = response.status;
-    final issues = issuesOfProblem(status, data, catalog: client.issues);
+    final issues = issuesOfProblem(status, data, catalog: client.issues.forEndpoint(this));
     return ProblemResponse(
       status,
       meta,
