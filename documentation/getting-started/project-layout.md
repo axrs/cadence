@@ -79,7 +79,7 @@ final class MyNotesDeps {
 ```
 
 Each handler gets only what its route factory takes from the dependencies. There is no service locator. When you
-add a handler, add its route to `serviceRoutes`:
+add a handler, add its route to `serviceRoutes`. [Add an endpoint](add-an-endpoint.md) shows each step:
 
 <!-- template: my_notes_service/lib/routes.dart -->
 ```dart
@@ -108,7 +108,7 @@ roots:
   app. It does no I/O, so the commands work without a database.
 - `roots.dev` makes the root of `cadence dev`, with data to try.
 
-The [reference](../reference/README.md) gives the other keys, for example `auth` and `jobs`.
+The [reference](../reference/cadence-yaml.md) gives the other keys, for example `auth` and `config`.
 
 ## The test fixture
 
@@ -242,8 +242,8 @@ docker compose up -d
 DATABASE_URL='postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable' cadence dev
 ```
 
-`docker compose down` stops the database. With no container runtime, use any Postgres, and apply the two folders
-with the [Flyway command line](https://flywaydb.org): `flyway migrate -locations=filesystem:migrations,filesystem:dev_data`
+`docker compose down` stops the database. With no container runtime, use any Postgres, and apply the two folders with
+the [Flyway command line](https://flywaydb.org): `flyway migrate -locations=filesystem:migrations,filesystem:dev_data`
 in `my_notes_service`, with the URL, the user and the password of the database.
 
 In production, apply `migrations` with Flyway before the new version of the service starts, and do not apply
