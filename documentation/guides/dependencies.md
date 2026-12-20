@@ -5,11 +5,10 @@ server, the tests and the `cadence` command.
 
 ## When to use it
 
-Every service has dependencies: a store, a clock, a client of another service. cadence has no service locator and
-no container. The app chooses one value, `D`, that holds them,
-and gives it to the factory of each route. The [architecture](../concepts/architecture.md#dependencies-r-and-d)
-explains `R` and `D`; this page is the task: how to make the root, where the configuration comes from, and how the
-roots differ for each runtime.
+Every service has dependencies: a store, a clock, a client of another service. cadence has no service locator and no
+container. The app chooses one value, `D`, that holds them, and gives it to the factory of each route. The
+[architecture](../concepts/architecture.md#dependencies-r-and-d) explains `R` and `D`; this page is the task: how to
+make the root, where the configuration comes from, and how the roots differ for each runtime.
 
 ## Setup
 

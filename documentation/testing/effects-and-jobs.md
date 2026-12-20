@@ -13,8 +13,8 @@ the deliveries of a webhook provider.
 | A job, its retries and its schedule | `MkJobs`, `isJob`, `JobProbe` and `expectJobContracts` |
 | A webhook endpoint | `MkWebhook` and `expectWebhookConvention` |
 
-A handler records effects. It does not call other systems. Thus a test
-of a handler checks the records, and a test of the delivery checks the system that got them.
+A handler records effects. It does not call other systems. Thus a test of a handler checks the records, and a test of
+the delivery checks the system that got them.
 
 ## Setup
 
@@ -95,8 +95,9 @@ final class PostNoteHandler extends ActionHandler<Note> {
 const inboxRoutes = <Route<Object?, InboxDeps>>[Route<Note, InboxDeps>.of(postNote, PostNoteHandler.new)];
 ```
 
-`MkApp(effects: EffectHandling(registry: ))` with an outbox route gets a `FakeOutboxStore` and a `FakeUnitOfWork` if you do not give them. The store removes the records of a work that does not commit, as a real rollback does, so a test with `failNextCommit` sees no record.
-Give the store yourself to read it in the test:
+`MkApp(effects: EffectHandling(registry: …))` with an outbox route gets a `FakeOutboxStore` and a `FakeUnitOfWork` if
+you do not give them. The store removes the records of a work that does not commit, as a real rollback does, so a
+test with `failNextCommit` sees no record. Give the store yourself to read it in the test:
 
 <!-- sample: ../samples/test/testing_effects_test.dart#effects -->
 ```dart
@@ -179,8 +180,8 @@ relay when the database fails.
 
 ## Jobs
 
-`MkApp(jobs: Jobs(registry: ))` gets a `FakeJobStore` and a `FakeOutboxStore`. The [guide to jobs](../guides/jobs.md#tests) has a
-complete test.
+`MkApp(jobs: Jobs(registry: …))` gets a `FakeJobStore` and a `FakeOutboxStore`. The
+[guide to jobs](../guides/jobs.md#tests) has a complete test.
 
 | Helper | What it does |
 |---|---|

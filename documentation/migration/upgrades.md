@@ -18,9 +18,8 @@ The cadence packages follow [semver](https://semver.org), one version for each p
 | A new feature | A minor version |
 | A change that is not compatible | A major version |
 
-Read the changelog of each package for each version between
-your version and the new version. Each package has a `CHANGELOG.md`, with one line for each change that a user can
-see.
+Read the changelog of each package for each version between your version and the new version. Each package has a
+`CHANGELOG.md`, with one line for each change that a user can see.
 
 ## Steps
 

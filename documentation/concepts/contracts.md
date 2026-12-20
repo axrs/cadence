@@ -165,8 +165,8 @@ The reader examines every part before `build`. A request with a bad id, a bad fl
 with the three issues: `/path/noteId`, `/query/notify` and `/body/text`.
 
 `BodyRule` tells whether the request can have a body: `none` (the default: a body is an `UnknownField`),
-`optional` or `required`. `r.page` and `r.filters` read the standard query of a list; see the
-[conventions](../guides/README.md).
+`optional` or `required`. `r.page` and `r.filters` read the standard query of a list: see
+[Pagination, filters and sorts](../guides/pagination.md).
 
 ## A PATCH request
 
@@ -354,6 +354,6 @@ a new optional field, writes the file again. A breaking change, such as a remove
 
 ## Where to use it
 
-- The guides to the conventions read pages and filters with `r.page` and `r.filters`.
+- The guide to [pagination](../guides/pagination.md) reads pages and filters with `r.page` and `r.filters`.
 - The [clients](../clients/README.md) section uses the same contracts in a Dart client.
 - The [testing](../testing/README.md) section has the contract snapshots.

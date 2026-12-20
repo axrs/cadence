@@ -2,6 +2,9 @@
 
 Start work that takes minutes, answer at once, and let the client read the status until the work ends.
 
+For a complete service that you can run, see the recipe
+[An export as a long-running operation](../cookbook/export-operation.md).
+
 ## When to use it
 
 | Task | Use |

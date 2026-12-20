@@ -254,9 +254,9 @@ Checked<SimpleApp<ShopDeps>> buildShopApp(
 `SimpleApp<ShopDeps>` is an app that gives the same `ShopDeps` to each request. `App.build` finds the type from the
 `root` and the `routes`, so you do not write it in a function with a return type. In a local variable with no type,
 for example `final app = App.build(...)` in a test, write the types: `App.build<ShopDeps, ShopDeps>(...)`. Else the
-`strict-inference` of the analysis gives a warning, and Dart can find the wrong type of the dependencies. The products are in memory, so there is no transaction yet:
-`UnitOfWork.none` says so. Without a `work`, the build gives a warning, so that an app with a database does not run
-with no transaction by mistake. [Step 4](step-04.md) adds the transaction.
+`strict-inference` of the analysis gives a warning, and Dart can find the wrong type of the dependencies. The products
+are in memory, so there is no transaction yet: `UnitOfWork.none` says so. Without a `work`, the build gives a warning,
+so that an app with a database does not run with no transaction by mistake. [Step 4](step-04.md) adds the transaction.
 
 The roots make the dependencies for the commands and for `cadence dev`:
 

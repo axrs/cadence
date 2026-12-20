@@ -5,9 +5,9 @@ contract snapshots prove it.
 
 ## When to use it
 
-Use this page when a service has hand-written `Contract` and `RequestContract` values, and you want
-`build_runner` to write them. You do not have to move: a hand-written contract is also correct. The lint `prefer_generated_contracts` shows each hand-written
-contract as info.
+Use this page when a service has hand-written `Contract` and `RequestContract` values, and you want `build_runner` to
+write them. You do not have to move: a hand-written contract is also correct. The lint `prefer_generated_contracts`
+shows each hand-written contract as info.
 
 Some contracts stay hand-written. [Generated contracts](../guides/generated-contracts.md#limits) lists them.
 

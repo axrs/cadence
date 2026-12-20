@@ -118,11 +118,11 @@ final class NoteLocked extends DomainIssue {
 }
 ```
 
-Give the code a prefix of the app, such as `notes.`: the codes that start with `cadence.` are the kinds of
-cadence. The kind goes in the contracts package, and the endpoint lists it in
-`issues:`, so a client can read the code and the params. For a [Dart client](../clients/dart-client.md#handle-the-issues-of-your-domain)
-that gets the kind itself back, mark the class with `@IssueCode`, and the generator writes the `info`. To give it a message, extend `EnglishIssueMessages`.
-Without a message, the kind gets the title of its status.
+Give the code a prefix of the app, such as `notes.`: the codes that start with `cadence.` are the kinds of cadence.
+The kind goes in the contracts package, and the endpoint lists it in `issues:`, so a client can read the code and the
+params. For a [Dart client](../clients/dart-client.md#handle-the-issues-of-your-domain) that gets the kind itself
+back, mark the class with `@IssueCode`, and the generator writes the `info`. To give it a message, extend
+`EnglishIssueMessages`. Without a message, the kind gets the title of its status.
 
 ## The status
 
@@ -171,17 +171,17 @@ For the two issues of `checkEdit`, the document is:
 }
 ```
 
-The media type is `application/problem+json`, or `application/problem+cbor` if the app has the codec of
-`cadence_cbor` and the client asks for CBOR. The message comes from
-the `IssueMessages` of the language of the client. The code, the pointer and the params do not change with the
-language, so a client reads those.
+The media type is `application/problem+json`, or `application/problem+cbor` if the app has the codec of `cadence_cbor`
+and the client asks for CBOR. The message comes from the `IssueMessages` of the language of the client. The code, the
+pointer and the params do not change with the language, so a client reads those.
 
 ### The namespace of the codes
 
 The codes of the framework start with `cadence.`. Give `App.build` a `namespace`, and the problems have that name in
 place of `cadence`: with `namespace: 'notes'`, the client gets `notes.too_small`. The codes of your domain kinds do
-not change. Put the same value in the key `namespace` of `cadence.yaml`. The build fails for a namespace that is not a
-lowercase name, and for a code of the framework that the namespace makes the same as the code of a domain kind.
+not change. The `cadence` command reads the namespace from the app, so `cadence.yaml` does not need it. The build
+fails for a namespace that is not a lowercase name, and for a code of the framework that the namespace makes the same
+as the code of a domain kind.
 
 ## Visibility
 

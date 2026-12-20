@@ -3,6 +3,9 @@
 Send a read that is too large for one page as a stream of items, and move a longer read to an export job. A
 browser can read the same stream as Server-Sent Events.
 
+For a complete service that you can run, see the recipe
+[A scheduled export to download](../cookbook/scheduled-export.md).
+
 ## When to use it
 
 | The read | Use |
@@ -291,7 +294,7 @@ skips the bytes between the parts.
 
 | Runtime | Behaviour |
 |---|---|
-| shelf and dart_frog | Chunked transfer: a true stream |
+| shelf, relic, dart_frog and `cadence_server` | Chunked transfer: a true stream |
 | AWS Lambda with response streaming | A true stream, up to the limit of Lambda |
 | AWS Lambda, buffered | The adapter keeps the whole body. Over the payload limit, the response is 413 `cadence.response_too_large` before any byte |
 
@@ -432,6 +435,7 @@ test('a range after the end gives 416', () async {
 
 - A stream has no `ETag` and no `Content-Length`, because the headers go before the items. Thus it has no range.
 - A list of ranges has 16 ranges at most. A body with a `Content-Encoding` gets one range only.
-- A deadline that ends a long stream with a cursor to continue (`StreamPolicy.maxDuration`) is planned, not built.
-- `MkResponse` does not read a CBOR sequence yet.
+- No setting ends a long stream after a time and gives a cursor to continue. For that, give the list as
+  [pages](pagination.md).
+- `MkResponse` does not read a CBOR sequence.
 - The server does not choose a `retry:` time. An item gives it with `SseEvent.retry`.

@@ -10,13 +10,12 @@ routes on a private port.
 | A server on a machine, a VM or a container | `serveShelf` |
 | A running server in a test, or a process that does more than serve | `startShelf`, which gives the `CadenceShelfServer` |
 | The app inside a shelf app that you have | `toShelf(app)`, a shelf `Handler` |
-| AWS Lambda | [cadence_lambda](../../packages/cadence_lambda/README.md) |
+| AWS Lambda | [Running on AWS Lambda](lambda.md) |
 
 ## Setup
 
-```sh
-dart pub add cadence_shelf
-```
+`cadence create` makes a project on shelf. In another project,
+[add the package](../getting-started/installation.md#add-a-package-of-cadence) `cadence_shelf`.
 
 The `main` of the server builds the app and serves it until the platform stops the process:
 
@@ -38,10 +37,6 @@ standard error and stops the process with the exit code 78, before the port open
 makes a project with this `main`.
 
 ## Options
-
-The three adapters of `dart:io` (`cadence_shelf`, `cadence_relic` and `cadence_server`) export the same names: all
-of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `AfterResponseQueue`, `JobWorkers`,
-`RelayOptions` and `RelayWorker` of `cadence`. Thus a `main` imports one adapter only.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -145,8 +140,9 @@ test('the proxy that you trust decides the address of the client', () {
 });
 ```
 
-For the behaviour of each request, test the app with `MkApp`, with no server. See [testing handlers](../testing/handlers.md).
-`runAdapterConformance` checks an adapter of your own. See [conformance](../testing/conformance.md).
+For the behaviour of each request, test the app with `MkApp`, with no server. See
+[testing handlers](../testing/handlers.md). `runAdapterConformance` checks an adapter of your own. See
+[conformance](../testing/conformance.md).
 
 ## Limits
 

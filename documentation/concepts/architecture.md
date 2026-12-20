@@ -12,8 +12,9 @@ A cadence service has three layers:
    of the imports fails if a `*_contracts` package depends on another cadence package at runtime.
 2. **The app.** The routes, the handlers and the settings, built by `App.build`. The app takes a `RawRequest` and
    gives a `RawResponse`. It does not know which server or platform sent the request.
-3. **An adapter.** It turns the request of a platform into a `RawRequest`, calls the app, and turns the
-   `RawResponse` back. There is an adapter for shelf, for AWS Lambda, for dart_frog and for relic.
+3. **An adapter.** It turns the request of a platform into a `RawRequest`, calls the app, and turns the `RawResponse`
+   back. There is an adapter for shelf, AWS Lambda, dart_frog and relic, and `cadence_server` serves an app with no
+   web framework.
 
 The handlers do not change from one runtime to another. Only the adapter changes.
 
@@ -28,7 +29,8 @@ The handlers do not change from one runtime to another. Only the adapter changes
 | `cadence_lambda` | The AWS Lambda runtime: the Runtime API client and the invocation loop | `cadence`, `dart:io` |
 | `cadence_dart_frog` | Serve an app from a dart_frog project | `cadence_shelf`, `dart_frog` |
 | `cadence_relic` | Serve an app with the relic web server | `cadence`, `relic` |
-| `cadence_test` | `Mk*` and `Fake*` test tools, matchers and conformance suites | `cadence` and the adapters |
+| `cadence_server` | Serve an app with `dart:io` only, in one process for each processor | `cadence_io` |
+| `cadence_test` | `Mk*` and `Fake*` test tools, matchers and conformance suites | `cadence`, `cadence_auth`, `cadence_io`, `cadence_uploads`, `cadence_webhooks` |
 | `cadence_cli` | The `cadence` command | — |
 
 Optional packages add one feature each, and the core does not depend on them:
@@ -37,11 +39,13 @@ Optional packages add one feature each, and the core does not depend on them:
 |---|---|
 | `cadence_cbor`, `cadence_xml` | More codecs |
 | `cadence_sql` | One Postgres transaction for each request, keyset pages, SQL stores |
+| `cadence_sqlite` | One SQLite transaction for each request, keyset pages, SQLite stores, for one process |
 | `cadence_aws` | DynamoDB, S3 and CloudWatch stores, with no AWS SDK |
 | `cadence_auth` | JWT, OIDC, API keys and HTTP Basic |
-| `cadence_webhooks` | Signed incoming webhooks and provider presets |
+| `cadence_webhooks` | Signed incoming webhooks, provider presets and outgoing webhooks |
 | `cadence_uploads` | Upload tickets and upload stores |
 | `cadence_otel` | OpenTelemetry export over OTLP/HTTP |
+| `cadence_slang` | The messages of the problems from the translation files of Slang |
 | `cadence_contract_gen`, `cadence_test_gen` | Code generators for contracts and for test doubles |
 | `cadence_lints` | Lint rules, for example code that throws in a handler |
 | `cadence_treble` | A bridge to the [treble](https://github.com/axrs/treble) HTTP client |
@@ -161,11 +165,11 @@ Checked<SimpleApp<NotesDeps>> buildNotesApp(NotesDeps root) => App.build(
 );
 ```
 
-`App.build` does no I/O. It checks the declarations: two routes with the same method and path, an endpoint that needs an
-authenticator when there is none, a path value that the contract reads and the path template does not have, a
-store that a feature needs, and more. If a check fails, the `Fail` lists every
-issue at once, each with the route or the setting that it is about. Because it does no I/O, the `cadence` command
-builds the app from a root of fakes to list its routes and to write its OpenAPI document.
+`App.build` does no I/O. It checks the declarations: two routes with the same method and path, an endpoint that needs
+an authenticator when there is none, a path value that the contract reads and the path template does not have, a store
+that a feature needs, and more. If a check fails, the `Fail` lists every issue at once, each with the route or the
+setting that it is about. Because it does no I/O, the `cadence` command builds the app from a root of fakes to list
+its routes and to write its OpenAPI document.
 
 ### The settings of an app
 

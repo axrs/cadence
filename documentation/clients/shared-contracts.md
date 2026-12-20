@@ -15,7 +15,7 @@ changes are safe, and let the tests find the others.
 
 The contracts package holds what a client needs, and nothing more:
 
-```
+```text
 notes_contracts/          the package that clients depend on
   lib/
     notes/fetch_note.dart     request contract, endpoint, issue kinds
@@ -50,13 +50,15 @@ contracts, and `cadence diff <git-ref>` compares it with a git reference. The di
 | A new endpoint, or a new response | No | An old client does not call it |
 | A new outgoing field | No | The client ignores the fields that its contract does not read |
 | A new incoming field that is not required | No | An old client does not send it |
+| Fewer issue codes, or more headers | No | An old client handles more than it gets |
 | A wider incoming bound, or a tighter outgoing bound | No | Each old value still passes |
 | A new description or example | No | Documentation only |
-| A removed endpoint, response or outgoing field | Yes | An old client needs it |
+| A removed endpoint, response, header or outgoing field | Yes | An old client needs it |
 | A new required incoming field | Yes | An old client does not send it |
 | A tighter incoming bound, or a wider outgoing bound | Yes | An old value fails, or the client gets a value that it refuses |
 | A new issue code in a response | Yes | An old client does not know it. It gets an `UnknownIssue` |
 | A changed method or path | Yes | An old client calls the old route |
+| A change that the diff cannot classify | Yes | The diff cannot show that it is safe |
 
 A new outgoing field is safe because the client ignores the fields that it does not read:
 

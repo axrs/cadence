@@ -124,7 +124,7 @@ The `IssueCatalog` reads each issue of a problem back into its kind. A call alre
 kinds that its endpoint declares, so add only a kind that no endpoint declares. See
 [Handle the issues of your domain](#handle-the-issues-of-your-domain).
 
-If the API has a namespace (`namespace: notes` in its `cadence.yaml`), its problems have `notes.not_found` in place
+If the API has a namespace (`App.build(namespace: 'notes')`), its problems have `notes.not_found` in place
 of `cadence.not_found`. Give the same namespace to the catalog: `IssueCatalog.standard(namespace: 'notes')`. A
 code of the catalog that the server does not send becomes an `UnknownIssue`.
 
@@ -581,3 +581,4 @@ group('with answers of MkWire', () {
 - There is no `expectHandlesEveryStatus` and no `MkAnswer.timeout()` yet.
 - `ResponseMeta` has no typed `RateLimit` headers. Read them from `meta.headers`.
 - A multipart body cannot send a `DataFile.stream`. Read the file into bytes first.
+- To build a client before the service exists, use [the mock server](../testing/mock-server.md).

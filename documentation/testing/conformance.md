@@ -14,6 +14,11 @@ must pass them too.
 | A `JobStore` | `runJobStoreConformance` |
 | A `RateLimitStore` | `runRateLimitStoreConformance` |
 | A `SessionStore` | `runSessionStoreConformance` |
+| An `OperationStore` | `runOperationStoreConformance` |
+| An `UploadStore` | `runUploadStoreConformance` of `package:cadence_test/uploads.dart` |
+| A `WebhookStore` of outgoing webhooks | `runWebhookStoreConformance` of `package:cadence_test/webhooks.dart` |
+| A codec | `runCodecConformance` |
+| The SQL of a list, for another database | `runKeysetConformance` and `runFilterConformance` |
 | A handler on AWS Lambda | `MkRuntimeApi` and `MkEvents` of `cadence_lambda_test` |
 
 ## Adapters
@@ -135,7 +140,7 @@ and `responseOf` give the form of a response that the suite compares.
 
 Each store suite has an `*UnderTest` interface: the store, a way to move its time forward, and `close`. The suite
 calls the function for each test, so each test gets a new, empty store. The fakes of `cadence_test` pass each suite,
-and so do the Postgres stores of `cadence_sql` and the DynamoDB stores of `cadence_aws`.
+and so do the stores of `cadence_sql` (Postgres), `cadence_sqlite` and `cadence_aws` (DynamoDB and S3).
 
 | Suite | What it checks |
 |---|---|

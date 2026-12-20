@@ -1,8 +1,17 @@
 # A backend for a front end
 
-Serve a browser app and its API from one app on shelf. The app keeps the token of an upstream API in a session,
-and calls that API for the browser with `package:http`. The code is
-in [`examples/cookbook/bff`](../../examples/cookbook/bff).
+Serve a browser app and its API from one app on shelf. The app keeps the token of an upstream API in a session, and
+calls that API for the browser with `package:http`. The code is in
+[`examples/cookbook/bff`](../../examples/cookbook/bff).
+
+## When to use it
+
+| You want | Use |
+|---|---|
+| A browser app that never holds a token of an upstream service | A BFF: the browser has only a session cookie |
+| One origin for the files and the API, so the browser needs no CORS | `StaticFiles` and the API routes in one app |
+| A browser app that calls a public API with its own token | No BFF: the API with [CORS](../guides/security.md#cors) and a bearer token |
+| A mobile app or a server as the caller | No BFF: [an authenticator](../guides/authentication.md) for bearer tokens |
 
 ## The problem
 
@@ -25,7 +34,14 @@ The front end and the API have one origin, so the app has no CORS.
 
 ## The code
 
-The client interface of the app, and the calls through `ctx.outbound`:
+The client of the app is an interface, so a test can give a fake. `Notes` keeps the client and a
+[circuit breaker](../guides/outbound-calls.md), and sends each call through `ctx.outbound`. That gives the call:
+
+- the headers of the trace (`traceparent`), as the argument of the call;
+- a timeout from `ctx.timeLeft()`, the time to the deadline of the request less a margin;
+- the statuses that pass (`accept`), and an upstream issue for each other status;
+- the breaker, which refuses calls with `503` when the upstream service fails;
+- a client span, an `OutboundCall` step in the trace, and the metric `http.client.request.duration`.
 
 <!-- sample: ../../examples/cookbook/bff/lib/notes_api.dart#client -->
 ```dart
@@ -81,7 +97,7 @@ final class Notes {
 }
 ```
 
-The client with `package:http`. cadence gives no HTTP client:
+The client with `package:http`. cadence gives no HTTP client, so the app brings its own:
 
 <!-- sample: ../../examples/cookbook/bff/lib/http_notes_api.dart#http -->
 ```dart
@@ -128,7 +144,8 @@ final class HttpNotesApi implements NotesApi {
 }
 ```
 
-The sign-in and the sign-out:
+The sign-in keeps the upstream token in the data of a new session. `replacing: ctx.identity` ends an old session of the
+caller, so each sign-in gives a new id. The sign-out ends the session in the store and removes the cookie:
 
 <!-- sample: ../../examples/cookbook/bff/lib/app.dart#sign-in -->
 ```dart
@@ -184,7 +201,13 @@ final class SignOutHandler extends ActionHandler<void> {
 }
 ```
 
-The read and the write of the notes:
+Both endpoints have `Authentication.optional`, so the engine also checks them for writes from another site. That
+stops a page of another site from signing the user in to an account of the attacker.
+
+A read takes the token from `ctx.identity?.sessionData`, and gives the answer in the shape of the BFF. An upstream issue
+goes to the browser as a problem: [outbound calls](../guides/outbound-calls.md#issues-and-statuses) lists them. The
+session cookie also comes with a form or a `fetch` of a page of another site. The engine refuses such a write before
+the handler runs: see [writes from another site](../guides/authentication.md#writes-from-another-site).
 
 <!-- sample: ../../examples/cookbook/bff/lib/app.dart#notes -->
 ```dart
@@ -251,7 +274,8 @@ final class AddNoteHandler extends ActionHandler<IncomingNote> {
 }
 ```
 
-The routes, with the files of the front end, and the app:
+The routes, with the files of the front end, and the app. `StaticFiles` gives hashed assets a cache of one year, and
+`index.html` gets `no-cache`:
 
 <!-- sample: ../../examples/cookbook/bff/lib/app.dart#app -->
 ```dart
@@ -381,19 +405,61 @@ test('the front end: index.html for each page of the app, and a hashed asset for
 
 The recipe also tests that a new sign-in replaces the old session, and that a wrong password gets `401`.
 
+## Options
+
+A BFF has no options of its own. These settings of the other features matter most:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `Sessions(idle:, absolute:)` | 30 minutes, 12 hours | The end of a session with no use, and after the sign-in |
+| `SessionCookie(...)` | `__Host-session`, `Lax` | The name and the attributes of the cookie |
+| `CircuitBreaker(...)` | Opens at 50% failures of 10 calls in 30 seconds | When the BFF stops the calls to a failing service |
+| `ctx.timeLeft(margin:)` | 250 ms | The time that the handler keeps for its response after the call |
+| `SecurityPolicy.strict(crossSite:)` | `CrossSiteWrites()` | More trusted origins, `same-site`, and exempt endpoints |
+| `StaticFiles(csp:, fallback:)` | No sources, no fallback | The `Content-Security-Policy` of the HTML, and the page of a single-page app |
+
+The security defaults that a BFF depends on:
+
+| Default | Why it matters |
+|---|---|
+| The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, with the `__Host-` prefix | A script cannot read it, and it goes only to the BFF |
+| A response to an authenticated caller gets `Cache-Control: no-store` | A shared cache does not keep the data of a user |
+| A response that sets a cookie gets `Cache-Control: no-store` | A cache does not give the cookie of a user to another |
+| A cross-site write gets `403` | Another site cannot use the session |
+| No CORS | The front end and the API have one origin. Do not turn CORS on for a BFF |
+
+## Issues and statuses
+
+| Issue or status | When |
+|---|---|
+| 401 `cadence.authentication_invalid` | The upstream service refused the password at the sign-in |
+| 401 `cadence.authentication_required` | A read or a write with no session, or with a session that ended |
+| 403 `cadence.cross_site_request` | A write from a page of another site |
+| 502 `cadence.upstream_failed` | The upstream service failed, or answered a status that the call does not accept |
+| 503 `cadence.upstream_unavailable` | The upstream service answered `429` or `503`, or the breaker is open |
+| 504 `cadence.upstream_timeout` | The call took longer than the time left of the request |
+
 ## Variations
 
 - **Sessions in a database.** Each instance of the app has its own memory, so a restart signs each browser out.
   Use `PgSessionStore` of `cadence_sql`, `SqliteSessionStore` of `cadence_sqlite` or `DynamoSessionStore` of
   `cadence_aws` (see [Browser sessions](../guides/authentication.md#browser-sessions)).
-- **OpenID Connect.** Do the code flow in the sign-in, and keep the tokens of the provider in the session. A
-  callback with `response_mode=form_post` needs `CrossSiteWrites(exempt:)`.
+- **OpenID Connect.** Do the code flow in the sign-in with your client, and keep the tokens of the provider in the
+  session. A callback with `response_mode=form_post` needs `CrossSiteWrites(exempt:)`.
 - **A CDN.** Serve the files of `public/` from a CDN, and keep only `/api` in the app.
 - **Another client.** Implement `NotesApi` with the `HttpClient` of `dart:io`, or with treble through
   `cadence_treble`.
 
+## Limits
+
+- cadence gives no HTTP client and no OAuth or OpenID Connect flow.
+- The BFF does not refresh an upstream token. If the upstream service answers `401` for an old token, the call gives
+  `502`. Put `401` in `accept`, and get a new token or end the session.
+- A breaker keeps its state in the process. Each instance of the BFF opens its own breaker.
+- A cross-site check trusts `Sec-Fetch-Site` and `Origin`. There is no double-submit token.
+
 ## See also
 
-- [A backend for a front end](../guides/backend-for-frontend.md): the guide.
+- [Browser sessions](../guides/authentication.md#browser-sessions): the cookie, the stores and the time limits.
 - [Outbound calls](../guides/outbound-calls.md), [Cookies](../guides/cookies.md) and
   [Static files](../guides/static-files.md).

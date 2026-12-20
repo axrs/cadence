@@ -164,7 +164,14 @@ measurement with more than 30 dimensions, or with a value that is not finite, is
 
 The sample test makes the root from a map, puts a note in the batch with no network, and checks one EMF line. The
 tests of `cadence_aws` run each store on the AWS Emulator, a local emulator of the AWS APIs that checks each SigV4
-signature. AWS publishes no image, so build one time the image `aws-emulator` from the Dockerfile of its guide. Then:
+signature. AWS publishes no image, so build it one time. Copy the Dockerfile of the
+[guide to the AWS Emulator](https://docs.aws.amazon.com/emulator/) to an empty folder, and run there:
+
+```sh
+docker build -t aws-emulator .
+```
+
+Then run the tests:
 
 ```sh
 dart test

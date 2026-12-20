@@ -3,6 +3,10 @@
 Do slow or unreliable work after the response: send an email, call a slow service, clean old data each night. A
 job retries with backoff, and a job that cannot pass goes to the dead letters.
 
+For complete services that you can run, see the recipes
+[A scheduled export to download](../cookbook/scheduled-export.md),
+[A webhook that starts a job](../cookbook/webhook-to-job.md) and [A saga across two effects](../cookbook/saga.md).
+
 ## When to use it
 
 | The work | Use |
@@ -110,9 +114,15 @@ App.build(jobs: Jobs(registry: mailJobs), …);
 ```
 
 On a shelf server, `serveShelf(build, jobs: true)` runs the workers and the scheduler in the server process. On
-AWS Lambda, an SQS queue and EventBridge Scheduler start the jobs. `PgJobStore` in `cadence_sql` keeps the jobs of a
-shelf server in Postgres, in the table of the file `lib/sql/postgres/cadence_jobs.sql` of the package. Apply the file
-with your migration tool.
+AWS Lambda, an SQS queue and EventBridge Scheduler start the jobs.
+
+| Store | Package | Where it keeps the jobs |
+|---|---|---|
+| `PgJobStore` | `cadence_sql` | Postgres, in the table of `lib/sql/postgres/cadence_jobs.sql` |
+| `SqliteJobStore` | `cadence_sqlite` | SQLite, in the table of `lib/sql/sqlite/cadence_jobs.sql`, for one process |
+| `FakeJobStore` | `cadence_test` | In memory, for tests |
+
+Apply the SQL file of the package with your migration tool.
 
 ## What happens after an attempt
 
@@ -125,8 +135,8 @@ with your migration tool.
 | Any other `Fail`, or no attempts left | Rolls back | A dead letter |
 
 The retryable issues are `UpstreamFailed`, `UpstreamTimedOut`, `UpstreamUnavailable`, `DeadlineExceeded`,
-`Unavailable`, `Conflict` with the reason `concurrent_update`, and `Unexpected` (a throw). A retry does not correct another issue, for example a
-`NotFound`.
+`Unavailable`, `Conflict` with the reason `concurrent_update`, and `Unexpected` (a throw). A retry does not correct
+another issue, for example a `NotFound`.
 
 A dead letter keeps its input and the issues of each attempt. See it in `/_cadence/jobs`, and run it again with
 `cadence job retry <jobId>` after you correct the cause.
@@ -146,12 +156,12 @@ A dead letter keeps its input and the issues of each attempt. See it in `/_caden
 | `overlap` | `Overlap.skip` | If the last run is not finished: `skip`, `queue` (run after it) or `allow` |
 | `catchUp` | `CatchUp.latestOnly` | After downtime: `none`, `latestOnly` (one run) or `all` (up to `maxCatchUp`). The overlap rule also applies between the missed slots |
 
-`ctx.effects.enqueue(job, input, delay:, dedupeKey:)` waits before the job runs, and makes a second job with the
-same key do nothing while the first job is queued, runs, or waits for a retry. The key is free again when the job is
-done, cancelled or dead. In Postgres and SQLite, a unique index keeps this true for two requests at the same time.
-If your table is older, change the index `cadence_jobs_dedupe` as `cadence_jobs.sql` says. A job that goes through
-SQS on Lambda carries its key, but SQS does not check it. The id of a scheduled run is the name and the slot, so two schedulers make only one run. A new
-scheduled job starts at its next slot, and does not run the slots before it.
+`ctx.effects.enqueue(job, input, delay:, dedupeKey:)` waits before the job runs, and makes a second job with the same
+key do nothing while the first job is queued, runs, or waits for a retry. The key is free again when the job is done,
+cancelled or dead. In Postgres and SQLite, a unique index keeps this true for two requests at the same time. If your
+table is older, change the index `cadence_jobs_dedupe` as `cadence_jobs.sql` says. A job that goes through SQS on
+Lambda carries its key, but SQS does not check it. The id of a scheduled run is the name and the slot, so two
+schedulers make only one run. A new scheduled job starts at its next slot, and does not run the slots before it.
 
 ## Issues and statuses
 
@@ -165,8 +175,8 @@ A job has no HTTP status. The request that records it gets its own status, and t
 
 ## Tests
 
-`MkApp(jobs: Jobs(registry: ))` keeps the jobs in memory. `app.jobs.runQueued()` runs each job one time, `runUntilSettled()`
-moves the clock through each backoff, and `runDue()` runs the scheduler first:
+`MkApp(jobs: Jobs(registry: mailJobs))` keeps the jobs in memory. `app.jobs.runQueued()` runs each job one time,
+`runUntilSettled()` moves the clock through each backoff, and `runDue()` runs the scheduler first:
 
 <!-- sample: ../samples/test/jobs_test.dart#test -->
 ```dart

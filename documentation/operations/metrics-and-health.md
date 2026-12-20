@@ -55,37 +55,23 @@ them private. The main port then gives `404` for the paths under `/_admin`.
 
 ## The standard metrics
 
-The [reference](../reference/policies-headers-metrics.md#standard-metrics) lists each standard metric with its
-dimensions, from the code.
+The engine records its metrics after each request, with no code of the app: the duration of each request, the issues,
+the results of the units of work, the effects, the rate limits and the uses of old versions. The
+[reference](../reference/policies-headers-metrics.md#standard-metrics) lists each metric with its dimensions, from the
+code.
 
-The engine records these metrics after each request, with no code of the app:
+Two of them are gauges of the requests in flight, and each needs a setting:
 
-| Metric | Type | Dimensions |
-|---|---|---|
-| `http.server.request.duration` | Histogram, in milliseconds | method, route, status, version |
-| `cadence.issues` | Counter | issue code, source, status |
-| `cadence.settle` | Counter | outcome, policy |
-| `cadence.work.retries` | Counter | endpoint |
-| `cadence.effects` | Counter | type, mode, outcome |
-| `cadence.idempotency` | Counter | endpoint, outcome |
-| `cadence.rate_limited` | Counter | endpoint, policy |
-| `cadence.version_used` | Counter | endpoint, version |
-| `cadence.deprecated_used` | Counter | endpoint, field (`*` for each list index and map key) or version |
-| `cadence.issues.undeclared` | Counter | endpoint, issue code |
-| `cadence.contract_violations` | Counter | contract, direction |
-| `http.client.request.duration` | Histogram, in milliseconds | service, method, status class, for each call with `ctx.outbound` |
-
-Two gauges follow the requests in flight. The engine records each when its count changes:
-
-| Metric | Type | Dimensions | When |
-|---|---|---|---|
-| `cadence.server.in_flight` | Gauge | None | `RequestLimits.inFlight` is set. See [load shedding](../guides/security.md#load-shedding) |
-| `cadence.rate_limit.in_flight` | Gauge | endpoint, policy | An endpoint has a `RateLimit.concurrent`. See [requests in flight](../guides/rate-limits.md#requests-in-flight) |
+| Metric | When |
+|---|---|
+| `cadence.server.in_flight` | `RequestLimits.inFlight` is set. See [load shedding](../guides/security.md#load-shedding) |
+| `cadence.rate_limit.in_flight` | An endpoint has a `RateLimit.concurrent`. See [requests in flight](../guides/rate-limits.md#requests-in-flight) |
 
 A dimension never has a raw path, an id, a subject or a tenant: only a route template, an endpoint name, an issue
 code, a version or an outcome. A method that the app does not know (`SystemPolicy.knownMethods`) is `_OTHER`, so a
-client cannot add a series with a new method. `expectBoundedCardinality` checks your own metrics against the same rule. The
-issue codes are also product signals: a dashboard of the top codes by endpoint shows where clients have problems.
+client cannot add a series with a new method. `expectBoundedCardinality` checks your own metrics against the same
+rule. The issue codes are also product signals: a dashboard of the top codes by endpoint shows where clients have
+problems.
 
 ## Exports
 
@@ -147,8 +133,9 @@ The checks run at the same time. A check that throws or is late is unhealthy.
 
 ## Tests
 
-`MkMetrics` holds a registry on an `MkClock`, with matchers for each type. The [conventions page](../testing/conventions.md#telemetry)
-shows it. The admin routes are routes, so test them with `MkApp`:
+`MkMetrics` holds a registry on an `MkClock`, with matchers for each type. The
+[conventions page](../testing/conventions.md#telemetry) shows it. The admin routes are routes, so test them with
+`MkApp`:
 
 <!-- sample: ../samples/test/operations_health_test.dart#test -->
 ```dart

@@ -33,6 +33,7 @@ other systems.
 ## Where to use it
 
 - Coming from Dropwizard: read [Metrics and health](../operations/metrics-and-health.md).
-- Coming from Ring, Pedestal or Reitit: read [The request flow](request-flow.md) and [Endpoints, routes and handlers](handlers.md).
+- Coming from Ring, Pedestal or Reitit: read [The request flow](request-flow.md) and
+  [Endpoints, routes and handlers](handlers.md).
 - Coming from Tapir, Servant or Smithy: read [Contracts, rules and schemas](contracts.md) and the
   [Clients](../clients/README.md) section.

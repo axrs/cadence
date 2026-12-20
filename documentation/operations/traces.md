@@ -103,9 +103,19 @@ The explorer needs no credential, but it accepts only a request from your machin
 request from a client address that is not loopback also gets `403`, so another machine on the network cannot use the
 explorer. In a container, the explorer thus refuses the browser of the host machine: run `cadence dev` on the host.
 
-If the app has a namespace (the key `namespace` of `cadence.yaml`), each path starts with `/_<namespace>` in place of
-`/_cadence`, for example `/_notes/routes`. `cadence trace` and `cadence explain` read the namespace from
-`cadence.yaml` in the current folder.
+If the app has a namespace (`App.build(namespace: 'notes')`), each path starts with `/_<namespace>` in place of
+`/_cadence`, for example `/_notes/routes`. Run `cadence trace` and `cadence explain` in the folder of the service:
+they read the namespace that the last build of the app recorded there. See
+[the key `namespace`](../reference/cadence-yaml.md).
+
+While `cadence dev` runs, two commands use the explorer from a second terminal:
+
+| Command | What it does |
+|---|---|
+| `cadence trace <requestId>` | Writes the trace as text |
+| `cadence explain POST /notes --body body.json` | Sends a dry run and writes its trace. The exit code is 1 if a step stops the request before the handler. Give `--token` for the caller |
+
+Both use `http://localhost:8080`. Set `PORT` or give `--url` for another address.
 
 ## A dry run
 

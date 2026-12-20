@@ -9,7 +9,7 @@ server to `serveShelf`.
 |---|---|
 | A shelf service that you want to move in steps | Send the moved paths to `toShelf(app)`. This page |
 | A shelf website or app that stays, with an API next to it | Put the app in front of the website with a `Cascade`. See [in a shelf app](../runtimes/shelf.md#in-a-shelf-app) |
-| A new service | `cadence create`. See [shelf and local servers](../runtimes/shelf.md) |
+| A new service | `cadence create`. See [Running on shelf](../runtimes/shelf.md) |
 
 ## Before
 
@@ -97,7 +97,8 @@ Future<void> serveAfter(NoteStore store, int port) => serveShelf<NotesDeps, Note
 ```
 
 `serveShelf` adds what `shelf_io.serve` does not have: a stop on `SIGINT` and `SIGTERM` that waits for the open
-requests, the work after each response, and an optional admin port. See [shelf and local servers](../runtimes/shelf.md).
+requests, the work after each response, and an optional admin port. See
+[Running on shelf](../runtimes/shelf.md).
 
 ## What changes
 

@@ -12,11 +12,84 @@ turn the status of the answer into an issue, and stop the calls to a service tha
 | No call to a service that fails now, and an answer at once | A `CircuitBreaker` for the service, in `breaker:` |
 | A limit of the calls to a slow service at the same time | A `Bulkhead` for the service, in `bulkhead:` |
 
-cadence gives no HTTP client. The call gets the headers of
-its span as a plain `Map<String, String>`, so `package:http`, the `HttpClient` of `dart:io` and treble all work. The
-[OpenTelemetry page](../operations/opentelemetry.md#outbound-calls) tells what the trace records.
+cadence gives no HTTP client. The call gets the headers of its span as a plain `Map<String, String>`, so
+`package:http`, the `HttpClient` of `dart:io` and treble all work. The
+[OpenTelemetry page](../operations/opentelemetry.md#outbound-calls) tells what the trace, the spans and the metrics
+record.
 
-## Setup
+## Make a call
+
+The context gives what any client needs:
+
+| Member | What it gives |
+|---|---|
+| `ctx.outbound(service, call, method:, route:)` | Runs the call in a new client span, and records it |
+| `ctx.trace` | The `SpanContext` of the server span: `traceId`, `spanId` and the `tracestate` of the caller |
+| `ctx.outboundHeaders()` | `traceparent` with a new child span, and `tracestate`. With `requestId: true`, also `x-request-id` |
+| `ctx.timeLeft()` | The time to the deadline less a margin of 250 milliseconds, or `null` with no deadline. Never less than zero |
+
+`ctx.outbound` gives the call the headers of its client span. Give the method and the route template of the call,
+never its path, and a function that reads the status of the answer:
+
+<!-- sample: ../samples/lib/operations/outbound_calls.dart#outbound -->
+```dart
+/// Reads a note from the archive service, with the `HttpClient` of `dart:io`.
+///
+/// The call sends the trace of the request, and it stops 250 milliseconds before the deadline of the request. The
+/// trace, the spans and the metrics record the call.
+final class GetArchivedNoteHandler extends ActionHandler<String> {
+  /// Makes the handler.
+  const GetArchivedNoteHandler(this.archive, this.client);
+
+  /// The URL of the archive service.
+  final Uri archive;
+
+  /// The HTTP client of the app.
+  final HttpClient client;
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    final timeout = ctx.timeLeft() ?? const Duration(seconds: 10);
+    final result = await ctx.outbound(
+      'archive',
+      method: HttpMethod.get,
+      route: '/notes/{noteId}',
+      status: (answer) => answer.status,
+      requestId: true,
+      (headers) async {
+        final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
+        headers.forEach(request.headers.set);
+        final response = await request.close().timeout(timeout);
+        final text = await utf8.decodeStream(response).timeout(timeout);
+        return (status: response.statusCode, retryAfter: response.headers.value('retry-after'), text: text);
+      },
+    );
+    // A 2xx passes. A 429 or a 503 gives `UpstreamUnavailable`, and another status gives `UpstreamFailed`.
+    final checked = result.andThen(
+      (answer) => UpstreamAnswer.check('archive', answer.status, retryAfter: answer.retryAfter).map((_) => answer.text),
+    );
+    return switch (checked) {
+      Pass(value: final text) => Reply.ok(Note.contract.of(Note(text))),
+      Fail(:final issues) => Reply.reject(issues),
+    };
+  }
+}
+```
+
+The result is the answer of the call for each status. `ctx.outbound` never throws. A `TimeoutException` gives
+`Fail` with `UpstreamTimedOut`, another exception gives `UpstreamFailed`, and an `Error` gives `Unexpected`.
+
+A `4xx` is a decision of the app: put each `4xx` that the handler handles, for example `404`, in `accept`.
+
+### Calls outside `ctx.outbound`
+
+Without `ctx.outbound`, send `ctx.outboundHeaders()` with the call: the trace goes on, but cadence records no span.
+An effect handler has `trace`, `outboundHeaders()` and `timeLeft()` on its `EffectContext`, and a job on its
+`JobContext`, with the span of the delivery or the attempt. After the response of a request, an effect handler has
+the server span of the request. A job uses its `jobId` as the `x-request-id`. In a test, give `timeLeft` a
+`MkClock`: `ctx.timeLeft(clock: clock)`.
+
+## Add a breaker and a bulkhead
 
 Make one breaker and one bulkhead for each service, for the life of the process, for example in the root. A breaker
 does no I/O, and it keeps its state in the process:
@@ -116,6 +189,10 @@ A failed call is a `Fail` with `UpstreamFailed`, `UpstreamTimedOut`, `UpstreamUn
 | `requestId` | Also sends `x-request-id` |
 
 ## Issues and statuses
+
+`UpstreamAnswer.check(service, status, retryAfter:, accept:)` gives the issue of a status, for any client.
+`upstreamIssueOf` gives the same issue kind, or `null`, and `retryAfterOf` reads a `Retry-After` header, in seconds or
+as an HTTP date. `ctx.outbound` does the same check with `status:` and `accept:`.
 
 | Issue kind | Status | When |
 |---|---|---|

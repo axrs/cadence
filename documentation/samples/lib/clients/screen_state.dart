@@ -33,7 +33,7 @@ final class Unchanged extends ScreenState {
   const Unchanged();
 }
 
-/// `400` or `409`: show each issue at its field, and the other issues in a banner.
+/// `400`, `409` or `422`: show each issue at its field, and the other issues in a banner.
 final class FixInput extends ScreenState {
   /// Makes the state.
   const FixInput(this.fields, this.banner);
@@ -133,7 +133,7 @@ ScreenState _problem(ProblemResponse problem) {
   final issues = problem.issues;
   final fields = issues.byField();
   return switch (problem.status) {
-    400 || 409 => FixInput(fields, issues.unclaimed(fields.keys)),
+    400 || 409 || 422 => FixInput(fields, issues.unclaimed(fields.keys)),
     401 => const SignIn(),
     402 => Upgrade(issues.firstOf<PaymentRequired>()?.feature),
     403 => const NotAllowed(),

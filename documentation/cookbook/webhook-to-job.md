@@ -198,7 +198,8 @@ The recipe also tests a job for an unknown order, which is cancelled, and a requ
 
 - **Postgres.** Use `PgIdempotencyStore`, `PgOutboxStore`, `PgJobStore` and `PgUnitOfWork` of `cadence_sql`. Then the
   job is in the queue only if the transaction of the request commits.
-- **AWS Lambda.** An SQS queue starts the job. See [running on AWS](../runtimes/aws.md).
+- **AWS Lambda.** An SQS queue starts the job. See
+  [Running on AWS Lambda](../runtimes/lambda.md).
 - **Another provider.** `cadence add webhook stripe` writes this route and job for a new service. For another
   provider, see [the providers](../guides/webhooks.md#providers) of the guide to incoming webhooks.
 

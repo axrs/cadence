@@ -70,8 +70,8 @@ response with three issues, not three responses.
 
 ### The codes
 
-The codes of the framework start with `cadence.`. If the app has a namespace (the key `namespace` of
-`cadence.yaml`), they start with it instead: `shop.not_found`. The codes of the domain of the app are the app's own,
+The codes of the framework start with `cadence.`. If the app has a namespace (`App.build(namespace: 'shop')`), they
+start with it instead: `shop.not_found`. The codes of the domain of the app are the app's own,
 for example `notes.locked`. Each code of the framework is in the [list of the issues](../reference/issues.md). An app
 adds its own kinds with `IssueInfo`: see [Checked and issues](../concepts/checked-and-issues.md#domain-issues).
 

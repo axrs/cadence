@@ -121,7 +121,8 @@ deps of the request. If it gives a `Fail`, the request continues with a warning 
 writes the time again.
 
 `Access` has more checks than scopes: `credentials` (the kinds of credential that can call), and `freshAuth` (the
-maximum age of the sign-in). `permissions` and `feature` are for the gates of the handler; see [permissions](permissions.md).
+maximum age of the sign-in). `permissions` and `feature` are for the gates of the handler; see
+[permissions](permissions.md).
 
 The engine checks `scopes`, `credentials` and `freshAuth` only for a caller with an identity. Thus an endpoint that
 has one of them must use `Authentication.required`. If it uses `optional` or `none`, `App.build` fails with

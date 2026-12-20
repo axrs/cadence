@@ -3,6 +3,9 @@
 Give a large list one page at a time, let the client choose the sort and filter the items, and keep each page
 correct while other clients add and remove items.
 
+For a complete service that you can run, see the recipe
+[A list with filters and cursors](../cookbook/list-with-cursors.md).
+
 ## When to use it
 
 Use it for each endpoint that gives a list that can grow. A list without a limit gets slower and larger with each

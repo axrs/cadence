@@ -3,6 +3,9 @@
 Stop one client from using all of a service: limit the requests of an address, an account, a caller or a tenant
 in a window of time, limit the requests in flight of a slow endpoint, and sell larger quotas with larger plans.
 
+For a complete service that you can run, see the recipe
+[Rate limits for each tenant](../cookbook/tenant-rate-limits.md).
+
 ## When to use it
 
 | Kind | Window | Example | The client should |
@@ -239,3 +242,4 @@ is not about limits, use `MkRateLimits.none(reason:)`.
   store.
 - A limit counts requests, not bytes or time.
 - A concurrent limit counts in each process, not across the instances.
+- A rate limit protects the service from one caller. To protect it from the total load, see [overload](overload.md).

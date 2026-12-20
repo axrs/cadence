@@ -4,6 +4,21 @@ shelf and containers, AWS Lambda, dart_frog, relic, `cadence_server`, and SQLite
 
 For: A user who deploys. Back to the [documentation home](../README.md).
 
+## Choose a runtime
+
+| You want | Use |
+|---|---|
+| To start, or a server in one process | [shelf](shelf.md): the default of `cadence create` |
+| One server that uses each processor, with no web framework | [cadence_server](server.md) |
+| No server to run | [AWS Lambda](lambda.md) |
+| cadence in a dart_frog or a relic app that you have | [dart_frog](dart-frog.md), [relic](relic.md) |
+
+The handlers do not change. Only the `main` changes.
+
+`cadence_shelf`, `cadence_relic` and `cadence_server` export all of `cadence_io`, such as `ClientIp`, `ServerTimeouts`
+and `configOrExit`, and `AfterResponseQueue`, `JobWorkers`, `RelayOptions` and `RelayWorker` of `cadence`. Thus a `main`
+imports one adapter only.
+
 ## Pages
 
 | Page | What it covers |

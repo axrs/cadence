@@ -83,15 +83,8 @@ Future<Response> afterNote(RequestContext context, String noteId) => cadenceFrog
 );
 ```
 
-The catch-all gives each other request to the app. This is mode B:
-
-<!-- sample: ../samples/lib/migration/dart_frog_after.dart#catch-all -->
-```dart
-/// `routes/[...path].dart`: gives each other request to the app. Use it to move the routes one at a time. You can
-/// also use it to give each request to cadence (mode B). dart_frog gives the path as the second argument. The app reads
-/// the path from the request.
-Future<Response> afterOther(RequestContext context, String _) => cadenceApp(context);
-```
+To give each other request to the app, for example `/openapi.json`, add a catch-all `routes/[...path].dart`: see
+[mode B](../runtimes/dart-frog.md#mode-b-a-catch-all).
 
 ## What changes
 
@@ -103,8 +96,7 @@ Future<Response> afterOther(RequestContext context, String _) => cadenceApp(cont
 | The middleware makes the dependencies for each request | The app builds one time. If it does not build, each request gets `503`, and the issues go to the standard error |
 | The tests call `onRequest` with a fake context | The tests send requests to `MkApp`. See [testing](../testing/README.md) |
 
-Both `cadence` and `dart_frog` have a `RequestContext` and an `HttpMethod`. In a file that imports both, hide one
-of them, for example `import 'package:cadence/cadence.dart' hide RequestContext, HttpMethod;`.
+Some [names](../runtimes/dart-frog.md#names) are in both packages, for example `RequestContext`.
 
 ## Jobs and a graceful stop
 

@@ -154,8 +154,9 @@ A finding of these rules fails the check, unless the baseline has it:
 
 ### What only warns
 
-These rules give a count in the report and never fail, because [GUIDELINES.md](../../GUIDELINES.md#strive-for-no-dynamic-no-unchecked-casts-and-no-)
-asks to strive for none, not to remove each one:
+These rules give a count in the report and never fail, because
+[GUIDELINES.md](../../GUIDELINES.md#strive-for-no-dynamic-no-unchecked-casts-and-no-) asks to strive for none, not to
+remove each one:
 
 | Rule | Finding |
 |---|---|
@@ -227,9 +228,9 @@ The rules that only warn need no entry. The counts are these:
 | Rule | Count | Where it stays |
 |---|---|---|
 | `dynamic` | 2 | Structural checks of `cadence_test` that accept a type that they cannot import, for example a mock of treble. A `try` catches a missing member |
-| `null-assertion` | 400 | A `!` after a check that the analyzer cannot follow, for example a value of a map after `containsKey`, or the bytes of a body that the step before read |
-| `file-length` | 16 | A file that holds one type and its private steps, for example a codec or a contract of the request. A split moves the steps away from the type that uses them |
-| `public-members` | 104 | A type whose members are its API, for example a matcher kit or a builder of requests |
+| `null-assertion` | 411 | A `!` after a check that the analyzer cannot follow, for example a value of a map after `containsKey`, or the bytes of a body that the step before read |
+| `file-length` | 26 | A file that holds one type and its private steps, for example a codec or a contract of the request. A split moves the steps away from the type that uses them |
+| `public-members` | 111 | A type whose members are its API, for example a matcher kit or a builder of requests |
 
 A new exception needs a review. Run `task style -- --update`, give the reason in the pull request, and add the kind
 to the table above if it is new.
@@ -260,9 +261,8 @@ and keep one test with a loop or more than one step:
 
 ## The check of copies
 
-`task lint` also runs `dcm check-code-duplication`. It finds a
-function, method or test case with the same body in two places. Like the rest of DCM, it needs a license, so it runs
-only when you call it: `task check` and CI do not run it.
+`task lint` also runs `dcm check-code-duplication`. It finds a function, method or test case with the same body in two
+places. Like the rest of DCM, it needs a license, so it runs only when you call it: `task check` and CI do not run it.
 
 ```sh
 task lint                # the rules of DCM, then the copies: fails on a copy that is not in the baseline

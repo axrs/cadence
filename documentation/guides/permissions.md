@@ -5,9 +5,9 @@ one field of a request, hide a resource of another team, and show a field only t
 
 ## When to use it
 
-[Authentication](authentication.md) says who the caller is, and the engine checks the scopes of the token.
-Permissions are the rules of your app: roles, teams, tenants, limits. cadence has no role or policy engine. It gives the gates, the issue kinds and the place to
-document the rules; the app writes the rules.
+[Authentication](authentication.md) says who the caller is, and the engine checks the scopes of the token. Permissions
+are the rules of your app: roles, teams, tenants, limits. cadence has no role or policy engine. It gives the gates,
+the issue kinds and the place to document the rules; the app writes the rules.
 
 | Check | Where | Response |
 |---|---|---|
@@ -101,8 +101,7 @@ final class CreateRefundHandler extends ActionHandler<IncomingRefund> {
 ```
 
 The engine calls the gates after the request parsed, in a fixed order: `ensureAuthorized`, then `ensurePaid`, then
-`handle`. A caller with no permission gets 403 and never
-learns whether the company paid.
+`handle`. A caller with no permission gets 403 and never learns whether the company paid.
 
 ## A field of the request
 

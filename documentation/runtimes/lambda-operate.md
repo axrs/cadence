@@ -22,10 +22,9 @@ cadence invoke events/get-note.json
 ```
 
 The event can be API Gateway v1 or v2, a Function URL, a load balancer, an SQS batch of jobs or an EventBridge
-Scheduler event. Each caller is anonymous. A `404` or a `500` is an answer, so the exit code is 0. The exit code is
-1 if the file is not a JSON object, the app does not build, or the adapter refuses the event. It is 78 if a
-function of `cadence.yaml` does not agree with its contract. The jobs run
-with the job store of the tooling root.
+Scheduler event. Each caller is anonymous. A `404` or a `500` is an answer, so the exit code is 0. The exit code is 1
+if the file is not a JSON object, the app does not build, or the adapter refuses the event. It is 78 if a function of
+`cadence.yaml` does not agree with its contract. The jobs run with the job store of the tooling root.
 
 ## Logs
 
@@ -110,7 +109,7 @@ already less than the margin, each limit is 1 millisecond, and `checked()` gives
 server with no deadline, `ctx.timeouts()` gives the policy.
 
 With another HTTP client, use `ctx.timeLeft()`: the time to the deadline less 250 milliseconds. See
-[outbound calls](../operations/opentelemetry.md#outbound-calls).
+[outbound calls](../guides/outbound-calls.md).
 
 The work after the response, for example the effects after the commit, also stops 250 milliseconds before the
 deadline. The outbox relay delivers the entries that it did not reach.

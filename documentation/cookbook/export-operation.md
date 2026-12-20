@@ -198,8 +198,9 @@ starts the operation, and an SQS batch runs the job.
 
 ## Variations
 
-- **Stores in a database.** On Lambda, the two functions do not share memory. Use `PgJobStore`, `PgOperationStore`
-  and a table for the exports, or the stores of `cadence_aws`.
+- **Stores in a database.** On Lambda, the two functions do not share memory. Use `PgJobStore` and
+  `PgOperationStore` of `cadence_sql`, and a table for the exports. `cadence_aws` has no store of operations: to keep
+  them in DynamoDB, implement `OperationStore`, and check it with `runOperationStoreConformance`.
 - **A file to download.** Write the export to object storage, and give the URI of the file as the location.
 - **Cancel.** The status resource has `cancellable: true`, so `DELETE /operations/{id}` cancels an export that is
   not finished.

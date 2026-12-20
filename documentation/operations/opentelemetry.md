@@ -14,11 +14,7 @@ requests of cadence show in the same traces as the other services.
 
 ## Setup
 
-Add the package:
-
-```sh
-dart pub add cadence_otel
-```
+[Add the package](../getting-started/installation.md#add-a-package-of-cadence) `cadence_otel`.
 
 Give the export to `Observability(spans:)`. The operator names the collector with the standard variable
 `OTEL_EXPORTER_OTLP_ENDPOINT`:
@@ -94,62 +90,8 @@ correct `traceparent`, if it has 512 characters or fewer.
 
 ### Outbound calls
 
-The app brings its own HTTP client. The context gives what any client needs to send the trace on:
-
-| Member | What it gives |
-|---|---|
-| `ctx.outbound(service, call, method:, route:)` | Runs the call in a new client span, and records it. See below |
-| `ctx.trace` | The `SpanContext` of the server span: `traceId`, `spanId` and the `tracestate` of the caller |
-| `ctx.outboundHeaders()` | `traceparent` with a new child span, and `tracestate`. With `requestId: true`, also `x-request-id` |
-| `ctx.timeLeft()` | The time to the deadline less a margin of 250 milliseconds, or `null` with no deadline. Never less than zero |
-
-`ctx.outbound` gives the call the headers of its client span, as a plain `Map<String, String>`. Give the method and
-the route template of the call, never its path, and a function that reads the status of the answer:
-
-<!-- sample: ../samples/lib/operations/outbound_calls.dart#outbound -->
-```dart
-/// Reads a note from the archive service, with the `HttpClient` of `dart:io`.
-///
-/// The call sends the trace of the request, and it stops 250 milliseconds before the deadline of the request. The
-/// trace, the spans and the metrics record the call.
-final class GetArchivedNoteHandler extends ActionHandler<String> {
-  /// Makes the handler.
-  const GetArchivedNoteHandler(this.archive, this.client);
-
-  /// The URL of the archive service.
-  final Uri archive;
-
-  /// The HTTP client of the app.
-  final HttpClient client;
-
-  @override
-  Future<Reply> handle(String incoming, RequestContext ctx) async {
-    final timeout = ctx.timeLeft() ?? const Duration(seconds: 10);
-    final result = await ctx.outbound(
-      'archive',
-      method: HttpMethod.get,
-      route: '/notes/{noteId}',
-      status: (answer) => answer.status,
-      requestId: true,
-      (headers) async {
-        final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
-        headers.forEach(request.headers.set);
-        final response = await request.close().timeout(timeout);
-        final text = await utf8.decodeStream(response).timeout(timeout);
-        return (status: response.statusCode, retryAfter: response.headers.value('retry-after'), text: text);
-      },
-    );
-    // A 2xx passes. A 429 or a 503 gives `UpstreamUnavailable`, and another status gives `UpstreamFailed`.
-    final checked = result.andThen(
-      (answer) => UpstreamAnswer.check('archive', answer.status, retryAfter: answer.retryAfter).map((_) => answer.text),
-    );
-    return switch (checked) {
-      Pass(value: final text) => Reply.ok(Note.contract.of(Note(text))),
-      Fail(:final issues) => Reply.reject(issues),
-    };
-  }
-}
-```
+Call another service with `ctx.outbound`, and the trace goes on in that service. The guide to
+[outbound calls](../guides/outbound-calls.md) shows how, with any HTTP client.
 
 Each call gives:
 
@@ -159,30 +101,6 @@ Each call gives:
   `http.response.status_code`. A status of `400` or more, or a failed call, marks it as an error;
 - the metric `http.client.request.duration`, with the dimensions `service`, `method` and `status` (the class of
   the status, or `timeout`, `error` or `none`).
-
-The result is the answer of the call for each status. `ctx.outbound` never throws. A `TimeoutException` gives
-`Fail` with `UpstreamTimedOut`, another exception gives `UpstreamFailed`, and an `Error` gives `Unexpected`.
-
-### The issue of an upstream answer
-
-`UpstreamAnswer.check(service, status, retryAfter:, accept:)` gives the issue of a status, for any client.
-`upstreamIssueOf` gives the same issue kind, or `null`, and `retryAfterOf` reads a `Retry-After` header:
-
-| Status of the answer | Result | Response of the request |
-|---|---|---|
-| `2xx`, or a status in `accept` | `Pass` with the status | The decision of the handler |
-| `429`, `503` | `UpstreamUnavailable`, with the wait of `Retry-After` (seconds or an HTTP date) | `503`, with `Retry-After` |
-| Another status | `UpstreamFailed` with the status | `502` |
-
-`ctx.outbound` takes the same check with `status:` and `accept:`, and a `CircuitBreaker` and a `Bulkhead`: see
-[outbound calls](../guides/outbound-calls.md). A `4xx` is a decision of the app: put each `4xx` that the handler handles, for example `404`, in `accept`. The
-relay of the outbox and the job runner try again after `UpstreamUnavailable`, as after `UpstreamFailed`.
-
-Without `ctx.outbound`, send `ctx.outboundHeaders()` with the call: the trace goes on, but cadence records no span.
-An effect handler has `trace`, `outboundHeaders()` and `timeLeft()` on its `EffectContext`, and a job on its
-`JobContext`, with the span of the delivery or the attempt. After the response of a request, an effect handler has
-the server span of the request. A job uses its `jobId` as the `x-request-id`. In a test, give `timeLeft` a
-`MkClock`: `ctx.timeLeft(clock: clock)`.
 
 ## Tests
 

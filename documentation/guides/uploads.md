@@ -3,6 +3,9 @@
 Take files from clients: a small file in the body of a request, or a large file that goes straight to storage
 with a ticket and that a later request claims.
 
+For a complete service that you can run, see the recipe
+[A file upload with a ticket](../cookbook/upload-with-ticket.md).
+
 ## When to use it
 
 | The file | Use |
@@ -83,15 +86,16 @@ request again, and the retry claims the upload.
 | Store | Package | Notes |
 |---|---|---|
 | `S3UploadStore` | `cadence_aws` | A presigned `PUT` that fixes the key, the type and the length, and the checksum if the client gives `sha256`. When the bytes are there, the store copies them to a key that the URL cannot write. The copy replaces the metadata: the object has the checked type, and no header that the uploader added |
-| `LocalDiskUploadStore` | `cadence_uploads` | A directory on the server, for a server with no cloud storage |
+| `LocalDiskUploadStore` | `cadence_uploads` | A directory on one machine, for development and tests. `App.build` refuses its route in production |
 | `FakeUploadStore` | `cadence_uploads/testing.dart` | In memory, for tests |
 
-The operator of the server chooses the directory of `LocalDiskUploadStore`, for example with an environment
-variable:
+A production server needs `S3UploadStore`, or an `UploadStore` of your own for another storage.
+
+The operator chooses the directory of `LocalDiskUploadStore`, for example with an environment variable:
 
 <!-- sample: ../samples/lib/guides/uploads.dart#local -->
 ```dart
-/// Makes the upload store of a server with no cloud storage, in the directory that the operator chooses.
+/// Makes the upload store of a development server, in the directory that the operator chooses.
 ///
 /// The store makes the directory. Only the user of the process can open its files. The [secret] signs the URLs
 /// of the tickets: give 32 random bytes or more.
@@ -196,5 +200,6 @@ store too: give it an `UploadStoreUnderTest` that sends the bytes to the URL of 
 ## Limits
 
 - Resumable and multipart uploads of very large files are not in this version.
-- The local disk store is for one server. Two servers do not share its directory.
+- The local disk store is for development on one machine. Its route is `devOnly`, so `App.build` gives a `Fail` if the
+  environment is production.
 - cadence has no scanner for malware.

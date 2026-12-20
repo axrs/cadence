@@ -94,7 +94,8 @@ List<int> _gzip(List<int> bytes) => gzip.encode(bytes);
 ## Languages
 
 The messages of the issues and the title of a problem come from an `IssueMessages`. `EnglishIssueMessages` is the
-default, and covers each kind of cadence. An app gives other languages in the `others` map of `App.build(languages: Languages(...))`:
+default, and covers each kind of cadence. An app gives other languages in the `others` map of
+`App.build(languages: Languages(...))`:
 
 <!-- sample: lib/concepts/negotiation.dart#messages -->
 ```dart

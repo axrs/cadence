@@ -21,11 +21,8 @@ changes, use a tool such as [Litestream](https://litestream.io); cadence does no
 
 ## Setup
 
-Add the package `cadence_sqlite`. It bundles SQLite, so you install nothing else. It does not import `postgres`.
-
-```sh
-dart pub add cadence_sqlite
-```
+[Add the package](../getting-started/installation.md#add-a-package-of-cadence) `cadence_sqlite`. It bundles SQLite, so
+you install nothing else. It does not import `postgres`. `cadence create --db sqlite` makes a project that has it.
 
 The dependencies of a request hold the transaction of its work:
 

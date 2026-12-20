@@ -41,8 +41,8 @@ lambda:
 ```
 
 `cadence infra export` checks the layout: each name is an endpoint, no endpoint is in two functions, and each route
-has a function. A function serves at most one socket endpoint, because a WebSocket API has no path. A Lambda authorizer attaches to route keys, so put the public routes in their own function. See
-[layouts](lambda.md#layouts).
+has a function. A function serves at most one socket endpoint, because a WebSocket API has no path. A Lambda
+authorizer attaches to route keys, so put the public routes in their own function. See [layouts](lambda.md#layouts).
 
 ## Export
 
@@ -108,9 +108,9 @@ module "notes" {
 }
 ```
 
-The variables are `name`, `env`, `suffix`, `lambda_zip`, `authorizer_id`, `authorization_type` (`JWT` or `CUSTOM`), `memory_size`,
-`timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage` and `tags`. The output
-`api_endpoint` is the URL of the API, and `socket_endpoints` gives the URL of each WebSocket API.
+The variables are `name`, `env`, `suffix`, `lambda_zip`, `authorizer_id`, `authorization_type` (`JWT` or `CUSTOM`),
+`memory_size`, `timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage` and `tags`. The
+output `api_endpoint` is the URL of the API, and `socket_endpoints` gives the URL of each WebSocket API.
 
 ### Routes
 
@@ -153,10 +153,10 @@ The export refuses the names that AWS does not accept, and lists each of them:
 
 ### Tags
 
-The module puts `tags` and the tag `env = <env>` on each resource that takes tags: the roles, the functions, the APIs and their stages, the
-queues, the event sources of the queues and the table of the connections. The schedules of EventBridge Scheduler do
-not take tags. To give the same tags to each resource of your own configuration too, use `default_tags` in the
-provider `aws` instead.
+The module puts `tags` and the tag `env = <env>` on each resource that takes tags: the roles, the functions, the APIs
+and their stages, the queues, the event sources of the queues and the table of the connections. The schedules of
+EventBridge Scheduler do not take tags. To give the same tags to each resource of your own configuration too, use
+`default_tags` in the provider `aws` instead.
 
 ### The policy to deploy
 
@@ -168,18 +168,18 @@ cadence infra export --format terraform --name notes --suffix dev
 ```
 
 With `--suffix`, the policy gives access only to the names that end with `-<suffix>`. Give the same `suffix` to the
-module. Without `--name`, the policy gives access to the resources with each name. The policy has a statement only for the
-parts that the app has: queues, schedules and sockets. It also lets the user:
+module. Without `--name`, the policy gives access to the resources with each name. The policy has a statement only for
+the parts that the app has: queues, schedules and sockets. It also lets the user:
 
 - tag each resource, and read its tags;
 - list the resources, for example with `tag:GetResources` to find each resource with a tag;
 - delete the log groups `/aws/lambda/<name>-*` that Lambda makes, or `/aws/lambda/<name>-*-<suffix>`. Terraform
   does not delete them.
 
-The user of the policy can make a role and put a policy on it. Without a limit, the user could give a role more
-access and run a function with that role. Thus the policy makes or changes a role only if the role has the
-permissions boundary `<name>-boundary`, or `<name>-boundary-<suffix>`. The boundary is the most access that a role of the module can get. The export
-writes it to `boundary_policy.json`. Before the first deploy:
+The user of the policy can make a role and put a policy on it. Without a limit, the user could give a role more access
+and run a function with that role. Thus the policy makes or changes a role only if the role has the permissions
+boundary `<name>-boundary`, or `<name>-boundary-<suffix>`. The boundary is the most access that a role of the module
+can get. The export writes it to `boundary_policy.json`. Before the first deploy:
 
 1. Make `boundary_policy.json` as a managed policy with the name `<name>-boundary`, or `<name>-boundary-<suffix>`.
 2. Give its ARN to the variable `permissions_boundary` of the module.

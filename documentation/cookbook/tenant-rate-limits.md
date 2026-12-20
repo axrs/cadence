@@ -1,8 +1,8 @@
 # Rate limits for each tenant
 
-Give each tenant a rate and a monthly quota from its plan, keep one user from using all of the rate of the
-tenant, and give an expensive endpoint its own limit. The code is
-in [`examples/cookbook/tenant_rate_limits`](../../examples/cookbook/tenant_rate_limits).
+Give each tenant a rate and a monthly quota from its plan, keep one user from using all of the rate of the tenant, and
+give an expensive endpoint its own limit. The code is in
+[`examples/cookbook/tenant_rate_limits`](../../examples/cookbook/tenant_rate_limits).
 
 ## The problem
 

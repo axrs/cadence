@@ -79,9 +79,8 @@ An API Gateway WebSocket API holds the sockets, and calls the function for each 
 
 One WebSocket API serves one socket endpoint: the only socket endpoint of the app, or the one that
 `CADENCE_SOCKET_ENDPOINT` names. To name it in the code, give `serve(sockets: WebSocketEvents(endpoint: 'OpenChat'))`.
-The `$connect` event has no path, so each path parameter comes from the query
-parameter with the same name. A client of `/chat/:room` opens `wss://<api>/<stage>?room=lobby`. A path parameter that
-is not in the query gets `422`.
+The `$connect` event has no path, so each path parameter comes from the query parameter with the same name. A client
+of `/chat/:room` opens `wss://<api>/<stage>?room=lobby`. A path parameter that is not in the query gets `422`.
 
 The connections are in DynamoDB, because each event can run in another execution environment. The messages go out
 with `PostToConnection` of the API Gateway Management API:

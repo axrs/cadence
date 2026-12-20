@@ -203,3 +203,4 @@ image `aws-emulator`, is not on the machine, the test is skipped.
   start on Lambda. Secrets Manager keeps the previous version valid during a rotation.
 - There is no reader of a `.env` file, and no source for GCP Secret Manager or Azure Key Vault.
 - A secret of Secrets Manager with binary data and no text fails the source.
+- A value applies to the whole process. To change a behavior for some callers, use [feature flags](feature-flags.md).

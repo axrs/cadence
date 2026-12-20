@@ -282,8 +282,8 @@ is not complete. On relic, the last bytes of a response have no limit, because r
 | 504 `cadence.deadline_exceeded` | The request took longer than its timeout |
 
 `App.build` fails for `origins: {'*'}` with credentials, for an origin or an exempt endpoint of `crossSite` that is
-not correct, for `CachePolicy.public` on an endpoint that requires
-authentication, and for the relaxed policy or `ProblemExposure.internal` in production.
+not correct, for `CachePolicy.public` on an endpoint that requires authentication, and for the relaxed policy or
+`ProblemExposure.internal` in production.
 
 ## Tests
 

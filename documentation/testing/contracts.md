@@ -131,13 +131,7 @@ test('a new field in a response is not breaking, but a removed field is', () {
 4. To accept a breaking change of a version that is not released, set `CADENCE_ACCEPT_BREAKING=1`. A released
    version is frozen: add a version instead.
 
-| Change | Breaking |
-|---|---|
-| A new endpoint, a new response, a new outgoing field, a new optional incoming part | No |
-| Fewer issue codes, more headers, a new description or example | No |
-| A removed endpoint, response, field or header, a new required incoming part | Yes |
-| A changed method or path, a new issue code | Yes |
-| A change that the diff cannot classify | Yes |
+[Safe changes](../clients/shared-contracts.md#safe-changes) lists which changes are breaking, and why.
 
 In a service, test the app that runs: `expectAppSnapshots(app)` reads the routes, the versions, the effects and the
 namespace from the built app, the same as `cadence check`. Thus the test and `cadence check` agree on the codes:

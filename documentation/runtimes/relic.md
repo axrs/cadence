@@ -34,21 +34,9 @@ open, the exit code is 1.
 
 ## Options
 
-The three adapters of `dart:io` (`cadence_shelf`, `cadence_relic` and `cadence_server`) export the same names: all
-of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `AfterResponseQueue`, `JobWorkers`,
-`RelayOptions` and `RelayWorker` of `cadence`. Thus a `main` imports one adapter only.
-
-`serveRelic` takes the options of `serveShelf`. See [running on shelf](shelf.md#options).
-
-| Option | Default | What it does |
-|---|---|---|
-| `host`, `port` | `localhost`, 8080 | The address of the server. `localhost` binds `127.0.0.1`, and the `Listening on` line shows the bound address. In a container, use `0.0.0.0` |
-| `clientIp` | `ClientIp.socket()` | The address of the client. Behind a proxy, `ClientIp.fromForwarded(trustedHops:)` |
-| `jobs` | `false` | Run the job workers in the process |
-| `relay` | None | Run the outbox relay in the process |
-| `adminPort`, `adminPrefix` | None, `/_admin` | Serve the admin routes on their own port, and not on the main port, also after a path version such as `/v1/_admin` |
-| `timeouts` | `ServerTimeouts.standard` | The idle time of a kept-alive connection: 60 seconds. See [timeouts](../guides/security.md#timeouts) |
-| `shutdownTimeout` | 10 seconds | The time for the open requests, the after-response work and the workers at the stop |
+`serveRelic` takes the same options as `serveShelf`, with the same defaults: the address, `clientIp`, `adminPort`,
+`timeouts`, `shutdownTimeout`, `jobs` and `relay`. [Running on shelf](shelf.md#options) describes each one, the
+[sequence of the stop](shelf.md#shutdown) and [the address of the client](shelf.md#behind-a-proxy).
 
 ## In a test
 
@@ -61,8 +49,8 @@ Future<Checked<CadenceRelicServer>> startNotesOnRelic(NoteStore store) =>
     startRelic(() async => buildNotesApp((notes: store)), port: 0);
 ```
 
-The `CadenceRelicServer` has `uri`, `adminUri`, `stop` and `close`. `stop` lets the open work finish, also the `onClose` of each WebSocket, and gives `false` if the
-work did not finish in the time.
+The `CadenceRelicServer` has `uri`, `adminUri`, `stop` and `close`. `stop` lets the open work finish, also the
+`onClose` of each WebSocket, and gives `false` if the work did not finish in the time.
 
 ## Inside a RelicApp
 

@@ -3,6 +3,8 @@
 Take events from a provider such as Stripe: verify the signature, refuse old deliveries, process each event one
 time, return `202` at once, and do the work later in a job.
 
+For a complete service that you can run, see the recipe [A webhook that starts a job](../cookbook/webhook-to-job.md).
+
 ## When to use it
 
 Use it for each route that a provider calls. The convention has five rules:
@@ -264,7 +266,7 @@ void main() {
 ## Limits
 
 - Stripe and Standard Webhooks have a preset. `MkWebhook.standard` signs a test delivery as Standard Webhooks, and
-  `StandardWebhookSigner` signs the webhooks that an app sends: see [Outgoing webhooks](outgoing-webhooks.md). The presets of GitHub and Shopify, and signatures
-  with a public key, are not built.
+  `StandardWebhookSigner` signs the webhooks that an app sends: see [Outgoing webhooks](outgoing-webhooks.md). The
+  presets of GitHub and Shopify, and signatures with a public key, are not built.
 - The Stripe contract knows `payment_intent.succeeded` and `charge.refunded`. Each other type is an
   `UnknownStripeEvent`.

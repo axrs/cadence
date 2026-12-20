@@ -106,9 +106,7 @@ final class PutNoteHandler extends ResourceHandler<IncomingPutNote, StoredNote> 
 }
 ```
 
-A header name must be a token, and a header value must have only visible ASCII, spaces and tabs. A reply with
-another header gives a `500`, because a server cannot send it. For a file name that is not ASCII, use `filename*`
-of RFC 8187: `attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf`.
+The methods of a `ResourceHandler`, in the order of the engine:
 
 | Method | Default | What the engine does with it |
 |---|---|---|
@@ -164,6 +162,10 @@ A handler gives a `Reply`:
 
 A payload is `Contract.of(value)`: the value and its contract. The engine checks it against the contract, then
 encodes it with the codec that the client accepts.
+
+A header name must be a token, and a header value must have only visible ASCII, spaces and tabs. A reply with
+another header gives a `500`, because a server cannot send it. For a file name that is not ASCII, use `filename*`
+of RFC 8187: `attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf`.
 
 `Reply` has no type argument, but `Endpoint<I>` and `ActionHandler<I>` do. The type argument `I` is the one
 incoming value of a request. An endpoint has many responses: each status can have its own contract (200 with a
@@ -245,3 +247,4 @@ dependencies, as for the `handle` method of a class.
 - The [tutorial](../tutorial/README.md) builds a service from these parts, one endpoint at a time.
 - The [guides](../guides/README.md) set up authentication, preconditions and idempotency on an endpoint.
 - The [testing](../testing/README.md) section tests a handler with `MkApp`.
+- The guide to [dependencies](../guides/dependencies.md) gives a handler its stores, its clients and its configuration.

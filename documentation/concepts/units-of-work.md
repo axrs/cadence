@@ -69,6 +69,7 @@ final notesWork = TransactionUnitOfWork<NotesDb, NoteTx, NoteTx>(
 |---|---|---|
 | `TransactionUnitOfWork` | `cadence` | A store with a transaction object, from functions of the app |
 | `PgUnitOfWork` | `cadence_sql` | A Postgres transaction for each request |
+| `SqliteUnitOfWork` | `cadence_sqlite` | A SQLite transaction for each request, with one write queue. See [SQLite](../runtimes/sqlite.md) |
 | `BatchedUnitOfWork` | `cadence_aws` | One DynamoDB batch for each request |
 | `NoUnitOfWork` (`UnitOfWork.none`) | `cadence` | No transaction; give the reason |
 | `FakeUnitOfWork` | `cadence_test` | A test that examines the log of the work |
@@ -218,3 +219,4 @@ the response. A test calls it itself, as the test of this sample does.
 - The [tutorial](../tutorial/README.md) moves a service to Postgres with one transaction for each request.
 - The [guides](../guides/README.md) cover idempotency keys and background jobs, which use the same work.
 - The [operations](../operations/README.md) section covers the relay and the dead letters in production.
+- The guide to [domain events](../guides/domain-events.md) sends the same event to more than one handler.

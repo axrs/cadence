@@ -30,8 +30,9 @@ Future<void> serveInProduction(NotesDeps root) => serveShelf(
 
 ## Limits
 
-- [ ] Keep `SecurityPolicy.standard()`, or examine each change from it. See
-      [request limits](../guides/security.md#request-limits).
+- [ ] Keep `SecurityPolicy.strict()`, the default, and examine each setting that you change. `cadence dev` uses
+      `SecurityPolicy.relaxed()`: do not give it to a production app. See
+      [security defaults](../guides/security.md).
 - [ ] Set `RequestLimits.bodyBytes` for each endpoint that takes uploads or large bodies. The default is 1 MiB.
 - [ ] Set `RequestLimits.timeouts.request` shorter than the timeout of the load balancer. The default is 30 seconds.
 - [ ] On a server, set `RequestLimits.inFlight` to the number of requests that one process can run, so a full
@@ -99,3 +100,4 @@ Make an alert on each of these signals:
 - [ ] Do not serve `/_cadence` in production. A production app never serves it: it writes traces to a store, and
       you read them with `cadence explorer --env prod`. See [the explorer](traces.md#the-explorer).
 - [ ] Do not trust `X-Request-Id` from the client unless a proxy that you control sets it.
+- [ ] Before you take a new version of cadence, read [upgrades between versions](../migration/upgrades.md).

@@ -51,9 +51,9 @@ flowchart TD
 | Response | `is_done`, `see_other`, `has_multiple_choices`, `to_content` | The `Reply`, the outgoing contract, the codec | 202, 303, 300, 200, 201, 204 |
 | Settle | `settle` | The unit of work and `commitWhen` | 500 if the commit fails |
 
-Some nodes are not in the original diagram, for example `resolve_version`, `is_rate_limited`, `is_feature_on`, `is_cross_site_write`, `is_paid` and
-`check_idempotency`. They have names in the same style. A node that the app does not configure is not in the trace:
-an app with no rate limits has no `is_rate_limited`.
+Some nodes are not in the original diagram, for example `resolve_version`, `is_rate_limited`, `is_feature_on`,
+`is_cross_site_write`, `is_paid` and `check_idempotency`. They have names in the same style. A node that the app does
+not configure is not in the trace: an app with no rate limits has no `is_rate_limited`.
 
 The [reference of the decision nodes](../reference/nodes.md) lists each node with its status and its hook.
 

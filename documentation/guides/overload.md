@@ -77,9 +77,10 @@ const List<Route<Object?, ReportDeps>> reportRoutes = [
 ];
 ```
 
-Give `processLimits` to `SecurityPolicy.strict(limits: …)`. The [admin routes](../operations/metrics-and-health.md#admin-routes)
-already have `neverShed`, so `GET /_admin/health` also answers on a full process. If a full process failed its
-readiness check, the load balancer would remove it, and the other instances would get its load too.
+Give `processLimits` to `SecurityPolicy.strict(limits: …)`. The
+[admin routes](../operations/metrics-and-health.md#admin-routes) already have `neverShed`, so `GET /_admin/health`
+also answers on a full process. If a full process failed its readiness check, the load balancer would remove it, and
+the other instances would get its load too.
 
 ## How to choose the numbers
 
@@ -107,7 +108,8 @@ An alert to start with: page when the rate of `503` with `cadence.unavailable` i
 The options are on the pages of each tool:
 
 - `RateLimit.concurrent(n, by:, queue:, wait:)`: [Rate limits, requests in flight](rate-limits.md#requests-in-flight).
-- `RequestLimits.inFlight`, `inFlightRetryAfter` and `Route.neverShed`: [Security, load shedding](security.md#load-shedding).
+- `RequestLimits.inFlight`, `inFlightRetryAfter` and `Route.neverShed`:
+  [Security, load shedding](security.md#load-shedding).
 - `Timeouts`: [Security, timeouts](security.md#timeouts).
 
 ## Issues and statuses

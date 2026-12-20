@@ -1,8 +1,8 @@
 # A saga across two effects
 
-Charge a card and reserve the items of an order in two other systems, with no transaction across them. If the
-second step fails for good, give the money of the first step back.
-The code is in [`examples/cookbook/saga`](../../examples/cookbook/saga).
+Charge a card and reserve the items of an order in two other systems, with no transaction across them. If the second
+step fails for good, give the money of the first step back. The code is in
+[`examples/cookbook/saga`](../../examples/cookbook/saga).
 
 ## The problem
 

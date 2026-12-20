@@ -106,9 +106,9 @@ the trace of an open.
 
 ## The checks of each message
 
-The open checks the caller one time. A socket can stay open for hours, so `access` runs again before each
-`onMessage`. It sees the message, the identity of the open and
-the data of the connection. A `Fail` from `access` gets an `error` message, and the socket stays open.
+The open checks the caller one time. A socket can stay open for hours, so `access` runs again before each `onMessage`.
+It sees the message, the identity of the open and the data of the connection. A `Fail` from `access` gets an `error`
+message, and the socket stays open.
 
 The engine does not authenticate the caller again. A session that ended, or a token that expired, does not close an open
 socket. The identity of a message has the subject, the issuer, the kind, the scopes, the tenant and the time of the

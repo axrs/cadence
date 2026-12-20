@@ -32,9 +32,9 @@ One run of `benchmark/local_servers.dart` in the example shop, on 2026-12-09:
   large as the difference between the servers. Do not choose a server for its speed in this table.
 - **The adapter costs little.** dart_frog runs the same `shelf_io` as shelf, plus its router and the provider of
   the app, and is in the same range. Mode A, with one file route for each path, is close to mode B.
-- **One `cadence_server` worker is not slower** in this run. In an earlier run, it was about 21 % slower than
-  shelf. Thus the copy through the
-  supervisor is in the noise of this machine. The memory is double: the supervisor is a second VM.
+- **One `cadence_server` worker is not slower** in this run. In an earlier run, it was about 21 % slower than shelf.
+  Thus the copy through the supervisor is in the noise of this machine. The memory is double: the supervisor is a
+  second VM.
 - **One worker for each processor is too many on one machine.** The client isolates, the supervisor and 32 workers
   share 32 processors, so the p99 and the maximum grow, and the memory is 14 GiB. Eight workers gave 3,890
   requests each second with a p99 of 24 ms in the earlier run. See

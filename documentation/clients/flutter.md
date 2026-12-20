@@ -42,7 +42,7 @@ final class Unchanged extends ScreenState {
   const Unchanged();
 }
 
-/// `400` or `409`: show each issue at its field, and the other issues in a banner.
+/// `400`, `409` or `422`: show each issue at its field, and the other issues in a banner.
 final class FixInput extends ScreenState {
   /// Makes the state.
   const FixInput(this.fields, this.banner);
@@ -146,7 +146,7 @@ ScreenState _problem(ProblemResponse problem) {
   final issues = problem.issues;
   final fields = issues.byField();
   return switch (problem.status) {
-    400 || 409 => FixInput(fields, issues.unclaimed(fields.keys)),
+    400 || 409 || 422 => FixInput(fields, issues.unclaimed(fields.keys)),
     401 => const SignIn(),
     402 => Upgrade(issues.firstOf<PaymentRequired>()?.feature),
     403 => const NotAllowed(),
@@ -171,7 +171,8 @@ it.
 | `200`, `201` | | Show the body. Keep the `etag` to change the resource later. `meta.location` is the URL of a new resource | |
 | `202` | | Show the work as pending | |
 | `204`, `304` | | Nothing new. For `304`, show the copy in the cache | |
-| `400` | The validation codes | Show each issue at its field, and the other issues in a banner. Do not send it again: the input must change | No |
+| `422` | The validation codes, for example `cadence.required` | Show each issue at its field, and the other issues in a banner. Do not send it again: the input must change | No |
+| `400` | `cadence.malformed`, `cadence.unsupported_version`, and the kinds of your domain with this status | A bad form gives `422`, so a code of the framework here is a bug in the app. Show an issue of your domain as for `422` | No |
 | `401` | `cadence.authentication_required` | The client calls `onUnauthorized` one time to refresh the token. If the status stays, ask the user to sign in | One time, after a refresh |
 | `402` | `cadence.payment_required` | Show the plan that has the feature | No |
 | `403` | `cadence.forbidden`, the rules of your domain | Tell the user that they cannot do this. Hide the action next time | No |
@@ -181,7 +182,7 @@ it.
 | `410` | `cadence.version_retired` | The app is too old. Ask the user to update it | No |
 | `412` | `cadence.precondition_failed` | The resource changed. Load it again, show the change, and ask the user again | No |
 | `413` | `cadence.payload_too_large` | Tell the user the limit | No |
-| `406`, `415`, `422`, `428` | | A bug in the app. Log it with the request id | No |
+| `406`, `415`, `428` | | A bug in the app. Log it with the request id | No |
 | `429` | `cadence.rate_limited` | Wait for `Retry-After`. For a quota, tell the user when it resets | If `Retry-After` is short |
 | `500` | `cadence.internal` | Show a general message with the request id | Only a safe method or a request with a key |
 | `502`, `503`, `504` | `cadence.upstream_failed`, `cadence.unavailable` | Try again later | Yes |
@@ -202,8 +203,8 @@ The issues have the same codes and pointers as the issues of the server, so one 
   `InputDecoration`.
 - `FixInput.banner` gives the issues of no field, for example `cadence.forbidden`.
 - Use the text of your app for each code that users see often. See
-  [Handle the issues of your domain](dart-client.md#handle-the-issues-of-your-domain). The problem body also has the English message of
-  the server for each issue, in `problem.data`.
+  [Handle the issues of your domain](dart-client.md#handle-the-issues-of-your-domain). The problem body also has the
+  English message of the server for each issue, in `problem.data`.
 
 A form makes one idempotency key for each submission, and keeps it for each attempt. If the call gives `Err`, the
 user can press the button again: the same key gives the original answer if the first attempt succeeded.
@@ -243,6 +244,8 @@ test('each success has its state', () async {
 test('each problem has its state', () async {
   final fix = await problem(409, const TextTaken('Buy milk'), at: IssuePath.body / 'text');
   expect(fix, isA<FixInput>().having((s) => s.fields.keys, 'fields', ['/body/text']));
+  final input = await problem(422, const Required(), at: IssuePath.body / 'text');
+  expect(input, isA<FixInput>().having((s) => s.fields.keys, 'fields', ['/body/text']));
   expect(await problem(402, const PaymentRequired(feature: 'export')), isA<Upgrade>());
   expect(await problem(404, const NotFound('note', id: 'nte_1')), isA<Missing>());
   expect(await problem(413, const PayloadTooLarge(1024)), isA<BodyTooLarge>().having((s) => s.limit, 'limit', 1024));
@@ -258,4 +261,4 @@ test('a status that the endpoint does not document is a failure, not a crash', (
 
 - The samples package has no Flutter SDK, so this page has no widget code. The states and `stateOf` are the part
   that a test checks.
-- There is no widget for issues in cadence, and no `expectHandlesEveryStatus` yet.
+- There is no widget for issues in cadence, and no check that an app handles each status.

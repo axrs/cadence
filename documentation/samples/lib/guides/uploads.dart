@@ -78,7 +78,7 @@ final profileRoutes = <Route<Object?, ProfileDeps>>[
 ];
 
 // #docregion local
-/// Makes the upload store of a server with no cloud storage, in the directory that the operator chooses.
+/// Makes the upload store of a development server, in the directory that the operator chooses.
 ///
 /// The store makes the directory. Only the user of the process can open its files. The [secret] signs the URLs
 /// of the tickets: give 32 random bytes or more.

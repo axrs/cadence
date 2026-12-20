@@ -64,10 +64,6 @@ Windows has no `SIGTERM`, so there the supervisor stops each worker at once.
 
 ## Options
 
-The three adapters of `dart:io` (`cadence_shelf`, `cadence_relic` and `cadence_server`) export the same names: all
-of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `AfterResponseQueue`, `JobWorkers`,
-`RelayOptions` and `RelayWorker` of `cadence`. Thus a `main` imports one adapter only.
-
 | Option | Default | What it does |
 |---|---|---|
 | `host`, `port` | `localhost`, 8080 | The public address. `localhost` binds `127.0.0.1`, and the `Listening on` line shows the bound address. In a container, use `InternetAddress.anyIPv4` |

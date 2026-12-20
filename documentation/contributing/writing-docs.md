@@ -191,8 +191,9 @@ its own.
 
 ## When cadence changes
 
-A `feature` or `fix` piece that changes documented behaviour updates the page in the same piece. Search `documentation/` for the names that the piece changes. If a sample changes, change its file
-and its test, then the page. A `doc` piece changes no code.
+A `feature` or `fix` piece that changes documented behaviour updates the page in the same piece. Search
+`documentation/` for the names that the piece changes. If a sample changes, change its file and its test, then the
+page. A `doc` piece changes no code.
 
 ## The checks
 
@@ -205,8 +206,9 @@ dart test documentation/samples # tests each sample
 dart run tool/check_ste.dart    # warns about comments that do not obey some STE rules
 ```
 
-`tool/check_docs.dart` reads each page in `documentation/`, the root `README.md`, the `README.md` of each package
-and example, and the `example/README.md` of each package, which pub.dev shows in its Example tab. It fails, with the file and the line, when:
+`tool/check_docs.dart` reads each page in `documentation/`, the root `README.md`, the `README.md` of each package and
+example, and the `example/README.md` of each package, which pub.dev shows in its Example tab. It fails, with the file
+and the line, when:
 
 - a relative link names no file or folder;
 - a `#anchor` names no heading or `<a id>` of its file;

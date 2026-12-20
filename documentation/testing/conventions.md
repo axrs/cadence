@@ -143,9 +143,9 @@ test('one check at a time', () async {
 `expectRedacted` sends a canary value (it starts with `redactionCanary`) in each header, query parameter and
 `SensitiveField` that the redaction covers, and in each standard name of `Redaction`. Thus it finds a redaction whose
 `headers:` or `queryParams:` replaced the standard names. `MkApp.of` keeps the redaction of the app, so the check
-tests the real rule. A list with `unique` or `uniqueBy` gets two equal canaries, so the check
-of duplicates sees them too. If a log line or a trace has a canary, the test fails. If the canary comes from the body,
-the field is already a `SensitiveField`, and the message says to look at the rule around it or at the handler.
+tests the real rule. A list with `unique` or `uniqueBy` gets two equal canaries, so the check of duplicates sees them
+too. If a log line or a trace has a canary, the test fails. If the canary comes from the body, the field is already a
+`SensitiveField`, and the message says to look at the rule around it or at the handler.
 
 `expectIdempotent` takes the request with no key, and adds a new key for each of its seven steps. The guides to
 [idempotency](../guides/idempotency.md), [pagination](../guides/pagination.md) and

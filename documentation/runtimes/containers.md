@@ -9,7 +9,7 @@ health: Docker, Kubernetes or Cloud Run.
 |---|---|
 | One image that runs anywhere | The Dockerfile on this page, with `serveShelf` |
 | A platform that runs containers and scales them, for example Cloud Run | The same image, with the `PORT` of the platform |
-| No server to run | [AWS Lambda](../../packages/cadence_lambda/README.md) |
+| No server to run | [AWS Lambda](lambda.md) |
 
 ## Setup
 
@@ -170,6 +170,6 @@ With `docker`, the test compiles the server for Linux on x64, and runs it in an 
 
 ## Limits
 
-- The test does not build the image from `dart:stable`. It builds an image from a program that it compiled for
+- The test does not build the image from the image `dart`. It builds an image from a program that it compiled for
   Linux, with the same `ENTRYPOINT`.
 - One process uses one CPU core. Give each container one core, and run more containers for more load.
