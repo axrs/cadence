@@ -120,7 +120,8 @@ final class NoteLocked extends DomainIssue {
 
 Give the code a prefix of the app, such as `notes.`: the codes that start with `cadence.` are the kinds of
 cadence. The kind goes in the contracts package, and the endpoint lists it in
-`issues:`, so a client can read the code and the params. To give it a message, extend `EnglishIssueMessages`.
+`issues:`, so a client can read the code and the params. For a [Dart client](../clients/dart-client.md#handle-the-issues-of-your-domain)
+that gets the kind itself back, mark the class with `@IssueCode`, and the generator writes the `info`. To give it a message, extend `EnglishIssueMessages`.
 Without a message, the kind gets the title of its status.
 
 ## The status

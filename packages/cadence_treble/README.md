@@ -27,12 +27,14 @@ When the package is on pub.dev, use `dart pub add cadence_treble`.
 
 ## Example
 
-Make a client of an API with the issue kinds that it reads back:
+Make a client of an API:
 
 <!-- sample: ../../documentation/samples/lib/clients/notes_client.dart#client -->
 ```dart
-/// The kinds of the issues that the client reads back: the kinds of cadence and the kinds of the notes.
-final notesIssues = IssueCatalog.standard().withDomain([TextTaken.info]);
+/// The kinds that each call can give: the kinds of cadence, and the kind that an interceptor of the server gives.
+///
+/// A call also knows the kinds that its endpoint declares.
+final notesIssues = IssueCatalog.standard().withDomain([AppTooOld.info]);
 
 /// The client of the notes API at [base]. The [wire] sends the requests, for example a wire of treble.
 CadenceClient notesClient(Uri base, treble.Wire wire) => CadenceClient(
@@ -41,6 +43,35 @@ CadenceClient notesClient(Uri base, treble.Wire wire) => CadenceClient(
 );
 ```
 
+Handle each issue of the domain of the API. The builder `client_responses` of `cadence_contract_gen` writes
+`createNoteTyped` and the sealed type `CreateNoteIssue`, so the compiler finds an issue with no case:
+
+<!-- sample: ../../documentation/samples/lib/clients/notes_client.dart#messages -->
+```dart
+/// Gives the text that the form shows for the [issue]. The switch has a case for each issue that `createNote` declares.
+String messageOf(CreateNoteIssue issue) => switch (issue) {
+  CreateNoteTextTaken(kind: TextTaken(:final text)) => 'You already have the note "$text".',
+  CreateNoteNotebookFull(kind: NotebookFull(:final limit)) => 'The notebook is full. Its limit is $limit notes.',
+  CreateNoteOtherIssue(issue: Issue(kind: AppTooOld())) => 'Update the app to save notes.',
+  CreateNoteOtherIssue(:final issue) => 'The server refused the note (${issue.code}).',
+};
+
+/// Saves a note, and gives the text to show at each field, by its pointer. If the map is empty, the note is saved.
+///
+/// The key of a text for the full form is the empty text.
+Future<Map<String, String>> saveNote(CadenceClient client, String text) async {
+  final result = await createNoteTyped(client, IncomingCreateNote(Note(text)));
+  return switch (result) {
+    treble.Ok(value: NoteCreated()) => const {},
+    treble.Ok(value: CreateNoteProblem(:final issues)) => {
+      for (final typed in issues) typed.issue.pointer ?? '': messageOf(typed),
+    },
+    treble.Err() => const {'': 'The server gave no answer. Try again.'},
+  };
+}
+```
+
+See [Handle the issues of your domain](../../documentation/clients/dart-client.md#handle-the-issues-of-your-domain).
 [example/README.md](example/README.md) has one more example.
 
 ## The conversions
@@ -79,7 +110,7 @@ when a repeat is safe:
 ```dart
 final client = CadenceClient(
   api: api,
-  issues: IssueCatalog.standard().withDomain([TextTaken.info]),
+  issues: IssueCatalog.standard().withDomain([AppTooOld.info]),
   retry: const ClientRetry.standard(maxAttempts: 3),
   onUnauthorized: () => auth.refresh(),
 );

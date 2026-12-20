@@ -5,30 +5,52 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../concepts/architecture.dart' show Note;
 
-// #docregion contracts
+part 'notes_contracts.g.dart';
+
+// #docregion issues
 /// Another note has the same text. Clients get the code `notes.text_taken` with the text.
-final class TextTaken extends DomainIssue {
+@IssueCode('notes.text_taken', status: 409)
+final class TextTaken extends DomainIssue with _$TextTakenIssue {
   /// Makes the kind for the [text].
   const TextTaken(this.text);
 
-  /// The public description of this kind. A client reads the kind back with `fromParams`.
-  static const info = IssueInfo<TextTaken>('notes.text_taken', status: 409, fromParams: _fromParams);
+  /// The public description of this kind. A client reads the kind back with it.
+  static const info = _$TextTakenInfo;
 
   /// The text that another note has.
   final String text;
-
-  static Checked<TextTaken> _fromParams(Map<String, Object?> params) => switch (params['text']) {
-    final String text => Pass(TextTaken(text)),
-    _ => Fail(Issues.single(const Required(), at: IssuePath.root / 'text')),
-  };
-
-  @override
-  IssueInfo<TextTaken> get descriptor => info;
-
-  @override
-  Map<String, Object?> get params => {'text': text};
 }
 
+/// The notebook has no space for a new note.
+@IssueCode('notes.notebook_full', status: 409)
+final class NotebookFull extends DomainIssue with _$NotebookFullIssue {
+  /// Makes the kind for the [limit].
+  const NotebookFull(this.limit);
+
+  /// The public description of this kind. A client reads the kind back with it.
+  static const info = _$NotebookFullInfo;
+
+  /// The maximum number of notes.
+  final int limit;
+}
+// #enddocregion issues
+
+// #docregion shared-issue
+/// The app is too old. An interceptor of the server gives this kind for each endpoint.
+@IssueCode('notes.app_too_old', status: 400)
+final class AppTooOld extends DomainIssue with _$AppTooOldIssue {
+  /// Makes the kind for the [minimum] version.
+  const AppTooOld(this.minimum);
+
+  /// The public description of this kind. A client reads the kind back with it.
+  static const info = _$AppTooOldInfo;
+
+  /// The oldest version of the app that the server accepts.
+  final int minimum;
+}
+// #enddocregion shared-issue
+
+// #docregion contracts
 /// The request to read one note. The `toRequest` function lets a client make the request from the same contract.
 final class IncomingFetchNote {
   /// Makes the request for the note [noteId].
@@ -88,7 +110,7 @@ const fetchNote = Endpoint<IncomingFetchNote>.get(
   issues: {NotFound.info},
 );
 
-/// `POST /notes`: `201` with the note, or `409` if another note has the same text.
+/// `POST /notes`: `201` with the note, or `409` if another note has the same text or the notebook is full.
 const createNote = Endpoint<IncomingCreateNote>.post(
   '/notes',
   name: 'CreateNote',
@@ -96,8 +118,8 @@ const createNote = Endpoint<IncomingCreateNote>.post(
   authentication: .required,
   idempotency: Idempotency.required(),
   responses: {
-    201: ResponseSpec.of(Note.contract, headers: {'location'}),
+    201: ResponseSpec.of(Note.contract, headers: {'location'}, name: 'NoteCreated'),
   },
-  issues: {TextTaken.info},
+  issues: {TextTaken.info, NotebookFull.info},
 );
 // #enddocregion contracts

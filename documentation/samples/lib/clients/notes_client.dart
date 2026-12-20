@@ -7,10 +7,13 @@ import 'package:treble/treble.dart' as treble;
 
 import '../concepts/architecture.dart' show Note;
 import 'notes_contracts.dart';
+import 'notes_contracts.responses.g.dart';
 
 // #docregion client
-/// The kinds of the issues that the client reads back: the kinds of cadence and the kinds of the notes.
-final notesIssues = IssueCatalog.standard().withDomain([TextTaken.info]);
+/// The kinds that each call can give: the kinds of cadence, and the kind that an interceptor of the server gives.
+///
+/// A call also knows the kinds that its endpoint declares.
+final notesIssues = IssueCatalog.standard().withDomain([AppTooOld.info]);
 
 /// The client of the notes API at [base]. The [wire] sends the requests, for example a wire of treble.
 CadenceClient notesClient(Uri base, treble.Wire wire) => CadenceClient(
@@ -75,39 +78,6 @@ Future<NoteView> loadNote(CadenceClient client, String noteId) async {
 // #enddocregion read
 
 // #docregion typed
-/// The result of a new note: one class for each documented status, and one for the problems.
-sealed class CreateNoteResult {
-  /// Makes a result.
-  const CreateNoteResult();
-}
-
-/// `201`: the server made the note at [location].
-final class NoteCreated extends CreateNoteResult {
-  /// Makes the result.
-  const NoteCreated(this.note, this.location);
-
-  /// The new note.
-  final Note note;
-
-  /// The URL of the new note.
-  final Uri location;
-}
-
-/// A status of 400 or more.
-final class CreateNoteProblem extends CreateNoteResult {
-  /// Makes the result.
-  const CreateNoteProblem(this.problem);
-
-  /// The problem, with its status and its issues.
-  final ProblemResponse problem;
-}
-
-/// The typed call: the generator writes this for each endpoint, or you write it.
-final createNoteTyped = createNote.typed<CreateNoteResult>(
-  on: {201: (body, meta) => meta.location == null ? null : NoteCreated(body! as Note, meta.location!)},
-  problem: CreateNoteProblem.new,
-);
-
 /// Makes a note, and gives the issues of the form by their pointer, for example `/body/text`.
 Future<Map<String, List<Issue>>> submitNote(CadenceClient client, String text) async {
   final result = await createNoteTyped(client, IncomingCreateNote(Note(text)));
@@ -118,3 +88,40 @@ Future<Map<String, List<Issue>>> submitNote(CadenceClient client, String text) a
   };
 }
 // #enddocregion typed
+
+// #docregion messages
+/// Gives the text that the form shows for the [issue]. The switch has a case for each issue that `createNote` declares.
+String messageOf(CreateNoteIssue issue) => switch (issue) {
+  CreateNoteTextTaken(kind: TextTaken(:final text)) => 'You already have the note "$text".',
+  CreateNoteNotebookFull(kind: NotebookFull(:final limit)) => 'The notebook is full. Its limit is $limit notes.',
+  CreateNoteOtherIssue(issue: Issue(kind: AppTooOld())) => 'Update the app to save notes.',
+  CreateNoteOtherIssue(:final issue) => 'The server refused the note (${issue.code}).',
+};
+
+/// Saves a note, and gives the text to show at each field, by its pointer. If the map is empty, the note is saved.
+///
+/// The key of a text for the full form is the empty text.
+Future<Map<String, String>> saveNote(CadenceClient client, String text) async {
+  final result = await createNoteTyped(client, IncomingCreateNote(Note(text)));
+  return switch (result) {
+    treble.Ok(value: NoteCreated()) => const {},
+    treble.Ok(value: CreateNoteProblem(:final issues)) => {
+      for (final typed in issues) typed.issue.pointer ?? '': messageOf(typed),
+    },
+    treble.Err() => const {'': 'The server gave no answer. Try again.'},
+  };
+}
+// #enddocregion messages
+
+// #docregion kinds
+/// Gives the text for the issues of a [problem] with no generated class. A switch on a kind needs a last case.
+List<String> textsOf(ProblemResponse problem) => [
+  for (final issue in problem.issues)
+    switch (issue.kind) {
+      TextTaken(:final text) => 'You already have the note "$text".',
+      NotebookFull(:final limit) => 'The notebook is full. Its limit is $limit notes.',
+      UnknownIssue(:final code) => 'The server refused the note ($code).',
+      _ => 'The note is not correct.',
+    },
+];
+// #enddocregion kinds

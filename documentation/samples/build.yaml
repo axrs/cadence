@@ -1,0 +1,8 @@
+# The typed client results of the notes API. The builder writes them next to the endpoints.
+targets:
+  $default:
+    builders:
+      cadence_contract_gen:client_responses:
+        enabled: true
+        generate_for:
+          - lib/clients/notes_contracts.dart

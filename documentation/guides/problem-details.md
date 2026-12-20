@@ -166,6 +166,9 @@ String textOf(IssueKind kind) => switch (kind) {
 If the API has a namespace, give it to the catalog: `IssueCatalog.standard(namespace: 'shop')`. See
 [the Dart client](../clients/dart-client.md).
 
+For the issues of your own domain, with a `switch` that the compiler checks, see
+[Handle the issues of your domain](../clients/dart-client.md#handle-the-issues-of-your-domain).
+
 ### In TypeScript
 
 ```ts

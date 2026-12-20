@@ -56,7 +56,7 @@ CadenceClient retryingClient(treble.Api api, Session auth) {
   // #docregion options
   final client = CadenceClient(
     api: api,
-    issues: IssueCatalog.standard().withDomain([TextTaken.info]),
+    issues: IssueCatalog.standard().withDomain([AppTooOld.info]),
     retry: const ClientRetry.standard(maxAttempts: 3),
     onUnauthorized: () => auth.refresh(),
   );

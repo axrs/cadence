@@ -27,12 +27,16 @@ final class _CreateNoteHandler extends ActionHandler<IncomingCreateNote> {
 
   final SharedNotesDeps deps;
 
+  /// The maximum number of notes.
+  static const _limit = 100;
+
   @override
   Future<Reply> handle(IncomingCreateNote incoming, RequestContext ctx) async {
     final text = incoming.note.text;
     if (deps.notes.values.any((note) => note.text == text)) {
       return Reply.fail(TextTaken(text), at: IssuePath.body / 'text');
     }
+    if (deps.notes.length >= _limit) return Reply.fail(const NotebookFull(_limit));
     final id = deps.ids.next();
     deps.notes[id] = incoming.note;
     return Reply.created(Note.contract.of(incoming.note), location: Uri.parse('/notes/$id'));

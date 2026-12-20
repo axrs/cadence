@@ -87,7 +87,7 @@ user of the contracts package does not run the generator.
 | `@OutgoingContract(name:)` | A class | A `Contract` for a response or an event. Each key is in the Data, also a `null` value |
 | `@RowContract(name:, table:)` | A class | A flat `Contract` for one row of a table. An unknown column is not an issue |
 | `@UnionContract(discriminator:)` and `@Variant('type')` | A `sealed` class and its subclasses | A `Union` rule |
-| `@IssueCode(code, status:)` | An `IssueKind` class | Its `info` and its `fromParams` |
+| `@IssueCode(code, status:)` | An `IssueKind` class | Its `info` and its `fromParams`, so that a [Dart client](../clients/dart-client.md#handle-the-issues-of-your-domain) reads it back |
 | `@Path`, `@Query`, `@Header`, `@CookieParam`, `@Body` | A field of a request | The part of the request that the field comes from |
 | `@Rule(rule)` | A field | The `const` rule of the field, in place of the rule of its Dart type |
 | `@WireKey('key')` | A field | The key in the Data, if it is not the name of the field |

@@ -201,7 +201,8 @@ The issues have the same codes and pointers as the issues of the server, so one 
 - `FixInput.fields['/body/text']` gives the issues of the text field. Give them to the `errorText` of its
   `InputDecoration`.
 - `FixInput.banner` gives the issues of no field, for example `cadence.forbidden`.
-- Use the text of your app for each code that users see often. The problem body also has the English message of
+- Use the text of your app for each code that users see often. See
+  [Handle the issues of your domain](dart-client.md#handle-the-issues-of-your-domain). The problem body also has the English message of
   the server for each issue, in `problem.data`.
 
 A form makes one idempotency key for each submission, and keeps it for each attempt. If the call gives `Err`, the

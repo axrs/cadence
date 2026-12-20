@@ -10,8 +10,8 @@ each annotated class with `build_runner`.
 - **Rules from types.** A field gets its rule from its Dart type, or from its `@Rule`.
 - **Members.** The generated mixin gives `==`, `hashCode`, `copyWith`, `toString` and `describe`.
 - **Clients.** A request contract also gets `toRequest`, so a client makes the request from it.
-- **Typed client results.** The builder `client_responses` writes a sealed result type and a typed call for each
-  endpoint. Turn it on in the client package, with the option `endpoints` that names the endpoint libraries of the
+- **Typed client results.** The builder `client_responses` writes a sealed result type, a sealed issue type and a typed call
+  for each endpoint. Turn it on in the client package, with the option `endpoints` that names the endpoint libraries of the
   contracts package. The contracts package then needs only `cadence_contract` (see
   [The Dart client](../../documentation/clients/dart-client.md)).
 
