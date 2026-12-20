@@ -1,6 +1,7 @@
 /// The runner of the messages and the closes of the sockets.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -33,6 +34,9 @@ part 'socket_call.dart';
 /// 3. Begin a unit of work, and call `SocketHandler.access`, then `SocketHandler.onMessage`.
 /// 4. Commit, and send the effects after the commit.
 ///
+/// Steps 3 and 4 must finish in the `Timeouts.request` of the endpoint. If they do not, the work rolls back, and the
+/// client gets `DeadlineExceeded`. The engine cannot stop the handler, but a later call to a store is refused.
+///
 /// If a step fails, the client gets an `error` message with the problem of the issues, and the socket stays open.
 final class SocketRunner<R, D> {
   /// Makes the runner of the [app].
@@ -45,9 +49,10 @@ final class SocketRunner<R, D> {
 
   /// Reads the [text] of one message to the connection [id], and runs the handler.
   ///
-  /// Returns a `Fail` with the issues that the client got in the `error` message. This method does not throw.
-  Future<Checked<void>> message(ConnectionId id, String text) async {
-    final call = _SocketCall(this, 'message', id);
+  /// If the runtime has a [deadline] that comes before the timeout of the endpoint, give it. Returns a `Fail` with the
+  /// issues that the client got in the `error` message. This method does not throw.
+  Future<Checked<void>> message(ConnectionId id, String text, {DateTime? deadline}) async {
+    final call = _SocketCall(this, 'message', id, runtime: deadline);
     final found = await call.find();
     final ran = switch (found) {
       Pass(value: final target?) => await call.runMessage(target, text),
@@ -60,9 +65,10 @@ final class SocketRunner<R, D> {
 
   /// Runs `SocketHandler.onClose` for the connection [id], then removes the connection from the store.
   ///
-  /// If the connection is not in the store, returns `Checked.ok`. This method does not throw.
-  Future<Checked<void>> close(ConnectionId id) async {
-    final call = _SocketCall(this, 'close', id);
+  /// The [deadline] is the deadline of the runtime, as in [message]. If the connection is not in the store, returns
+  /// `Checked.ok`. This method does not throw.
+  Future<Checked<void>> close(ConnectionId id, {DateTime? deadline}) async {
+    final call = _SocketCall(this, 'close', id, runtime: deadline);
     final ran = switch (await call.find()) {
       Pass(value: final target?) => await call.inWork(target, (handler, ctx) => handler.onClose(ctx)),
       Pass(value: null) => Checked.ok,

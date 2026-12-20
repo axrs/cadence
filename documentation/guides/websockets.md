@@ -123,6 +123,11 @@ Each message and each close runs in its own unit of work, with the options of `R
 concurrent update, the engine runs `access` and `onMessage` again, as it does for a request. Thus `onMessage` can run
 more than one time, and its effects go out only after the commit.
 
+A message and a close have the [request timeout](security.md#timeouts) of the endpoint: `Endpoint.timeouts`, or
+`SecurityPolicy.limits.timeouts`, with a default of 30 seconds. On Lambda, the deadline of the invocation also applies.
+After the timeout, the work rolls back, the client gets an `error` message with `504`, and the next message runs. The
+engine cannot stop the handler. Give `ctx.timeLeft()` to each call to another system.
+
 ## Options
 
 The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:
@@ -149,6 +154,7 @@ values, the keys of each object, the depth and the duplicate keys. The `Contract
 | `TooLarge` | `422`, in an `error` message | The message has more values, or an object more keys, than the JSON codec reads |
 | The issues of the `In` contract | `422`, in an `error` message | The message does not agree with the contract |
 | `PayloadTooLarge` | `413`, in an `error` message | On Lambda, the message is larger than `messageBytes` |
+| `DeadlineExceeded` | `504`, in an `error` message | The handler did not finish in the request timeout |
 | The issues of `access` or `onMessage` | Their status, in an `error` message | The handler refuses the message |
 
 A binary frame closes the socket with `1003`.

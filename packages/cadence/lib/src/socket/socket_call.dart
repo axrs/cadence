@@ -3,16 +3,23 @@ part of 'socket_runner.dart';
 /// The connection of a call, and the route of its endpoint.
 typedef _Target<D> = ({SocketConnection connection, Route<Object?, D> route});
 
+/// The target of a call, and the deadline of the call.
+typedef _Timed<D> = (_Target<D>, DateTime);
+
 /// The body of a call in a unit of work.
 typedef _Body = Future<Checked<void>> Function(SocketHandler<Object?, Object?, Object?> handler, SocketContext ctx);
 
 /// One message or one close of a socket.
 final class _SocketCall<R, D> {
-  _SocketCall(this.runner, this.kind, this.id) : started = runner.app.clock.now();
+  _SocketCall(this.runner, this.kind, this.id, {this.runtime}) : started = runner.app.clock.now();
 
   final SocketRunner<R, D> runner;
   final String kind;
   final ConnectionId id;
+
+  /// The deadline of the runtime, or `null` if the runtime has none.
+  final DateTime? runtime;
+
   final DateTime started;
   final String callId = ulid();
   final SpanContext span = SpanContext.of(null);
@@ -69,11 +76,12 @@ final class _SocketCall<R, D> {
   /// [body] again in a new work, while the retry policy of the unit allows it.
   Future<Checked<void>> inWork(_Target<D> target, _Body body) => _guard(() async {
     final unit = app.work;
-    if (unit == null || unit is NoUnitOfWork) return _unbound(target, body, app.unbound);
-    final options = _optionsOf(target.route);
-    if (options.scope == .none) return _unbound(target, body, unit.unbound ?? app.unbound);
+    final at = _deadlineOf(target.route.endpoint);
+    if (unit == null || unit is NoUnitOfWork) return _unbound((target, at), body, app.unbound);
+    final options = _optionsOf(target.route, at);
+    if (options.scope == .none) return _unbound((target, at), body, unit.unbound ?? app.unbound);
     for (var attempt = 1; ; attempt++) {
-      final ran = await _attempt(target, body, (unit, options));
+      final ran = await _attempt((target, at), body, (unit, options));
       if (attempt >= unit.retry.attempts || !isConcurrentUpdate(ran.issuesOrNull)) return ran;
       await Future<void>.delayed(unit.retry.backoff.delay(attempt));
     }
@@ -82,18 +90,33 @@ final class _SocketCall<R, D> {
   /// Gives the options of the work: the options of the [route] over the defaults of the app.
   ///
   /// The open is a `GET`, but a message can write. So the work is read-only only if the route or the app asks for it.
-  WorkOptions _optionsOf(Route<Object?, D> route) =>
-      .resolve(route: route.work, app: app.workDefaults, method: .post, now: DateTime.now().toUtc());
+  WorkOptions _optionsOf(Route<Object?, D> route, DateTime deadline) => .resolve(
+    route: route.work,
+    app: app.workDefaults,
+    method: .post,
+    deadline: deadline,
+    now: DateTime.now().toUtc(),
+  );
+
+  /// The deadline of the call: the time now plus the timeout of the [endpoint], or the deadline of the [runtime] if it
+  /// comes first.
+  DateTime _deadlineOf(Endpoint<Object?> endpoint) {
+    final own = DateTime.now().toUtc().add(app.security.limits.timeoutsOf(endpoint).request!);
+    return switch (runtime) {
+      final runtime? when runtime.isBefore(own) => runtime,
+      _ => own,
+    };
+  }
 
   /// Runs the [body] one time in a new work [of] the unit, with the options.
-  Future<Checked<void>> _attempt(_Target<D> target, _Body body, (UnitOfWork<R, D>, WorkOptions) of) async {
+  Future<Checked<void>> _attempt(_Timed<D> timed, _Body body, (UnitOfWork<R, D>, WorkOptions) of) async {
     final (unit, options) = of;
     final begun = await unit.begin(app.root, requestId: callId, options: options);
     if (begun case Fail(:final issues)) return Fail(issues);
     final opened = begun.valueOrNull!;
     final effects = Effects(clock: app.clock.now);
-    final settled = await _settled(opened, () => _run(target, (opened.deps, effects), body));
-    if (settled is Pass<void>) await _deliver(target, effects.records);
+    final settled = await _settled(opened, () => _run(timed, (opened.deps, effects), body));
+    if (settled is Pass<void>) await _deliver(timed.$1, effects.records);
     return settled;
   }
 
@@ -128,24 +151,54 @@ final class _SocketCall<R, D> {
   }
 
   /// Runs the [body] with no work, with the dependencies that [make] gives.
-  Future<Checked<void>> _unbound(_Target<D> target, _Body body, D Function(R root)? make) async {
+  Future<Checked<void>> _unbound(_Timed<D> timed, _Body body, D Function(R root)? make) async {
     if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
     final effects = Effects(clock: app.clock.now);
-    final ran = await _run(target, (make(app.root), effects), body);
-    if (ran case Pass()) await _deliver(target, effects.records);
+    final ran = await _run(timed, (make(app.root), effects), body);
+    if (ran case Pass()) await _deliver(timed.$1, effects.records);
     return ran;
   }
 
-  /// Calls the handler, then checks the effects and appends the effects of the outbox.
-  Future<Checked<void>> _run(_Target<D> target, (D, Effects) made, _Body body) async {
-    final (deps, effects) = made;
+  /// Calls the handler before the deadline, then checks the effects and appends the effects of the outbox.
+  Future<Checked<void>> _run(_Timed<D> timed, (D, Effects) made, _Body body) async {
+    final ((target, deadline), (deps, effects)) = (timed, made);
     final handler = target.route.create(deps);
     if (handler is! SocketHandler<Object?, Object?, Object?>) return Fail(Issues.single(const Internal()));
-    final ctx = SocketContext(connection: target.connection, effects: effects, clock: app.clock, trace: span);
-    final ran = await body(handler, ctx);
+    final ctx = SocketContext(
+      connection: target.connection,
+      effects: effects,
+      clock: app.clock,
+      trace: span,
+      deadline: deadline,
+    );
+    final ran = await _beforeDeadline(deadline, () => body(handler, ctx));
     if (ran is Fail<void>) return ran;
     if (runner._settler.check(.request, effects.records) case final issues?) return Fail(issues);
     return _append(deps, _origin(target), effects.records);
+  }
+
+  /// Gives the result of [run], or a `Fail` with `DeadlineExceeded` if the [deadline] passes first.
+  ///
+  /// The engine cannot stop [run]. If it throws after the deadline, the exception goes to the log.
+  Future<Checked<void>> _beforeDeadline(DateTime deadline, Future<Checked<void>> Function() run) {
+    final running = _guard(run);
+    final left = deadline.difference(DateTime.now().toUtc());
+    return running.timeout(
+      left.isNegative ? .zero : left,
+      onTimeout: () {
+        unawaited(running.then(_logQuietly));
+        return Fail(Issues.single(const DeadlineExceeded()));
+      },
+    );
+  }
+
+  /// Writes the exceptions of the [result] to the log. If the log throws, drops the record.
+  void _logQuietly(Checked<void> result) {
+    try {
+      _logThrown(result);
+    } on Object {
+      // Drop the log record. It must not stop the socket.
+    }
   }
 
   Future<Checked<void>> _append(D deps, EffectOrigin origin, List<RecordedEffect> records) async {

@@ -261,6 +261,8 @@ final class Endpoint<I> {
   ///
   /// The [messages] give the contracts of the messages in the two directions.
   ///
+  /// `Timeouts.request` is the time limit of the open, and of each message and close.
+  ///
   /// ```dart
   /// const chat = Endpoint<IncomingOpenChat>.socket(
   ///   '/rooms/:roomId/chat',
@@ -284,13 +286,13 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.flag,
     this.rateLimits = const [],
+    this.timeouts = Timeouts.none,
   }) : method = HttpMethod.get,
        responses = socketResponses,
        preconditions = Preconditions.none,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
        consumes = null,
-       timeouts = Timeouts.none,
        cache = CachePolicy.none,
        fields = FieldSelection.none,
        socket = messages;

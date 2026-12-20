@@ -5,6 +5,7 @@ import '../auth/identity.dart';
 import '../effect/effects.dart';
 import '../support/clock.dart';
 import '../telemetry/logger.dart';
+import '../trace/outbound_context.dart';
 import '../trace/span_context.dart';
 import 'connection.dart';
 
@@ -21,6 +22,7 @@ final class SocketContext {
     Effects? effects,
     this.clock = const Clock.system(),
     SpanContext? trace,
+    this.deadline,
     Logger? logger,
   }) : effects = effects ?? Effects(clock: clock.now),
        trace = trace ?? SpanContext.of(null),
@@ -37,6 +39,17 @@ final class SocketContext {
 
   /// The span of the call.
   final SpanContext trace;
+
+  /// The time at which the engine stops to wait for the call, in UTC, or `null` in a test with no deadline.
+  ///
+  /// After this time, the work rolls back and the client gets `DeadlineExceeded`.
+  final DateTime? deadline;
+
+  /// Gives the time to the [deadline], less the [margin], for the timeout of a call to another system.
+  ///
+  /// If the time is less than the margin, gives `Duration.zero`. If the context has no deadline, gives `null`.
+  Duration? timeLeft({Duration margin = const Duration(milliseconds: 250), Clock clock = const Clock.system()}) =>
+      timeLeftOf(clock, margin, deadline);
 
   /// The logger of the call, with the id of the connection.
   final Logger logger;

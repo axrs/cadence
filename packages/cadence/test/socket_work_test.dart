@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
@@ -62,6 +63,8 @@ Future<(Checked<void>, List<String>)> _send(
   Future<Checked<void>> Function()? receive,
   WorkOptions? routeWork,
   WorkOptions workDefaults = const WorkOptions(),
+  Duration? timeout,
+  DateTime? deadline,
 }) async {
   final (sockets, got) = (LocalSockets()..reserve(_conn), <String>[]);
   final app = chatApp(
@@ -70,16 +73,72 @@ Future<(Checked<void>, List<String>)> _send(
     work: unit.work,
     routeWork: routeWork,
     workDefaults: workDefaults,
+    security: .strict(
+      limits: .standard(timeouts: Timeouts(request: timeout)),
+    ),
   );
   expect((await app.handle(open('lobby', user: 'ada', connectionId: _conn))).response.status, 101);
   sockets.attach(_conn, send: got.add, close: () async {});
   unit.log.clear();
-  return (await app.socketRunner.message(_conn, '{"text":"hi"}'), got);
+  return (await app.socketRunner.message(_conn, '{"text":"hi"}', deadline: deadline), got);
+}
+
+const _short = Duration(milliseconds: 30);
+
+/// Expects the `DeadlineExceeded` result of [sent], and the `504` that the client got.
+void _expectLate((Checked<void>, List<String>) sent) {
+  final (result, got) = sent;
+  expect(result.issuesOrNull?.single.kind, isA<DeadlineExceeded>());
+  expect(got.single, contains('"status":504'));
 }
 
 final _concurrent = Fail<void>(Issues.single(UnitOfWork.concurrentUpdate));
 
 void main() {
+  group('the deadline of a message', () {
+    test('a handler that does not end gets DeadlineExceeded, and its work rolls back', () async {
+      final unit = _Unit();
+      _expectLate(await _send(unit, receive: () => Completer<Checked<void>>().future, timeout: _short));
+      expect(unit.log, ['rollback']);
+    });
+
+    test('the timeout of the endpoint replaces the timeout of the app', () {
+      final endpoint = Endpoint<String>.socket(
+        '/rooms/:room/talk',
+        name: 'Talk',
+        incoming: chat.incoming,
+        messages: chatMessages,
+        authentication: .none,
+        timeouts: const Timeouts(request: _short),
+      );
+      expect(const RequestLimits.standard().timeoutsOf(endpoint).request, _short);
+    });
+
+    test('the deadline of the runtime comes first', () async {
+      final soon = DateTime.now().toUtc().add(const Duration(milliseconds: 200));
+      _expectLate(await _send(_Unit(), receive: () => Completer<Checked<void>>().future, deadline: soon));
+    });
+
+    test('the effects of a late handler with no work do not go out', () async {
+      final gate = Completer<Checked<void>>();
+      final sent = await _send(
+        _Unit(),
+        receive: () => gate.future,
+        timeout: _short,
+        routeWork: const WorkOptions(scope: .none),
+      );
+      gate.complete(Checked.ok);
+      await pumpEventQueue();
+      _expectLate(sent);
+    });
+
+    test('the timeout of the work is the time to the deadline at most', () async {
+      final unit = _Unit();
+      await _send(unit, workDefaults: const WorkOptions(timeout: Duration(hours: 1)));
+      expect(unit.options.last.timeout, lessThanOrEqualTo(const Duration(seconds: 30)));
+    });
+  });
+
   group('the work of a message', () {
     test('has the options of the route over the defaults of the app, and is not read-only', () async {
       final unit = _Unit();

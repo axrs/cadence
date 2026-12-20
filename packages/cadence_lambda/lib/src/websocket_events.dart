@@ -106,10 +106,10 @@ Future<Checked<LambdaReply>> answerWebSocket(
     case .connect:
       return _connect(app, invocation, socket: socket);
     case .message:
-      await app.socketRunner.message(id, _textOf(event));
+      await app.socketRunner.message(id, _textOf(event), deadline: invocation.deadline);
       return const Pass(LambdaReply(_accepted));
     case .disconnect:
-      await app.socketRunner.close(id);
+      await app.socketRunner.close(id, deadline: invocation.deadline);
       return const Pass(LambdaReply(_accepted));
     case null:
       return malformedEvent('The event is not an event of a WebSocket API.');
