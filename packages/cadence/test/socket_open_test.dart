@@ -58,6 +58,31 @@ void main() {
       expect(handled.socket?.id, 'conn_1');
     });
 
+    test('an open over the limit of the connections is 503 with Retry-After, until a socket closes', () async {
+      final sockets = LocalSockets();
+      final store = InMemoryConnectionStore();
+      final app = chatApp(
+        store: store,
+        sender: sockets,
+        security: const .strict(limits: .standard(sockets: SocketLimits(connections: 1))),
+      );
+      Future<Handled> openAs(String id) {
+        sockets.reserve(ConnectionId(id));
+        return app.handle(open('lobby', user: 'ada', connectionId: id));
+      }
+
+      expect((await openAs('one')).response.status, 101);
+      final refused = await openAs('two');
+      expect(refused.response.status, 503);
+      expect(refused.response.headers.first('retry-after'), '1');
+      expect(bodyOf(refused.response), contains('cadence.unavailable'));
+      expect(store.connections, hasLength(1));
+      sockets
+        ..detach(const ConnectionId('one'))
+        ..detach(const ConnectionId('two'));
+      expect((await openAs('three')).response.status, 101);
+    });
+
     test('a socket endpoint implies UpgradeRequired', () {
       expect(chat.impliedIssues, contains(UpgradeRequired.info));
     });

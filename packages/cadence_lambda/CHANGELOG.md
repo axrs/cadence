@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: add a limit for the open sockets of a server
 - fix: limit the time of each message of a socket to the request timeout
 - fix: give the context of a Lambda authorizer to GatewayClaimsAuthenticator
 - fix: give each cookie its own header behind a load balancer with single-value headers

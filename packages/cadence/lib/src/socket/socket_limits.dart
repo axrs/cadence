@@ -4,7 +4,9 @@ library;
 /// The limits of the WebSocket connections, in `RequestLimits.sockets`.
 ///
 /// The `SocketRunner` checks [messageBytes]. The adapter of a server also checks [messageBytes] in the frames, and
-/// checks [messagesPerSecond] and [idle]. It sends a ping each [ping] time.
+/// checks [messagesPerSecond] and [idle]. It sends a ping each [ping] time. The engine checks [connections] at the open.
+///
+/// On AWS Lambda, only [messageBytes] applies, because API Gateway holds the sockets.
 final class SocketLimits {
   /// Makes the limits.
   const SocketLimits({
@@ -12,6 +14,7 @@ final class SocketLimits {
     this.messagesPerSecond = 20,
     this.idle = const Duration(minutes: 10),
     this.ping = const Duration(seconds: 30),
+    this.connections,
   });
 
   /// The maximum size of one message from the client, in bytes of UTF-8.
@@ -29,6 +32,15 @@ final class SocketLimits {
   /// The time between two pings of a server.
   final Duration ping;
 
+  /// The maximum number of open sockets in one server process, or `null` for no limit. The default is `null`.
+  ///
+  /// If the process already has this number of sockets, the engine refuses an open with `503`, `Unavailable` and the
+  /// `Retry-After` of `RequestLimits.inFlightRetryAfter`. `RequestLimits.inFlight` does not count an open socket,
+  /// because its request ends with the `101`. Each process counts its own sockets in its `LocalSockets`.
+  final int? connections;
+
   @override
-  String toString() => 'SocketLimits(message: $messageBytes, $messagesPerSecond/s, idle: $idle, ping: $ping)';
+  String toString() =>
+      'SocketLimits(message: $messageBytes, $messagesPerSecond/s, idle: $idle, ping: $ping, '
+      'connections: ${connections ?? 'no limit'})';
 }

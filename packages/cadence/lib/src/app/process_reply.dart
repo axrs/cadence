@@ -31,7 +31,7 @@ extension _ReplySteps<R, D> on _Process<R, D> {
     }
   }
 
-  /// Opens a socket: checks the upgrade, runs `onOpen`, and makes the connection.
+  /// Opens a socket: checks the upgrade and the limit of the sockets, runs `onOpen`, and makes the connection.
   ///
   /// An adapter that can upgrade a socket gives the connection id in `RequestMeta.connectionId`. If there is no id,
   /// the adapter cannot upgrade, for example `toShelf` or dart_frog. Then the open gets `501` and `onOpen` does not
@@ -40,6 +40,7 @@ extension _ReplySteps<R, D> on _Process<R, D> {
   Future<Handled?> _openHalt(SocketHandler<Object?, Object?, Object?> handler) async {
     if (!_asksUpgrade(request)) return gate.halt(.handle, .fail, Issues.single(const UpgradeRequired()));
     if (request.meta.connectionId == null) return gate.halt(.handle, .fail, _cannotUpgrade(request));
+    if (_tooManySockets() case final issues?) return gate.halt(.handle, .fail, issues);
     final Map<String, Object?> data;
     switch (await handler.onOpen(content.incoming, ctx)) {
       case Fail(:final issues):
@@ -57,6 +58,21 @@ extension _ReplySteps<R, D> on _Process<R, D> {
     trace.note('socket.connection', connection.id);
     replied = _repliedBy(.handle, Reply.status(101, Payload.empty));
     return null;
+  }
+
+  /// Gives the `503` of an open if the process has more than `SocketLimits.connections` sockets, else `null`.
+  ///
+  /// The adapter reserves the id of the open before the engine runs, so the ids contain this open.
+  Issues? _tooManySockets() {
+    final limits = app.security.limits;
+    final max = limits.sockets.connections;
+    final open = switch (app.socketSender) {
+      final LocalSockets sockets => sockets.ids.length,
+      _ => 0,
+    };
+    if (max == null || open <= max) return null;
+    trace.note('sockets.limit', max);
+    return Issues.single(Unavailable(retryAfter: limits.inFlightRetryAfter));
   }
 
   /// The issue of an open through an adapter that cannot upgrade a socket.

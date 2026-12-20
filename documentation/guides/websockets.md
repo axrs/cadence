@@ -138,6 +138,15 @@ The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:
 | `messagesPerSecond` | `int` | 20 | More messages in one second close the socket with `1008` |
 | `idle` | `Duration` | 10 minutes | A socket with no message for this time closes with `1001` |
 | `ping` | `Duration` | 30 seconds | The time between two pings of the server |
+| `connections` | `int?` | No limit | The open sockets of one process. One more open gets `503` with `Retry-After` |
+
+Each open socket uses memory and a file descriptor, and `RequestLimits.inFlight` does not count it. So set
+`connections` on a server that the internet can reach. To limit the opens of one caller, use `rateLimits` of the
+endpoint.
+
+On Lambda, only `messageBytes` applies, because API Gateway holds the sockets. Use the throttling of the stage of the
+WebSocket API in place of `messagesPerSecond`. The start of the function writes a warning for a limit that does not
+apply.
 
 The JSON codec of the app reads each message, as it reads a JSON body. Thus its limits apply: the count of the
 values, the keys of each object, the depth and the duplicate keys. The `ContractPolicy` of the app also applies to the
@@ -150,6 +159,7 @@ values, the keys of each object, the depth and the duplicate keys. The `Contract
 | `UpgradeRequired` | `426` | A `GET` to a socket endpoint has no `Upgrade: websocket` |
 | `AuthenticationRequired` | `401` | The open has no valid credential, and the endpoint needs one |
 | `CrossSiteRequest` | `403` | The authenticator reads cookies, and a page of another site opens the socket |
+| `Unavailable` | `503` | The process already has `connections` open sockets |
 | `Malformed` | `400`, in an `error` message | The message is not JSON, or an object has a key two times |
 | `TooLarge` | `422`, in an `error` message | The message has more values, or an object more keys, than the JSON codec reads |
 | The issues of the `In` contract | `422`, in an `error` message | The message does not agree with the contract |

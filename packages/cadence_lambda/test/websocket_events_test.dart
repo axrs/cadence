@@ -305,6 +305,14 @@ void main() {
       );
     });
 
+    test('a limit that only a server applies is a warning', () {
+      final app = _app(sockets: const SocketLimits(messagesPerSecond: 5, connections: 100)).app;
+      expect(
+        [for (final warning in socketLimitWarnings(app)) (warning.kind as Inconsistent).fields.single],
+        ['sockets.messagesPerSecond', 'sockets.connections'],
+      );
+    });
+
     test('an app with no socket endpoint gets no warning', () {
       final app = App.build<Object?, Object?>(
         routes: const [],
