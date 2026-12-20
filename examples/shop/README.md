@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has six endpoints, with a database in memory. The reads need no caller. A change of a product and the export need catalog staff with a bearer token. Each request runs in a transaction, except the export:
+The service has nine endpoints, with a database in memory. The reads need no caller. A change of a product and the export need catalog staff with a bearer token, and a refund needs support staff. Each request runs in a transaction, except the export:
 
 | Endpoint | Request | Shows |
 |---|---|---|
@@ -11,8 +11,10 @@ Status: the service has six endpoints, with a database in memory. The reads need
 | `ListProducts` | `GET /catalog` | Signed keyset cursors, declared sorts and filters, and the `Link` header; on Postgres with `PgKeyset` and `PgFilter` |
 | `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, a domain issue (`409`), an optional `Idempotency-Key`, and the event `ProductCreated` through the outbox |
 | `UpdateProduct` | `PUT /products/:productId` | A required `If-Match`: `428` and `412` |
+| `PatchProduct` | `PATCH /products/:productId` | A JSON merge patch (RFC 7396): a field that the patch does not name keeps its value |
 | `DeleteProduct` | `DELETE /products/:productId` | A required `If-Match`, and `204` |
 | `ExportProducts` | `GET /exports/products` | A route with no transaction (`WorkScope.none`) that reads the committed rows |
+| `CreateRefund` | `POST /shops/:shopId/orders/:orderId/refunds` | A body with variants (a sealed class), the rules of a domain, a required `Idempotency-Key`, and events |
 
 - [Setup](#setup)
 - [Run it locally](#run-it-locally)
@@ -48,27 +50,40 @@ dart run bin/server.dart
 At startup the server prints its routes, the anonymous routes and how it finds the client IP. Then it listens:
 
 ```text
-METHOD  PATH                                      ENDPOINT        AUTH      SCOPES          IDEMPOTENCY
-GET     /products/{productId}                     GetProduct      none      -               -
-POST    /products                                 CreateProduct   required  products:write  optional
-PUT     /products/{productId}                     UpdateProduct   required  products:write  -
-DELETE  /products/{productId}                     DeleteProduct   required  products:write  -
-GET     /products                                 SearchProducts  none      -               -
-GET     /catalog                                  ListProducts    none      -               -
-GET     /exports/products                         ExportProducts  required  products:write  -
-POST    /shops/{shopId}/orders/{orderId}/refunds  CreateRefund    required  refunds:write   required
+METHOD  PATH                                      ENDPOINT                AUTH      SCOPES          IDEMPOTENCY
+GET     /products/{productId}                     GetProduct              none      -               -
+POST    /products                                 CreateProduct           required  products:write  optional
+PUT     /products/{productId}                     UpdateProduct           required  products:write  -
+PATCH   /products/{productId}                     PatchProduct            required  products:write  not applicable: …
+DELETE  /products/{productId}                     DeleteProduct           required  products:write  -
+GET     /products                                 SearchProducts          none      -               -
+GET     /catalog                                  ListProducts            none      -               -
+GET     /exports/products                         ExportProducts          required  products:write  -
+POST    /shops/{shopId}/orders/{orderId}/refunds  CreateRefund            required  refunds:write   required
+GET     /openapi.json                             GetOpenApiDocument      none      -               -
+…
+GET     /_admin/ping                              AdminPing               none      -               -
+GET     /_admin/health                            AdminHealth             none      -               -
+…
 
 Anonymous routes:
   GET /products/{productId} (none)
   GET /products (none)
   GET /catalog (none)
+  …
 
 Routes with no unit of work:
   GET /exports/products (work: none)
-Listening on http://localhost:8080
+
+Client IP: ClientIp.socket()
+Outbox relay: batch 50, idle 5000 ms
+Admin routes on http://127.0.0.1:8081/_admin
+Listening on http://127.0.0.1:8080
 ```
 
 - **Port.** Set `PORT` to use another port: `PORT=9000 dart run bin/server.dart`. On PowerShell, use `$env:PORT = '9000'` first.
+- **Admin routes.** `/_admin/health` and the other admin routes are on port 8081 only. Set `SHOP_ADMIN_PORT` to use another port.
+- **The API document.** Open `http://localhost:8080/openapi` in a browser.
 - **Commit delay.** Set `SHOP_COMMIT_DELAY_MS` to make each commit wait. See [Two requests at the same time](#two-requests-at-the-same-time).
 - **Log format.** Set `SHOP_LOG_FORMAT` to `text` or `logfmt`. The default is `jsonl`.
 - **Minimum client version.** Set `SHOP_MINIMUM_CLIENT_VERSION` to stop older clients. See [Stop old clients](#stop-old-clients).
@@ -104,39 +119,16 @@ Listening on http://localhost:8080
 Explorer: http://localhost:8080/_cadence
 ```
 
-Open the explorer in a browser. It shows the requests that the dev server handled since it started, the newest first. Click a request to see its trace: why it got its status, the path through the decision diagram, the issues, the unit of work and a timeline. The bar at the top has the other views:
-
-| View | Shows |
-|---|---|
-| Requests | The last requests: time, endpoint, status, duration and the node that decided the status |
-| Routes | Each route with its authentication, scopes and idempotency, as `cadence routes` shows them |
-| Contracts | The contract of each endpoint, expanded |
-| Jobs | The jobs of the app and the runs that the workers handled, with a "Run now" button for each scheduled job |
-| Outbox | The outbox entries that the relay handled |
-| Explain | A form for a dry run (below) |
+Open the explorer in a browser to see the trace of each request: why it got its status, its path through the decision diagram, its issues and its unit of work. For each response with a status of 400 or more, the console also prints a link to the trace. [The explorer](../../documentation/operations/traces.md#the-explorer) describes each view.
 
 The shop has no jobs, so the Jobs and Outbox views are empty. The `cadence dev` callers use the tokens of the dev authenticator, for example `Authorization: Bearer local-publisher`.
 
-For each response with a status of 400 or more, the console prints a link to its trace:
-
-```text
-GET /products/prd_missing 404: http://localhost:8080/_cadence/traces/req_…
-```
-
-Two commands use the explorer from a second terminal. `cadence trace` writes a trace as text:
-
-```sh
-dart run cadence_cli:cadence trace <requestId>
-```
-
-`cadence explain` sends a dry run: the request goes through every step up to the handler, but the handler does not run, no idempotency key is claimed, and the unit of work rolls back. Nothing changes. Try it with a body that is not correct, and the trace shows each issue at its pointer.
+Two commands use the explorer from a second terminal: `cadence trace <requestId>` writes a trace as text, and `cadence explain` sends a [dry run](../../documentation/operations/traces.md#a-dry-run), which stops before the handler and changes nothing. Try it with a body that is not correct, and the trace shows each issue at its pointer.
 
 ```sh
 echo '{"sku":""}' > body.json
 dart run cadence_cli:cadence explain POST /products --body body.json --token local-publisher
 ```
-
-The command writes the trace, and its exit code is 1 if a step stops the request before the handler. Both commands use `http://localhost:8080`; set `PORT` or give `--url` for another address. The explorer and these commands exist only in `cadence dev`: an app with these routes does not build in production.
 
 ## Walkthrough
 
@@ -146,7 +138,7 @@ The examples use `localhost:8080`. The responses below are real, but the long li
 |---|---|
 | `x-request-id` | The id of the request. The same id is in the log line and in each problem |
 | `vary: Accept` | The format of the body depends on `Accept` |
-| `content-security-policy`, `x-frame-options`, `x-content-type-options`, `referrer-policy`, … | The secure defaults of `SecurityPolicy.strict()` |
+| `content-security-policy`, `x-content-type-options`, `referrer-policy`, `cross-origin-opener-policy`, … | The secure defaults of `SecurityPolicy.strict()` |
 
 ### Get a product
 
@@ -304,7 +296,10 @@ A role that can make a draft can also change and delete a draft. To change, dele
 `POST /products` with a JSON body. `sku`, `name`, `price` and `supplierId` are required. `description` is optional. `status` is `draft` (the default) or `published`. `images` is a list of ten or fewer HTTPS images, and a published product needs one image or more:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"DESK-01","name":"Standing desk","price":{"amount":"349.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c","status":"published","images":[{"url":"https://cdn.example/desk.jpg","alt":"The desk"}]}'
+curl -i -X POST localhost:8080/products \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -d '{"sku":"DESK-01","name":"Standing desk","price":{"amount":"349.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c","status":"published","images":[{"url":"https://cdn.example/desk.jpg","alt":"The desk"}]}'
 ```
 
 ```http
@@ -330,7 +325,10 @@ Things to notice:
 A SKU that another product has gives `409`. The issue points to the field, and `ShopIssueMessages` gives it its message:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"LAMP-01","name":"Lamp","price":{"amount":"1.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+curl -i -X POST localhost:8080/products \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -d '{"sku":"LAMP-01","name":"Lamp","price":{"amount":"1.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
 ```
 
 ```http
@@ -343,7 +341,10 @@ content-type: application/problem+json
 A bad body gives **all** its problems in one `422`, also a field that the contract does not know:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"desk","price":{"amount":"349","currency":"EUR"},"supplierId":"nope","status":"discontinued","colour":"red"}'
+curl -i -X POST localhost:8080/products \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -d '{"sku":"desk","price":{"amount":"349","currency":"EUR"},"supplierId":"nope","status":"discontinued","colour":"red"}'
 ```
 
 | Pointer | Code | Message |
@@ -362,7 +363,11 @@ No body gives `422` with `cadence.required` at `/body`. A body that is not JSON,
 A client that gets no response does not know if the product was made. If it sends the request again, it can make the product two times, or get a `409`. An `Idempotency-Key` header makes a retry safe. Use a new random UUID for each new product, and the same key for each retry of it:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11'   -d '{"sku":"DESK-02","name":"Sitting desk","price":{"amount":"199.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+curl -i -X POST localhost:8080/products \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11' \
+  -d '{"sku":"DESK-02","name":"Sitting desk","price":{"amount":"199.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
 ```
 
 The first request makes the product. Send the same command again, and the engine replays the stored `201`, with `idempotent-replayed: true`. The handler does not run again, so the store has one product:
@@ -381,7 +386,7 @@ x-request-id: req_cd72047fd23fbe5c85c538fa
 The same key with a different body, for example `"amount":"149.00"`, is a mistake of the client. It gives `422`:
 
 ```http
-HTTP/1.1 422 Status 422
+HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 
 {"type":"about:blank","title":"The request cannot be processed","status":422,"requestId":"req_8dfbedcb785bee5d542fd7c1","issues":[{"code":"cadence.idempotency_key_reused","source":"header","pointer":"/header/idempotency-key","message":"The idempotency key was used for a different request"}]}
@@ -411,22 +416,27 @@ Things to notice:
 The request **must** say which version it changes. Send the `ETag` of your last `GET` in `If-Match`. Without it, the engine answers `428` before it reads the store:
 
 ```sh
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
+curl -i -X PUT localhost:8080/products/prd_1 \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
 ```
 
 ```http
-HTTP/1.1 428 Status 428
+HTTP/1.1 428 Precondition Required
 content-type: application/problem+json
 
 {"type":"about:blank","title":"A precondition is required","status":428,"requestId":"req_2af109db768360236be652e4","issues":[{"code":"cadence.precondition_required","source":"header","pointer":"/header/if-match","message":"The If-Match header is required","params":{"header":"If-Match"}}]}
 ```
 
-(The local server has no reason phrase for `428`, so the status line says `Status 428`. The status code is correct.)
-
 With the current `ETag`, the product changes, and the response has the new `ETag` and `Last-Modified`:
 
 ```sh
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
+curl -i -X PUT localhost:8080/products/prd_1 \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -H 'If-Match: "prd_1.1"' \
+  -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
 ```
 
 ```http
@@ -453,6 +463,19 @@ The version is checked two times:
 2. `ProductStore.update` compares the version again when it writes. This catches a change between `load` and the write.
 
 Other answers: a missing product is `404`, and a discontinued product is `410`. A draft can change, so the shop can prepare a product before it is public. `If-Match: *` matches any product that is there.
+
+### Change some fields of a product
+
+`PATCH /products/:productId` takes a JSON merge patch. A field that the patch does not name keeps its value, and `null` clears the description. `If-Match` is optional here:
+
+```sh
+curl -i -X PATCH localhost:8080/products/prd_1 \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/merge-patch+json' \
+  -d '{"price":{"amount":"21.95","currency":"EUR"}}'
+```
+
+The response is `200` with the product and its new `ETag`. A price needs its amount and its currency together, so a patch with only one of them gives `422`.
 
 ### Delete a product
 
@@ -495,7 +518,7 @@ final shopWork = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
 
 `ShopDeps.bound` gives the handler a `ProductStore` on the rows of the transaction. The store calls `work.check()` before each call, so a store that a handler keeps after its request gives `WorkClosed` and does not write.
 
-A transaction reads the rows as they were at `begin`, and writes to its own copy. At the commit, `MemoryDatabase` compares a stamp of each written row with the stamp at `begin`. It also refuses a SKU that another committed row has, the same as a unique index. A database server does the same work, and `SqlUnitOfWork` does it on Postgres. The handlers do not change.
+A transaction reads the rows as they were at `begin`, and writes to its own copy. At the commit, `MemoryDatabase` compares a stamp of each written row with the stamp at `begin`. It also refuses a SKU that another committed row has, the same as a unique index. A database server does the same work, and `PgUnitOfWork` of `cadence_sql` does it on Postgres. The handlers do not change.
 
 The idempotency keys are in the same database, in their own table. `InMemoryIdempotencyStore` writes a claim and the stored response in the transaction of the request, so a rollback also drops the claim. A claim locks its key until the commit or the rollback, the same as a row lock: another request with the same key gets `409 IdempotencyInProgress`. The store passes the conformance suite of `cadence_test`.
 
@@ -528,8 +551,16 @@ SHOP_COMMIT_DELAY_MS=2000 dart run bin/server.dart
 On PowerShell, use `$env:SHOP_COMMIT_DELAY_MS = '2000'` first. In a second terminal, send two changes of the lamp at the same time. Both requests have the same `If-Match`:
 
 ```sh
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Brass lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Steel lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
+curl -i -X PUT localhost:8080/products/prd_1 \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -H 'If-Match: "prd_1.1"' \
+  -d '{"name":"Brass lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
+curl -i -X PUT localhost:8080/products/prd_1 \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -H 'If-Match: "prd_1.1"' \
+  -d '{"name":"Steel lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
 wait
 ```
 
@@ -612,7 +643,11 @@ Send the same body again. The SKU is taken, so the response is `409`, and the tr
 A retry with an idempotency key does not publish a second event. Send this command two times:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 7d3e9b2a-5c1f-4a8e-b6d0-2e4f6a8c0b13'   -d '{"sku":"DESK-03","name":"Corner desk","price":{"amount":"259.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+curl -i -X POST localhost:8080/products \
+  -H 'Authorization: Bearer local-publisher' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 7d3e9b2a-5c1f-4a8e-b6d0-2e4f6a8c0b13' \
+  -d '{"sku":"DESK-03","name":"Corner desk","price":{"amount":"259.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
 ```
 
 The first request makes `prd_4` and publishes one event. The second request gets the stored `201`, with `idempotent-replayed: true`. The handler does not run again, so it records no event:
@@ -683,8 +718,8 @@ The engine answers some requests before any handler runs:
 
 ```sh
 curl -i localhost:8080/orders/1                  # 404, "The route does not exist"
-curl -i -X PATCH localhost:8080/products/prd_1   # 405, with allow: GET, PUT, DELETE, HEAD, OPTIONS
-curl -i -X OPTIONS localhost:8080/products/prd_1 # 204, with allow: GET, PUT, DELETE, HEAD, OPTIONS
+curl -i -X POST localhost:8080/products/prd_1    # 405, with allow: GET, PUT, PATCH, DELETE, HEAD, OPTIONS
+curl -i -X OPTIONS localhost:8080/products/prd_1 # 204, with allow: GET, PUT, PATCH, DELETE, HEAD, OPTIONS
 ```
 
 ### Stop old clients
@@ -836,6 +871,11 @@ The other files:
 | [`lib/products/product_list.dart`](shop_service/lib/products/product_list.dart) | The `PgSortColumn`s and `PgFilterColumn`s of the list, and `listInMemory` for the memory store |
 | [`shop_contracts/lib/products/export_products.dart`](shop_contracts/lib/products/export_products.dart) | The endpoint `ExportProducts`, and the result `OutgoingProductExport` with the state and the version of each product |
 | [`lib/products/export_products_handler.dart`](shop_service/lib/products/export_products_handler.dart) | An `ActionHandler` on a route with `WorkScope.none`. It reads the committed rows |
+| [`shop_contracts/lib/products/incoming_patch_product.dart`](shop_contracts/lib/products/incoming_patch_product.dart) | The endpoint `PatchProduct` and its merge patch |
+| [`lib/products/patch_product_handler.dart`](shop_service/lib/products/patch_product_handler.dart) | A `ResourceHandler`: `applyPatch` changes only the fields that the patch names |
+| [`shop_contracts/lib/refunds/create_refund.dart`](shop_contracts/lib/refunds/create_refund.dart) | The endpoint `CreateRefund`, with the variants of its body: `full`, `lines` and `amount` |
+| [`lib/refunds/refund_rules.dart`](shop_service/lib/refunds/refund_rules.dart) | The rules of a refund, in pure functions |
+| [`lib/refunds/create_refund_handler.dart`](shop_service/lib/refunds/create_refund_handler.dart) | The handler of `CreateRefund`. The tokens `local-agent`, `local-supervisor` and `local-owner` can call it |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
 | [`lib/minimum_version_interceptor.dart`](shop_service/lib/minimum_version_interceptor.dart) | `MinimumVersionInterceptor`: a `400` with `ClientUpgradeRequired` for a client that is older than the minimum of the root |
 | [`shop_contracts/lib/client_version.dart`](shop_contracts/lib/client_version.dart) | The domain kind `ClientUpgradeRequired`, so a client can read its code |
@@ -854,18 +894,20 @@ cd ../shop_service && dart test
 | `shop_contracts/test/get_product_test.dart` | The contracts on their own: round trips, rules and the endpoint |
 | `shop_service/test/products_test.dart` | `Money`, and the row rules of `InMemoryProductStore` |
 | `shop_contracts/test/create_product_test.dart` | The CreateProduct contract: round trip, defaults, `SkuTaken` and the endpoint |
-| `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every `400` issue, `expectIdempotent`, and what the handler gives the store |
+| `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every issue of the body, `expectIdempotent`, and what the handler gives the store |
 | `shop_contracts/test/update_product_test.dart` | The UpdateProduct contract, and its required `If-Match` |
-| `shop_service/test/update_product_test.dart` | UpdateProduct through `MkApp`: `200`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
+| `shop_service/test/update_product_test.dart` | UpdateProduct through `MkApp`: `200`, `428`, `412` from the engine and from the store, `404`, `410` and `422` |
+| `shop_service/test/patch_product_test.dart` | PatchProduct through `MkApp`: a field that stays, a field that `null` clears, a partial price, and the media types |
+| `shop_service/test/create_refund_handler_test.dart`, `refund_rules_test.dart` | CreateRefund through `MkApp`, and its rules alone |
 | `shop_service/test/webhooks_test.dart` | `product.changed` goes to a subscription, signed, and the customer verifies it; a failing endpoint gets it again and is disabled after 5 days |
 | `shop_contracts/test/delete_product_test.dart` | The DeleteProduct contract, and its required `If-Match` |
-| `shop_service/test/delete_product_test.dart` | DeleteProduct through `MkApp`: `204`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
+| `shop_service/test/delete_product_test.dart` | DeleteProduct through `MkApp`: `204`, `428`, `412` from the engine and from the store, `404`, `410` and `422` |
 | `shop_contracts/test/search_products_test.dart` | The query string: defaults, types, wire names, every bad parameter at once, and `toRequest` |
 | `shop_service/test/search_products_test.dart` | SearchProducts through `MkApp`: text, price, currency, sort, limit, include, and the rules of the handler |
 | `shop_service/test/list_products_test.dart` | ListProducts through `MkApp`: `expectPagination` with inserts between the pages, the filters, and an operator that a filter does not allow |
 | `shop_contracts/test/export_products_test.dart` | The ExportProducts endpoint, a round trip of the export, and a state that is not known |
 | `shop_service/test/export_products_test.dart` | ExportProducts: each seed product with its state, no work for the request, and only committed rows |
-| `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
+| `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `422`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `InMemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, a closed work, read-only, a time limit, and each isolation level |
 | `shop_service/test/in_memory_idempotency_store_test.dart` | The idempotency conformance suite, and the keys in transactions: locks, a replay after the commit, a rollback and a concurrent claim |
@@ -877,10 +919,8 @@ cd ../shop_service && dart test
 
 **Contract snapshots.** A change to a contract that is not breaking (for example, a new optional field or a new response) updates the snapshot when you run the tests. Commit the new snapshot with the change. A breaking change fails the test. If the break is on purpose, run the tests with `CADENCE_ACCEPT_BREAKING=1` and commit the new snapshot.
 
-Before you commit, run all the checks of the repository from the root:
+Before you commit, run all the checks of the repository from the root with [task](https://taskfile.dev/installation):
 
 ```sh
-dart analyze
-dart format --output=none --set-exit-if-changed .
-dart run tool/check_imports.dart
+task check
 ```

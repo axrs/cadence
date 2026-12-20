@@ -13,19 +13,19 @@ Each path names its feature. The routes under `/nodes/` reach the terminal nodes
 | Route | Node | Status |
 |---|---|---|
 | `GET /nodes/ok` | `to_content` | 200 |
-| `POST /nodes/created` | `create` | 201 |
+| `POST /nodes/created` | `to_content` | 201 |
 | `DELETE /nodes/no-content` | `to_content`, with no body | 204 |
 | `POST /nodes/accepted` | `is_done` | 202 |
 | `POST /nodes/see-other` | `see_other` | 303 |
 | `GET /nodes/multiple-choices` | `has_multiple_choices` | 300 |
-| `GET /nodes/resources/:id` | `missing`, `gone_permanently`, `moved_permanently`, `moved_temporarily`, `if_none_match` | 200, 404, 410, 301, 307, 304 |
-| `PUT /nodes/resources/:id` | the precondition, `if_match` | 428, 412, 204 |
+| `GET /nodes/resources/:id` | `missing`, `gone_permanently`, `moved_permanently`, `moved_temporarily`, `has_if_none_match` | 200, 404, 410, 301, 307, 304 |
+| `PUT /nodes/resources/:id` | `is_precondition_required`, `has_if_match` | 428, 412, 204 |
 | `GET /nodes/signed-in` | `is_authorized` (send `Authorization: Bearer usr_1`) | 401, 200 |
 | `POST /nodes/body` | `is_content_too_large`, `is_content_type_accepted`, `from_content` | 413, 415, 400, 422, 200 |
 | `GET /nodes/forbidden` | `is_forbidden` | 403 |
 | `GET /nodes/payment-required` | `is_paid` | 402 |
-| `POST /nodes/conflict` | `process_has_conflict` | 409 |
-| `GET /nodes/failure` | the safety net | 500 |
+| `POST /nodes/conflict` | `handle` | 409 |
+| `GET /nodes/failure` | `safety_net` | 500 |
 | `GET /nodes/timeout` | the deadline of the request | 504 |
 | `GET /nodes/forward/:id` | `has_dot_segments`: the route has `Route.allowDotSegments`, so `/nodes/forward/...` gets 200 | 200 |
 

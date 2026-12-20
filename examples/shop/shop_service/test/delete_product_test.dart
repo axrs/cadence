@@ -60,7 +60,7 @@ void main() {
       expect(await delete('prd_old', ifMatch: '"prd_old.3"'), hasStatus(410));
     });
 
-    test('a bad id gives 400 before the If-Match check', () async {
+    test('a bad id gives 422 before the If-Match check', () async {
       final res = await delete('lamp');
       expect(res, hasIssue(code: 'cadence.invalid_format', pointer: '/path/productId'));
     });

@@ -58,39 +58,16 @@ Listening on http://localhost:8080
 Explorer: http://localhost:8080/_cadence
 ```
 
-Open the explorer in a browser. It shows the requests that the dev server handled since it started, the newest first. Click a request to see its trace: why it got its status, the path through the decision diagram, the issues, the unit of work and a timeline. The bar at the top has the other views:
-
-| View | Shows |
-|---|---|
-| Requests | The last requests: time, endpoint, status, duration and the node that decided the status |
-| Routes | Each route with its authentication, scopes and idempotency, as `cadence routes` shows them |
-| Contracts | The contract of each endpoint, expanded |
-| Jobs | The jobs of the app and the runs that the workers handled, with a "Run now" button for each scheduled job |
-| Outbox | The outbox entries that the relay handled |
-| Explain | A form for a dry run (below) |
+Open the explorer in a browser to see the trace of each request: why it got its status, its path through the decision diagram, its issues and its unit of work. For each response with a status of 400 or more, the console also prints a link to the trace. [The explorer](../../documentation/operations/traces.md#the-explorer) describes each view.
 
 The app has no jobs: in `cadence dev`, the engine delivers each `TaskChanged` after the response, and no relay runs. Use `dart run bin/server.dart` to see the relay. The data is in memory, so it is lost when `cadence dev` starts again.
 
-For each response with a status of 400 or more, the console prints a link to its trace:
-
-```text
-GET /tasks/tsk_9 404: http://localhost:8080/_cadence/traces/req_…
-```
-
-Two commands use the explorer from a second terminal. `cadence trace` writes a trace as text:
-
-```sh
-dart run cadence_cli:cadence trace <requestId>
-```
-
-`cadence explain` sends a dry run: the request goes through every step up to the handler, but the handler does not run, no idempotency key is claimed, and the unit of work rolls back. Nothing changes. An empty title stops at `from_content` with `422`; a correct title gets to the handler, and no task is made.
+Two commands use the explorer from a second terminal: `cadence trace <requestId>` writes a trace as text, and `cadence explain` sends a [dry run](../../documentation/operations/traces.md#a-dry-run), which stops before the handler and changes nothing. An empty title stops at `from_content` with `422`; a correct title gets to the handler, and no task is made.
 
 ```sh
 echo '{"title":""}' > body.json
 dart run cadence_cli:cadence explain POST /tasks --body body.json
 ```
-
-The command writes the trace, and its exit code is 1 if a step stops the request before the handler. Both commands use `http://localhost:8080`; set `PORT` or give `--url` for another address. The explorer and these commands exist only in `cadence dev`: an app with these routes does not build in production.
 
 ## Walkthrough
 
@@ -102,7 +79,7 @@ Run these in a second terminal while the server runs.
 curl -i -X POST localhost:8080/tasks -H 'content-type: application/json' -d '{"title":"Buy milk"}'
 ```
 
-```
+```http
 HTTP/1.1 202 Accepted
 location: /tasks/tsk_1
 
@@ -111,7 +88,7 @@ location: /tasks/tsk_1
 
 The server log shows the command, then the response, then the projection. The projection is a side effect of the command: it runs after the response, from the event.
 
-```
+```text
 INFO  req_42f9… POST /tasks task.changed taskId=tsk_1 change=created taskVersion=1
 INFO  req_42f9… POST /tasks 202 at is_done endpoint=CreateTask …
 INFO  req_42f9… POST /tasks projection.updated taskId=tsk_1 change=created taskVersion=1
@@ -123,7 +100,7 @@ INFO  req_42f9… POST /tasks projection.updated taskId=tsk_1 change=created tas
 curl -i localhost:8080/tasks/tsk_1
 ```
 
-```
+```http
 HTTP/1.1 200 OK
 etag: "tsk_1.1"
 
@@ -137,7 +114,7 @@ curl -i -X PUT localhost:8080/tasks/tsk_1 -H 'content-type: application/json' \
   -H 'if-match: "tsk_1.1"' -d '{"title":"Buy milk","done":true}'
 ```
 
-```
+```http
 HTTP/1.1 202 Accepted
 location: /tasks/tsk_1
 
@@ -153,7 +130,7 @@ curl -i -X PUT localhost:8080/tasks/tsk_1 -H 'content-type: application/json' \
   -H 'if-match: "tsk_1.2"' -d '{"title":"Buy tea","done":true}'
 ```
 
-```
+```http
 HTTP/1.1 409 Conflict
 
 {"type":"about:blank","title":"The request conflicts with the current state","status":409,…,"issues":[{"code":"cadence.conflict","source":"body","pointer":"/body/title","message":"task_done",…,"hint":{"because":"a task that is done keeps its title"}}]}
@@ -165,7 +142,7 @@ HTTP/1.1 409 Conflict
 curl 'localhost:8080/tasks?limit=1'
 ```
 
-```
+```json
 {"items":[{"taskId":"tsk_1","title":"Buy milk","done":true,"version":2}],"page":{"limit":1,"next":null,"prev":null}}
 ```
 
@@ -176,7 +153,7 @@ curl -i -X DELETE localhost:8080/tasks/tsk_1
 curl -i localhost:8080/tasks/tsk_1
 ```
 
-```
+```http
 HTTP/1.1 202 Accepted
 
 {"taskId":"tsk_1","version":3}
@@ -186,7 +163,7 @@ HTTP/1.1 404 Not Found
 
 The log has one `task.changed` line and one `projection.updated` line for each of the three commands:
 
-```
+```text
 INFO  req_42f9… POST /tasks task.changed taskId=tsk_1 change=created taskVersion=1
 INFO  req_42f9… POST /tasks projection.updated taskId=tsk_1 change=created taskVersion=1
 INFO  req_f1fa… PUT /tasks/tsk_1 task.changed taskId=tsk_1 change=updated taskVersion=2
@@ -232,7 +209,7 @@ For a small service with one database, a plain handler that writes and reads the
 
 ## How the code is laid out
 
-```
+```text
 cqrs_contracts/lib/tasks/
   task_commands.dart     CreateTask, UpdateTask, DeleteTask
   task_queries.dart      GetTask, ListTasks, OutgoingTask

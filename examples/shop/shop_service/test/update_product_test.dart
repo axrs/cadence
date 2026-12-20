@@ -78,7 +78,7 @@ void main() {
       expect(await app.send(MkRequest.get('/products/prd_1')), hasStatus(410));
     });
 
-    test('every problem of the path and the body comes back in one 400', () async {
+    test('every problem of the path and the body comes back in one 422', () async {
       final res = await update('lamp', {
         'price': {'amount': '24.9', 'currency': 'EUR'},
         'status': 'gone',
