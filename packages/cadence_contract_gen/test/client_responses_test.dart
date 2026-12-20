@@ -10,6 +10,15 @@ import 'fixtures/client_endpoints.dart';
 import 'fixtures/client_endpoints.responses.g.dart';
 import 'support/resolve.dart';
 
+/// Gives a text for the [issue]. The switch has a case for each kind that the endpoint declares.
+String _describe(RenameProductIssue issue) => switch (issue) {
+  RenameProductSkuTaken(:final kind, :final issue) => '${kind.sku} at ${issue.pointer}',
+  RenameProductStockTooLow(:final kind) => '${kind.available} left',
+  RenameProductCatalogFrozen() => 'frozen',
+  RenameProductNotFound(:final kind) => 'no ${kind.resource}',
+  RenameProductOtherIssue(:final issue) => 'other ${issue.kind.runtimeType}',
+};
+
 void main() {
   test('the library of client results is the same as the output of the generator', () async {
     final generated = generateClientResponses(
@@ -34,6 +43,7 @@ void main() {
       'badName: the name "get-a" of the endpoint is not a Dart class name.',
       'badStatuses: the name "Same" of the status 204 is used two times.',
       'badStatuses: the header "meta" of the status 206 gives no usable field name.',
+      'badIssues: the name "GetCNotFound" of an issue class is used two times.',
     ]);
   });
 
@@ -99,6 +109,40 @@ void main() {
       expect((problem! as GetProductProblem).problem.status, 404);
       final missing = await copyProductTyped(client, const IncomingProductId('prd_1'));
       expect((missing as treble.Err).failure, isA<UnexpectedResponse>());
+    });
+
+    test('each issue of a problem gives the class of its declared kind, with no catalog on the client', () async {
+      wire.next(
+        MkAnswer.json(409, {
+          'issues': [
+            {
+              'code': 'shop.sku_taken',
+              'source': 'body',
+              'pointer': '/body/sku',
+              'params': {'sku': 'A-1'},
+            },
+            {'code': 'shop.catalog_frozen'},
+            {
+              'code': 'cadence.not_found',
+              'params': {'resource': 'product'},
+            },
+            {'code': 'shop.stock_too_low', 'params': <String, Object?>{}},
+            {'code': 'shop.supplier_inactive'},
+            {'code': 'cadence.required'},
+          ],
+        }).copyWith(headers: treble.Headers.of({'content-type': 'application/problem+json'})),
+      );
+      final problem = (await renameProductTyped(client, const IncomingProductId('prd_1'))).valueOrNull!;
+      expect((problem as RenameProductProblem).issues.map(_describe), [
+        'A-1 at /body/sku',
+        'frozen',
+        'no product',
+        // The params are not correct, so the kind is not known.
+        'other UnknownIssue',
+        // The kind has no `fromParams`.
+        'other UnknownIssue',
+        'other Required',
+      ]);
     });
   });
 }

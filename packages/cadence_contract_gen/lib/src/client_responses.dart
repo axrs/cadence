@@ -31,6 +31,7 @@ final class GeneratedResponses {
 /// * a sealed class `<Name>Response`;
 /// * one class for each status of less than 400 that is not a stream;
 /// * the class `<Name>Problem` for each status of 400 or more;
+/// * if the endpoint declares issues, a sealed class `<Name>Issue` with one class for each kind;
 /// * the typed call `<endpoint>Typed`.
 ///
 /// This function collects each problem in each endpoint, and does not throw.
@@ -67,21 +68,19 @@ String? _endpointOf(
   return _EndpointWriter(library, imports, errors, variable: name, value: value).write();
 }
 
-/// Gives the import lines of the [imports]: `cadence_treble`, the packages, an empty line, and the relative files.
+/// Gives the import lines of the [imports] and `cadence_treble`: the packages, an empty line, and the relative files.
 List<String> _importLines(Set<String> imports) {
-  const treble = 'package:cadence_treble/cadence_treble.dart';
   final packages = [
+    'package:cadence_treble/cadence_treble.dart',
     for (final uri in imports)
-      if (uri.startsWith('package:')) uri,
+      if (uri.startsWith('package:') && !uri.startsWith('package:cadence_treble/')) uri,
   ]..sort();
   final relative = [
     for (final uri in imports)
       if (!uri.startsWith('package:')) uri,
   ]..sort();
   return [
-    "import '$treble';",
-    for (final uri in packages)
-      if (uri != treble) "import '$uri';",
+    for (final uri in packages) "import '$uri';",
     '',
     for (final uri in relative) "import '$uri';",
   ];
@@ -110,6 +109,9 @@ String _fieldOf(String header) {
   return [words.first, for (final word in words.skip(1)) word[0].toUpperCase() + word.substring(1)].join();
 }
 
+/// The public library of `cadence_contract`.
+const _contractLibrary = 'package:cadence_contract/cadence_contract.dart';
+
 final _identifier = RegExp(r'^[A-Za-z_$][\w$]*$');
 
 /// One documented status of an endpoint. The fields are:
@@ -119,6 +121,13 @@ final _identifier = RegExp(r'^[A-Za-z_$][\w$]*$');
 /// - `body`: the Dart type of the body, or `null` if the status has no body.
 /// - `fields`: the field, the type, the read expression and the header name of each header.
 typedef _Variant = ({String name, int status, String? body, List<(String, String, String, String)> fields});
+
+/// One issue kind that an endpoint declares. The fields are:
+///
+/// - `name`: the name of the class of the kind.
+/// - `kind`: the Dart type of the kind.
+/// - `code`: the code of the kind.
+typedef _IssueVariant = ({String name, String kind, String code});
 
 /// Writes the result types and the typed call of one endpoint.
 final class _EndpointWriter {
@@ -145,11 +154,72 @@ final class _EndpointWriter {
       'variable': variable,
       'base': base,
       'problem': problem,
+      ..._issueTexts(name, _issuesOf(name, names)),
       'classes': [for (final variant in variants) '${_variant(base, variant)}\n'].join(),
       'incoming': _typeName(incoming),
       'mappers': [for (final variant in variants) _mapper(variant)].join(),
     });
   }
+
+  /// Gives the class of each issue kind that the endpoint [endpoint] declares, in the sequence of the declaration.
+  ///
+  /// The kinds are in `Endpoint.issues` and in the `issues` of each response. If a name in [names] is the same as the
+  /// name of a class, adds a problem to [errors].
+  List<_IssueVariant> _issuesOf(String endpoint, Set<String> names) {
+    final infos = {
+      ...?value.getField('issues')?.toSetValue(),
+      for (final (_, spec) in _statuses()) ...?spec.getField('issues')?.toSetValue(),
+    };
+    final kinds = <String, _IssueVariant>{for (final info in infos) ..._issueOf(endpoint, info)};
+    if (kinds.isEmpty) return const [];
+    for (final name in ['${endpoint}Issue', '${endpoint}OtherIssue', for (final kind in kinds.values) kind.name]) {
+      if (!names.add(name)) errors.add('$variable: the name "$name" of an issue class is used two times.');
+    }
+    imports.add(_contractLibrary);
+    return kinds.values.toList();
+  }
+
+  /// Gives the class of the kind of the [info] by its code, or an empty map if a client cannot make the kind again.
+  ///
+  /// The client makes each kind of cadence again. It makes a kind of a domain again only with a `fromParams`.
+  Map<String, _IssueVariant> _issueOf(String endpoint, DartObject info) {
+    final kind = switch (info.type) {
+      final InterfaceType type => _cadenceType(type, 'IssueInfo')?.typeArguments.single,
+      _ => null,
+    };
+    final code = info.getField('code')?.toStringValue();
+    if (code == null || kind is! InterfaceType) return const {};
+    // An info with no type argument has the kind `IssueKind`, which no client can make.
+    if (kind.element case ClassElement(isAbstract: true)) return const {};
+    final isDomain = _cadenceType(kind, 'DomainIssue') != null;
+    if (isDomain && (info.getField('fromParams')?.isNull ?? true)) return const {};
+    return {code: (name: '$endpoint${kind.element.name}', kind: _typeName(kind), code: code)};
+  }
+
+  /// Gives the values of the issue placeholders for the endpoint [endpoint]. With no [issues], they are empty.
+  Map<String, String> _issueTexts(String endpoint, List<_IssueVariant> issues) => issues.isEmpty
+      ? const {'issues': '', 'issueClasses': ''}
+      : {
+          'issues': _filled(_problemIssuesText, {'issue': '${endpoint}Issue'}),
+          'issueClasses': _issueClasses(endpoint, issues),
+        };
+
+  /// Gives the source of the sealed issue class of the endpoint [endpoint], with the class of each of the [issues].
+  String _issueClasses(String endpoint, List<_IssueVariant> issues) => _filled(_issueText, {
+    'variable': variable,
+    'issue': '${endpoint}Issue',
+    'other': '${endpoint}OtherIssue',
+    'cases': [for (final issue in issues) 'final ${issue.kind} kind => ${issue.name}(kind, issue),'].join(),
+    'kinds': [
+      for (final issue in issues)
+        _filled(_issueKindText, {
+          'name': issue.name,
+          'kind': issue.kind,
+          'code': issue.code,
+          'issue': '${endpoint}Issue',
+        }),
+    ].join(),
+  });
 
   /// Gives each documented status of the endpoint with its response, in the sequence of the status codes.
   List<(int, DartObject)> _statuses() {
@@ -231,7 +301,8 @@ final class _EndpointWriter {
     final uri = element.uri;
     if (uri.isScheme('dart') || element == library) return;
     if (uri.isScheme('package')) {
-      imports.add('$uri');
+      // Another package must not import the `src` folder of `cadence_contract`.
+      imports.add(uri.path.startsWith('cadence_contract/src/') ? _contractLibrary : '$uri');
       return;
     }
     final own = library.uri.pathSegments;

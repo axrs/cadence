@@ -1,6 +1,8 @@
 // The endpoints of the tests of the client results. The builder writes client_endpoints.responses.g.dart.
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'domain_issues.dart';
+
 /// The incoming value of the endpoints.
 final class IncomingProductId {
   /// Makes the value.
@@ -75,6 +77,34 @@ const copyProduct = Endpoint<IncomingProductId>.post(
     202: ResponseSpec.empty(name: 'CopyPending'),
   },
   idempotency: Idempotency.notApplicable(reason: 'Each call makes a new copy.'),
+);
+
+/// A kind with no `fromParams`. A client cannot make it again, so it has no class.
+final class SupplierInactive extends DomainIssue {
+  /// Makes the kind.
+  const SupplierInactive();
+
+  /// The description of the kind.
+  static const info = IssueInfo<SupplierInactive>('shop.supplier_inactive', status: 409);
+
+  @override
+  IssueInfo<SupplierInactive> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => const {};
+}
+
+/// `PUT /products/:id`: 204, and issues of the domain in the endpoint and in the problem of a status.
+const renameProduct = Endpoint<IncomingProductId>.put(
+  '/products/:id',
+  name: 'RenameProduct',
+  incoming: IncomingProductId.contract,
+  authentication: .none,
+  responses: {
+    204: ResponseSpec.empty(),
+    400: ResponseSpec.problem(issues: {SkuTaken.info, CatalogFrozen.info}),
+  },
+  issues: {SkuTaken.info, StockTooLow.info, SupplierInactive.info, NotFound.info},
 );
 
 /// Not an endpoint. The generator ignores it.

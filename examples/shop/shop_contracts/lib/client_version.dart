@@ -6,16 +6,19 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+part 'client_version.g.dart';
+
 /// The version of the client is older than the minimum of the shop, or the request has no version.
 ///
 /// The client must upgrade before it can use the shop again. The status is `400`. The status `426` is not
 /// correct here, because RFC 9110 uses it only for a change of protocol, with an `Upgrade` header.
-final class ClientUpgradeRequired extends DomainIssue {
+@IssueCode('shop.client_upgrade_required', status: 400)
+final class ClientUpgradeRequired extends DomainIssue with _$ClientUpgradeRequiredIssue {
   /// Makes the kind for the [minimum] version. The [version] is the version that the request gave, or `null`.
   const ClientUpgradeRequired(this.minimum, {this.version});
 
   /// The public description of this kind.
-  static const info = IssueInfo<ClientUpgradeRequired>('shop.client_upgrade_required', status: 400);
+  static const info = _$ClientUpgradeRequiredInfo;
 
   /// The oldest version of the client that the shop accepts.
   final int minimum;
@@ -24,11 +27,5 @@ final class ClientUpgradeRequired extends DomainIssue {
   final int? version;
 
   @override
-  IssueInfo<ClientUpgradeRequired> get descriptor => info;
-
-  @override
   IssueSource get defaultSource => .header;
-
-  @override
-  Map<String, Object?> get params => {'minimum': minimum, 'version': ?version};
 }

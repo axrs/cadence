@@ -29,3 +29,13 @@ const badStatuses = Endpoint<String>.get(
     206: ResponseSpec.empty(headers: {'meta'}),
   },
 );
+
+/// The name of a status is the same as the name of the class of an issue.
+const badIssues = Endpoint<String>.get(
+  '/c/:id',
+  name: 'GetC',
+  incoming: _incoming,
+  authentication: .none,
+  responses: {204: ResponseSpec.empty(name: 'GetCNotFound')},
+  issues: {NotFound.info},
+);

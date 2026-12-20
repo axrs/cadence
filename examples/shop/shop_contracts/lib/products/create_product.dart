@@ -11,6 +11,8 @@ import '../rules/money_rules.dart';
 import '../rules/product_rules.dart';
 import 'outgoing_product.dart';
 
+part 'create_product.g.dart';
+
 /// The states that a client can give to a new product. A client cannot make a discontinued product.
 enum IncomingProductStatus {
   /// The product is not public. `GetProduct` gives `404`.
@@ -161,72 +163,52 @@ final class IncomingCreateProduct {
 }
 
 /// An other product already has the SKU.
-final class SkuTaken extends DomainIssue {
+@IssueCode('shop.sku_taken', status: 409)
+final class SkuTaken extends DomainIssue with _$SkuTakenIssue {
   /// Makes the kind for the [sku].
   const SkuTaken(this.sku);
 
   /// The public description of this kind.
-  static const info = IssueInfo<SkuTaken>('shop.sku_taken', status: 409);
+  static const info = _$SkuTakenInfo;
 
   /// The SKU that is not free.
   final String sku;
-
-  @override
-  IssueInfo<SkuTaken> get descriptor => info;
-
-  @override
-  Map<String, Object?> get params => {'sku': sku};
 }
 
 /// The supplier of a new product does not exist.
-final class UnknownSupplier extends DomainIssue {
+@IssueCode('shop.unknown_supplier', status: 400)
+final class UnknownSupplier extends DomainIssue with _$UnknownSupplierIssue {
   /// Makes the kind for the [supplierId].
   const UnknownSupplier(this.supplierId);
 
   /// The public description of this kind.
-  static const info = IssueInfo<UnknownSupplier>('shop.unknown_supplier', status: 400);
+  static const info = _$UnknownSupplierInfo;
 
   /// The id that the request gave.
   final String supplierId;
-
-  @override
-  IssueInfo<UnknownSupplier> get descriptor => info;
-
-  @override
-  Map<String, Object?> get params => {'supplierId': supplierId};
 }
 
 /// The supplier of a new product exists, but it is not active.
-final class SupplierInactive extends DomainIssue {
+@IssueCode('shop.supplier_inactive', status: 409)
+final class SupplierInactive extends DomainIssue with _$SupplierInactiveIssue {
   /// Makes the kind for the [supplierId].
   const SupplierInactive(this.supplierId);
 
   /// The public description of this kind.
-  static const info = IssueInfo<SupplierInactive>('shop.supplier_inactive', status: 409);
+  static const info = _$SupplierInactiveInfo;
 
   /// The id of the supplier that is not active.
   final String supplierId;
-
-  @override
-  IssueInfo<SupplierInactive> get descriptor => info;
-
-  @override
-  Map<String, Object?> get params => {'supplierId': supplierId};
 }
 
 /// A published product must have one image or more.
-final class PublishRequiresImage extends DomainIssue {
+@IssueCode('shop.publish_requires_image', status: 400)
+final class PublishRequiresImage extends DomainIssue with _$PublishRequiresImageIssue {
   /// Makes the kind.
   const PublishRequiresImage();
 
   /// The public description of this kind.
-  static const info = IssueInfo<PublishRequiresImage>('shop.publish_requires_image', status: 400);
-
-  @override
-  IssueInfo<PublishRequiresImage> get descriptor => info;
-
-  @override
-  Map<String, Object?> get params => const {};
+  static const info = _$PublishRequiresImageInfo;
 }
 
 /// `POST /products`: makes a product.

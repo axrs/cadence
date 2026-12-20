@@ -8,6 +8,7 @@ environment:
 resolution: workspace
 
 dependencies:
+  cadence_contract: ^1.0.0
   cadence_treble: ^1.0.0
   shop_contracts: any
   treble: ^1.0.0
