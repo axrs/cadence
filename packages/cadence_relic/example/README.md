@@ -12,4 +12,5 @@ relic.RelicApp websiteWithNotes(SimpleApp<NotesDeps> notes) => relic.RelicApp()
   ..get('/', (request) => relic.Response.ok(body: relic.Body.fromString('Welcome')));
 ```
 
-The samples package of the documentation compiles this code. See [Running on relic](../../../documentation/runtimes/relic.md).
+The samples package of the documentation compiles this code. See
+[Running on relic](../../../documentation/runtimes/relic.md).

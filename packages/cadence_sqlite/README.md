@@ -33,15 +33,30 @@ The package is for one process. Do not use it on AWS Lambda, or on a disk that s
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_sqlite:
-    path: ../cadence/packages/cadence_sqlite
+  cadence_sqlite: ^1.0.0
 ```
+
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_sqlite` adds it.
 
 ## Example
 
 [example/example.dart](example/example.dart) opens a database, writes a note in a transaction and reads it.
+
+## Its place in the packages
+
+- It depends on `cadence`, `cadence_contract` and `sqlite3`. It does not import `postgres`.
+- `cadence_sql` is the same for Postgres, with the same names for the same parts.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [Running on SQLite](../../documentation/runtimes/sqlite.md): the setup, the write queue, the tables and the limits
+- [Units of work, transactions and effects](../../documentation/concepts/units-of-work.md)

@@ -19,16 +19,16 @@ Firebase and Entra ID.
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_auth:
-    path: ../cadence/packages/cadence_auth
+  cadence_auth: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_auth`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_auth` adds it.
 
 ## Example
 
@@ -63,5 +63,6 @@ Future<Checked<Authenticator<ClubDeps>>> serverAuthenticator(Uri issuer, {JwksFe
 
 ## Documentation
 
-- [Authentication](../../documentation/guides/authentication.md) and [Permissions](../../documentation/guides/permissions.md)
+- [Authentication](../../documentation/guides/authentication.md) and
+  [Permissions](../../documentation/guides/permissions.md)
 - [Security](../../documentation/guides/security.md)

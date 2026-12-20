@@ -19,19 +19,19 @@ the jobs. A request follows the HTTP decision diagram, and the same app runs on 
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+An app needs `cadence`, `cadence_contract` and an adapter, for example `cadence_shelf`. `cadence create` makes a
+project that has them. To add them to a project of your own:
 
 ```yaml
 dependencies:
-  cadence:
-    path: ../cadence/packages/cadence
-  cadence_contract:
-    path: ../cadence/packages/cadence_contract
+  cadence: ^1.0.0
+  cadence_contract: ^1.0.0
+  cadence_shelf: ^1.0.0
 ```
 
-An app also needs an adapter, for example `cadence_shelf`, to serve the app. When the packages are on pub.dev, use
-`dart pub add cadence cadence_contract cadence_shelf`.
+The packages are not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence cadence_contract cadence_shelf` adds them.
 
 ## Example
 
@@ -69,15 +69,18 @@ Future<RawResponse> getNoteOf(SimpleApp<NotesDeps> app, String id) => app(
 
 - It depends on `cadence_contract`, `crypto` (for hashes and signatures) and `timezone` (for the schedules of jobs).
 - It does not import `dart:io`, `shelf`, `dart_frog` or an AWS SDK. The adapters connect it to a transport:
-  `cadence_shelf`, `cadence_lambda`, `cadence_dart_frog` and `cadence_relic`. `cadence_io` has the parts of a
-  server that use `dart:io`.
-- The stores of a database are in other packages, for example `cadence_sql` and `cadence_aws`.
+  `cadence_shelf`, `cadence_server`, `cadence_lambda`, `cadence_dart_frog` and `cadence_relic`. `cadence_io` has the
+  parts of a server that use `dart:io`.
+- The stores of a database are in other packages: `cadence_sql`, `cadence_sqlite` and `cadence_aws`.
 
 `dart run tool/check_imports.dart` checks these rules. See [Packages](../../documentation/reference/packages.md).
 
 ## Documentation
 
-- [Architecture](../../documentation/concepts/architecture.md) and [The request flow](../../documentation/concepts/request-flow.md)
-- [Handlers](../../documentation/concepts/handlers.md) and [Units of work](../../documentation/concepts/units-of-work.md)
+- [Architecture](../../documentation/concepts/architecture.md) and
+  [The request flow](../../documentation/concepts/request-flow.md)
+- [Handlers](../../documentation/concepts/handlers.md) and
+  [Units of work](../../documentation/concepts/units-of-work.md)
 - [The guides](../../documentation/guides/README.md)
-- [The decision nodes](../../documentation/reference/nodes.md) and [The policies, headers and metrics](../../documentation/reference/policies-headers-metrics.md)
+- [The decision nodes](../../documentation/reference/nodes.md) and
+  [The policies, headers and metrics](../../documentation/reference/policies-headers-metrics.md)

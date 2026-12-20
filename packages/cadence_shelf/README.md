@@ -17,16 +17,16 @@ pipeline that you have.
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_shelf:
-    path: ../cadence/packages/cadence_shelf
+  cadence_shelf: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_shelf`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_shelf` adds it.
 
 ## Example
 
@@ -59,6 +59,8 @@ Future<void> serveNotes(NoteStore store, Map<String, String> environment) => ser
 
 ## Documentation
 
-- [Running on shelf](../../documentation/runtimes/shelf.md) and [Containers and Cloud Run](../../documentation/runtimes/containers.md)
+- [Running on shelf](../../documentation/runtimes/shelf.md) and
+  [Containers and Cloud Run](../../documentation/runtimes/containers.md)
 - [The checklist for production](../../documentation/operations/production.md)
-- [Moving from shelf](../../documentation/migration/from-shelf.md): move an app from shelf to cadence, one route at a time
+- [Moving from shelf](../../documentation/migration/from-shelf.md): move an app from shelf to cadence, one route at a
+  time

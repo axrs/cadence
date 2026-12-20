@@ -13,16 +13,16 @@ client, in fewer bytes.
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_cbor:
-    path: ../cadence/packages/cadence_cbor
+  cadence_cbor: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_cbor`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_cbor` adds it.
 
 ## Example
 

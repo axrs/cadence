@@ -14,16 +14,16 @@ alone or inside a `RelicApp` that you have.
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_relic:
-    path: ../cadence/packages/cadence_relic
+  cadence_relic: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_relic`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_relic` adds it.
 
 ## Example
 
@@ -59,14 +59,7 @@ await (relic.RelicApp()..fallback = toRelic(app)).serve(port: 8080);
 `toRelicResponse`. It does not throw. The after-response work of a request, for example its `afterCommit` effects,
 starts after the response.
 
-relic writes the `Content-Type` and the `Content-Length` from the body of a response. `toRelicResponse` gives the
-content type of the cadence body to the relic body, so a `Content-Type` header of the handler does not go to relic
-as a header.
-
-relic writes the values of a repeated response header on one line, separated by commas, except `Set-Cookie`. HTTP
-treats the two forms as equal for a list header such as `Vary` (RFC 9110, section 5.3).
-
-`cadence` and `relic` both have `Headers`, `Request`, `Response`, `Body` and `Handler`. Import relic with a prefix:
+`cadence` and `relic` have some names in common, for example `Request`. Import relic with a prefix:
 `import 'package:relic/relic.dart' as relic;`.
 
 To serve the app beside other relic routes, mount it under a path. The routes of the app match the path
@@ -81,11 +74,7 @@ final server =
         .serve(port: 8080);
 ```
 
-Behind a load balancer, give the strategy for the client address: `serveRelic(build, clientIp:
-const ClientIp.fromForwarded(trustedHops: 1))`. The default, `ClientIp.socket()`, trusts no header.
-
-With `jobs: true`, `serveRelic` also runs the job workers and the scheduler. With `relay:`, it runs the outbox
-relay. With `adminPort`, the admin routes are served only on a second port.
+[Running on relic](../../documentation/runtimes/relic.md) gives the options, and what relic changes in a response.
 
 ## Its place in the packages
 

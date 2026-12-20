@@ -20,17 +20,17 @@ conformance suites. Use this package only in tests. The vocabulary follows the m
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the `dev_dependencies` of the service:
 
 ```yaml
 dev_dependencies:
-  cadence_test:
-    path: ../cadence/packages/cadence_test
+  cadence_test: ^1.0.0
   test: ^1.31.1
 ```
 
-When the package is on pub.dev, use `dart pub add dev:cadence_test`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add dev:cadence_test dev:test` adds it.
 
 ## Example
 
@@ -69,7 +69,8 @@ setUp(() {
 
 A call with no answer does not throw. It gives a `Fail` with `Unexpected` (`MkNoMatch.fail`), as a server gives a 500.
 
-The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`, `MkReply.compute` and `MkReply.throws`. Use `MkReply.throws` only to test the safety net: a real dependency returns a failure as a value.
+The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`, `MkReply.compute` and
+`MkReply.throws`. Use `MkReply.throws` only to test the safety net: a real dependency returns a failure as a value.
 
 ## The app in a test: `MkApp`
 
@@ -146,9 +147,12 @@ the request id and the `transportHeaders` of the adapter.
 
 ## The hand-written fake pattern
 
-A fake for an interface needs no code generation. Write it in four steps. [example/fake_pattern.dart](example/fake_pattern.dart) has the full code, and runs with `dart test example/fake_pattern.dart`.
+A fake for an interface needs no code generation. Write it in four steps.
+[example/fake_pattern.dart](example/fake_pattern.dart) has the full code, and runs with
+`dart test example/fake_pattern.dart`.
 
-**1. One call class for each method.** Put them under a sealed class, so a condition can match one method with `isA<FindProduct>()`. Give each call a `toString`, because `describe()` shows it.
+**1. One call class for each method.** Put them under a sealed class, so a condition can match one method with
+ `isA<FindProduct>()`. Give each call a `toString`, because `describe()` shows it.
 
 <!-- sample: example/fake_pattern.dart#calls -->
 ```dart
@@ -163,7 +167,8 @@ final class FindProduct extends ProductStoreCall {
 }
 ```
 
-**2. The recording mock, `Mk*`.** Each method gives its call to a queue. One queue has one answer type, so a store whose methods have different answer types has one queue for each type.
+**2. The recording mock, `Mk*`.** Each method gives its call to a queue. One queue has one answer type, so a store
+ whose methods have different answer types has one queue for each type.
 
 <!-- sample: example/fake_pattern.dart#mock -->
 ```dart
@@ -179,7 +184,9 @@ final class MkProductStore implements ProductStore {
 }
 ```
 
-**3. The simple fake, `Fake*`.** An in-memory store with no recording, for tests that do not examine the calls. It can take seed data in its constructor. A `Fake*.handler(fn)` constructor that gives each call to a function is optional.
+**3. The simple fake, `Fake*`.** An in-memory store with no recording, for tests that do not examine the calls. It
+ can take seed data in its constructor. A `Fake*.handler(fn)` constructor that gives each call to a function is
+ optional.
 
 <!-- sample: example/fake_pattern.dart#fake -->
 ```dart
@@ -219,10 +226,12 @@ Rules:
 
 - A fake implements the interface of the app. It does not extend the real class.
 - A fake returns failures as values (`MkReply.fail`), as the real dependency does. It does not throw.
-- A test names only the answers that it needs. A `D.fake({...})` constructor of the app's dependencies fills the rest with `Fake*` stores.
+- A test names only the answers that it needs. A `D.fake({...})` constructor of the app's dependencies fills the rest
+  with `Fake*` stores.
 - `allAnswersUsed` finds answers that the code does not need. Use it at the end of each test that uses an `Mk*`.
 
-An optional `@mk` generator, which makes the call classes and the `Mk*` and `Fake*` classes from an interface, comes later.
+[`cadence_test_gen`](../cadence_test_gen/README.md) writes the call classes and the `Mk*` and `Fake*` classes from an
+interface with the annotation `@Mk`.
 
 ## Its place in the packages
 

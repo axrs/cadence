@@ -25,16 +25,16 @@ SQL units of work and stores for cadence: one Postgres transaction for each requ
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_sql:
-    path: ../cadence/packages/cadence_sql
+  cadence_sql: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_sql`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_sql` adds it.
 
 ## Example
 
@@ -76,7 +76,8 @@ final class ShopDeps {
 ## Its place in the packages
 
 - It depends on `cadence`, `cadence_contract` and `postgres`.
-- An app gives a `PgUnitOfWork` to `App.build`, and the stores to `App.build` in `IdempotencyKeys`, `EffectHandling` and `Jobs`.
+- An app gives a `PgUnitOfWork` to `App.build`, and the stores to `App.build` in `IdempotencyKeys`, `EffectHandling`
+  and `Jobs`.
 - The tests start Postgres in a container. Without a container runtime, they skip.
 
 `dart run tool/check_imports.dart` checks the rules of the packages. See
@@ -86,4 +87,5 @@ final class ShopDeps {
 
 - [Units of work, transactions and effects](../../documentation/concepts/units-of-work.md)
 - [Tutorial step 4](../../documentation/tutorial/step-04.md): a Postgres store
-- [Pagination, filters and sorts](../../documentation/guides/pagination.md) and [Idempotency keys](../../documentation/guides/idempotency.md)
+- [Pagination, filters and sorts](../../documentation/guides/pagination.md) and
+  [Idempotency keys](../../documentation/guides/idempotency.md)

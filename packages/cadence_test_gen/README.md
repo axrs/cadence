@@ -11,16 +11,18 @@ The optional code generator of `cadence_test`. It reads `@Mk`, and writes the te
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the `dev_dependencies` of the service:
 
 ```yaml
 dev_dependencies:
-  cadence_test_gen:
-    path: ../cadence/packages/cadence_test_gen
+  build_runner: ^2.15.1
+  cadence_test: ^1.0.0
+  cadence_test_gen: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add dev:cadence_test_gen dev:build_runner`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add dev:build_runner dev:cadence_test dev:cadence_test_gen` adds it.
 
 ## Example
 

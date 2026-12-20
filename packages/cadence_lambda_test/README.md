@@ -16,16 +16,16 @@ against a Runtime API over HTTP.
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)). It is a dev dependency:
+Add the package to the `dev_dependencies` of the service:
 
 ```yaml
 dev_dependencies:
-  cadence_lambda_test:
-    path: ../cadence/packages/cadence_lambda_test
+  cadence_lambda_test: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add dev:cadence_lambda_test`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add dev:cadence_lambda_test` adds it.
 
 ## Example
 

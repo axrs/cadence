@@ -1,6 +1,7 @@
 # cadence_webhooks
 
-Incoming webhooks for cadence: signed requests from the server of another company.
+Webhooks for cadence: signed requests from the server of another company, and signed events to the servers of your
+customers.
 
 ## What it does
 
@@ -11,21 +12,23 @@ Incoming webhooks for cadence: signed requests from the server of another compan
   that the contract knows, and one for each other type.
 - **Standard Webhooks.** `WebhookAuthenticator.standard` verifies a sender that signs as Standard Webhooks, and
   `StandardWebhookSigner` signs the webhooks that an app sends.
+- **Outgoing webhooks.** `OutgoingWebhooks` sends the events of the app to the subscriptions of its customers, with
+  retries. See [Outgoing webhooks](../../documentation/guides/outgoing-webhooks.md).
 - **Tests.** `MkWebhook` of `package:cadence_test/webhooks.dart` signs a request, `StripeSamples` gives events,
   and `expectWebhookConvention` checks the whole convention.
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_webhooks:
-    path: ../cadence/packages/cadence_webhooks
+  cadence_webhooks: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_webhooks`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_webhooks` adds it.
 
 ## Example
 

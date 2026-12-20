@@ -16,16 +16,16 @@ contracts, so a request that the client makes is a request that the server reads
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_contract:
-    path: ../cadence/packages/cadence_contract
+  cadence_contract: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_contract`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_contract` adds it.
 
 ## Example
 
@@ -92,7 +92,8 @@ final class IncomingNoteBody {
 
 ## Documentation
 
-- [Contracts](../../documentation/concepts/contracts.md) and [Checked and issues](../../documentation/concepts/checked-and-issues.md)
+- [Contracts](../../documentation/concepts/contracts.md) and
+  [Checked and issues](../../documentation/concepts/checked-and-issues.md)
 - [Generated contracts](../../documentation/guides/generated-contracts.md)
 - [Clients](../../documentation/clients/README.md)
 - [The issue kinds](../../documentation/reference/issues.md)

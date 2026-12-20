@@ -14,24 +14,26 @@ Version 4 code, and uses no AWS SDK.
 - **Events to a broker.** `EventBridgePublisher`, `SnsPublisher` and `SqsPublisher` give the events of
   `EffectRoute.publish` to EventBridge, SNS or SQS, as CloudEvents. A FIFO topic or queue gets the ordering key as the
   group and the id of the effect as the deduplication id. `EventBridgeClient` and `SnsClient` make the calls.
-- **Secrets Manager.** `SecretsManagerSource` reads the configuration of the app from a secret, one time at the start. A JSON object gives one variable for each key. Give it to `loadConfig` of `cadence`.
-- **Parameter Store.** `ParameterStoreSource.path` reads each parameter under a path, and `ParameterStoreSource.names` reads the parameters that you name. Each `SecureString` is decrypted.
+- **Secrets Manager.** `SecretsManagerSource` reads the configuration of the app from a secret, one time at the start.
+  A JSON object gives one variable for each key. Give it to `loadConfig` of `cadence`.
+- **Parameter Store.** `ParameterStoreSource.path` reads each parameter under a path, and `ParameterStoreSource.names`
+  reads the parameters that you name. Each `SecureString` is decrypted.
 - **CloudWatch.** `EmfMetricExport` writes the metrics as log lines in the embedded metric format.
 - **Credentials and signatures.** `AwsCredentials` reads the keys from the environment, and `SigV4` signs a
   request or presigns a URL.
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_aws:
-    path: ../cadence/packages/cadence_aws
+  cadence_aws: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add cadence_aws`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_aws` adds it.
 
 ## Example
 

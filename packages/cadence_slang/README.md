@@ -12,14 +12,16 @@ changes the English text of each message, and adds languages, with translation f
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the dependencies of the service:
 
 ```yaml
 dependencies:
-  cadence_slang:
-    path: ../cadence/packages/cadence_slang
+  cadence_slang: ^1.0.0
 ```
+
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add cadence_slang` adds it.
 
 ## Use
 
@@ -29,6 +31,8 @@ dependencies:
 3. Give Slang `namespaces: true`, `string_interpolation: braces` and `flutter_integration: false` in `slang.yaml`,
    then run `dart run slang`.
 4. Give the result of `await slangLanguages(AppLocale.values, base: AppLocale.en)` to `App.build(languages:)`.
+
+See [The messages of the problems](../../documentation/guides/messages.md) for the full guide.
 
 ## Its place in the packages
 

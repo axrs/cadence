@@ -10,23 +10,24 @@ each annotated class with `build_runner`.
 - **Rules from types.** A field gets its rule from its Dart type, or from its `@Rule`.
 - **Members.** The generated mixin gives `==`, `hashCode`, `copyWith`, `toString` and `describe`.
 - **Clients.** A request contract also gets `toRequest`, so a client makes the request from it.
-- **Typed client results.** The builder `client_responses` writes a sealed result type, a sealed issue type and a typed call
-  for each endpoint. Turn it on in the client package, with the option `endpoints` that names the endpoint libraries of the
-  contracts package. The contracts package then needs only `cadence_contract` (see
+- **Typed client results.** The builder `client_responses` writes a sealed result type, a sealed issue type and a
+  typed call for each endpoint. Turn it on in the client package, with the option `endpoints` that names the endpoint
+  libraries of the contracts package. The contracts package then needs only `cadence_contract` (see
   [The Dart client](../../documentation/clients/dart-client.md)).
 
 ## Install
 
-The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
-(see [Installation](../../documentation/getting-started/installation.md)):
+Add the package to the `dev_dependencies` of the service:
 
 ```yaml
 dev_dependencies:
-  cadence_contract_gen:
-    path: ../cadence/packages/cadence_contract_gen
+  build_runner: ^2.15.1
+  cadence_contract_gen: ^1.0.0
 ```
 
-When the package is on pub.dev, use `dart pub add dev:cadence_contract_gen dev:build_runner`.
+The package is not on pub.dev yet. Until then, `pubspec_overrides.yaml` gives the path of a checkout: see
+[Add a package of cadence](../../documentation/getting-started/installation.md#add-a-package-of-cadence). After that,
+`dart pub add dev:build_runner dev:cadence_contract_gen` adds it.
 
 ## Example
 

@@ -44,10 +44,6 @@ Each rule is on when the plugin is on. `rules_must_be_const` and `unsafe_methods
 
 ## Configuration
 
-Each rule is on when the plugin is on. `rules_must_be_const` and `unsafe_methods_declare_idempotency` are errors,
-`prefer_generated_contracts` is info, and the other rules are warnings. `cadence check` runs each rule except
-`prefer_generated_contracts`.
-
 To turn a rule off, give its name in `diagnostics`:
 
 ```yaml
@@ -57,8 +53,6 @@ plugins:
     diagnostics:
       prefer_checked_store: false
 ```
-
-Restart the analysis server after you change the plugins. The plugins need Dart 3.11 or later.
 
 ## Its place in the packages
 

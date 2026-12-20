@@ -12,8 +12,9 @@ checks, a local server, the tooling of contracts and clients, jobs, traces and d
 - **Requests.** `cadence explain` shows the path of a request through the diagram, `cadence trace` and
   `cadence explorer` show the traces, and `cadence token` writes a token for a local server.
 - **Jobs, the outbox and webhooks.** `cadence job`, `cadence outbox` and `cadence webhook send`.
-- **Deployment.** `cadence infra export` writes the CDK or Terraform code of the functions, and `cadence invoke`
-  runs a Lambda event through the app on a local machine. `cadence upgrade` changes the code of a service for a new version of cadence.
+- **Deployment.** `cadence infra export` writes the CDK or Terraform code of the functions, and `cadence invoke` runs
+  a Lambda event through the app on a local machine. `cadence upgrade` changes the code of a service for a new version
+  of cadence.
 
 ## Install
 
@@ -56,7 +57,8 @@ Run `dart run cadence_cli:cadence routes` to list the routes of the app as a tab
 `--anonymous` for only the routes that an anonymous caller can call.
 
 Run `dart run cadence_cli:cadence dev` to serve the app on `localhost:8080` with the dev root, the authenticator of
-`auth.dev` and `SecurityPolicy.relaxed()`. Add `--port 9000`, or set `PORT`, for a different port. Press Ctrl+C to stop the server.
+`auth.dev` and `SecurityPolicy.relaxed()`. Add `--port 9000`, or set `PORT`, for a different port. Press Ctrl+C to
+stop the server.
 
 When a Dart file of the service changes, `cadence dev` reloads the code, and builds the app again with a new dev
 root. Thus the data of a root in memory starts again. If the app does not build or the code does not compile,
@@ -66,9 +68,8 @@ starts again.
 Add `--auth local` to use the authenticator of `auth.local` with a local token issuer. Then
 `dart run cadence_cli:cadence token --sub usr_publisher --scope products:write` writes a token for it.
 
-If the app has jobs, `cadence dev` runs them in the same process. Add `--clock-speed 60` to make a minute pass in
-each
-second. Then the runner calls the dev root as `devRoot(clock: clock)`, so the stores use the same clock.
+If the app has jobs, `cadence dev` runs them in the same process. Add `--clock-speed 60` to make a minute pass
+in each second. Then the runner calls the dev root as `devRoot(clock: clock)`, so the stores use the same clock.
 
 ## Its place in the packages
 
@@ -80,5 +81,6 @@ second. Then the runner calls the dev root as `devRoot(clock: clock)`, so the st
 
 ## Documentation
 
-- [The CLI reference](../../documentation/reference/cli.md) and [cadence.yaml](../../documentation/reference/cadence-yaml.md)
+- [The CLI reference](../../documentation/reference/cli.md) and
+  [cadence.yaml](../../documentation/reference/cadence-yaml.md)
 - [Getting started](../../documentation/getting-started/README.md)
