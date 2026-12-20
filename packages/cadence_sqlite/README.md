@@ -1,7 +1,6 @@
 # cadence_sqlite
 
-SQLite units of work and stores for cadence: one transaction for each request, with one write queue. This package
-is part of cadence 0.1, a pre-release.
+SQLite units of work and stores for cadence: one transaction for each request, with one write queue.
 
 ## What it does
 

@@ -2,7 +2,7 @@
 
 The parts of a cadence server that use `dart:io` and no web framework: the client address, the log outputs and the
 trace store of files. Each server adapter uses them, so each adapter decides the client address, writes logs and
-keeps traces in the same way. This package is part of cadence 0.1, a pre-release.
+keeps traces in the same way.
 
 ## What it does
 

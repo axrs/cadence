@@ -2,8 +2,7 @@
 
 Test tools for [`cadence_treble`](../cadence_treble/README.md), the bridge between cadence and the
 [treble](https://pub.dev/packages/treble) HTTP client. A test runs a treble client against the real handlers of an
-app, with no HTTP, or plays the server with answers that a cadence server can give. This package is part of cadence
-0.1, a pre-release.
+app, with no HTTP, or plays the server with answers that a cadence server can give.
 
 ## What it does
 

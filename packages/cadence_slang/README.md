@@ -2,7 +2,6 @@
 
 The messages of the problems of cadence from the translations of [Slang](https://pub.dev/packages/slang). An app
 changes the English text of each message, and adds languages, with translation files and no Dart code for each kind.
-This package is part of cadence 0.1, a pre-release.
 
 ## What it does
 

@@ -1,7 +1,7 @@
 # cadence_dart_frog
 
 The dart_frog adapter for cadence. It serves a cadence app from a dart_frog project: some routes (mode A), or all
-routes through one catch-all route (mode B). This package is part of cadence 0.1, a pre-release.
+routes through one catch-all route (mode B).
 
 ## What it does
 

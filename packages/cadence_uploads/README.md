@@ -1,7 +1,6 @@
 # cadence_uploads
 
-Upload tickets for cadence: a large file goes straight to storage, not through the service. This
-package is part of cadence 0.1, a pre-release.
+Upload tickets for cadence: a large file goes straight to storage, not through the service.
 
 ## What it does
 

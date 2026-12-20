@@ -1,8 +1,7 @@
 # cadence
 
 The core of cadence: the decision engine, the routes, the handlers, the codecs, the units of work, the effects and
-the jobs. A request follows the HTTP decision diagram, and the same app runs on each runtime. This package is part
-of cadence 0.1, a pre-release.
+the jobs. A request follows the HTTP decision diagram, and the same app runs on each runtime.
 
 ## What it does
 

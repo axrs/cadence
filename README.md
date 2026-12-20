@@ -4,7 +4,7 @@ A framework for HTTP services in Dart. You write a handler one time, and it runs
 (shelf), on AWS Lambda, on dart_frog and on relic. Each request follows the HTTP decision diagram, so the status of
 each response comes from one set of rules, and each request has a trace that tells why.
 
-> **Status: pre-release.** The API can change before 1.0, and the packages are not on pub.dev yet. Until they are,
+> **Status.** The packages are not on pub.dev yet. Until they are,
 > [install the command from a checkout](documentation/getting-started/installation.md).
 
 cadence needs [Dart](https://dart.dev/get-dart) 3.11 or later: each package says `sdk: ^3.11.0`.

@@ -2,7 +2,7 @@
 
 The optional bridge between cadence and the [treble](https://pub.dev/packages/treble) HTTP client. A Dart or Flutter
 client calls a cadence API with the contracts of the API, and reads each problem back as its issue kinds. No other
-cadence package depends on treble. This package is part of cadence 0.1, a pre-release.
+cadence package depends on treble.
 
 ## What it does
 

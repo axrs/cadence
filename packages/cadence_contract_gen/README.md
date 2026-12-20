@@ -1,7 +1,7 @@
 # cadence_contract_gen
 
 The code generator for cadence contracts. It reads the annotations of `cadence_contract`, and writes the contract of
-each annotated class with `build_runner`. This package is part of cadence 0.1, a pre-release.
+each annotated class with `build_runner`.
 
 ## What it does
 

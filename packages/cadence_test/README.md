@@ -1,8 +1,8 @@
 # cadence_test
 
 Test tools for cadence: an app in memory, mocks, fakes, matchers, the checks of the conventions and the
-conformance suites. Use this package only in tests. This package is part of cadence 0.1, a pre-release. The
-vocabulary follows the mocks of [treble](https://github.com/axrs/treble).
+conformance suites. Use this package only in tests. The vocabulary follows the mocks of
+[treble](https://github.com/axrs/treble).
 
 ## What it does
 

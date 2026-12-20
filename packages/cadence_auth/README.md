@@ -1,7 +1,7 @@
 # cadence_auth
 
 Authentication presets for cadence: JWTs, OpenID Connect, API keys and HTTP Basic, with presets for Cognito, Auth0,
-Firebase and Entra ID. This package is part of cadence 0.1, a pre-release.
+Firebase and Entra ID.
 
 ## What it does
 

@@ -1,7 +1,6 @@
 # cadence_otel
 
-The OpenTelemetry export for cadence. It sends the spans of an app to a collector over OTLP/HTTP, as JSON. This
-package is part of cadence 0.1, a pre-release.
+The OpenTelemetry export for cadence. It sends the spans of an app to a collector over OTLP/HTTP, as JSON.
 
 ## What it does
 

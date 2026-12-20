@@ -1,7 +1,7 @@
 # cadence_server
 
 The cadence HTTP server. It serves a cadence app straight from `dart:io` `HttpServer`, with no shelf and no web
-framework around it. This package is part of cadence 0.1, a pre-release.
+framework around it.
 
 ## What it does
 

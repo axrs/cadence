@@ -5,11 +5,11 @@ import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
 
 // #docregion codemod
-/// A codemod for a rename. The list `codemods` of cadence 0.1 is empty; this one is an example.
+/// A codemod for a rename. The list `codemods` is empty; this one is an example.
 const renameReject = RenameIdentifier(
   name: 'rename_reject',
   package: 'cadence',
-  version: '0.2.0',
+  version: '2.0.0',
   from: 'Reject',
   to: 'Refuse',
 );
@@ -34,9 +34,9 @@ final rejected = RejectCount();
   // #docregion versions
   test('an upgrade runs each codemod whose version it goes past', () {
     const all = [renameReject];
-    expect(codemodsFor(all, {'cadence': '0.1.93'}, {'cadence': '0.2.0'}), [renameReject]);
-    expect(codemodsFor(all, {'cadence': '0.1.93'}, {'cadence': '0.1.94'}), isEmpty);
-    expect(codemodsFor(all, {'cadence': '0.2.0'}, {'cadence': '0.2.1'}), isEmpty);
+    expect(codemodsFor(all, {'cadence': '1.4.0'}, {'cadence': '2.0.0'}), [renameReject]);
+    expect(codemodsFor(all, {'cadence': '1.4.0'}, {'cadence': '1.5.0'}), isEmpty);
+    expect(codemodsFor(all, {'cadence': '2.0.0'}, {'cadence': '2.0.1'}), isEmpty);
   });
   // #enddocregion versions
 

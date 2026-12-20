@@ -1,7 +1,7 @@
 # cadence_aws
 
 AWS stores for cadence: DynamoDB, S3, SQS and CloudWatch. The package signs its requests with its own Signature
-Version 4 code, and uses no AWS SDK. This package is part of cadence 0.1, a pre-release.
+Version 4 code, and uses no AWS SDK.
 
 ## What it does
 

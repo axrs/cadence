@@ -1,7 +1,7 @@
 # cadence_shelf
 
 The shelf adapter for cadence. Serve a cadence app from a local server or a container, or mount it in a shelf
-pipeline that you have. This package is part of cadence 0.1, a pre-release.
+pipeline that you have.
 
 ## What it does
 

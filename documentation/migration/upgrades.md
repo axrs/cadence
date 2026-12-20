@@ -10,14 +10,15 @@ versions. For example, `cadence` and `cadence_shelf` do not have the same versio
 
 ## The versions
 
-The cadence packages follow [semver](https://semver.org), with the rules of a version before 1.0:
+The cadence packages follow [semver](https://semver.org), one version for each package:
 
-| Phase | A new feature | A fix | A change that is not compatible |
-|---|---|---|---|
-| 0.x, now | A patch version | A patch version | A patch version. The changelog tells it |
-| 1.0 and later | A minor version | A patch version | A major version |
+| Change | New version |
+|---|---|
+| A fix | A patch version |
+| A new feature | A minor version |
+| A change that is not compatible | A major version |
 
-Thus, before 1.0, a patch version can change an API. Read the changelog of each package for each version between
+Read the changelog of each package for each version between
 your version and the new version. Each package has a `CHANGELOG.md`, with one line for each change that a user can
 see.
 
@@ -43,16 +44,16 @@ Use `cadence upgrade --offline` to resolve only from the packages on the compute
 ## Codemods
 
 A codemod is a change to the source code that an upgrade needs, for example for a renamed API. The list of codemods
-of cadence 0.1 is empty: the first renamed API adds its codemod. This example shows the form of a codemod for a
+is empty now: the first renamed API adds its codemod. This example shows the form of a codemod for a
 rename:
 
 <!-- sample: ../samples/test/migration_upgrade_test.dart#codemod -->
 ```dart
-/// A codemod for a rename. The list `codemods` of cadence 0.1 is empty; this one is an example.
+/// A codemod for a rename. The list `codemods` is empty; this one is an example.
 const renameReject = RenameIdentifier(
   name: 'rename_reject',
   package: 'cadence',
-  version: '0.2.0',
+  version: '2.0.0',
   from: 'Reject',
   to: 'Refuse',
 );
@@ -83,16 +84,16 @@ final rejected = RejectCount();
 ```dart
 test('an upgrade runs each codemod whose version it goes past', () {
   const all = [renameReject];
-  expect(codemodsFor(all, {'cadence': '0.1.93'}, {'cadence': '0.2.0'}), [renameReject]);
-  expect(codemodsFor(all, {'cadence': '0.1.93'}, {'cadence': '0.1.94'}), isEmpty);
-  expect(codemodsFor(all, {'cadence': '0.2.0'}, {'cadence': '0.2.1'}), isEmpty);
+  expect(codemodsFor(all, {'cadence': '1.4.0'}, {'cadence': '2.0.0'}), [renameReject]);
+  expect(codemodsFor(all, {'cadence': '1.4.0'}, {'cadence': '1.5.0'}), isEmpty);
+  expect(codemodsFor(all, {'cadence': '2.0.0'}, {'cadence': '2.0.1'}), isEmpty);
 });
 ```
 
 ## Changes to the contracts
 
 A new version of cadence can change what the app tells a client, with no change to your code. For example,
-`cadence` 0.1.93 documents the `304` of the route of the OpenAPI document. The snapshot test finds such a change:
+a version can document one more status of a route of the framework. The snapshot test finds such a change:
 
 | The snapshot test | What it means | Do |
 |---|---|---|
@@ -108,4 +109,3 @@ field or a version for your clients.
 - `cadence upgrade` does not change a version constraint in a `pubspec.yaml`. If the new version is outside the
   constraint, change the constraint first, then run the command.
 - A codemod changes text. It does not know the types, so review each changed file.
-- Before 1.0, a change to the API of cadence can come in any version. The changelog tells it.

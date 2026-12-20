@@ -1,7 +1,7 @@
 # cadence_xml
 
 The XML codec for cadence. A client that sends `Accept: application/xml` gets the same data as a JSON client,
-in the XML shape of RFC 9457 appendix B. This package is part of cadence 0.1, a pre-release.
+in the XML shape of RFC 9457 appendix B.
 
 ## What it does
 

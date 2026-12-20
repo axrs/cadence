@@ -1,7 +1,6 @@
 # cadence_webhooks
 
-Incoming webhooks for cadence: signed requests from the server of another company. This package
-is part of cadence 0.1, a pre-release.
+Incoming webhooks for cadence: signed requests from the server of another company.
 
 ## What it does
 

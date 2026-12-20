@@ -1,7 +1,7 @@
 # cadence_cbor
 
 The CBOR codec for cadence (RFC 8949). A client that sends `Accept: application/cbor` gets the same data as a JSON
-client, in fewer bytes. This package is part of cadence 0.1, a pre-release.
+client, in fewer bytes.
 
 ## What it does
 

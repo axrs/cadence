@@ -1,7 +1,7 @@
 # cadence_lints
 
 The lint rules of cadence, as a plugin of the Dart analysis server. `dart analyze` and the IDE run them, and
-`cadence check` runs them too. This package is part of cadence 0.1, a pre-release.
+`cadence check` runs them too.
 
 ## What it does
 
@@ -22,7 +22,7 @@ plugins:
     path: ../cadence/packages/cadence_lints
 ```
 
-When the package is on pub.dev, give its version: `cadence_lints: ^0.1.0`. Restart the analysis server after you
+When the package is on pub.dev, give its version: `cadence_lints: ^1.0.0`. Restart the analysis server after you
 change the plugins. The plugins need Dart 3.11 or later.
 
 ## The rules
@@ -53,7 +53,7 @@ To turn a rule off, give its name in `diagnostics`:
 ```yaml
 plugins:
   cadence_lints:
-    version: ^0.1.0
+    version: ^1.0.0
     diagnostics:
       prefer_checked_store: false
 ```

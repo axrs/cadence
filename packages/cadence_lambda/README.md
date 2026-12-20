@@ -2,7 +2,7 @@
 
 The AWS Lambda runtime of cadence, for the custom runtime `provided.al2023` on arm64. The same app serves the
 requests of API Gateway, an Application Load Balancer or a function URL, and runs the jobs of SQS and EventBridge
-Scheduler. This package is part of cadence 0.1, a pre-release.
+Scheduler.
 
 ## What it does
 

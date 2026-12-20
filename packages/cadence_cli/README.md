@@ -1,8 +1,7 @@
 # cadence_cli
 
 The `cadence` command. It reads `cadence.yaml` at the root of a service, and runs its commands against the app: the
-checks, a local server, the tooling of contracts and clients, jobs, traces and deployment. This package is part of
-cadence 0.1, a pre-release.
+checks, a local server, the tooling of contracts and clients, jobs, traces and deployment.
 
 ## What it does
 

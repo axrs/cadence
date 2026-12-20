@@ -2,7 +2,7 @@
 
 Test tools for [`cadence_lambda`](../cadence_lambda/README.md), the AWS Lambda runtime of cadence. A test runs the
 invocation loop with a Runtime API in memory, makes the event of each integration, or runs a compiled bootstrap
-against a Runtime API over HTTP. This package is part of cadence 0.1, a pre-release.
+against a Runtime API over HTTP.
 
 ## What it does
 

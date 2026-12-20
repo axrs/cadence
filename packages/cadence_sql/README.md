@@ -1,7 +1,6 @@
 # cadence_sql
 
 SQL units of work and stores for cadence: one Postgres transaction for each request, with `package:postgres`.
-This package is part of cadence 0.1, a pre-release.
 
 ## What it does
 

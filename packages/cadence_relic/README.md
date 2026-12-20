@@ -1,7 +1,7 @@
 # cadence_relic
 
 The relic adapter for cadence. It serves a cadence app with the [relic](https://pub.dev/packages/relic) web server,
-alone or inside a `RelicApp` that you have. This package is part of cadence 0.1, a pre-release.
+alone or inside a `RelicApp` that you have.
 
 ## What it does
 

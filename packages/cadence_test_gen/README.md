@@ -1,8 +1,7 @@
 # cadence_test_gen
 
 The optional code generator of `cadence_test`. It reads `@Mk`, and writes the test classes of an interface with
-`build_runner`, in the hand-written fake pattern of `cadence_test`. This package is part of cadence 0.1, a
-pre-release.
+`build_runner`, in the hand-written fake pattern of `cadence_test`.
 
 ## What it does
 

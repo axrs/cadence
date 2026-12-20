@@ -1,8 +1,7 @@
 # cadence_contract
 
 The shared part of cadence: data, schemas, issues, contracts and endpoints. A server and its clients use the same
-contracts, so a request that the client makes is a request that the server reads. This package is part of cadence
-0.1, a pre-release.
+contracts, so a request that the client makes is a request that the server reads.
 
 ## What it does
 
