@@ -5,18 +5,6 @@ part of 'app.dart';
 /// The trace keeps the real issues. Too many effects is an error of the app, so the client does not see the limit.
 final _settleFailed = Issues.single(const Internal());
 
-/// Whether [issues] has a `Conflict` that a concurrent update caused.
-bool _isConcurrentUpdate(Issues? issues) =>
-    issues?.any(
-      (issue) => switch (issue.kind) {
-        Conflict(:final reason) => reason == UnitOfWork.concurrentUpdate.reason,
-        // An issue has many kinds, and an app adds its own. The other kinds share one answer.
-        // ignore: avoid-wildcard-cases-with-sealed-classes
-        _ => false,
-      },
-    ) ??
-    false;
-
 /// Releases the key of [claim] after a rollback or a failed commit. Then the client can send the same key again.
 ///
 /// If the release fails, the lease of the claim ends later. The [trace] tells the result.

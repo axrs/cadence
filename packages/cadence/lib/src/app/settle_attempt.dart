@@ -149,7 +149,7 @@ final class _Attempt<R, D> {
     if (commit case Fail(:final issues)) {
       await app._undo(begun, request);
       if (claim case final claim?) await _release(claim, trace);
-      return _fail(issues, discarded, again: _isConcurrentUpdate(issues));
+      return _fail(issues, discarded, again: isConcurrentUpdate(issues));
     }
     trace.visit(.settle, .yes);
     return _committed(handled, records);
@@ -227,7 +227,7 @@ final class _Attempt<R, D> {
       effects: settled.effects,
       socket: settled.handled.socket,
     );
-    return (handled, !committed && _isConcurrentUpdate(_issuesOf(result)));
+    return (handled, !committed && isConcurrentUpdate(_issuesOf(result)));
   }
 
   /// Gives the work after the response: the dispatch of the eager effects and the delivery of the other effects.

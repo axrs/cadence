@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- fix: use the work options and the retry policy for the messages of a socket
 - fix: check freshAuth with the clock of the app
 - fix: keep the order of the effects of one request in one millisecond
 - fix: keep the slot of a timed-out request until its handler ends

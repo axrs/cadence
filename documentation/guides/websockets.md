@@ -116,6 +116,13 @@ A message that the engine refuses gets an `error` message, with the same problem
 {"type": "error", "problem": {"type": "...", "status": 422, "issues": [...]}}
 ```
 
+## The work of each message
+
+Each message and each close runs in its own unit of work, with the options of `Route.of(work:)` over
+`App.build(workDefaults:)`. The work of a message is read-only only if one of them says so. If the work fails as a
+concurrent update, the engine runs `access` and `onMessage` again, as it does for a request. Thus `onMessage` can run
+more than one time, and its effects go out only after the commit.
+
 ## Options
 
 The limits are in `SecurityPolicy.limits.sockets`, a `SocketLimits`:

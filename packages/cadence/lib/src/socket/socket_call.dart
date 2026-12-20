@@ -65,38 +65,70 @@ final class _SocketCall<R, D> {
 
   /// Runs the [body] in a new unit of work, commits, and sends the effects after the commit.
   ///
-  /// If the body gives a `Fail` or throws, the work rolls back.
+  /// If the body gives a `Fail` or throws, the work rolls back. If the work fails as a concurrent update, runs the
+  /// [body] again in a new work, while the retry policy of the unit allows it.
   Future<Checked<void>> inWork(_Target<D> target, _Body body) => _guard(() async {
-    final work = app.work;
-    if (work == null || work is NoUnitOfWork) return _unbound(target, body);
-    final begun = await work.begin(app.root, requestId: callId);
+    final unit = app.work;
+    if (unit == null || unit is NoUnitOfWork) return _unbound(target, body, app.unbound);
+    final options = _optionsOf(target.route);
+    if (options.scope == .none) return _unbound(target, body, unit.unbound ?? app.unbound);
+    for (var attempt = 1; ; attempt++) {
+      final ran = await _attempt(target, body, (unit, options));
+      if (attempt >= unit.retry.attempts || !isConcurrentUpdate(ran.issuesOrNull)) return ran;
+      await Future<void>.delayed(unit.retry.backoff.delay(attempt));
+    }
+  });
+
+  /// Gives the options of the work: the options of the [route] over the defaults of the app.
+  ///
+  /// The open is a `GET`, but a message can write. So the work is read-only only if the route or the app asks for it.
+  WorkOptions _optionsOf(Route<Object?, D> route) =>
+      .resolve(route: route.work, app: app.workDefaults, method: .post, now: DateTime.now().toUtc());
+
+  /// Runs the [body] one time in a new work [of] the unit, with the options.
+  Future<Checked<void>> _attempt(_Target<D> target, _Body body, (UnitOfWork<R, D>, WorkOptions) of) async {
+    final (unit, options) = of;
+    final begun = await unit.begin(app.root, requestId: callId, options: options);
     if (begun case Fail(:final issues)) return Fail(issues);
     final opened = begun.valueOrNull!;
     final effects = Effects(clock: app.clock.now);
     final settled = await _settled(opened, () => _run(target, (opened.deps, effects), body));
-    if (settled is Fail<void>) return settled;
-    await _deliver(target, effects.records);
-    return Checked.ok;
-  });
+    if (settled is Pass<void>) await _deliver(target, effects.records);
+    return settled;
+  }
 
   /// Runs the [body] in the [opened] work, then commits the work.
   ///
-  /// If the body gives a `Fail` or throws, the work rolls back before the result. A throw then goes to the guard of
-  /// [inWork]. Thus the transaction of the work does not stay open.
+  /// If the body gives a `Fail` or throws, the work rolls back before the result. Thus the transaction of the work does
+  /// not stay open. If the work did not commit, the `Work.onRollback` actions run.
   Future<Checked<void>> _settled(Work<D> opened, Future<Checked<void>> Function() body) async {
-    var commits = false;
-    try {
-      final ran = await Work.runIn(opened, body);
-      if (ran is Fail<void>) return ran;
-      commits = true;
-      return await opened.commit();
-    } finally {
-      if (!commits) await opened.rollback();
-    }
+    final ran = await _guard(() => Work.runIn(opened, body));
+    final settled = ran is Pass<void> ? await _guard(opened.commit) : ran;
+    if (settled is Fail<void>) await _undo(opened, rollback: ran is Fail<void>);
+    return settled;
   }
 
-  Future<Checked<void>> _unbound(_Target<D> target, _Body body) async {
-    final make = app.unbound;
+  /// Rolls back the [work] if [rollback] is `true`, then runs its `Work.onRollback` actions.
+  ///
+  /// A failure goes to the log. The result of the call does not change.
+  Future<void> _undo(Work<D> work, {required bool rollback}) async {
+    final rolledBack = rollback ? await _guard(work.rollback) : Checked.ok;
+    final failed = await runRollbackActions(work);
+    if (rolledBack is Pass<void> && failed == 0) return;
+    final logger = app.observability.logger();
+    logger.error(
+      'The work of a socket did not roll back fully.',
+      fields: {
+        'connectionId': id,
+        'callId': callId,
+        if (rolledBack case Fail(:final issues)) 'issues': logger.redaction.codes(issues),
+        if (failed > 0) 'failedActions': failed,
+      },
+    );
+  }
+
+  /// Runs the [body] with no work, with the dependencies that [make] gives.
+  Future<Checked<void>> _unbound(_Target<D> target, _Body body, D Function(R root)? make) async {
     if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
     final effects = Effects(clock: app.clock.now);
     final ran = await _run(target, (make(app.root), effects), body);
