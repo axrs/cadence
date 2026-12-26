@@ -95,6 +95,8 @@ new CadenceInfra(this, 'Notes', {
 | `parameters` | None | The paths of SSM Parameter Store, by the name of an environment variable. Each function gets the variable with the path, and can read each parameter of the path |
 | `parameterKeys` | None | The KMS keys of the SecureString parameters, if they are not the AWS managed key |
 | `socketStage` | `live` | The name of the stage of each WebSocket API |
+| `disableExecuteApiEndpoint` | `false` | If `true`, the HTTP API and each WebSocket API refuse the requests to their default address. See [the default address](#the-default-address) |
+| `socketCallbackUrls` | The default address | The callback URL of a WebSocket API, by the name of its socket endpoint |
 
 ## Terraform
 
@@ -109,8 +111,9 @@ module "notes" {
 ```
 
 The variables are `name`, `env`, `suffix`, `lambda_zip`, `authorizer_id`, `authorization_type` (`JWT` or `CUSTOM`),
-`memory_size`, `timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage` and `tags`. The
-output `api_endpoint` is the URL of the API, and `socket_endpoints` gives the URL of each WebSocket API.
+`memory_size`, `timeout`, `environment`, `secrets`, `parameters`, `kms_key_arns`, `socket_stage`,
+`disable_execute_api_endpoint`, `socket_callback_urls` and `tags`. The output `api_endpoint` is the URL of the API,
+and `socket_endpoints` gives the URL of each WebSocket API.
 
 ### Routes
 
@@ -218,6 +221,46 @@ policies have the partition. The module and the construct find the partition the
 
 The policy is not for the state of Terraform. If the state is in S3, also give access to its bucket.
 
+## The default address
+
+AWS gives the HTTP API and each WebSocket API a default address: `<api-id>.execute-api.<region>.amazonaws.com`. It
+stays open when the app has custom domains, so a client can go past a domain and its limits. To close it, set
+`disable_execute_api_endpoint`, or `disableExecuteApiEndpoint` in CDK. The default is `false`.
+
+A function sends to a socket through the callback URL in `AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI`, which is the
+default address with the stage. When that address is off, give the custom domain of each WebSocket API instead, by
+the name of its socket endpoint:
+
+```hcl
+module "notes" {
+  source     = "./infra"
+  name       = "notes"
+  env        = "prod"
+  lambda_zip = "build/function.zip"
+
+  disable_execute_api_endpoint = true
+  socket_callback_urls         = { Chat = "https://live.example.com" }
+}
+```
+
+```ts
+new CadenceInfra(this, 'Notes', {
+  code: lambda.Code.fromAsset('build/function.zip'),
+  env: 'prod',
+  disableExecuteApiEndpoint: true,
+  socketCallbackUrls: { Chat: 'https://live.example.com' },
+});
+```
+
+- The URL of a custom domain has no stage. If the API mapping of the domain has a key, add it:
+  `https://live.example.com/<key>`.
+- Each key of the map must be a socket endpoint of the export. Each template refuses another key.
+- The templates do not make the domain names or their API mappings.
+
+Turn the option on only after the custom domains operate. Without them, no client can connect. After the change,
+send a request to the default address, and send a message to an open socket: the first must fail, and the second
+must arrive. This option has no deploy test in the repository yet, because the test needs a domain name.
+
 ## Secrets and parameters
 
 The app reads its configuration at the start with `SecretsManagerSource` and `ParameterStoreSource` (see
@@ -265,3 +308,4 @@ region. Give each environment the names that the deployment made.
   with your own template.
 - The templates do not make the database, the secrets, the parameters or the domain name. They give the functions
   the permission to read the secrets and the parameters that you name.
+- The templates keep the default address of each API open, unless you [turn it off](#the-default-address).

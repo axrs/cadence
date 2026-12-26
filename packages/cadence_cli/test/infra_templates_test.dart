@@ -62,6 +62,9 @@ module "shop" {
   secrets       = { DATABASE_SECRET = "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf" }
   parameters    = { SHOP_PARAMETERS = "/shop/prod/" }
   tags          = { project = "shop", owner = "team-a" }
+
+  disable_execute_api_endpoint = true
+  socket_callback_urls         = { Chat = "https://live.example.com" }
 }
 ''';
 
@@ -87,6 +90,8 @@ new CadenceInfra(stack, 'Cadence', {
       stack, 'Database', 'arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf'),
   },
   parameters: { SHOP_PARAMETERS: '/shop/prod/' },
+  disableExecuteApiEndpoint: true,
+  socketCallbackUrls: { Chat: 'https://live.example.com' },
 });
 app.synth();
 ''';
@@ -291,13 +296,34 @@ void main() {
     expect(
       template,
       allOf(
-        contains('protocol_type              = "WEBSOCKET"'),
+        contains('protocol_type                = "WEBSOCKET"'),
         contains('resource "aws_dynamodb_table" "connections"'),
         contains('"execute-api:ManageConnections"'),
         contains('output "socket_endpoints"'),
       ),
     );
     expect(RegExp('local.shared_socket_env').allMatches(template), hasLength(2));
+  });
+
+  test('each template can turn off the default address of each API, and take the callback URL of a socket', () async {
+    expect(await export('cdk'), exitOk);
+    expect(await export('terraform'), exitOk);
+    final cdk = await File('${dir.path}/infra/cadence_infra.ts').readAsString();
+    final terraform = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+    expect(
+      cdk,
+      allOf(
+        contains("new apigw.HttpApi(this, 'Api', { disableExecuteApiEndpoint })"),
+        contains('as apigw.CfnApi).disableExecuteApiEndpoint = disableExecuteApiEndpoint'),
+        contains('props.socketCallbackUrls?.[socket.endpoint] ?? defaultUrl'),
+      ),
+    );
+    expect(
+      RegExp('disable_execute_api_endpoint = var.disable_execute_api_endpoint').allMatches(terraform),
+      hasLength(2),
+      reason: 'the HTTP API and each WebSocket API',
+    );
+    expect(terraform, contains('lookup(var.socket_callback_urls, name, "https://'));
   });
 
   test('the Terraform template puts the variable tags and the env on each resource that takes tags', () async {
@@ -449,6 +475,7 @@ void main() {
           contains('"shop-dev"'),
           matches(RegExp(r'"env"\s+=\s+"prod"')),
           contains('"WEBSOCKET"'),
+          isNot(matches(RegExp(r'disable_execute_api_endpoint\s+= false'))),
           contains('"secretsmanager:GetSecretValue"'),
           contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'),
           contains('cron(0 3 * * ? *)'),
@@ -506,6 +533,11 @@ void main() {
         containsAll([r'$connect', r'$default', r'$disconnect']),
       );
       expect(of('AWS::ApiGatewayV2::Api').where((api) => api['ProtocolType'] == 'WEBSOCKET'), hasLength(1));
+      expect(of('AWS::ApiGatewayV2::Api').map((api) => api['DisableExecuteApiEndpoint']), [true, true]);
+      expect(
+        variables.map((function) => function['AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI']),
+        everyElement('https://live.example.com'),
+      );
       expect(of('AWS::DynamoDB::Table'), hasLength(1));
       final tables = resources.where((resource) => resource['Type'] == 'AWS::DynamoDB::Table');
       expect(tables.single['DeletionPolicy'], 'Delete', reason: 'a delete of the stack deletes the table');

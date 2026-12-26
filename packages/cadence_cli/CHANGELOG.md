@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- feature: let the infra templates turn off the default execute-api endpoints
 - fix: refuse the names that AWS does not accept in infra export
 - fix: support the regions of China and of GovCloud in infra export
 - fix: limit the deploy policy to the APIs and the event sources of the module

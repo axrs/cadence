@@ -112,7 +112,7 @@ Checked<Sockets> lambdaSockets(Map<String, String> environment) =>
 | Variable | What it gives |
 |---|---|
 | `CADENCE_SOCKET_ENDPOINT` | The name of the socket endpoint of the WebSocket API. Needed only if the app has more than one |
-| `AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI` | The callback URL of the WebSocket API, with its stage: `https://<api-id>.execute-api.<region>.amazonaws.com/<stage>` |
+| `AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI` | The callback URL of the WebSocket API, with its stage: `https://<api-id>.execute-api.<region>.amazonaws.com/<stage>`. With a custom domain, the URL of the domain with no stage. See [the default address](lambda-deploy.md#the-default-address) |
 | `CADENCE_CONNECTIONS_TABLE` | The table of `DynamoConnectionStore` |
 
 A `410 Gone` from API Gateway means that the socket closed. `ApiGatewaySockets` removes the connection from the

@@ -17,6 +17,8 @@ const cdkTemplate = r'''
 //   a stage, and a DynamoDB table of the connections. The function of the socket gets CADENCE_SOCKET_ENDPOINT, the
 //   callback URL in AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI, the table in CADENCE_CONNECTIONS_TABLE, and the
 //   permission to send. With one WebSocket API, each function and the jobs function can also send to its sockets;
+// - with `disableExecuteApiEndpoint`, no default address (execute-api) of the HTTP API and of each WebSocket API.
+//   Then give the callback URL of each WebSocket API on its custom domain in `socketCallbackUrls`;
 // - for each secret of Secrets Manager and each path of SSM Parameter Store in the props, an environment variable
 //   and the permission to read it, on each function.
 //
@@ -71,6 +73,17 @@ export interface CadenceInfraProps {
   readonly parameterKeys?: kms.IKey[];
   /** The name of the stage of each WebSocket API. The default is `live`. */
   readonly socketStage?: string;
+  /**
+   * If `true`, the HTTP API and each WebSocket API refuse the requests to their default address (execute-api).
+   * The default is `false`. Set it only after the custom domains operate. Without them, no client can connect.
+   */
+  readonly disableExecuteApiEndpoint?: boolean;
+  /**
+   * The callback URL of a WebSocket API, by the name of its socket endpoint, for example
+   * `{ Chat: 'https://live.example.com' }`. The default is the default address of the API, with its stage. Give the
+   * custom domain of the API, and its mapping key if it has one, when `disableExecuteApiEndpoint` is `true`.
+   */
+  readonly socketCallbackUrls?: Record<string, string>;
 }
 
 interface Route { endpoint: string; method: string; path: string; routeKey: string; authentication: string; scopes: string[]; versioned: boolean; }
@@ -160,7 +173,8 @@ export class CadenceInfra extends Construct {
     const queueUrls = Object.fromEntries(
       Object.entries(this.queues).map(([name, queue]) => [`CADENCE_QUEUE_URL_${name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`, queue.queueUrl]),
     );
-    this.api = new apigw.HttpApi(this, 'Api');
+    const disableExecuteApiEndpoint = props.disableExecuteApiEndpoint ?? false;
+    this.api = new apigw.HttpApi(this, 'Api', { disableExecuteApiEndpoint });
     for (const fn of infra.functions) {
       const made = new lambda.Function(this, `${fn.name}-function`, {
         ...common,
@@ -183,6 +197,11 @@ export class CadenceInfra extends Construct {
       }
     }
     const sockets = infra.webSocketApis ?? [];
+    for (const endpoint of Object.keys(props.socketCallbackUrls ?? {})) {
+      if (!sockets.some((socket) => socket.endpoint === endpoint)) {
+        throw new Error(`socketCallbackUrls has ${endpoint}, which is not a socket endpoint of the export.`);
+      }
+    }
     if (sockets.length > 0) {
       this.connections = new dynamodb.Table(this, 'Connections', {
         partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
@@ -205,7 +224,10 @@ export class CadenceInfra extends Construct {
       });
       new apigw.WebSocketStage(this, `${socket.endpoint}-stage`, { webSocketApi: made, stageName, autoDeploy: true });
       this.sockets[socket.endpoint] = made;
-      const callbackUrl = `https://${made.apiId}.execute-api.${Stack.of(this).region}.${Stack.of(this).urlSuffix}/${stageName}`;
+      // The property is on the resource of CloudFormation. Thus the template does not need a new version of CDK.
+      (made.node.defaultChild as apigw.CfnApi).disableExecuteApiEndpoint = disableExecuteApiEndpoint;
+      const defaultUrl = `https://${made.apiId}.execute-api.${Stack.of(this).region}.${Stack.of(this).urlSuffix}/${stageName}`;
+      const callbackUrl = props.socketCallbackUrls?.[socket.endpoint] ?? defaultUrl;
       // With one WebSocket API, each function can send to its sockets. Else only the function of the socket can.
       for (const sender of sockets.length === 1 ? senders : [fn]) {
         sender.addEnvironment('AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI', callbackUrl);
@@ -255,6 +277,8 @@ const terraformTemplate = r'''
 #   a stage, and a DynamoDB table of the connections. The function of the socket gets CADENCE_SOCKET_ENDPOINT, the
 #   callback URL in AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI and the table in CADENCE_CONNECTIONS_TABLE. With one
 #   WebSocket API, each function and the jobs function also get the callback URL and the table;
+# - with the variable `disable_execute_api_endpoint`, no default address (execute-api) of the HTTP API and of each
+#   WebSocket API. Then give the callback URL of each WebSocket API on its custom domain in `socket_callback_urls`;
 # - for each secret of Secrets Manager and each path of SSM Parameter Store in the variables, an environment variable
 #   and the permission to read it, on each function.
 #
@@ -343,6 +367,23 @@ variable "socket_stage" {
   default     = "live"
 }
 
+variable "disable_execute_api_endpoint" {
+  description = "If true, the HTTP API and each WebSocket API refuse the requests to their default address (execute-api). Set it only after the custom domains operate. Without them, no client can connect."
+  type        = bool
+  default     = false
+}
+
+variable "socket_callback_urls" {
+  description = "The callback URL of a WebSocket API, by the name of its socket endpoint, for example { Chat = \"https://live.example.com\" }. The default is the default address of the API, with its stage. Give the custom domain of the API, and its mapping key if it has one, when disable_execute_api_endpoint is true."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for url in values(var.socket_callback_urls) : startswith(url, "https://")])
+    error_message = "Each callback URL must start with https://."
+  }
+}
+
 variable "kms_key_arns" {
   description = "The KMS keys of the secrets and the SecureString parameters, if they are not the AWS managed keys."
   type        = list(string)
@@ -384,7 +425,7 @@ locals {
   ]) : item.key => item }
   # The callback URL of each WebSocket API, and the table of the connections, for the functions that send.
   socket_send = { for name, api in local.sockets : name => {
-    AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI = "https://${aws_apigatewayv2_api.socket[name].id}.execute-api.${data.aws_region.current.id}.${data.aws_partition.current.dns_suffix}/${var.socket_stage}"
+    AWS_ENDPOINT_URL_APIGATEWAYMANAGEMENTAPI = lookup(var.socket_callback_urls, name, "https://${aws_apigatewayv2_api.socket[name].id}.execute-api.${data.aws_region.current.id}.${data.aws_partition.current.dns_suffix}/${var.socket_stage}")
     CADENCE_CONNECTIONS_TABLE                = aws_dynamodb_table.connections[0].name
   } }
   # With one WebSocket API, each function and the jobs function can send to its sockets.
@@ -508,8 +549,9 @@ resource "aws_lambda_function" "jobs" {
 }
 
 resource "aws_apigatewayv2_api" "api" {
-  name          = "${var.name}${local.suffix}"
-  protocol_type = "HTTP"
+  name                         = "${var.name}${local.suffix}"
+  protocol_type                = "HTTP"
+  disable_execute_api_endpoint = var.disable_execute_api_endpoint
 
   tags = local.tags
 }
@@ -566,10 +608,18 @@ resource "aws_dynamodb_table" "connections" {
 }
 
 resource "aws_apigatewayv2_api" "socket" {
-  for_each                   = local.sockets
-  name                       = "${var.name}-${each.key}${local.suffix}"
-  protocol_type              = "WEBSOCKET"
-  route_selection_expression = each.value.routeSelectionExpression
+  for_each                     = local.sockets
+  name                         = "${var.name}-${each.key}${local.suffix}"
+  protocol_type                = "WEBSOCKET"
+  route_selection_expression   = each.value.routeSelectionExpression
+  disable_execute_api_endpoint = var.disable_execute_api_endpoint
+
+  lifecycle {
+    precondition {
+      condition     = alltrue([for name in keys(var.socket_callback_urls) : contains(keys(local.sockets), name)])
+      error_message = "Each key of socket_callback_urls must be the name of a socket endpoint of the export."
+    }
+  }
 
   tags = local.tags
 }
